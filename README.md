@@ -26,6 +26,7 @@ you talk to.
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | The process rules every agent reads |
 | `roles/*.md` | One short prompt per role |
+| `guides/prd.md` | The basics every PRD covers without the founder asking |
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
 | `run-role`, `pod.config` | Starts a role with Claude or Codex; models as tiers, sandbox and time limit per role |
 | `ci/test-lock.sh` | Fails a change to a story's tests after its `Tests: S-<n>` commit |

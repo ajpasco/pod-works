@@ -397,13 +397,14 @@ printf "process fixture\n" >"$fixture/AGENTS.md"
 printf "read AGENTS.md\n" >"$fixture/CLAUDE.md"
 printf "role fixture\n" >"$fixture/roles/build.md"
 printf "guide fixture\n" >"$fixture/guides/spec.md"
+printf "guide fixture\n" >"$fixture/guides/prd.md"
 printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
-for file in CLAUDE.md roles/build.md guides/spec.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml; do
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml; do
     [[ -f $file ]] || fail "init missed $file"
 done
 for file in run-role release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done

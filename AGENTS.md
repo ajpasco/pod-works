@@ -65,7 +65,7 @@ The read-only roles (`prd-check`, `spec-check`, `review`, `batch-review`) cannot
 
 - `docs/prd.md`, `docs/mockup.html`, `docs/spec.md`: the product and its architecture.
 - `stories/S-<n>.md`: stories. `S-0` is the production baseline.
-- `roles/<role>.md`, `guides/spec.md`: instructions for agents.
+- `roles/<role>.md`, `guides/`: instructions for agents.
 - `.pod/reports/`: reports, committed.
 - `.pod/screenshots/S-<n>/`: screenshots, never committed.
 - `hooks/`, `ci/test-lock.sh`, `.github/workflows/pod.yml`, `release`: the enforced checks and the release script.
