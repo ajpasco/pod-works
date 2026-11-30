@@ -1,0 +1,71 @@
+# Rules for this repository
+
+Read this file, then your role file in `roles/`.
+
+## Who decides
+
+The founder decides at five stops.
+
+1. Accept the PRD, in words.
+2. Pick an architecture tier.
+3. Approve the story order and say build.
+4. Merge the batch pull request into `main`.
+5. Say release. That word is the approval to merge the release pull request from `main` to `release`.
+
+No agent approves, merges into `main` or releases on its own. Silence is not a yes.
+
+## Rules for all work
+
+- Tests first. Commit a story's tests in one commit whose message has the trailer line `Tests: S-<n>` (`Tests: B-<n>` for a bug). Then write the code.
+- CI locks those test files. A later commit may change one only with the trailer `Test-change: <id> <reason>`.
+- The author never reviews its own work. A separate agent does every check, review and QA.
+- The 70% rule: a review finding is fixed when it is harmful and more than 70% likely. Every other finding is listed with the reason.
+- Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
+- Commit the kit files right after `init`, before any other work.
+- Stack rules live in `rules/<stack>.md`. The spec role writes them. Builders follow them; reviewers check against them.
+
+## Running a role
+
+```
+./run-role <role> <story-id> [--provider claude|codex] [--base <ref>]
+```
+
+It starts one fresh agent, waits, and prints the report path last. Exit 0 means `done` or `pass`; 1, any other verdict; 2, a usage or config error. `pod.config` sets each role's model, effort, sandbox and time limit.
+
+## Report file
+
+Each run writes one report to the path it is given, `.pod/reports/<story-id>-<role>-<UTC time>.md`:
+
+```
+role: build
+story: S-3
+provider: claude
+model: claude-opus-5-5
+effort: medium
+sandbox: full
+started: 2026-11-30T16:00:00Z
+finished: 2026-11-30T16:42:10Z
+exit: 0
+verdict: done          (build, fix, prd, spec, stories, release: done | blocked | failed)
+                       (prd-check, spec-check, review, qa, batch-review: pass | changes | failed)
+commits: 3f2a1bc 9d0e7aa
+tests: passed=41 failed=0 command="npm test"
+screenshots: .pod/screenshots/S-3/before-desktop.png .pod/screenshots/S-3/after-phone.png
+---
+What was done, in under 200 words. For review and batch-review: findings fixed, and findings
+set aside each with its reason. For blocked: each question for the founder, with a
+recommendation (prd may list several).
+```
+
+Write the whole file. `run-role` corrects the first nine fields. `commits`, `tests` and `screenshots` may be empty (`commits:`).
+
+The read-only roles (`prd-check`, `spec-check`, `review`, `batch-review`) cannot write files. They give the whole report, in this format, as their final answer, and `run-role` saves it.
+
+## Where files live
+
+- `docs/prd.md`, `docs/mockup.html`, `docs/spec.md`: the product and its architecture.
+- `stories/S-<n>.md`: stories. `S-0` is the production baseline.
+- `roles/<role>.md`, `guides/`: instructions for agents.
+- `.pod/reports/`: reports, committed.
+- `.pod/screenshots/S-<n>/`: screenshots, never committed.
+- `hooks/`, `ci/test-lock.sh`, `.github/workflows/pod.yml`, `release`: the enforced checks and the release script.

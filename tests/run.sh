@@ -1,0 +1,487 @@
+#!/usr/bin/env bash
+set -eu
+
+kit=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export GIT_AUTHOR_NAME="Kit test" GIT_AUTHOR_EMAIL=kit@example.test
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+
+fail() { printf "not ok - %s\n" "$*" >&2; exit 1; }
+equal() { [[ $1 == "$2" ]] || fail "expected [$2], got [$1]"; }
+contains() { grep -Fq -- "$2" "$1" || fail "$1 missing [$2]"; }
+lacks() { if grep -Fq -- "$2" "$1"; then fail "$1 unexpectedly contains [$2]"; fi; }
+exact() { grep -Fxq -- "$2" "$1" || fail "$1 missing line [$2]"; }
+expect() {
+    local expected=$1 actual=0
+    shift
+    "$@" >"$temp/output" 2>&1 || actual=$?
+    if [[ $actual != "$expected" ]]; then cat "$temp/output" >&2; fail "expected exit $expected, got $actual: $*"; fi
+}
+new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
+ok() { printf "ok - %s\n" "$*"; }
+
+new_repo "$temp/test-lock"
+base=$(git rev-parse HEAD)
+locked_file="test file.txt"
+printf "test\n" >"$locked_file"
+git add -- "$locked_file"
+git commit -qm "Add tests" -m "Tests: S-7"
+lock=$(git rev-parse HEAD)
+printf "implementation\n" >app
+git add app
+git commit -qm "Build without editing tests"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+exact "$temp/output" "S-7 locks test\ file.txt"
+ok "test lock passes with unchanged tests"
+git rm -q -- "$locked_file"
+git commit -qm "Delete tests" -m "Test-change: S-8 Wrong story"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "$(git rev-parse HEAD)"
+contains "$temp/output" "test\\ file.txt"
+contains "$temp/output" "S-7"
+ok "test lock rejects deletion with the wrong story id"
+git commit --amend -qm "Delete tests" -m "Test-change: S-7"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+git commit --amend -qm "Test-change: S-7 Replace obsolete coverage"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "in the subject; use the commit body"
+git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock requires a reason and allows matching Test-change in any body paragraph"
+git switch -qc bug-check "$lock"
+printf "regression\n" >bug-test
+git add bug-test
+git commit -qm "Test a bug" -m "Tests: B-2"
+printf "mutated\n" >bug-test
+git commit -qam "Modify a locked bug test"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "B-2"
+ok "test lock applies to bug ids"
+git switch -qc deleted-tests "$lock"
+printf "legacy test\n" >legacy-test
+git add legacy-test
+git commit -qm "Add legacy test"
+git rm -q legacy-test
+git commit -qm "Remove a legacy test" -m "Tests: B-3"
+printf "new test\n" >legacy-test
+git add legacy-test
+git commit -qm "Restore the legacy test path"
+expect 0 "$kit/ci/test-lock.sh" "$lock" HEAD
+ok "test lock does not lock files deleted in a tests commit"
+
+new_repo "$temp/merge-lock"
+printf "shared test\n" >shared-test
+git add shared-test
+git commit -qm "Add common test"
+base=$(git rev-parse HEAD)
+git switch -qc story-3
+printf "story 3 test\n" >shared-test
+git commit -qam "Test story 3" -m "Tests: S-3"
+git switch -q main
+printf "story 2 test\n" >shared-test
+git commit -qam "Test story 2" -m "Tests: S-2"
+expect 1 git merge story-3
+git checkout --ours -- shared-test
+git add shared-test
+git commit -qm "Merge story 3 taking our test"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+exact "$temp/output" "S-3 locks shared-test"
+contains "$temp/output" "$(git rev-parse HEAD) modified shared-test locked by S-3"
+lacks "$temp/output" "locked by S-2"
+git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Replace conflicting coverage"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock checks both merge parents and honors the matching exception"
+
+new_repo "$temp/claude-tests"
+base=$(git rev-parse HEAD)
+printf "count words test\n" >count-words-test
+git add count-words-test
+git commit -qm "S-1: tests for count_words" -m "Tests: S-1" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+exact "$temp/output" "S-1 locks count-words-test"
+printf "modified test\n" >count-words-test
+git commit -qam "Modify count words test"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "count-words-test locked by S-1"
+ok "test lock honors Tests in a separate paragraph before Claude co-authorship"
+
+new_repo "$temp/bad-trailer"
+base=$(git rev-parse HEAD)
+printf "new test\n" >new-test
+git add new-test
+git commit -qm "New tests" -m "Tests: S-3, S-4"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "invalid Tests: line: Tests: S-3, S-4"
+git commit --amend -qm "New tests" -m "Tests: S-3 (login)"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "invalid Tests: line: Tests: S-3 (login)"
+git commit --amend -qm "New tests" -m "Tests:S-3"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "invalid Tests: line: Tests:S-3"
+git commit --amend -qm "Tests: S-3"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "in the subject; use the commit body"
+git commit --amend -qm "New tests" -m "Tests: S-3" -m "Text after the Tests line"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+exact "$temp/output" "S-3 locks new-test"
+ok "test lock rejects malformed Tests lines and accepts exact declarations anywhere in the body"
+
+new_repo "$temp/hooks"
+mkdir -p .pod/screenshots/S-1 config
+printf "example\n" >config/.env.example
+git add config/.env.example
+expect 0 "$kit/hooks/pre-commit"
+printf "staged harmless text\n" >safe
+git add safe
+printf "%s%s\n" ghp_ 01234567890123456789 >safe
+expect 0 "$kit/hooks/pre-commit"
+ok "pre-commit allows .env.example and inspects the index, not the worktree"
+printf "local settings\n" >config/.env.local
+git add config/.env.local
+expect 1 "$kit/hooks/pre-commit"
+contains "$temp/output" "env file"
+git reset -q -- config/.env.local
+printf "screen\n" >.pod/screenshots/S-1/after.png
+git add .pod/screenshots/S-1/after.png
+expect 1 "$kit/hooks/pre-commit"
+contains "$temp/output" "screenshots"
+git reset -q -- .pod/screenshots/S-1/after.png
+ok "pre-commit rejects env files and screenshots"
+for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_ github_pat_; do
+    case $prefix in
+        -----*) suffix=KEY----- ;;
+        AKIA|ASIA) suffix=0123456789ABCDEF ;;
+        *) suffix=0123456789ABCDefghij ;;
+    esac
+    printf "%s%s\n" "$prefix" "$suffix" >safe
+    git add safe
+    printf "working copy scrubbed after staging\n" >safe
+    expect 1 "$kit/hooks/pre-commit"
+    contains "$temp/output" "possible secret"
+done
+git add safe
+expect 0 "$kit/hooks/pre-commit"
+ok "pre-commit rejects common staged secret types and allows clean content"
+printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
+expect 0 "$kit/hooks/pre-push" <push-input
+zero=0000000000000000000000000000000000000000
+tip=$(git rev-parse HEAD)
+for branch in main release; do
+    printf "refs/heads/topic %s refs/heads/%s %s\n" "$tip" "$branch" "$zero" >push-input
+    expect 0 "$kit/hooks/pre-push" <push-input
+    printf "refs/heads/topic %s refs/heads/%s %s\n" "$tip" "$branch" "$tip" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+    contains "$temp/output" "direct pushes to $branch"
+    printf "(delete) %s refs/heads/%s %s\n" "$zero" "$branch" "$tip" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+    contains "$temp/output" "direct pushes to $branch"
+done
+ok "pre-push allows branch creation and tags, but rejects main and release updates and deletions"
+
+new_repo "$temp/roles"
+mkdir bin stories
+cp "$kit/tests/fake-provider.sh" bin/claude
+cp "$kit/tests/fake-provider.sh" bin/codex
+cp "$kit/tests/fake-sleep.sh" bin/sleep
+chmod +x bin/*
+export PATH="$PWD/bin:$PATH" CALL_LOG="$PWD/provider.log"
+export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
+export CLAUDECODE=1
+cp "$kit/pod.config" .
+run_number=0
+run_role() {
+    local expected=$1 role_name=$2
+    shift 2
+    run_number=$((run_number + 1))
+    story_id=S-$run_number
+    printf "story fixture\n" >"stories/$story_id.md"
+    rm -f "$CALL_LOG.devnull"
+    printf "stdin must not reach provider\n" >run-input
+    expect "$expected" "$kit/run-role" "$role_name" "$story_id" "$@" <run-input
+    if [[ $expected != 2 ]]; then
+        report_path=$(tail -n 1 "$temp/output")
+        [[ $report_path =~ ^\.pod/reports/$story_id-$role_name-[0-9]{8}T[0-9]{6}Z\.md$ && -f $report_path ]] || fail "invalid report path: $report_path"
+        [[ ! -s $CALL_LOG.stdin && -f $CALL_LOG.devnull ]] || fail "provider stdin was not /dev/null"
+        contains "$CALL_LOG" "Read AGENTS.md, then roles/$role_name.md. Your story is stories/$story_id.md."
+        contains "$CALL_LOG" "Write your report to $report_path"
+    fi
+}
+run_role 0 build
+equal "$(head -n 1 "$CALL_LOG")" claude
+exact "$CALL_LOG" claude-opus-5-5
+exact "$CALL_LOG" -p
+exact "$CALL_LOG" --dangerously-skip-permissions
+printf "provider.build=codex  # override build provider\n" >>pod.config
+run_role 2 build
+contains "$temp/output" "set tier.codex.strong"
+run_role 2 spec --provider codex
+contains "$temp/output" "set tier.codex.top"
+printf "tier.codex.top=codex-top\ntier.codex.strong=codex-strong\ntier.codex.light=codex-light\n" >>pod.config
+run_role 0 build
+equal "$(head -n 1 "$CALL_LOG")" codex
+exact "$CALL_LOG" codex-strong
+exact "$CALL_LOG" exec
+exact "$CALL_LOG" danger-full-access
+run_role 0 build --provider claude
+exact "$CALL_LOG" claude-opus-5-5
+run_role 0 spec --provider codex
+exact "$CALL_LOG" codex-top
+exact "$CALL_LOG" workspace-write
+ok "run-role respects explicit provider, role override, default, model tier, and empty models"
+
+printf "fallback.claude=on\nfallback.codex=on\n" >>pod.config
+run_role 0 build
+exact "$CALL_LOG" codex-light
+run_role 0 build --provider claude
+exact "$CALL_LOG" claude-sonnet-5-5
+run_role 0 review --provider claude
+exact "$CALL_LOG" claude-opus-5-5
+run_role 0 review --provider codex
+exact "$CALL_LOG" codex-strong
+run_role 0 batch-review --provider codex
+exact "$CALL_LOG" codex-top
+printf "role.batch-review=strong high read 60\n" >>pod.config
+run_role 0 batch-review --provider codex
+exact "$CALL_LOG" codex-strong
+ok "run-role fallback uses light only for eligible strong-tier roles"
+
+for provider in claude codex; do
+    for level in low medium high xhigh max; do
+        for sandbox in read write full; do
+            printf "role.build=strong %s %s 240\n" "$level" "$sandbox" >>pod.config
+            FAKE_MODE="file"
+            if [[ $sandbox == read ]]; then FAKE_MODE=final; fi
+            run_role 0 build --provider "$provider"
+            if [[ $provider == claude ]]; then
+                exact "$CALL_LOG" --effort
+                exact "$CALL_LOG" "$level"
+                exact "$CALL_LOG" --permission-prompts
+                if [[ $sandbox != full ]]; then
+                    exact "$CALL_LOG" --strict-mcp-config
+                    exact "$CALL_LOG" --restricted
+                    exact "$CALL_LOG" --no-chrome
+                    exact "$CALL_LOG" "mcp__*"
+                    contains "$CALL_LOG" "\"disableClaudeAiConnectors\":true"
+                    lacks "$CALL_LOG" --dangerously-skip-permissions
+                fi
+                case $sandbox in
+                    read) exact "$CALL_LOG" Read,Glob,Grep; exact "$CALL_LOG" plan ;;
+                    write) exact "$CALL_LOG" Read,Glob,Grep,Edit,Write; exact "$CALL_LOG" acceptEdits ;;
+                    full) exact "$CALL_LOG" --dangerously-skip-permissions; exact "$CALL_LOG" '{"sandbox":{"enabled":false}}' ;;
+                esac
+            else
+                exact "$CALL_LOG" --ignore-user-config
+                exact "$CALL_LOG" "model_reasoning_effort=$level"
+                exact "$CALL_LOG" approval_policy=never
+                if [[ $sandbox != full ]]; then
+                    exact "$CALL_LOG" 'web_search="disabled"'
+                    exact "$CALL_LOG" "mcp_servers={}"
+                    for feature in apps browser_use computer_use plugins hooks; do exact "$CALL_LOG" "$feature"; done
+                fi
+                case $sandbox in
+                    read) exact "$CALL_LOG" read-only; exact "$CALL_LOG" --output-last-message ;;
+                    write)
+                        exact "$CALL_LOG" workspace-write
+                        exact "$CALL_LOG" sandbox_workspace_write.exclude_slash_tmp=true
+                        exact "$CALL_LOG" sandbox_workspace_write.exclude_tmpdir_env_var=true
+                        ;;
+                    full) exact "$CALL_LOG" danger-full-access ;;
+                esac
+            fi
+            exact "$report_path" "effort: $level"
+            exact "$report_path" "sandbox: $sandbox"
+        done
+    done
+done
+ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null"
+
+FAKE_MODE=final FAKE_VERDICT=pass
+run_role 0 review --provider codex
+equal "$(sed -n '1,6p' "$report_path")" "$(printf "role: review\nstory: %s\nprovider: codex\nmodel: codex-strong\neffort: xhigh\nsandbox: read\n" "$story_id")"
+grep -Eq "^started: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" "$report_path" || fail "missing UTC start"
+grep -Eq "^finished: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" "$report_path" || fail "missing UTC finish"
+exact "$report_path" "exit: 0"
+exact "$report_path" "verdict: pass"
+exact "$report_path" "commits: abc123"
+exact "$report_path" "exit: body is unchanged"
+lacks "$report_path" incorrect
+[[ ! -e ${report_path%.md}.diff ]] || fail "diff written without --base"
+git switch -qc review-base
+printf "only on base\n" >base-note
+git add base-note
+git commit -qm "Advance base separately"
+git switch -q main
+printf "test first\n" >feature-test
+git add feature-test
+git commit -qm "Test reviewed change" -m "Tests: S-3"
+printf "reviewed change\n" >feature-note
+git add feature-note
+git commit -qm "Add reviewed change"
+printf "previous reports should not be in the diff\n" >.pod/reports/old.md
+printf "nested review diff should not be in the diff\n" >.pod/reports/old.diff
+git add .pod/reports/old.md .pod/reports/old.diff
+git commit -qm "Save past reports"
+for provider in claude codex; do
+    if [[ $provider == claude ]]; then
+        run_role 0 review --base review-base --provider claude
+    else
+        run_role 0 review --provider codex --base review-base
+    fi
+    diff_path=${report_path%.md}.diff
+    {
+        git log --reverse --format="%h %s%n%b" review-base..HEAD
+        printf "\n"
+        git diff --no-ext-diff --no-textconv review-base...HEAD -- . ':(exclude).pod'
+    } >"$temp/expected-diff"
+    cmp "$temp/expected-diff" "$diff_path" || fail "saved diff does not match history and filtered three-dot diff"
+    contains "$diff_path" "Tests: S-3"
+    lacks "$diff_path" ".pod/reports/old"
+    cmp "$CALL_LOG.diff" "$diff_path" || fail "provider did not receive the saved diff before launch"
+    contains "$CALL_LOG" "The change to review is in $diff_path."
+    lacks "$report_path" "diff:"
+done
+ok "run-role gives both read-only providers commit messages and the three-dot diff without .pod"
+FAKE_VERDICT=changes
+run_role 1 review --provider claude
+exact "$report_path" "verdict: changes"
+FAKE_VERDICT="changes (2 findings to fix)"
+for provider in claude codex; do
+    run_role 1 review --provider "$provider"
+    exact "$report_path" "verdict: $FAKE_VERDICT"
+    exact "$report_path" "exit: 0"
+    exact "$report_path" "exit: body is unchanged"
+    lacks "$report_path" "No report written"
+done
+ok "run-role preserves nonempty read-only responses with malformed verdicts"
+FAKE_MODE=silent FAKE_EXIT=17
+run_role 1 review --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "exit: 17"
+expect 2 "$kit/run-role" build
+expect 2 "$kit/run-role" build ../escape
+expect 2 "$kit/run-role" missing S-1
+expect 2 "$kit/run-role" build S-1 --provider invalid
+rm "$CALL_LOG"
+run_role 2 review --base no-such-ref
+contains "$temp/output" "invalid base ref: no-such-ref"
+run_role 2 review --base
+run_role 2 review --base HEAD --base HEAD
+lacks pod.config role.orchestrator=
+printf "role.orchestrator=strong medium full 600\n" >>pod.config
+run_role 2 orchestrator
+contains "$temp/output" "orchestrator runs in the founder session"
+[[ ! -e $CALL_LOG ]] || fail "run-role started a provider for an invalid invocation"
+ok "run-role normalizes all owned fields and returns exit codes 0, 1 and 2"
+
+printf "role.build=strong medium full 1  # use the short test timeout\n" >>pod.config
+FAKE_MODE=sleeper FAKE_EXIT=0
+run_role 1 build
+exact "$report_path" "exit: 124"
+exact "$report_path" "verdict: failed"
+[[ -s $CALL_LOG.child ]] || fail "fake did not start its child"
+exact "$CALL_LOG.term" TERM
+/bin/sleep 2
+[[ ! -e $CALL_LOG.survived ]] || fail "timeout did not kill the provider child group"
+ok "run-role sends TERM on timeout, then kills a child that ignores TERM"
+
+new_repo "$temp/target repo"
+target=$PWD
+fixture=$temp/kit
+mkdir -p "$fixture/roles" "$fixture/guides" "$fixture/templates"
+cp -p "$kit/init" "$kit/run-role" "$kit/release" "$kit/pod.config" "$fixture"
+cp -pR "$kit/ci" "$kit/hooks" "$fixture"
+cp "$kit/templates/pod.yml" "$fixture/templates"
+printf "process fixture\n" >"$fixture/AGENTS.md"
+printf "read AGENTS.md\n" >"$fixture/CLAUDE.md"
+printf "role fixture\n" >"$fixture/roles/build.md"
+printf "guide fixture\n" >"$fixture/guides/spec.md"
+printf "guide fixture\n" >"$fixture/guides/prd.md"
+printf "keep me" >AGENTS.md
+printf "existing-rule" >.gitignore
+expect 0 "$fixture/init" "$target"
+equal "$(cat AGENTS.md)" "keep me"
+exact .gitignore existing-rule
+exact .gitignore .pod/screenshots/
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml; do
+    [[ -f $file ]] || fail "init missed $file"
+done
+for file in run-role release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
+for dir in docs rules stories .pod/reports; do [[ -d $dir ]] || fail "init missed $dir"; done
+equal "$(git config --local core.hooksPath)" hooks
+expect 0 "$fixture/init" "$target" --force
+exact AGENTS.md "process fixture"
+equal "$(grep -Fxc -- .pod/screenshots/ .gitignore)" 1
+ok "init copies a partial set of roles, preserves files by default, and installs hooks"
+
+new_repo "$temp/release"
+export RELEASE_ROOT=$PWD EXPECTED_BACKUPS=1
+git init -q --bare "$RELEASE_ROOT/origin.git"
+git remote add origin "$RELEASE_ROOT/origin.git"
+git branch release
+git push -q origin main release
+mkdir migrations
+printf "first migration\n" >migrations/001.sql
+git add migrations
+git commit -qm migration
+git push -q origin main
+cp "$kit/tests/fake-gh.sh" "$temp/roles/bin/gh"
+chmod +x "$temp/roles/bin/gh"
+cp "$kit/pod.config" .
+printf "%s\n" 'release.migrations=migrations/*.sql  # SQL migrations' \
+    "release.backup=printf \"backed up\\n\" >>\"\$RELEASE_ROOT/backup\"" \
+    "release.deployed_commit=cat \"\$RELEASE_ROOT/merged\"" \
+    "release.live_check=printf \"healthy\\n\" >\"\$RELEASE_ROOT/live\"" \
+    "release.wait_minutes=1  # short deployment timeout" >>pod.config
+expect 1 "$kit/release" merge
+contains "$temp/output" "run ./release prepare first"
+original_config=$(cat pod.config)
+printf "release.backup=false\n" >>pod.config
+expect 0 "$kit/release" prepare
+equal "$(tail -n 1 "$temp/output")" https://example.test/pull/42
+[[ ! -e backup ]] || fail "release prepare ran a backup"
+expect 1 "$kit/release" merge
+contains "$temp/output" "backup failed"
+[[ -e open && ! -e merged ]] || fail "release did not leave the PR open after a failed backup"
+lacks gh.log "pr merge"
+printf "%s\n" "$original_config" >pod.config
+expect 0 "$kit/release" prepare
+equal "$(tail -n 1 "$temp/output")" https://example.test/pull/42
+[[ ! -e backup ]] || fail "repeat prepare ran a backup"
+git commit -qm "Advance main" --allow-empty
+git push -q origin main
+expect 1 "$kit/release" merge
+contains "$temp/output" "main has changed"
+[[ ! -e backup ]] || fail "stale-head release ran a backup"
+expect 0 "$kit/release" prepare
+[[ ! -e backup ]] || fail "refresh prepare ran a backup"
+expect 0 "$kit/release" merge
+exact backup "backed up"
+equal "$(wc -l <backup | tr -d " ")" 1
+exact live healthy
+merged=$(cat merged)
+tag=release-$(date -u +%F)-1
+equal "$(git rev-parse "$tag")" "$merged"
+equal "$(git --git-dir=origin.git rev-parse "$tag")" "$merged"
+[[ ! -e RELEASES.md ]] || fail "release created a redundant log"
+ok "release rejects stale main and requires migration backup at merge time before tagging the live SHA"
+printf "documentation\n" >README.md
+git add README.md
+git commit -qm docs
+git push -q origin main
+expect 0 "$kit/release" prepare
+equal "$(wc -l <backup | tr -d " ")" 1
+expect 0 "$kit/release" merge
+tag=release-$(date -u +%F)-2
+equal "$(git --git-dir=origin.git rev-parse "$tag")" "$(cat merged)"
+ok "release skips backup when migrations have not changed since the last tag"
+git commit -qm "Another change" --allow-empty
+git push -q origin main
+expect 0 "$kit/release" prepare
+printf "release.live_check=false\n" >>pod.config
+expect 1 "$kit/release" merge
+contains "$temp/output" "live check failed"
+[[ ! -e RELEASES.md ]] || fail "release created a redundant log"
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 2
+ok "release does not tag a deployment whose live check fails"

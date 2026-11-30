@@ -1,0 +1,76 @@
+# Guide: writing the tech spec
+
+For the spec role, and for spec-check as the standard to check against.
+
+## Start from the PRD
+
+List what the PRD says that shapes the architecture: the kinds of user, the data stored, the must-haves (accounts, data privacy, where it runs, what production-ready means here), and any number it names for users, data size or speed. Design for these and nothing else.
+
+## Four rules
+
+1. **Simple first.** Start from the fewest parts that meet every requirement: often one app, one database and one place to run it. Add a part only when a requirement fails without it.
+2. **Nothing for a future the PRD does not ask for.** No queue, cache, second service, second database, plugin system or config option unless you can name the `R-<n>` or must-have that needs it. If you cannot name one, remove it.
+3. **"Scalable" means it can grow without a rewrite.** It does not mean built for load nobody has. In practice:
+   - Data access sits behind one layer, so storage can change without touching the rest.
+   - The app keeps no state in its own memory or on local disk, so a second copy can run beside the first.
+   - The database schema changes only through migrations, from the first day.
+   - Settings and secrets come from the environment, not from code.
+4. **Every layer or service must earn its place.** For each one, write one line: what breaks if it is removed. If nothing breaks, remove it.
+
+## The three tiers
+
+Write three tiers for the whole product: Simple, Medium and Complex. Each is at most half a page, about 250 words. Each states four things:
+
+1. **What it is**: the stack, the parts, and where it runs.
+2. **What it handles and when it is outgrown**, in numbers: users at once, data size, team size.
+3. **Cost to build and run**: days of build work, and the monthly bill at the PRD's expected use.
+4. **What moving up later takes**: which parts change, which stay, and roughly how many days.
+
+All three must be real choices:
+
+- Each tier meets every requirement in the PRD. A tier that drops a requirement is not a choice.
+- Keep one stack across the tiers where you can. Moving up should add parts, not replace the language or the database.
+- Medium is Simple plus the parts a named kind of growth needs. Name that growth.
+- Complex has parts that deploy on their own. Say what each part owns.
+
+## The recommendation
+
+Recommend Simple unless the PRD names a reason for more. If you recommend Medium or Complex, quote the requirement or must-have that Simple cannot meet.
+
+Then state the trigger for moving up. It is an event a person can measure. For example: "the slowest 5% of page loads take over 2 seconds for a week", or "a second team needs to deploy on its own". "When we need to scale" is not a trigger.
+
+## Stack rules: `rules/<stack>.md`
+
+Write one file for each stack the tier uses, for example one for the back end and one for the web app. Keep each to about a page. Cover five things: layers, folders, naming, error handling, and the lint checks CI runs.
+
+Every line is a rule a reviewer can check: they could point at one line of a diff and say "this breaks that rule". The right kind:
+
+> For the FastAPI back end: routes call services, services call repositories, routes never touch the database; constants live in `app/constants/`, shared helpers in `app/utils/`.
+
+More of the right kind:
+
+- "A service raises `AppError` with a code; only the route layer turns errors into HTTP responses."
+- "No function catches an error without logging it or raising it again."
+
+The wrong kind: "keep code clean", "follow best practices", "write maintainable code". A reviewer cannot point at a line that breaks these. Turn each into the concrete rule behind it, or leave it out.
+
+End each file with a section named `## Enforced by CI`. List each rule a lint tool checks, with the tool and the setting, for example "import order between layers: `import-linter`, contract `layers`".
+
+## Baseline for Story 0
+
+After the tiers, add a section `## Baseline for Story 0` to `docs/spec.md`. The stories role copies it into `stories/S-0.md`. Every app gets the common baseline listed in the stories role. Add these by app type, naming the real tools for the chosen stack:
+
+- **Web**: browser end-to-end tests that run in CI, and a deploy preview for each pull request.
+- **Mobile**: CI builds both platforms, signing is set up for both, and a simulator build runs.
+- **Back end**: API contract tests, database migrations that run in CI and at deploy, and a health check.
+- **Full stack**: both the web and the back end lists.
+
+## Release settings
+
+Fill these keys in `pod.config`; the release script reads them:
+
+- `release.migrations`: a glob that matches the migration files.
+- `release.backup`: the command that backs up production data.
+- `release.deployed_commit`: a command that prints the deployed commit sha.
+- `release.live_check`: a command that fails when production is unhealthy.
+- `release.wait_minutes`: minutes to wait for the deploy (default 20).

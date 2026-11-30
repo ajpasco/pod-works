@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+set -eu
+
+die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <ref>]"; }
+[[ $# -ge 2 ]] || usage
+role=$1 story=$2 provider="" base=""
+shift 2
+while [[ $# -gt 0 ]]; do
+    [[ $# -ge 2 && -n $2 && $2 != -* ]] || usage
+    case $1 in
+        --provider) [[ -z $provider ]] || usage; provider=$2 ;;
+        --base) [[ -z $base ]] || usage; base=$2 ;;
+        *) usage ;;
+    esac
+    shift 2
+done
+[[ $role =~ ^[a-z][a-z-]*$ && $story =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || die "invalid role or story id"
+[[ $role != orchestrator ]] || die "the orchestrator runs in the founder session, not through run-role"
+[[ -r pod.config ]] || die "cannot read pod.config"
+config() {
+    awk -v key="$1" "index(\$0, key \"=\") == 1 {
+        value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
+        sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
+    } END { print found }" pod.config
+}
+if [[ -z $provider ]]; then
+    provider=$(config "provider.$role")
+    [[ -n $provider ]] || provider=$(config provider.default)
+fi
+case $provider in claude|codex) ;; *) die "invalid provider: $provider" ;; esac
+read -r tier effort sandbox minutes extra < <(config "role.$role")
+case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
+case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
+case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
+[[ $minutes =~ ^[1-9][0-9]{0,7}$ && -z $extra ]] || die "invalid time limit in role.$role"
+fallback=$(config "fallback.$provider")
+case $fallback in on|off) ;; *) die "set fallback.$provider to on or off" ;; esac
+if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
+model=$(config "tier.$provider.$tier")
+[[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
+command -v "$provider" >/dev/null || die "$provider is not on PATH"
+if [[ -n $base ]]; then base_commit=$(git rev-parse --verify --end-of-options "$base^{commit}") || die "invalid base ref: $base"; fi
+
+# The effort names map directly to both CLIs; a model must support the selected effort.
+# Codex read is read-only; write is workspace-write, with networking and extra writable
+# roots off; full is danger-full-access, including networking and writes outside the repo.
+# Claude read exposes only read tools; write also exposes file edits in the worktree.
+# Restricted Claude sessions exclude shell, web, browser and configured MCP servers.
+# Claude full bypasses permission prompts and disables the optional shell sandbox.
+# Managed provider policy still applies. Provider/model transport is not a role tool.
+case $provider in
+    codex)
+        args=(codex exec --ignore-user-config --model "$model" -c "model_reasoning_effort=$effort" -c approval_policy=never)
+        case $sandbox in
+            read) args+=(--sandbox read-only) ;;
+            write) args+=(--sandbox workspace-write -c sandbox_workspace_write.exclude_slash_tmp=true
+                -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
+            full) args+=(--sandbox danger-full-access) ;;
+        esac
+        if [[ $sandbox != full ]]; then
+            args+=(-c "web_search=\"disabled\"" -c "mcp_servers={}"
+                --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
+        fi
+        ;;
+    claude)
+        unset CLAUDECODE
+        args=(claude -p --model "$model" --effort "$effort" --permission-prompts none --output-format text)
+        case $sandbox in
+            read|write)
+                tools=Read,Glob,Grep mode=plan
+                [[ $sandbox == read ]] || { tools+=,Edit,Write; mode=acceptEdits; }
+                args+=(--restricted --strict-mcp-config --no-chrome --disallowed-tools 'mcp__*'
+                    --settings '{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false}'
+                    --permission-mode "$mode" --tools "$tools")
+                ;;
+            full) args+=(--dangerously-skip-permissions --settings '{"sandbox":{"enabled":false}}') ;;
+        esac
+        ;;
+esac
+
+mkdir -p .pod/reports
+while :; do
+    report=.pod/reports/$story-$role-$(date -u +%Y%m%dT%H%M%SZ).md
+    diff_path=${report%.md}.diff
+    if mkdir "$report.lock" 2>/dev/null; then
+        [[ -e $report || -L $report || -e $diff_path || -L $diff_path ]] || break
+        rmdir "$report.lock"
+    elif [[ ! -d $report.lock ]]; then die "cannot reserve $report"
+    fi
+    sleep 1
+done
+scratch=$(mktemp -d) || { rmdir "$report.lock"; die "cannot create scratch directory"; }
+agent_pid="" watchdog_pid=""
+stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; rmdir "$report.lock"' EXIT
+trap "exit 130" INT
+trap "exit 143" TERM HUP
+prompt="Read AGENTS.md, then roles/$role.md."
+[[ ! -f stories/$story.md ]] || prompt="$prompt Your story is stories/$story.md."
+if [[ -n $base ]]; then
+    git log --reverse --format="%h %s%n%b" "$base_commit..HEAD" >"$scratch/diff" || die "cannot log commits since $base"
+    printf "\n" >>"$scratch/diff"
+    git diff --no-ext-diff --no-textconv "$base_commit...HEAD" -- . ':(exclude).pod' >>"$scratch/diff" || die "cannot diff against $base"
+    mv "$scratch/diff" "$diff_path"
+    prompt="$prompt The change to review is in $diff_path."
+fi
+prompt="$prompt Write your report to $report in the format AGENTS.md gives."
+if [[ $sandbox == read ]]; then
+    prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
+    [[ $provider != codex ]] || args+=(--output-last-message "$scratch/final")
+fi
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+# Bash job control gives each background job a separate process group on macOS and Linux.
+set -m
+if [[ $sandbox == read && $provider == claude ]]; then
+    "${args[@]}" -- "$prompt" </dev/null >"$scratch/final" &
+else
+    "${args[@]}" -- "$prompt" </dev/null &
+fi
+agent_pid=$!
+(
+    set +m; sleep "$((minutes * 60))" || exit
+    : >"$scratch/timeout"
+    kill -TERM -- "-$agent_pid" 2>/dev/null || exit 0
+    for ((grace=0; grace<10; grace++)); do kill -0 -- "-$agent_pid" 2>/dev/null || exit 0; sleep 1; done
+    stop_group "$agent_pid"
+) &
+watchdog_pid=$!
+code=0
+wait "$agent_pid" 2>/dev/null || code=$?
+if [[ -f $scratch/timeout ]]; then code=124; else stop_group "$watchdog_pid"; fi
+wait "$watchdog_pid" 2>/dev/null || :
+watchdog_pid="" agent_pid=""
+finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
+if [[ $sandbox == read && $code == 0 && -s $scratch/final ]]; then cp "$scratch/final" "$report"; fi
+{
+    printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
+        "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"
+    if [[ -s $report ]]; then
+        [[ -n $(verdict_of "$report") ]] || printf "verdict: failed\n"
+        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit):/" "$report"
+    else
+        printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
+    fi
+} >"$scratch/report"
+mv -f "$scratch/report" "$report"
+printf "%s\n" "$report"
+case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

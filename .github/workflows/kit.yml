@@ -1,0 +1,32 @@
+name: Kit checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: shellcheck init run-role release hooks/pre-commit hooks/pre-push ci/*.sh tests/*.sh
+
+  tests:
+    needs: shellcheck
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - if: runner.os == 'macOS'
+        run: |
+          export PATH="/bin:/usr/bin:$PATH"
+          /bin/bash --version
+          /bin/bash tests/run.sh
+      - if: runner.os == 'Linux'
+        run: bash tests/run.sh
