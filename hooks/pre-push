@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -eu
+
+while read -r _local_ref local_sha remote_ref remote_sha; do
+    case $remote_ref in
+        refs/heads/main|refs/heads/release)
+            if [[ $remote_sha =~ ^0+$ && $local_sha =~ [^0] ]]; then continue; fi
+            printf "pre-push: direct pushes to %s are forbidden; use a pull request\n" "${remote_ref##*/}" >&2
+            exit 1
+            ;;
+    esac
+done

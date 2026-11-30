@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -eu
+
+die() { printf "init: %s\n" "$*" >&2; exit 1; }
+[[ $# == 1 || ( $# == 2 && $2 == --force ) ]] || die "usage: ./init <target-dir> [--force]"
+source_dir=$(cd -P -- "$(dirname -- "$0")" && pwd)
+target=$(cd -P -- "$1" && pwd) || die "target directory does not exist"
+git_root=$(git -C "$target" rev-parse --show-toplevel) || die "target is not a Git worktree"
+[[ $target == "$git_root" && $target != "$source_dir" ]] || die "target must be the root of a different Git worktree"
+force=${2:-}
+for entry in AGENTS.md CLAUDE.md roles guides run-role pod.config hooks ci release templates/pod.yml; do
+    [[ -e $source_dir/$entry ]] || die "kit is missing $entry"
+done
+
+ensure_dir() {
+    [[ ! -L $1 ]] || die "refusing symlinked directory: $1"
+    mkdir -p -- "$1"
+}
+copy_entry() {
+    local source=$1 dest=$2 child
+    if [[ -d $source && ! -L $source ]]; then
+        ensure_dir "$dest"
+        for child in "$source"/*; do copy_entry "$child" "$dest/${child##*/}"; done
+    elif [[ ! -e $dest && ! -L $dest ]]; then
+        cp -npP -- "$source" "$dest"
+    elif [[ $force == --force ]]; then
+        [[ ! -d $dest || -L $dest ]] || die "cannot replace a directory: $dest"
+        [[ ! -L $dest ]] || rm -- "$dest"
+        cp -fpP -- "$source" "$dest"
+    fi
+}
+
+shopt -s dotglob nullglob
+for entry in docs rules stories .pod .pod/reports .github .github/workflows; do ensure_dir "$target/$entry"; done
+[[ ! -L $target/.gitignore ]] || die "refusing a symlinked .gitignore"
+for entry in AGENTS.md CLAUDE.md roles guides run-role pod.config hooks ci release; do
+    copy_entry "$source_dir/$entry" "$target/$entry"
+done
+copy_entry "$source_dir/templates/pod.yml" "$target/.github/workflows/pod.yml"
+if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- .pod/screenshots/ "$target/.gitignore"; then
+    {
+        if [[ -s $target/.gitignore ]]; then printf "\n"; fi
+        printf ".pod/screenshots/\n"
+    } >>"$target/.gitignore"
+fi
+git -C "$target" config --local core.hooksPath hooks

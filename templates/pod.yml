@@ -1,0 +1,53 @@
+name: Pod checks
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tests-first lock
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash ci/test-lock.sh "$BASE_SHA" "$HEAD_SHA"
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  project-checks:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [test, lint, types]
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: "TODO: replace with the project test command"
+        if: matrix.check == 'test'
+        run: echo "Configure the project test command" >&2; exit 1
+      - name: "TODO: replace with the project lint command"
+        if: matrix.check == 'lint'
+        run: echo "Configure the project lint command" >&2; exit 1
+      - name: "TODO: replace with the project type check"
+        if: matrix.check == 'types'
+        run: echo "Configure the project type check" >&2; exit 1
