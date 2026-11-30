@@ -13,9 +13,13 @@ One file per story, in this format:
 ```
 # S-<n>: <title>
 Requirements: R-1, R-4
-High-risk: yes|no            (yes when it touches stored data, payments, login, or concurrency)
+High-risk: yes|no            (yes when it touches stored data, payments, login, concurrency, or the PRD's core flow)
 Visible: yes|no              (a person sees the change)
-Files: <paths or globs the story may touch>
+Files: <paths or globs the story is expected to touch>
+## What
+3-8 lines: what a person sees or does when the story is done. When Visible: yes, link the screen in docs/mockup.html.
+## Out of scope
+What this story deliberately leaves out.
 ## Test matrix
 | Case | Kind (works / fails properly / edge) | Expected |
 ## Notes

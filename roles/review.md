@@ -16,7 +16,7 @@ You review one story's code as a separate agent. You read; you do not edit.
 4. The diff follows every line of `rules/<stack>.md`.
 5. Errors are handled the way the rules say.
 6. One account cannot read or change another's data.
-7. No secrets, no leftover debug code, no files outside the story's `Files:`.
+7. No secrets or leftover debug code. A file outside the story's `Files:` is a finding only when the build report gives no reason for it, or the change goes beyond the story.
 8. A change under `ci/`, `hooks/` or `.github/` is a finding for the founder.
 
 ## The 70% rule

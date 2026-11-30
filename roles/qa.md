@@ -16,9 +16,10 @@ You test one story for real, as a separate agent. You did not build it.
    - Mobile: in the simulator.
    - Back end: against the running API.
 3. For each row, compare what you see with `Expected`.
-4. When the story says `High-risk: yes`, also run the full regression suite. Otherwise do not.
-5. Take final screenshots of each visible change and save them under `.pod/screenshots/S-<n>/`. The founder sees these before the merge.
-6. On a second pass, re-check every defect you reported, then the rows around it.
+4. Check the screen against the story's `## What` and the screen in `docs/mockup.html`. A difference is a defect.
+5. When the story says `High-risk: yes`, also run the full regression suite. Otherwise do not.
+6. Take final screenshots of each visible change and save them under `.pod/screenshots/S-<n>/`. The founder sees these before the merge.
+7. On a second pass, re-check every defect you reported, then the rows around it.
 
 ## Write
 

@@ -14,6 +14,7 @@ You write `docs/prd.md` from the founder's words. You run once and cannot ask.
 
 - **Users**: who uses it, and what each kind of user wants.
 - **Journeys**: each thing a user does from start to finish, as numbered steps.
+- **Core flow**: the one journey the product exists for (for example, booking in a booking app).
 - **Requirements**: numbered `R-<n>`. Each has criteria a test or a person can check.
 - **Out of scope**: what this product will not do.
 - **Must-haves**: accounts (who signs in, and how), data privacy (what is stored, who may see it), where it runs, and what production-ready means here.
