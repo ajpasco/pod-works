@@ -94,6 +94,44 @@ git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Repl
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock checks both merge parents and honors the matching exception"
 
+new_repo "$temp/history-lock"
+printf "story 1 test\n" >s1-test
+git add s1-test
+git commit -qm "Test story 1" -m "Tests: S-1"
+batch=$(git rev-parse HEAD)
+git switch -qc story-2
+printf "loosened\n" >s1-test
+git commit -qam "Loosen story 1's test"
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+contains "$temp/output" "modified s1-test locked by S-1"
+lacks "$temp/output" "S-1 locks s1-test"
+git rm -q s1-test
+git commit -qm "Drop story 1's test"
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+ok "test lock reads locks from history before base"
+git reset -q --hard "$batch"
+printf "story 1 test, extended\n" >s1-test
+git commit -qam "Extend story 1's test" -m "Test-change: S-1 the new route joins the list"
+printf "story 2 test\n" >s2-test
+git add s2-test
+git commit -qm "Test story 2" -m "Tests: S-2"
+git switch -q main
+git merge -q --no-ff --no-edit story-2
+expect 0 "$kit/ci/test-lock.sh" "$batch" HEAD
+expect 0 "$kit/ci/test-lock.sh" "$(git rev-list --max-parents=0 HEAD)" HEAD
+ok "test lock passes a merge that brings in announced test changes"
+git switch -qc story-3
+printf "story 3 extends it again\n" >s1-test
+git commit -qam "Extend story 1's test for story 3" -m "Tests: S-3" -m "Test-change: S-1 story 3 adds a case"
+git switch -qc story-4
+printf "story 4 changes it\n" >s1-test
+git commit -qam "Change the shared test for story 4" -m "Test-change: S-1 story 4 renames the route"
+expect 0 "$kit/ci/test-lock.sh" "$batch" HEAD
+git commit --amend -qm "Change the shared test for story 4"
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+contains "$temp/output" "locked by S-1, S-3"
+ok "test lock accepts any story that locked a file and names them all when none is given"
+
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
 printf "count words test\n" >count-words-test
