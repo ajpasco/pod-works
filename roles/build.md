@@ -27,6 +27,7 @@ Code and tests. Keep to the story's `Files:`. When you must touch another file, 
 
 ## Never
 
-- Weaken or delete a test to make it pass.
+- Weaken or delete a test to make it pass. If a test looks wrong, stop and hand back `blocked` with the test and why; never work around it.
+- Change `ci/` or `.github/workflows/` without the founder's word; that commit needs `Kit-change: <reason>`.
 - Commit secrets, `.env` files or screenshots, or skip a git hook.
 - Push to `main` or `release`, or merge anything.

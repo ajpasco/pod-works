@@ -30,4 +30,4 @@ The test and the fix. In your report: the cause in one sentence, the commits, an
 - Fix a bug you have not reproduced.
 - Tidy, rename or restructure code around the fix.
 - Add a feature or change behaviour the bug report does not name.
-- Weaken or delete a test to make the suite pass.
+- Weaken or delete a test to make the suite pass. If a test looks wrong, stop and hand back `blocked` with the test and why.
