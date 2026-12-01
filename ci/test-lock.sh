@@ -5,10 +5,10 @@ set -eu
 # or changes. A later commit in <base>..<head> that changes or deletes a locked file needs
 # `Test-change: <id> <reason>` naming one of the stories that locked it. Locks are read from all
 # of <head>'s history, so a story cannot change an earlier story's tests unannounced.
-# A merge commit answers only for what it changes itself. A locked file that ends as git's own
-# clean merge of the two parents is fine, because each side's commits answer for their changes.
-# A conflict resolution, a merge that undoes a side's change, or an octopus merge that changes a
-# locked file needs its own Test-change line.
+# A merge commit answers only for what it changes itself. When every side held the lock, a locked
+# file must end as git's own merge of the two parents would leave it. When only some sides held
+# it, the file must end exactly as one of those sides had it. Anything else (a conflict
+# resolution, undoing a side's change, an octopus merge) needs its own Test-change line.
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
 [[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head>"
@@ -70,20 +70,29 @@ done
 
 # 2. Every commit after base: each locked file it changes from any parent.
 check_paths() {
-    local path index exception parent locked id
+    local path index exception parent holders kept merged auto id
     local -a ids
     while IFS= read -r -d "" path; do
-        if [[ -n $auto_tree && $(blob "$auto_tree" "$path") == "$(blob "$commit" "$path")" ]]; then
-            continue
-        fi
+        merged=$(blob "$commit" "$path") auto=none
+        [[ -z $auto_tree ]] || auto=$(blob "$auto_tree" "$path")
         ids=()
         for ((index=0; index<count; index++)); do
             [[ ${locked_paths[index]} == "$path" ]] || continue
-            locked=0
+            holders=0 kept=0
             for parent in "${parents[@]}"; do
-                if is_ancestor "${lock_commits[index]}" "$parent"; then locked=1; fi
+                is_ancestor "${lock_commits[index]}" "$parent" || continue
+                holders=$((holders + 1))
+                [[ $(blob "$parent" "$path") != "$merged" ]] || kept=1
             done
-            ((locked == 1)) || continue
+            ((holders > 0)) || continue
+            # Every side held the lock, so each side's commits answered for their own changes:
+            # the merge must leave the file as git's own merge would. Otherwise the file must stay
+            # exactly as a side that holds the lock had it.
+            if ((holders == ${#parents[@]} && ${#parents[@]} > 1)); then
+                [[ -z $auto_tree || $auto != "$merged" ]] || continue
+            elif ((${#parents[@]} > 1 && kept == 1)); then
+                continue
+            fi
             ids+=("${lock_ids[index]}")
         done
         [[ -n ${ids[0]:-} ]] || continue
@@ -103,9 +112,9 @@ for commit in $(git rev-list --reverse --topo-order "$base..$head"); do
     auto_tree=""
     if (( ${#parents[@]} == 2 )); then
         result=0
-        auto_tree=$(git merge-tree --write-tree --no-messages "${parents[0]}" "${parents[1]}") || result=$?
-        ((result < 2)) || die "cannot compute git's merge of $commit's parents"
-        auto_tree=${auto_tree%%$'\n'*}
+        auto_tree=$(git merge-tree --write-tree --no-messages "${parents[0]}" "${parents[1]}" 2>/dev/null) || result=$?
+        # Unrelated histories have no merge of their own; then every locked change needs a line.
+        if ((result < 2)); then auto_tree=${auto_tree%%$'\n'*}; else auto_tree=""; fi
     fi
     for parent in "${parents[@]}"; do
         git diff --no-renames --name-only -z "$parent" "$commit" --

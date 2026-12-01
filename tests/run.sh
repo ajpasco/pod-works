@@ -88,7 +88,8 @@ git add shared-test
 git commit -qm "Merge story 3 taking our test"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 exact "$temp/output" "S-3 locks shared-test"
-contains "$temp/output" "$(git rev-parse HEAD) modified shared-test locked by S-2, S-3"
+contains "$temp/output" "$(git rev-parse HEAD) modified shared-test locked by S-3"
+lacks "$temp/output" "locked by S-2"
 git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Replace conflicting coverage"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock checks both merge parents and honors the matching exception"
@@ -155,6 +156,46 @@ equal "$(grep -c "modified" "$temp/output")" 1
 git commit --amend -qm "Merge, undoing both changes" -m "Test-change: S-1 both cases moved to another file"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock refuses a merge that undoes an announced test change, once, unless it is announced"
+
+new_repo "$temp/late-lock"
+printf "a\nb\nc\nd\ne\nf\ng\n" >t
+git add t
+git commit -qm "Add a test file"
+base=$(git rev-parse HEAD)
+git switch -qc story-2
+printf "WEAKENED\nb\nc\nd\ne\nf\ng\n" >t
+git commit -qam "Edit before the lock"
+git switch -q main
+printf "a\nb\nc\nd\ne\nf\nG\n" >t
+git commit -qam "Lock the test" -m "Tests: S-1"
+git merge -q --no-ff --no-edit story-2
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+git reset -q --hard HEAD^
+git switch -q story-2
+git reset -q --hard "$base"
+git mv t u
+git commit -qm "Rename before the lock"
+git switch -q main
+git merge -q --no-ff --no-edit story-2
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+ok "test lock refuses a merge that carries an unlocked side's edit or rename into a locked test"
+
+new_repo "$temp/unrelated"
+base=$(git rev-parse HEAD)
+printf "test\n" >t
+git add t
+git commit -qm "Lock" -m "Tests: S-1"
+git switch -q --orphan other
+git rm -rqf . 2>/dev/null || true
+printf "other\n" >o
+git add o
+git commit -qm "Other history"
+git switch -q main
+git merge -q --no-edit --allow-unrelated-histories other
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock handles a merge of unrelated histories"
 
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
