@@ -5,8 +5,10 @@ set -eu
 # or changes. A later commit in <base>..<head> that changes or deletes a locked file needs
 # `Test-change: <id> <reason>` naming one of the stories that locked it. Locks are read from all
 # of <head>'s history, so a story cannot change an earlier story's tests unannounced.
-# A merge commit answers only for what it changes itself: taking a file as another parent had it
-# is fine when that parent also holds the lock, because that parent's own commits answer for it.
+# A merge commit answers only for what it changes itself. A locked file that ends as git's own
+# clean merge of the two parents is fine, because each side's commits answer for their changes.
+# A conflict resolution, a merge that undoes a side's change, or an octopus merge that changes a
+# locked file needs its own Test-change line.
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
 [[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head>"
@@ -66,24 +68,22 @@ for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head")
     done <"$paths"
 done
 
-# 2. Every commit after base: each locked file it changes, compared with each parent.
+# 2. Every commit after base: each locked file it changes from any parent.
 check_paths() {
-    local parent=$1 path index exception other sanctioned merged_blob id
+    local path index exception parent locked id
     local -a ids
     while IFS= read -r -d "" path; do
+        if [[ -n $auto_tree && $(blob "$auto_tree" "$path") == "$(blob "$commit" "$path")" ]]; then
+            continue
+        fi
         ids=()
         for ((index=0; index<count; index++)); do
             [[ ${locked_paths[index]} == "$path" ]] || continue
-            is_ancestor "${lock_commits[index]}" "$parent" || continue
-            if [[ -n ${others[0]:-} ]]; then
-                sanctioned=0 merged_blob=$(blob "$commit" "$path")
-                for other in "${others[@]}"; do
-                    if [[ $(blob "$other" "$path") == "$merged_blob" ]] && is_ancestor "${lock_commits[index]}" "$other"; then
-                        sanctioned=1
-                    fi
-                done
-                ((sanctioned == 0)) || continue
-            fi
+            locked=0
+            for parent in "${parents[@]}"; do
+                if is_ancestor "${lock_commits[index]}" "$parent"; then locked=1; fi
+            done
+            ((locked == 1)) || continue
             ids+=("${lock_ids[index]}")
         done
         [[ -n ${ids[0]:-} ]] || continue
@@ -100,11 +100,16 @@ for commit in $(git rev-list --reverse --topo-order "$base..$head"); do
     read_message "$commit" 1
     read -r -a parents <<<"$(git show -s --format=%P "$commit")"
     [[ -n ${parents[0]:-} ]] || continue
+    auto_tree=""
+    if (( ${#parents[@]} == 2 )); then
+        result=0
+        auto_tree=$(git merge-tree --write-tree --no-messages "${parents[0]}" "${parents[1]}") || result=$?
+        ((result < 2)) || die "cannot compute git's merge of $commit's parents"
+        auto_tree=${auto_tree%%$'\n'*}
+    fi
     for parent in "${parents[@]}"; do
-        others=()
-        for other in "${parents[@]}"; do [[ $other == "$parent" ]] || others+=("$other"); done
-        git diff --no-renames --name-only -z "$parent" "$commit" -- >"$paths"
-        check_paths "$parent"
-    done
+        git diff --no-renames --name-only -z "$parent" "$commit" --
+    done | sort -zu >"$paths"
+    check_paths
 done
 exit "$status"

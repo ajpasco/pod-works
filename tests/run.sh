@@ -88,8 +88,7 @@ git add shared-test
 git commit -qm "Merge story 3 taking our test"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 exact "$temp/output" "S-3 locks shared-test"
-contains "$temp/output" "$(git rev-parse HEAD) modified shared-test locked by S-3"
-lacks "$temp/output" "locked by S-2"
+contains "$temp/output" "$(git rev-parse HEAD) modified shared-test locked by S-2, S-3"
 git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Replace conflicting coverage"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock checks both merge parents and honors the matching exception"
@@ -131,6 +130,31 @@ git commit --amend -qm "Change the shared test for story 4"
 expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
 contains "$temp/output" "locked by S-1, S-3"
 ok "test lock accepts any story that locked a file and names them all when none is given"
+
+new_repo "$temp/merge-sides"
+printf "a\nb\nc\nd\ne\nf\ng\n" >"two sides test"
+git add -- "two sides test"
+git commit -qm "Lock the test" -m "Tests: S-1"
+base=$(git rev-parse HEAD)
+git switch -qc side
+printf "A\nb\nc\nd\ne\nf\ng\n" >"two sides test"
+git commit -qam "Change the top" -m "Test-change: S-1 top case"
+git switch -q main
+printf "a\nb\nc\nd\ne\nf\nG\n" >"two sides test"
+git commit -qam "Change the bottom" -m "Test-change: S-1 bottom case"
+git merge -q --no-ff --no-edit side
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock passes a clean merge of two announced changes to one test"
+git reset -q --hard HEAD^
+git merge -q --no-ff --no-commit side || true
+printf "a\nb\nc\nd\ne\nf\ng\n" >"two sides test"
+git add -- "two sides test"
+git commit -qm "Merge, undoing both changes"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+equal "$(grep -c "modified" "$temp/output")" 1
+git commit --amend -qm "Merge, undoing both changes" -m "Test-change: S-1 both cases moved to another file"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock refuses a merge that undoes an announced test change, once, unless it is announced"
 
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
