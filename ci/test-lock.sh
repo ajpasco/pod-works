@@ -8,7 +8,8 @@ set -eu
 # A merge commit answers only for what it changes itself. When every side held the lock, a locked
 # file must end as git's own merge of the two parents would leave it. When only some sides held
 # it, the file must end exactly as one of those sides had it. Anything else (a conflict
-# resolution, undoing a side's change, an octopus merge) needs its own Test-change line.
+# resolution, undoing a side's change, a mode change, any locked change in an octopus merge)
+# needs its own Test-change line.
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
 [[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head>"
@@ -50,7 +51,12 @@ read_message() {
     } < <(git show -s --format="%s%n%b" "$commit")
 }
 
-blob() { git rev-parse --verify -q "$1:$2" 2>/dev/null || printf none; }
+# A file's mode and content in a commit or tree, or "none" when it is absent.
+blob() {
+    local entry
+    entry=$(git ls-tree --full-tree "$1" -- "$2" | cut -f1)
+    printf "%s" "${entry:-none}"
+}
 
 # 1. Every lock in head's history.
 for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head"); do
@@ -58,7 +64,12 @@ for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head")
     if is_ancestor "$commit" "$base"; then strict=0; fi
     read_message "$commit" "$strict"
     [[ -n ${locking[0]:-} ]] || continue
-    git diff-tree --root --cc --no-commit-id --no-renames --diff-filter=ACMT --name-only -r -z "$commit" >"$paths"
+    if git rev-parse -q --verify "$commit^2" >/dev/null; then
+        # A merge locks what it brings into its first parent.
+        git diff --no-renames --diff-filter=ACMT --name-only -z "$commit^1" "$commit" -- >"$paths"
+    else
+        git diff-tree --root --no-commit-id --no-renames --diff-filter=ACMT --name-only -r -z "$commit" >"$paths"
+    fi
     while IFS= read -r -d "" path; do
         for id in "${locking[@]}"; do
             locked_paths[count]=$path lock_ids[count]=$id lock_commits[count]=$commit
@@ -90,7 +101,7 @@ check_paths() {
             # exactly as a side that holds the lock had it.
             if ((holders == ${#parents[@]} && ${#parents[@]} > 1)); then
                 [[ -z $auto_tree || $auto != "$merged" ]] || continue
-            elif ((${#parents[@]} > 1 && kept == 1)); then
+            elif ((${#parents[@]} == 2 && kept == 1)); then
                 continue
             fi
             ids+=("${lock_ids[index]}")

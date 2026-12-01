@@ -197,6 +197,58 @@ git merge -q --no-edit --allow-unrelated-histories other
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock handles a merge of unrelated histories"
 
+new_repo "$temp/octopus"
+git switch -qc old
+printf "old\n" >o
+git add o
+git commit -qm "Old side"
+git switch -q main
+printf "x\n" >t
+git add t
+git commit -qm "Lock" -m "Tests: S-1"
+base=$(git rev-parse HEAD)
+git switch -qc story
+printf "y\n" >t
+git commit -qam "Change it" -m "Test-change: S-1 stronger case"
+git switch -q main
+git merge -q --no-ff --no-edit -s ours story old
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+ok "test lock refuses an octopus merge that undoes an announced change"
+
+new_repo "$temp/mode"
+printf "test\n" >t
+chmod +x t
+git add t
+git commit -qm "Lock" -m "Tests: S-1"
+base=$(git rev-parse HEAD)
+git switch -qc side
+printf "app\n" >app
+git add app
+git commit -qm "Unrelated"
+git switch -q main
+git merge -q --no-ff --no-commit side
+chmod -x t
+git add t
+git commit -qm "Merge and drop the executable bit"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+ok "test lock refuses a mode change made in a merge"
+
+new_repo "$temp/merge-locks"
+base=$(git rev-parse HEAD)
+git switch -qc story
+printf "test\n" >t
+git add t
+git commit -qm "Add a test"
+git switch -q main
+git merge -q --no-ff story -m "Merge story" -m "Tests: S-5"
+printf "loosened\n" >t
+git commit -qam "Loosen it"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+exact "$temp/output" "S-5 locks t"
+ok "test lock locks what a merge with a Tests line brings in"
+
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
 printf "count words test\n" >count-words-test
