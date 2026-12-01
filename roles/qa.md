@@ -22,6 +22,10 @@ You test one story for real, as a separate agent. You did not build it.
 6. Take final screenshots of each visible change and save them under `.pod/screenshots/S-<n>/`. The founder sees these before the merge.
 7. On a second pass, re-check every defect you reported, then the rows around it.
 
+## Before a release
+
+When your id is a batch name, there is no story. On a fresh clone of `batch/<name>`, do exactly what `README.md` says to set up, start, test, lint and type-check. A step that fails or is missing is a defect.
+
 ## Write
 
 Only your report and the screenshots. For each defect: the matrix row, the steps, what you expected and what happened. List the screenshot paths, and the regression result when you ran it.

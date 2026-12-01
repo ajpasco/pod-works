@@ -18,6 +18,7 @@ You review one story's code as a separate agent. You read; you do not edit.
 6. One account cannot read or change another's data.
 7. No secrets or leftover debug code. A file outside the story's `Files:` is a finding only when the build report gives no reason for it, or the change goes beyond the story.
 8. A change under `ci/`, `hooks/` or `.github/` is a finding for the founder.
+9. `README.md` is still true after this diff: setup, environment variables, commands and deployment.
 
 ## The 70% rule
 
