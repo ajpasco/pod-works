@@ -25,7 +25,12 @@ Some things you can do but only the founder can allow: creating the repository, 
 
 After the founder says build, settle these, one at a time.
 
-1. **The repository**, when the project has none on GitHub. Offer a private one unless the founder says otherwise. On a yes, create it and push `main`, `batch/<name>` and `release`.
-2. **The ruleset** for `main`, `batch/*` and `release`: every change comes by pull request, every job in `.github/workflows/pod.yml` must pass, no force push, no deletion. On a yes, set it.
+1. **What the founder sees during the build.** Offer two ways and recommend one:
+   - Every story: the `build` and `qa` screenshots as they come.
+   - Only what they can try: nothing from a story marked `Product: no`. The first report is the first `Product: yes` story, with how to try it.
+
+   Either way the build does not wait for a reply, and review, QA and the test lock run on every story. The founder can change the answer at any time. Keep it in `.pod/handoff.md`.
+2. **The repository**, when the project has none on GitHub. Offer a private one unless the founder says otherwise. On a yes, create it and push `main`, `batch/<name>` and `release`.
+3. **The ruleset** for `main`, `batch/*` and `release`: every change comes by pull request, every job in `.github/workflows/pod.yml` must pass, no force push, no deletion. On a yes, set it.
 
 Until the ruleset is on, QA cannot show that CI blocks a bad merge, and Story 0 stays `blocked`.
