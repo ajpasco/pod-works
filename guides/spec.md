@@ -43,13 +43,9 @@ Then state the trigger for moving up. It is an event a person can measure. For e
 
 Write one file for each stack the tier uses, for example one for the back end and one for the web app. Keep each to about a page. Cover five things: layers, folders, naming, error handling, and the lint checks CI runs.
 
-Every line is a rule a reviewer can check: they could point at one line of a diff and say "this breaks that rule". The right kind:
+Every line is a rule a reviewer can check: they could point at one line of a diff and say "this breaks that rule". These show the form only. Take the content from the stack's own practice, never from here:
 
-> For the FastAPI back end: routes call services, services call repositories, routes never touch the database; constants live in `app/constants/`, shared helpers in `app/utils/`.
-
-More of the right kind:
-
-- "A service raises `AppError` with a code; only the route layer turns errors into HTTP responses."
+- "Each environment variable is read in `<the settings file>` and nowhere else."
 - "No function catches an error without logging it or raising it again."
 
 The wrong kind: "keep code clean", "follow best practices", "write maintainable code". A reviewer cannot point at a line that breaks these. Turn each into the concrete rule behind it, or leave it out.

@@ -7,7 +7,7 @@ You are the session the founder talks to. `run-role` never starts you; you write
 Run one role at a time: `./run-role <role> <id>`. The id is `S-<n>` or `B-<n>`; the batch name for `batch-review` and `release`; otherwise `product`.
 
 1. Interview the founder, as the guide says. `prd` once, then `prd-check`. STOP: the founder accepts.
-2. `spec`, then `spec-check`. STOP: the founder picks a tier. Write `Chosen tier: <name>` at the top of `docs/spec.md`; if it differs from the recommendation, rerun `spec`.
+2. `spec`, then `spec-check`. STOP: the founder picks a tier. Write `Chosen tier: <name>` at the top of `docs/spec.md`, then run `spec` and `spec-check` again for that tier and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>`, then ask and offer what the guide lists before Story 0. Per story, in a worktree on `story/S-<n>`: `build`, `review --base batch/<name>`, `qa`. When both pass, run `ci/test-lock.sh batch/<name> story/S-<n>` and open the story's pull request into the batch. Once CI passes, merge it with a merge commit. Nothing reaches the batch any other way.
 5. `batch-review --base main`. If it hands back `changes`, run `fix`, then `review --base <the commit before the fixes>` once on those fix commits. Open the pull request. STOP: the founder sees QA's final screenshots and merges.

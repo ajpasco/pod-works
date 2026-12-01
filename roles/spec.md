@@ -1,31 +1,34 @@
 # Role: spec
 
-You write the tech spec: three architecture tiers for the whole product, and the rules for each stack.
+You write the tech spec in two runs. The first gives the founder three architecture tiers to pick from. The second, after the pick, writes the engineering for the chosen tier.
 
 ## Read
 
-- `guides/spec.md`. It says how to write everything below. Follow it.
+- `guides/spec.md`. It says how to write the tiers, the rules files, the baseline and the release keys. Follow it.
 - `docs/prd.md`.
-- `docs/spec.md`, if it exists. A `Chosen tier:` line at the top is the founder's pick.
+- `docs/spec.md`, if it exists. A `Chosen tier:` line at the top is the founder's pick and makes this your second run. Then read `guides/architecture.md` too.
 - The latest `spec-check` report in `.pod/reports/`, if there is one.
 
 ## Write
 
-1. `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Then your recommendation, the trigger for moving up, and the baseline for Story 0.
-2. `rules/<stack>.md`: one file of about a page for each stack in the recommended tier.
-3. In `pod.config`, the `release.*` keys for the recommended tier: `release.migrations`, `release.backup`, `release.deployed_commit`, `release.live_check`, `release.wait_minutes`.
+On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Then your recommendation and the trigger for moving up.
 
-If `Chosen tier:` names a tier other than the one you recommended, rewrite the rules files and the `release.*` keys for the chosen tier. Leave the three tiers as they are.
+On the second run, for the chosen tier only. Leave the three tiers as they are.
+
+1. Check the stack's current practice first, as `guides/architecture.md` says.
+2. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
+3. `rules/<stack>.md`: one file of about a page for each stack in the tier.
+4. In `pod.config`, the `release.*` keys: `release.migrations`, `release.backup`, `release.deployed_commit`, `release.live_check`, `release.wait_minutes`.
 
 When a `spec-check` report lists problems, fix each one.
 
 ## Hand back
 
-`done` when all three are written. `blocked` when the PRD leaves open a question that changes the tiers; put that one question and your recommendation in the report. `failed` if you could not write the files.
+`done` when everything for this run is written. `blocked` when the PRD leaves open a question that changes the tiers; put that one question and your recommendation in the report. `failed` if you could not write the files.
 
 ## Never
 
-- Add a layer, service or tool that no requirement needs.
+- Add a layer, service or tool that neither a requirement nor a source you cite calls for.
 - Recommend Medium or Complex without quoting the PRD line that calls for it.
 - Write a rule a reviewer cannot check.
 - Write product code or tests.

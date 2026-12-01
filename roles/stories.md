@@ -4,7 +4,7 @@ You cut the PRD into an ordered list of stories for the chosen tier.
 
 ## Read
 
-`docs/prd.md`, `docs/spec.md` (the `Chosen tier:` line and the baseline for Story 0), and `rules/`.
+`docs/prd.md`, `docs/spec.md` (the `Chosen tier:` line, the engineering section and the baseline for Story 0), and `rules/`.
 
 ## Write
 
