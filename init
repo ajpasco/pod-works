@@ -8,7 +8,7 @@ target=$(cd -P -- "$1" && pwd) || die "target directory does not exist"
 git_root=$(git -C "$target" rev-parse --show-toplevel) || die "target is not a Git worktree"
 [[ $target == "$git_root" && $target != "$source_dir" ]] || die "target must be the root of a different Git worktree"
 force=${2:-}
-for entry in AGENTS.md CLAUDE.md roles guides run-role pod.config hooks ci release templates/pod.yml; do
+for entry in AGENTS.md CLAUDE.md roles guides run-role pod.config hooks ci release templates/pod.yml templates/pod-lock.yml; do
     [[ -e $source_dir/$entry ]] || die "kit is missing $entry"
 done
 
@@ -37,6 +37,7 @@ for entry in AGENTS.md CLAUDE.md roles guides run-role pod.config hooks ci relea
     copy_entry "$source_dir/$entry" "$target/$entry"
 done
 copy_entry "$source_dir/templates/pod.yml" "$target/.github/workflows/pod.yml"
+copy_entry "$source_dir/templates/pod-lock.yml" "$target/.github/workflows/pod-lock.yml"
 if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- .pod/screenshots/ "$target/.gitignore"; then
     {
         if [[ -s $target/.gitignore ]]; then printf "\n"; fi

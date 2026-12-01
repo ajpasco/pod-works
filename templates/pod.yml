@@ -5,19 +5,6 @@ permissions:
   contents: read
 
 jobs:
-  test-lock:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check the tests-first lock
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: bash ci/test-lock.sh "$BASE_SHA" "$HEAD_SHA"
-
   secret-scan:
     runs-on: ubuntu-latest
     steps:

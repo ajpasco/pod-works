@@ -249,6 +249,31 @@ expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 exact "$temp/output" "S-5 locks t"
 ok "test lock locks what a merge with a Tests line brings in"
 
+new_repo "$temp/kit-files"
+mkdir -p ci .github/workflows
+cp "$kit/ci/test-lock.sh" ci/
+cp "$kit/templates/pod-lock.yml" .github/workflows/pod-lock.yml
+git add -A
+git commit -qm "Add the kit"
+base=$(git rev-parse HEAD)
+printf "exit 0\n" >ci/test-lock.sh
+git commit -qam "Make the lock pass"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "a file that enforces the checks; requires Kit-change: <reason>"
+git commit --amend -qm "Make the lock pass" -m "Test-change: S-1 not the right line"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+git commit --amend -qm "Update the lock" -m "Kit-change: take the kit's newer lock, approved by the founder"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+git reset -q --hard "$base"
+git rm -q .github/workflows/pod-lock.yml
+git commit -qm "Drop the lock workflow"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "pod-lock.yml, a file that enforces the checks"
+git commit --amend -qm "Kit-change: in the subject"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "in the subject; use the commit body"
+ok "test lock guards its own script and workflows with Kit-change"
+
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
 printf "count words test\n" >count-words-test
@@ -547,7 +572,7 @@ fixture=$temp/kit
 mkdir -p "$fixture/roles" "$fixture/guides" "$fixture/templates"
 cp -p "$kit/init" "$kit/run-role" "$kit/release" "$kit/pod.config" "$fixture"
 cp -pR "$kit/ci" "$kit/hooks" "$fixture"
-cp "$kit/templates/pod.yml" "$fixture/templates"
+cp "$kit/templates/pod.yml" "$kit/templates/pod-lock.yml" "$fixture/templates"
 printf "process fixture\n" >"$fixture/AGENTS.md"
 printf "read AGENTS.md\n" >"$fixture/CLAUDE.md"
 printf "role fixture\n" >"$fixture/roles/build.md"
@@ -559,7 +584,7 @@ expect 0 "$fixture/init" "$target"
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
-for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml; do
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml; do
     [[ -f $file ]] || fail "init missed $file"
 done
 for file in run-role release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
