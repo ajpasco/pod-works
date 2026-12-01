@@ -10,7 +10,7 @@ The founder decides at five stops.
 2. Pick an architecture tier.
 3. Approve the story order and say build.
 4. Merge the batch pull request into `main`.
-5. Say release. That word is the approval to merge the release pull request from `main` to `release`.
+5. Say release. That word approves merging the release pull request from `main` to `release`.
 
 No agent approves, merges into `main` or releases on its own. Silence is not a yes.
 
@@ -47,7 +47,7 @@ started: 2026-11-30T16:00:00Z
 finished: 2026-11-30T16:42:10Z
 exit: 0
 verdict: done          (build, fix, prd, spec, stories, release: done | blocked | failed)
-                       (prd-check, spec-check, review, qa, batch-review: pass | changes | failed)
+                       (prd-check, spec-check, review, qa, batch-review: pass | changes | failed; qa: or blocked)
 commits: 3f2a1bc 9d0e7aa
 tests: passed=41 failed=0 command="npm test"
 screenshots: .pod/screenshots/S-3/before-desktop.png .pod/screenshots/S-3/after-phone.png
