@@ -11,7 +11,7 @@ List what the PRD says that shapes the architecture: the kinds of user, the data
 1. **Simple first.** Start from the fewest parts that meet every requirement: often one app, one database and one place to run it. Add a part only when a requirement fails without it.
 2. **Nothing for a future the PRD does not ask for.** No queue, cache, second service, second database, plugin system or config option unless you can name the `R-<n>` or must-have that needs it. If you cannot name one, remove it.
 3. **"Scalable" means it can grow without a rewrite.** It does not mean built for load nobody has. In practice:
-   - Data access sits behind one layer, so storage can change without touching the rest.
+   - Data access goes through one layer, the framework's own where it has one, so storage can change without touching the rest.
    - The app keeps no state in its own memory or on local disk, so a second copy can run beside the first.
    - The database schema changes only through migrations, from the first day.
    - Settings and secrets come from the environment, not from code.
