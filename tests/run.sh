@@ -564,7 +564,7 @@ export FAKE_EXTRA="test-change: ${justified:0:9} valid both lines hold"
 run_role 1 review --base review-base --provider codex
 exact "$report_path" "verdict: failed"
 exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$bare")"
-FAKE_EXTRA=$(printf "test-change: %s valid both lines hold\ntest-change: %s invalid no Why: line; put the test back" "${justified:0:9}" "${bare:0:7}")
+FAKE_EXTRA=$(printf "test-change: %s valid. both lines hold\ntest-change: %s invalid: no Why: line; put the test back" "${justified:0:9}" "${bare:0:7}")
 run_role 1 review --base review-base --provider claude
 exact "$report_path" "verdict: changes"
 lacks "$report_path" "run-role: no test-change ruling"

@@ -168,7 +168,7 @@ if [[ $role == review ]] && ((${#changes[@]})); then
     unruled=() invalid=0
     for commit in "${changes[@]}"; do
         ruling=$(awk -v full="$commit" 'sub(/^test-change:[[:blank:]]*/, "") {
-            split($0, f, /[[:blank:]]+/)
+            split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
             if (f[1] ~ /^[0-9a-f]+$/ && length(f[1]) >= 7 && index(full, f[1]) == 1 && f[2] ~ /^(valid|invalid)$/) { print f[2]; exit } }' "$scratch/report")
         case $ruling in
             valid) ;;
