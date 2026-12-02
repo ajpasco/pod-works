@@ -559,16 +559,22 @@ contains "$diff_path" "MISSING: no To pass as written: line. Rule this change in
 equal "$(grep -c "^MISSING:" "$diff_path")" 2
 contains "$diff_path" "+test first, loosened"
 exact "$report_path" "verdict: failed"
-exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$justified") $(git rev-parse --short "$bare")"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$justified")"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$bare")"
 export FAKE_EXTRA="test-change: ${justified:0:9} valid both lines hold"
 run_role 1 review --base review-base --provider codex
 exact "$report_path" "verdict: failed"
 exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$bare")"
 FAKE_EXTRA=$(printf "test-change: %s valid. both lines hold\ntest-change: %s invalid: no Why: line; put the test back" "${justified:0:9}" "${bare:0:7}")
 run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no why for the $(git rev-parse --short "$justified") ruling"
+exact "$report_path" "run-role: no real code line for invalid $(git rev-parse --short "$bare")"
+FAKE_EXTRA=$(printf "test-change: %s valid. the Why holds and correct code cannot pass it\ntest-change: %s invalid: no Why: line; put the test back\nreal code: %s. print the line once, as the story says" "${justified:0:9}" "${bare:0:7}" "${bare:0:8}")
+run_role 1 review --base review-base --provider claude
 exact "$report_path" "verdict: changes"
-lacks "$report_path" "run-role: no test-change ruling"
-FAKE_EXTRA=$(printf "test-change: %s valid both lines hold\ntest-change: %s valid reason holds" "$justified" "${bare:0:7}")
+lacks "$report_path" "run-role:"
+FAKE_EXTRA=$(printf "test-change: %s valid the Why holds and correct code cannot pass it\ntest-change: %s valid the reason holds against the changed lines" "$justified" "${bare:0:7}")
 run_role 0 review --base review-base --provider codex
 exact "$report_path" "verdict: pass"
 FAKE_EXTRA="test-change: ${justified:0:6} valid too short"

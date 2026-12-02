@@ -163,25 +163,37 @@ if [[ $sandbox == read && $code == 0 && -s $scratch/final ]]; then cp "$scratch/
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
-# A review must rule on every Test-change commit: "test-change: <hash> valid|invalid <why>".
+# A review must rule on every Test-change commit, with its reasons:
+#   test-change: <hash> valid|invalid <why, five words or more>
+#   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
 if [[ $role == review ]] && ((${#changes[@]})); then
-    unruled=() invalid=0
+    problems=() invalid=0
     for commit in "${changes[@]}"; do
-        ruling=$(awk -v full="$commit" 'sub(/^test-change:[[:blank:]]*/, "") {
-            split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
-            if (f[1] ~ /^[0-9a-f]+$/ && length(f[1]) >= 7 && index(full, f[1]) == 1 && f[2] ~ /^(valid|invalid)$/) { print f[2]; exit } }' "$scratch/report")
+        short=$(git rev-parse --short "$commit")
+        read -r ruling why_words code_words < <(awk -v full="$commit" '
+            function ours(h) { return h ~ /^[0-9a-f]+$/ && length(h) >= 7 && index(full, h) == 1 }
+            !ruling && sub(/^test-change:[[:blank:]]*/, "") {
+                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
+                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) { ruling = f[2]; why = n - 2 }
+            }
+            sub(/^real code:[[:blank:]]*/, "") {
+                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
+                if (ours(f[1]) && n - 1 > code) code = n - 1
+            }
+            END { print (ruling ? ruling : "none"), why + 0, code + 0 }' "$scratch/report")
         case $ruling in
-            valid) ;;
-            invalid) invalid=1 ;;
-            *) unruled+=("$(git rev-parse --short "$commit")") ;;
+            none) problems+=("no test-change ruling for $short"); continue ;;
+            invalid) invalid=1
+                ((code_words >= 5)) || problems+=("no real code line for invalid $short") ;;
         esac
+        ((why_words >= 5)) || problems+=("no why for the $short ruling")
     done
     verdict=$(verdict_of "$scratch/report")
-    if ((${#unruled[@]})); then verdict=failed
+    if ((${#problems[@]})); then verdict=failed
     elif ((invalid)) && [[ $verdict == pass ]]; then verdict=changes
     fi
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
-    if ((${#unruled[@]})); then printf "run-role: no test-change ruling for %s\n" "${unruled[*]}" >>"$scratch/ruled"; fi
+    if ((${#problems[@]})); then printf "run-role: %s\n" "${problems[@]}" >>"$scratch/ruled"; fi
     mv -f "$scratch/ruled" "$scratch/report"
 fi
 mv -f "$scratch/report" "$report"

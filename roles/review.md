@@ -21,7 +21,7 @@ You review one story's code as a separate agent. You read; you do not edit.
    - **valid** only when the `Why:` is true and names every check removed or loosened, and the `To pass as written:` shows that the only code passing the old test would be wrong.
    - **invalid** when either line is missing, vague or untrue, or correct code could pass the old test. The test goes back as it was. Write the real code that passes it: the logic the test checks, never a special case for its input.
    - A change to what a feature should do goes to the founder as a question.
-   Give one line per change, which `run-role` checks: `test-change: <hash> valid|invalid <why>`. An invalid one is also a `fix` finding.
+   For every change write `test-change: <hash> valid|invalid <why>`: the why weighs the builder's `Why:` and `To pass as written:` against the changed lines. For an invalid one also write `real code: <hash> <the code that passes the test as written>`, and list it as a `fix` finding. `run-role` fails a review missing any of these lines.
 9. A change under `ci/`, `hooks/` or `.github/` is a finding for the founder.
 10. `README.md` is still true after this diff: setup, environment variables, commands and deployment.
 
