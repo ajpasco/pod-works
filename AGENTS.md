@@ -17,7 +17,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 ## Rules for all work
 
 - Tests first. Commit a story's tests in one commit whose message has the trailer line `Tests: S-<n>` (`Tests: B-<n>` for a bug). Then write the code.
-- CI locks those test files. A later commit may change one only with the trailer `Test-change: <id> <reason>`.
+- CI locks those test files. A later commit may change one only with the trailer `Test-change: <id> <reason>`. The reason says why the test was wrong, and names every check it removes or loosens with why that is safe. "Fix the test" is not a reason.
 - The author never reviews its own work. A separate agent does every check, review and QA.
 - The 70% rule: a review finding is fixed when it is harmful and more than 70% likely. Every other finding is listed with the reason.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
