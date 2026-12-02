@@ -17,7 +17,7 @@ You review one story's code as a separate agent. You read; you do not edit.
 5. Errors are handled the way the rules say.
 6. One account cannot read or change another's data.
 7. No secrets or leftover debug code. A file outside the story's `Files:` is a finding only when the build report gives no reason for it, or the change goes beyond the story.
-8. Each `Test-change:` reason matches its diff: it says why the test was wrong and names every check removed or loosened. A missing, vague or untrue reason is a `fix` finding.
+8. You own every `Test-change:` in the diff. Read each changed test line and rule it **valid** (the test was wrong; the reason says why and names every check removed or loosened) or **invalid** (the test was right, or the reason is missing, vague or untrue). An invalid change is a `fix` finding: the test goes back as it was, and you say what the code must do to pass it. Never accept a change that only makes a test pass. A change to what a feature should do goes to the founder.
 9. A change under `ci/`, `hooks/` or `.github/` is a finding for the founder.
 10. `README.md` is still true after this diff: setup, environment variables, commands and deployment.
 
