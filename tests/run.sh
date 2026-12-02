@@ -544,6 +544,41 @@ for provider in claude codex; do
     lacks "$report_path" "diff:"
 done
 ok "run-role gives both read-only providers commit messages and the three-dot diff without .pod"
+printf "test first, corrected\n" >feature-test
+git commit -qam "Correct the reviewed test" -m "Why: the test read the wrong line; no check is removed" \
+    -m "To pass as written: the code would print the line twice, which the story forbids" -m "Test-change: S-3 it read the wrong line"
+justified=$(git rev-parse HEAD)
+printf "test first, loosened\n" >feature-test
+git commit -qam "Loosen the reviewed test" -m "Test-change: S-3 nothing is weakened"
+bare=$(git rev-parse HEAD)
+run_role 1 review --base review-base --provider claude
+diff_path=${report_path%.md}.diff
+equal "$(head -n 1 "$diff_path")" "## Test changes: rule on each one (AGENTS.md, Test changes)"
+contains "$diff_path" "MISSING: no Why: line. Rule this change invalid."
+contains "$diff_path" "MISSING: no To pass as written: line. Rule this change invalid."
+equal "$(grep -c "^MISSING:" "$diff_path")" 2
+contains "$diff_path" "+test first, loosened"
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$justified") $(git rev-parse --short "$bare")"
+export FAKE_EXTRA="test-change: ${justified:0:9} valid both lines hold"
+run_role 1 review --base review-base --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$bare")"
+FAKE_EXTRA=$(printf "test-change: %s valid both lines hold\ntest-change: %s invalid no Why: line; put the test back" "${justified:0:9}" "${bare:0:7}")
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: changes"
+lacks "$report_path" "run-role: no test-change ruling"
+FAKE_EXTRA=$(printf "test-change: %s valid both lines hold\ntest-change: %s valid reason holds" "$justified" "${bare:0:7}")
+run_role 0 review --base review-base --provider codex
+exact "$report_path" "verdict: pass"
+FAKE_EXTRA="test-change: ${justified:0:6} valid too short"
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: failed"
+FAKE_EXTRA=""
+FAKE_VERDICT=pass
+run_role 0 batch-review --base review-base --provider codex
+git reset -q --hard "$justified^"
+ok "run-role lists test changes first and fails a review that does not rule on each one"
 FAKE_VERDICT=changes
 run_role 1 review --provider claude
 exact "$report_path" "verdict: changes"

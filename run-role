@@ -98,8 +98,25 @@ trap "exit 130" INT
 trap "exit 143" TERM HUP
 prompt="Read AGENTS.md, then roles/$role.md."
 [[ ! -f stories/$story.md ]] || prompt="$prompt Your story is stories/$story.md."
+changes=()
 if [[ -n $base ]]; then
-    git log --reverse --format="%h %s%n%b" "$base_commit..HEAD" >"$scratch/diff" || die "cannot log commits since $base"
+    listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..HEAD") || die "cannot list test changes since $base"
+    for commit in $listed; do changes+=("$commit"); done
+    if ((${#changes[@]})); then
+        {
+            printf "## Test changes: rule on each one (AGENTS.md, Test changes)\n\n"
+            for commit in "${changes[@]}"; do
+                message=$(git log -1 --format=%B "$commit")
+                git log -1 --format="### %h %s%n%b" "$commit"
+                grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
+                grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
+                git show --no-ext-diff --no-textconv --format= "$commit" -- . ':(exclude).pod'
+                printf "\n"
+            done
+            printf "## All commits and the whole change\n\n"
+        } >"$scratch/diff" || die "cannot show test changes since $base"
+    fi
+    git log --reverse --format="%h %s%n%b" "$base_commit..HEAD" >>"$scratch/diff" || die "cannot log commits since $base"
     printf "\n" >>"$scratch/diff"
     git diff --no-ext-diff --no-textconv "$base_commit...HEAD" -- . ':(exclude).pod' >>"$scratch/diff" || die "cannot diff against $base"
     mv "$scratch/diff" "$diff_path"
@@ -146,6 +163,27 @@ if [[ $sandbox == read && $code == 0 && -s $scratch/final ]]; then cp "$scratch/
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
+# A review must rule on every Test-change commit: "test-change: <hash> valid|invalid <why>".
+if [[ $role == review ]] && ((${#changes[@]})); then
+    unruled=() invalid=0
+    for commit in "${changes[@]}"; do
+        ruling=$(awk -v full="$commit" 'sub(/^test-change:[[:blank:]]*/, "") {
+            split($0, f, /[[:blank:]]+/)
+            if (f[1] ~ /^[0-9a-f]+$/ && length(f[1]) >= 7 && index(full, f[1]) == 1 && f[2] ~ /^(valid|invalid)$/) { print f[2]; exit } }' "$scratch/report")
+        case $ruling in
+            valid) ;;
+            invalid) invalid=1 ;;
+            *) unruled+=("$(git rev-parse --short "$commit")") ;;
+        esac
+    done
+    verdict=$(verdict_of "$scratch/report")
+    if ((${#unruled[@]})); then verdict=failed
+    elif ((invalid)) && [[ $verdict == pass ]]; then verdict=changes
+    fi
+    awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
+    if ((${#unruled[@]})); then printf "run-role: no test-change ruling for %s\n" "${unruled[*]}" >>"$scratch/ruled"; fi
+    mv -f "$scratch/ruled" "$scratch/report"
+fi
 mv -f "$scratch/report" "$report"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

@@ -15,7 +15,7 @@ You fix one bug: find the cause, make the smallest fix, and add one test that pr
 4. **Fix it.** Change as little as the cause needs. Every test passes.
 5. Look for the same mistake nearby. Fix it only where it is the same bug; list any others in your report.
 
-To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with a reason as `AGENTS.md` describes: why the test was wrong, and every check removed or loosened.
+To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the `Why:` and `To pass as written:` lines `AGENTS.md` describes.
 
 ## Write
 

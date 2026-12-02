@@ -11,7 +11,7 @@ You build one story, in its own worktree on branch `story/S-<n>`.
 ## Do
 
 1. **Build to `## What`.** It is what the person must see or do when you finish; `## Out of scope` is what you leave alone.
-2. **Tests first.** Write a test for every row of the test matrix. Run them and see them fail because the code is missing. Commit them in ONE commit whose message has the trailer line `Tests: S-<n>`. If you add tests to a file an earlier story locked, that commit also needs `Test-change: S-<earlier> <reason>`, with a reason as `AGENTS.md` describes. When review rules a test change invalid, put the test back and change the code until it passes.
+2. **Tests first.** Write a test for every row of the test matrix. Run them and see them fail because the code is missing. Commit them in ONE commit whose message has the trailer line `Tests: S-<n>`. If you add tests to a file an earlier story locked, that commit also needs `Test-change: S-<earlier> <reason>`, with the `Why:` and `To pass as written:` lines `AGENTS.md` describes. When review rules a test change invalid, put the test back and write the code review describes until it passes.
 3. **Then the code.** Write the least code that makes the tests pass and follows `rules/`. Run the tests, the lint and the type check before each commit.
 4. **Screenshots**, when the story says `Visible: yes`. Take "before" shots before you change code and "after" shots when you finish. Web: desktop at 1280 wide and phone at 390 wide. Mobile: the simulator. Save them under `.pod/screenshots/S-<n>/`.
 5. **README.** When your change alters setup, an environment variable, a command or deployment, update `README.md` in the same story.
