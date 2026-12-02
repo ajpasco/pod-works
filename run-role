@@ -98,6 +98,13 @@ trap "exit 130" INT
 trap "exit 143" TERM HUP
 prompt="Read AGENTS.md, then roles/$role.md."
 [[ ! -f stories/$story.md ]] || prompt="$prompt Your story is stories/$story.md."
+if [[ $role == build || $role == fix ]]; then
+    ruled=""
+    for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done
+    if [[ -n $ruled ]] && grep -q "^real code:" "$ruled"; then
+        prompt="$prompt The latest review, $ruled, ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
+    fi
+fi
 changes=()
 if [[ -n $base ]]; then
     listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..HEAD") || die "cannot list test changes since $base"

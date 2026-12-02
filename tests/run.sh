@@ -585,6 +585,25 @@ FAKE_VERDICT=pass
 run_role 0 batch-review --base review-base --provider codex
 git reset -q --hard "$justified^"
 ok "run-role lists test changes first and fails a review that does not rule on each one"
+FAKE_VERDICT="done" FAKE_MODE=file
+run_role 0 build --provider claude
+lacks "$CALL_LOG" "real code: lines are your solution"
+next_story=S-$((run_number + 1))
+printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000000Z.md"
+printf "verdict: pass\n---\nno rulings\n" >".pod/reports/$next_story-review-20000101T000001Z.md"
+run_role 0 build --provider claude
+lacks "$CALL_LOG" "real code: lines are your solution"
+for role in build fix; do
+    next_story=S-$((run_number + 1))
+    printf "verdict: pass\n---\nno rulings\n" >".pod/reports/$next_story-review-20000101T000001Z.md"
+    printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000002Z.md"
+    run_role 0 "$role" --provider codex
+    contains "$CALL_LOG" "The latest review, .pod/reports/$story_id-review-20000101T000002Z.md, ruled test changes invalid. Its real code: lines are your solution"
+done
+run_role 0 prd --provider claude
+lacks "$CALL_LOG" "real code: lines are your solution"
+rm .pod/reports/S-*-review-2000*.md
+ok "run-role hands the latest review's real code lines to build and fix"
 FAKE_VERDICT=changes
 run_role 1 review --provider claude
 exact "$report_path" "verdict: changes"
