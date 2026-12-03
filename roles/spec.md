@@ -6,19 +6,19 @@ You write the tech spec in two runs. The first gives the founder three architect
 
 - `guides/spec.md`. It says how to write the tiers, the rules files, the baseline and the release keys. Follow it.
 - `docs/prd.md`.
-- `docs/spec.md`, if it exists. A `Chosen tier:` line at the top is the founder's pick and makes this your second run. Then read `guides/architecture.md` too.
+- `docs/spec.md`, if it exists. `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top are the founder's picks and make this your second run. Then read `guides/architecture.md` too.
 - The latest `spec-check` report in `.pod/reports/`, if there is one.
 
 ## Write
 
-On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Then your recommendation and the trigger for moving up.
+On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Then your recommendation and the trigger for moving up. Then, for the recommended tier, three picks the founder may replace with their own: **the stack**, **where it runs** (the host) and **outside services** (email, storage, payments). For each: your pick, why, the rough monthly cost, and one or two alternatives. Never assume a host the founder has not chosen.
 
-On the second run, for the chosen tier only. Leave the three tiers as they are.
+On the second run, for the chosen tier, stack and host only. Leave the three tiers as they are.
 
 1. Check the stack's current practice first, as `guides/architecture.md` says.
 2. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
 3. `rules/<stack>.md`: one file of about a page for each stack in the tier.
-4. In `pod.config`, the `release.*` keys: `release.migrations`, `release.backup`, `release.deployed_commit`, `release.live_check`, `release.wait_minutes`.
+4. In `pod.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
 
 When a `spec-check` report lists problems, fix each one.
 

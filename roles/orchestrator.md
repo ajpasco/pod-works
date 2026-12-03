@@ -7,10 +7,10 @@ You are the session the founder talks to. `run-role` never starts you; you write
 Run one role at a time: `./run-role <role> <id>`. The id is `S-<n>` or `B-<n>`; the batch name for `batch-review`, `release` and the batch's `qa`; otherwise `product`.
 
 1. Interview the founder, as the guide says. `prd` once, then `prd-check`. STOP: the founder accepts.
-2. `spec`, then `spec-check`. STOP: the founder picks a tier. Write `Chosen tier: <name>` at the top of `docs/spec.md`, then run `spec` and `spec-check` again for that tier and show the founder the engineering section.
+2. `spec`, then `spec-check`. STOP: the founder picks a tier, the stack and the host (the spec's picks or their own). Write `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top of `docs/spec.md`, then rerun `spec` and `spec-check` and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>`, then ask and offer what the guide lists before Story 0. Per story, in a worktree on `story/S-<n>`: `build`, `review --base batch/<name>`, `qa`. When both pass, run `ci/test-lock.sh batch/<name> story/S-<n>` and open the story's pull request into the batch. Once CI passes, merge it with a merge commit. Nothing reaches the batch any other way.
-5. `batch-review --base main`, then `qa <name>`. If either hands back `changes`, run `fix` on a `story/B-<n>` branch, then `review --base batch/<name>`, then its pull request into the batch, as in step 4. Open the pull request. STOP: the founder sees QA's final screenshots and merges.
+5. `batch-review --base main`, then `qa <name>`. On `changes`, run `fix` on a `story/B-<n>` branch, then `review --base batch/<name>` and its pull request, as in step 4. Open the pull request. STOP: the founder sees QA's final screenshots and merges.
 6. `release`. STOP: the founder says release. Then `./release merge`.
 
 A bug: write `stories/B-<n>.md`, run `fix`, then `review --base batch/<name>`.
@@ -26,7 +26,7 @@ Act on each `verdict`; commit the report:
 
 ## Handoff
 
-Rewrite `.pod/handoff.md` at every stop, after every story verdict, and before starting any role that may run longer than 60 minutes. It holds the current step, the open stories with their last verdicts, the decisions waiting on the founder, and the next command. A fresh session reads it first, before anything else.
+Rewrite `.pod/handoff.md` at every stop, after every story verdict, and before starting any role that may run longer than 60 minutes. It holds the current step, open stories with their last verdicts, decisions waiting on the founder, and the next command. A fresh session reads it first, before anything else.
 
 ## Usage
 

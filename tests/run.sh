@@ -719,7 +719,7 @@ git push -q origin main
 cp "$kit/tests/fake-gh.sh" "$temp/roles/bin/gh"
 chmod +x "$temp/roles/bin/gh"
 cp "$kit/pod.config" .
-printf "%s\n" 'release.migrations=migrations/*.sql  # SQL migrations' \
+printf "%s\n" 'release.deploy=yes' 'release.migrations=migrations/*.sql  # SQL migrations' \
     "release.backup=printf \"backed up\\n\" >>\"\$RELEASE_ROOT/backup\"" \
     "release.deployed_commit=cat \"\$RELEASE_ROOT/merged\"" \
     "release.live_check=printf \"healthy\\n\" >\"\$RELEASE_ROOT/live\"" \
@@ -775,3 +775,15 @@ contains "$temp/output" "live check failed"
 [[ ! -e RELEASES.md ]] || fail "release created a redundant log"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 2
 ok "release does not tag a deployment whose live check fails"
+git commit -qm "One more change" --allow-empty
+git push -q origin main
+expect 0 "$kit/release" prepare
+printf "release.deploy=maybe\n" >>pod.config
+expect 1 "$kit/release" merge
+contains "$temp/output" "set release.deploy to yes or no"
+printf "release.deploy=no\nrelease.deployed_commit=\nrelease.live_check=\n" >>pod.config
+rm -f live
+expect 0 "$kit/release" merge
+[[ ! -e live ]] || fail "release ran the live check with release.deploy=no"
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
+ok "release with deploy=no merges and tags without waiting for a deploy"

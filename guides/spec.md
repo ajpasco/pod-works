@@ -63,7 +63,7 @@ After the tiers, add a section `## Baseline for Story 0` to `docs/spec.md`. The 
 
 ## Release settings
 
-Fill these keys in `pod.config`; the release script reads them:
+Fill these keys in `pod.config`; the release script reads them. With `release.deploy=no` (the default) `./release merge` merges and tags `release` without deploying; the app must still be fully set up to deploy to the chosen host. With `yes` it also waits for the deploy and runs the live check:
 
 - `release.migrations`: a glob that matches the migration files.
 - `release.backup`: the command that backs up production data.
