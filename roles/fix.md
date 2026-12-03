@@ -16,7 +16,7 @@ You fix one bug: find the cause, make the smallest fix, and add one test that pr
 5. A `real code:` line in a review report is the reviewer's solution to a test change it ruled invalid: put the test back with `Restores:` (`AGENTS.md`), then write that code. If it cannot work, hand back `blocked` with why.
 6. Look for the same mistake nearby. Fix it only where it is the same bug; list any others in your report.
 
-To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the `Why:` and `To pass as written:` lines `AGENTS.md` describes.
+To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the lines `AGENTS.md` describes.
 
 ## Write
 

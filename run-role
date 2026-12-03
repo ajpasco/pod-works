@@ -38,6 +38,10 @@ fallback=$(config "fallback.$provider")
 case $fallback in on|off) ;; *) die "set fallback.$provider to on or off" ;; esac
 if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
 model=$(config "tier.$provider.$tier")
+tier_effort=$(config "effort.$provider.$tier")
+if [[ -n $tier_effort ]]; then
+    case $tier_effort in low|medium|high|xhigh|max) effort=$tier_effort ;; *) die "invalid effort.$provider.$tier" ;; esac
+fi
 [[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
 command -v "$provider" >/dev/null || die "$provider is not on PATH"
 if [[ -n $base ]]; then base_commit=$(git rev-parse --verify --end-of-options "$base^{commit}") || die "invalid base ref: $base"; fi
@@ -106,15 +110,22 @@ if [[ $role == build || $role == fix ]]; then
     fi
 fi
 changes=()
-# A test change put back exactly by a later commit ("Restores: <hash>") needs no ruling.
+# A test change put back exactly by a later commit ("Restores: <hash>") needs no ruling. The
+# put-back must come later, change exactly the files the original changed, return each to its
+# state before the original, and must not itself be a put-back target or a put-back of one.
+changed_files() { git diff --no-renames --name-only -z "$1^" "$1" -- . ':(exclude).pod' | tr "\0" "\n" | LC_ALL=C sort; }
+restores_of() { git log -1 --format=%B "$1" | sed -n "s/^Restores:[[:blank:]]*\([0-9a-f]\{7,40\}\).*/\1/p"; }
 restored_by() {
-    local restore=$1 file hash target
-    for hash in $(git log -1 --format=%B "$restore" | sed -n "s/^Restores:[[:blank:]]*\([0-9a-f]\{7,40\}\).*/\1/p"); do
+    local restore=$1 hash target file
+    for hash in $(restores_of "$restore"); do
         target=$(git rev-parse -q --verify "$hash^{commit}") || continue
+        [[ $target != "$restore" && -z $(restores_of "$target") ]] || continue
         git rev-parse -q --verify "$target^" >/dev/null || continue
-        for file in $(git diff --no-renames --name-only "$target^" "$target" -- . ':(exclude).pod'); do
+        git merge-base --is-ancestor "$target" "$restore" || continue
+        [[ "$(changed_files "$target")" == "$(changed_files "$restore")" ]] || continue
+        while IFS= read -r -d "" file; do
             [[ $(git rev-parse -q --verify "$restore:$file" || echo none) == "$(git rev-parse -q --verify "$target^:$file" || echo none)" ]] || continue 2
-        done
+        done < <(git diff --no-renames --name-only -z "$target^" "$target" -- . ':(exclude).pod')
         printf "%s\n" "$target"
     done
 }
@@ -123,8 +134,9 @@ if [[ -n $base ]]; then
     listed=$(printf "%s" "$listed" | tr "\n" " ")
     resolved=" "
     for commit in $listed; do
+        [[ $resolved != *" $commit "* ]] || continue
         for target in $(restored_by "$commit"); do
-            [[ " $listed " == *" $target "* ]] && resolved+="$target $commit "
+            if [[ " $listed " == *" $target "* && $resolved != *" $target "* ]]; then resolved+="$target $commit "; break; fi
         done
     done
     for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
@@ -134,10 +146,10 @@ if [[ -n $base ]]; then
             for commit in "${changes[@]}"; do
                 message=$(git log -1 --format=%B "$commit")
                 git log -1 --format="### %h %s%n%b" "$commit"
-                removed=$(git show --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
+                removed=$(git show --no-renames --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
                 grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
                 if ((removed == 0)); then
-                    printf "ADDITIONS ONLY: no line removed or changed. Rule valid unless the new tests are wrong.\n"
+                    printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
                 else
                     grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
                 fi

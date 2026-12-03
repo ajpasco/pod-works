@@ -52,3 +52,8 @@ GitHub runs `pull_request_target` workflows from the default branch, so the pull
 `.github/workflows/pod-lock.yml` reports no `test-lock` until it is merged. Take it in two steps:
 first merge a pull request that adds `pod-lock.yml` and keeps the old `test-lock` job in `pod.yml`
 (both report `test-lock`); then remove the old job with a `Kit-change:` commit.
+
+## Upgrading to v1.1
+
+Add `release.deploy=no` (or `yes`) to `pod.config`: `./release merge` stops until it is set. Add the
+`Chosen stack:` and `Chosen host:` lines under `Chosen tier:` at the top of `docs/spec.md`.

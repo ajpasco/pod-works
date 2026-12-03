@@ -390,7 +390,8 @@ chmod +x bin/*
 export PATH="$PWD/bin:$PATH" CALL_LOG="$PWD/provider.log"
 export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
 export CLAUDECODE=1
-cp "$kit/pod.config" .
+grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
+printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
 run_number=0
 run_role() {
     local expected=$1 role_name=$2
@@ -431,6 +432,17 @@ run_role 0 spec --provider codex
 exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
+printf "effort.codex.strong=high\n" >>pod.config
+run_role 0 review --provider codex
+exact "$CALL_LOG" "model_reasoning_effort=high"
+exact "$report_path" "effort: high"
+run_role 0 review --provider claude
+exact "$report_path" "effort: xhigh"
+printf "effort.codex.strong=extreme\n" >>pod.config
+run_role 2 review --provider codex
+contains "$temp/output" "invalid effort.codex.strong"
+printf "effort.codex.strong=\n" >>pod.config
+ok "run-role applies a provider's tier effort in place of the role's"
 
 printf "fallback.claude=on\nfallback.codex=on\n" >>pod.config
 run_role 0 build
@@ -617,7 +629,7 @@ FAKE_EXTRA=$(printf -- "- \`test-change: %s valid the new check is right and not
 export FAKE_EXTRA
 run_role 0 review --base review-base --provider claude
 diff_path=${report_path%.md}.diff
-contains "$diff_path" "ADDITIONS ONLY: no line removed or changed."
+contains "$diff_path" "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips"
 contains "$diff_path" "## Test changes put back exactly (checked by run-role; no ruling needed)"
 contains "$diff_path" "put back by"
 equal "$(grep -c "^MISSING:" "$diff_path")" 0
@@ -633,6 +645,45 @@ lacks "${report_path%.md}.diff" "put back by"
 FAKE_EXTRA=""
 git reset -q --hard "$loosened^"
 ok "run-role skips exact put-backs, marks additions, and reads bulleted rulings"
+FAKE_VERDICT=pass FAKE_MODE=final FAKE_EXTRA=""
+printf "other check\n" >"other test.txt"
+git add "other test.txt"
+git commit -qm "Add another test" -m "Tests: S-3"
+start=$(git rev-parse HEAD)
+expect_listed() {
+    run_role 1 review --base review-base --provider claude
+    local hash
+    for hash in "$@"; do exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$hash")"; done
+}
+printf "test first, weak\n" >feature-test
+git commit -qam "Weaken" -m "Why: w" -m "To pass as written: w" -m "Test-change: S-3 w"
+weak=$(git rev-parse HEAD)
+printf "test first\n" >feature-test
+printf "pass\n" >"other test.txt"
+git commit -qam "Put back and gut another" -m "Restores: ${weak:0:9}" -m "Test-change: S-3 put back"
+expect_listed "$weak" HEAD
+git reset -q --hard "$weak"
+printf "test first\n" >feature-test
+git commit -qam "Put back" -m "Restores: ${weak:0:9}" -m "Test-change: S-3 put back"
+first_restore=$(git rev-parse HEAD)
+printf "test first, weak\n" >feature-test
+git commit -qam "Put back the put-back" -m "Restores: ${first_restore:0:9}" -m "Test-change: S-3 put back"
+expect_listed HEAD
+lacks "$report_path" "no test-change ruling for $(git rev-parse --short "$weak")"
+git reset -q --hard "$start"
+printf "pass\n" >"other test.txt"
+git commit -qam "Weaken the spaced file" -m "Why: w" -m "To pass as written: w" -m "Test-change: S-3 w"
+spaced=$(git rev-parse HEAD)
+git commit -q --allow-empty -m "Pretend to put it back" -m "Restores: ${spaced:0:9}" -m "Test-change: S-3 put back"
+expect_listed "$spaced" HEAD
+git reset -q --hard "$start"
+git mv "other test.txt" "other test.disabled"
+git commit -qm "Move a test out of collection" -m "Why: w" -m "Test-change: S-3 w"
+run_role 1 review --base review-base --provider claude
+lacks "${report_path%.md}.diff" "ADDITIONS ONLY"
+contains "${report_path%.md}.diff" "MISSING: no To pass as written: line."
+git reset -q --hard "$start^"
+ok "run-role refuses put-backs that carry other changes, undo a put-back, or miss spaced names"
 FAKE_VERDICT=changes
 run_role 1 review --provider claude
 exact "$report_path" "verdict: changes"
