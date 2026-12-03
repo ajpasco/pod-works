@@ -38,6 +38,10 @@ fallback=$(config "fallback.$provider")
 case $fallback in on|off) ;; *) die "set fallback.$provider to on or off" ;; esac
 if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
 model=$(config "tier.$provider.$tier")
+tier_effort=$(config "effort.$provider.$tier")
+if [[ -n $tier_effort ]]; then
+    case $tier_effort in low|medium|high|xhigh|max) effort=$tier_effort ;; *) die "invalid effort.$provider.$tier" ;; esac
+fi
 [[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
 command -v "$provider" >/dev/null || die "$provider is not on PATH"
 if [[ -n $base ]]; then base_commit=$(git rev-parse --verify --end-of-options "$base^{commit}") || die "invalid base ref: $base"; fi
@@ -98,8 +102,71 @@ trap "exit 130" INT
 trap "exit 143" TERM HUP
 prompt="Read AGENTS.md, then roles/$role.md."
 [[ ! -f stories/$story.md ]] || prompt="$prompt Your story is stories/$story.md."
+if [[ $role == build || $role == fix ]]; then
+    ruled=""
+    for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done
+    if [[ -n $ruled ]] && grep -q "^real code:" "$ruled"; then
+        prompt="$prompt The latest review, $ruled, ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
+    fi
+fi
+changes=()
+# A test change put back exactly by a later commit ("Restores: <hash>") needs no ruling. The
+# put-back must come later, change exactly the files the original changed, return each to its
+# state before the original, and must not itself be a put-back target or a put-back of one.
+changed_files() { git diff --no-renames --name-only -z "$1^" "$1" -- . ':(exclude).pod' | tr "\0" "\n" | LC_ALL=C sort; }
+restores_of() { git log -1 --format=%B "$1" | sed -n "s/^Restores:[[:blank:]]*\([0-9a-f]\{7,40\}\).*/\1/p"; }
+restored_by() {
+    local restore=$1 hash target file
+    for hash in $(restores_of "$restore"); do
+        target=$(git rev-parse -q --verify "$hash^{commit}") || continue
+        [[ $target != "$restore" && -z $(restores_of "$target") ]] || continue
+        git rev-parse -q --verify "$target^" >/dev/null || continue
+        git merge-base --is-ancestor "$target" "$restore" || continue
+        [[ "$(changed_files "$target")" == "$(changed_files "$restore")" ]] || continue
+        while IFS= read -r -d "" file; do
+            [[ $(git rev-parse -q --verify "$restore:$file" || echo none) == "$(git rev-parse -q --verify "$target^:$file" || echo none)" ]] || continue 2
+        done < <(git diff --no-renames --name-only -z "$target^" "$target" -- . ':(exclude).pod')
+        printf "%s\n" "$target"
+    done
+}
 if [[ -n $base ]]; then
-    git log --reverse --format="%h %s%n%b" "$base_commit..HEAD" >"$scratch/diff" || die "cannot log commits since $base"
+    listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..HEAD") || die "cannot list test changes since $base"
+    listed=$(printf "%s" "$listed" | tr "\n" " ")
+    resolved=" "
+    for commit in $listed; do
+        [[ $resolved != *" $commit "* ]] || continue
+        for target in $(restored_by "$commit"); do
+            if [[ " $listed " == *" $target "* && $resolved != *" $target "* ]]; then resolved+="$target $commit "; break; fi
+        done
+    done
+    for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
+    {
+        if ((${#changes[@]})); then
+            printf "## Test changes: rule on each one (AGENTS.md, Test changes)\n\n"
+            for commit in "${changes[@]}"; do
+                message=$(git log -1 --format=%B "$commit")
+                git log -1 --format="### %h %s%n%b" "$commit"
+                removed=$(git show --no-renames --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
+                grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
+                if ((removed == 0)); then
+                    printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
+                else
+                    grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
+                fi
+                git show --no-ext-diff --no-textconv --format= "$commit" -- . ':(exclude).pod'
+                printf "\n"
+            done
+        fi
+        if [[ $resolved != " " ]]; then
+            printf "## Test changes put back exactly (checked by run-role; no ruling needed)\n\n"
+            # shellcheck disable=SC2086 # hashes only, split on purpose
+            set -- $resolved
+            while (($# >= 2)); do git log -1 --format="- %h %s" "$1"; git log -1 --format="  put back by %h %s" "$2"; shift 2; done
+            printf "\n"
+        fi
+        if ((${#changes[@]})) || [[ $resolved != " " ]]; then printf "## All commits and the whole change\n\n"; fi
+    } >"$scratch/diff" || die "cannot show test changes since $base"
+    git log --reverse --format="%h %s%n%b" "$base_commit..HEAD" >>"$scratch/diff" || die "cannot log commits since $base"
     printf "\n" >>"$scratch/diff"
     git diff --no-ext-diff --no-textconv "$base_commit...HEAD" -- . ':(exclude).pod' >>"$scratch/diff" || die "cannot diff against $base"
     mv "$scratch/diff" "$diff_path"
@@ -146,6 +213,40 @@ if [[ $sandbox == read && $code == 0 && -s $scratch/final ]]; then cp "$scratch/
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
+# A review must rule on every Test-change commit, with its reasons:
+#   test-change: <hash> valid|invalid <why, five words or more>
+#   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
+if [[ $role == review ]] && ((${#changes[@]})); then
+    problems=() invalid=0
+    for commit in "${changes[@]}"; do
+        short=$(git rev-parse --short "$commit")
+        read -r ruling why_words code_words < <(awk -v full="$commit" '
+            function ours(h) { return h ~ /^[0-9a-f]+$/ && length(h) >= 7 && index(full, h) == 1 }
+            { gsub(/\r/, ""); sub(/^[[:blank:]]*([-*][[:blank:]]+)?`?/, ""); sub(/`?[[:blank:]]*$/, "") }
+            sub(/^test-change:[[:blank:]]*/, "") {
+                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
+                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) { ruling = f[2]; why = n - 2 }
+            }
+            sub(/^real code:[[:blank:]]*/, "") {
+                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
+                if (ours(f[1]) && n - 1 > code) code = n - 1
+            }
+            END { print (ruling ? ruling : "none"), why + 0, code + 0 }' "$scratch/report")
+        case $ruling in
+            none) problems+=("no test-change ruling for $short"); continue ;;
+            invalid) invalid=1
+                ((code_words >= 5)) || problems+=("no real code line for invalid $short") ;;
+        esac
+        ((why_words >= 5)) || problems+=("no why for the $short ruling")
+    done
+    verdict=$(verdict_of "$scratch/report")
+    if ((${#problems[@]})); then verdict=failed
+    elif ((invalid)) && [[ $verdict == pass ]]; then verdict=changes
+    fi
+    awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
+    if ((${#problems[@]})); then printf "run-role: %s\n" "${problems[@]}" >>"$scratch/ruled"; fi
+    mv -f "$scratch/ruled" "$scratch/report"
+fi
 mv -f "$scratch/report" "$report"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

@@ -4,7 +4,7 @@ You cut the PRD into an ordered list of stories for the chosen tier.
 
 ## Read
 
-`docs/prd.md`, `docs/spec.md` (the `Chosen tier:` line and the baseline for Story 0), and `rules/`.
+`docs/prd.md`, `docs/spec.md` (the `Chosen tier:` line, the engineering section and the baseline for Story 0), and `rules/`.
 
 ## Write
 
@@ -15,6 +15,7 @@ One file per story, in this format:
 Requirements: R-1, R-4
 High-risk: yes|no            (yes when it touches stored data, payments, login, concurrency, or the PRD's core flow)
 Visible: yes|no              (a person sees the change)
+Product: yes|no              (the founder can try it in the running app)
 Files: <paths or globs the story is expected to touch>
 ## What
 3-8 lines: what a person sees or does when the story is done. When Visible: yes, link the screen in docs/mockup.html.
@@ -25,7 +26,9 @@ What this story deliberately leaves out.
 ## Notes
 ```
 
-`stories/S-0.md` is always the production baseline: the repository; CI that refuses a merge without tests, lint, types and a secret scan; deploy only from the `release` branch; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
+`stories/S-0.md` is always the production baseline: the repository; CI that refuses a merge without tests, lint, types and a secret scan; deploy config for the chosen host, deploying from `release` only; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
+
+`S-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
 
 Then `stories/S-<n>.md`: thin slices of a day or two. Each one works from end to end and leaves the app running. Order them so no story needs a later one.
 

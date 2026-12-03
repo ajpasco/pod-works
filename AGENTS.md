@@ -10,14 +10,20 @@ The founder decides at five stops.
 2. Pick an architecture tier.
 3. Approve the story order and say build.
 4. Merge the batch pull request into `main`.
-5. Say release. That word is the approval to merge the release pull request from `main` to `release`.
+5. Say release. That word approves merging the release pull request from `main` to `release`.
 
 No agent approves, merges into `main` or releases on its own. Silence is not a yes.
 
 ## Rules for all work
 
 - Tests first. Commit a story's tests in one commit whose message has the trailer line `Tests: S-<n>` (`Tests: B-<n>` for a bug). Then write the code.
-- CI locks those test files. A later commit may change one only with the trailer `Test-change: <id> <reason>`.
+- CI locks those test files. A later commit may change one only with the trailer `Test-change: <id> <reason>` and two lines in the message body:
+  - `Why:` what is wrong with the test, naming every check removed or loosened and why that is safe.
+  - `To pass as written:` the real code that would pass the test unchanged, and why that code would be wrong (it breaks a requirement or another test). Real code means the logic the test is checking, never a special case for the test's input.
+  If correct code could pass the test as written, the test is right: write that code instead. A story review rules on every test change; an invalid one is put back.
+  - Only adding tests to a locked file, with no line removed or changed, needs just the `Why:` line.
+  - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
+  - A test that contradicts the PRD or another story is not a test change: hand back `blocked`; the founder decides.
 - The author never reviews its own work. A separate agent does every check, review and QA.
 - The 70% rule: a review finding is fixed when it is harmful and more than 70% likely. Every other finding is listed with the reason.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
@@ -47,7 +53,7 @@ started: 2026-11-30T16:00:00Z
 finished: 2026-11-30T16:42:10Z
 exit: 0
 verdict: done          (build, fix, prd, spec, stories, release: done | blocked | failed)
-                       (prd-check, spec-check, review, qa, batch-review: pass | changes | failed)
+                       (prd-check, spec-check, review, qa, batch-review: pass | changes | failed; qa: or blocked)
 commits: 3f2a1bc 9d0e7aa
 tests: passed=41 failed=0 command="npm test"
 screenshots: .pod/screenshots/S-3/before-desktop.png .pod/screenshots/S-3/after-phone.png

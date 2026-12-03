@@ -21,7 +21,8 @@ Look for what a single-story review cannot see:
 7. Leftovers: debug code, dead code, secrets, files no story names.
 8. Findings earlier reviews set aside that now add up to harm.
 9. A story whose `Tests: S-<n>` commit comes after its code commits.
-10. A change under `ci/`, `hooks/` or `.github/`: a finding for the founder.
+10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff. Write the real code that passes the original test.
+11. A change under `ci/`, `hooks/` or `.github/`: a finding for the founder.
 
 ## The 70% rule
 

@@ -28,6 +28,8 @@ you talk to.
 | `roles/*.md` | One short prompt per role |
 | `guides/prd.md` | The basics every PRD covers without the founder asking |
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
+| `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
+| `guides/founder.md` | How the orchestrator asks, recommends and offers |
 | `run-role`, `pod.config` | Starts a role with Claude or Codex; models as tiers, sandbox and time limit per role |
 | `ci/test-lock.sh` | Fails a change to a story's tests after its `Tests: S-<n>` commit and a change to the files that enforce the checks without `Kit-change:` |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
@@ -50,3 +52,8 @@ GitHub runs `pull_request_target` workflows from the default branch, so the pull
 `.github/workflows/pod-lock.yml` reports no `test-lock` until it is merged. Take it in two steps:
 first merge a pull request that adds `pod-lock.yml` and keeps the old `test-lock` job in `pod.yml`
 (both report `test-lock`); then remove the old job with a `Kit-change:` commit.
+
+## Upgrading to v1.1
+
+Add `release.deploy=no` (or `yes`) to `pod.config`: `./release merge` stops until it is set. Add the
+`Chosen stack:` and `Chosen host:` lines under `Chosen tier:` at the top of `docs/spec.md`.

@@ -9,10 +9,11 @@ You get a release ready for the founder's word. You run after the batch pull req
 
 ## Do
 
-1. Check that every `release.*` key the project needs has a value. An empty `release.deployed_commit` or `release.live_check` stops the release. So does an empty `release.backup` when migrations changed since the last tag.
+1. Check the app is set up to deploy to the `Chosen host:` in `docs/spec.md`: its deploy config is in the repository and `README.md` explains deploying. If the host deploys on a merge to `release`, say so: `release.deploy=no` skips the live check, not the deploy. With `release.deploy=yes`, an empty `release.deployed_commit` or `release.live_check` stops the release. So does an empty `release.backup` when migrations changed since the last tag.
 2. Check that CI passed on the newest commit of `main`.
-3. Run `./release prepare`. It opens the pull request from `main` to `release` and prints its URL.
-4. Read the output. Confirm the pull request is open.
+3. Check the data is safe, from the code and its tests: every read and write is limited to the rows the PRD lets that user see, whether the database or the app's data layer enforces it; nothing is readable without signing in; production config uses its own database and secrets, never the development ones. A gap stops the release as `blocked`.
+4. Run `./release prepare`. It opens the pull request from `main` to `release` and prints its URL.
+5. Read the output. Confirm the pull request is open.
 
 The orchestrator then asks the founder. After the founder says release, the orchestrator runs `./release merge`. That script makes the backup when migrations changed, just before the merge. Then it merges the pull request, waits until the deploy check prints the merged commit, runs the live check and tags `release-<date>-<n>`.
 

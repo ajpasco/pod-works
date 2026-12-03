@@ -390,7 +390,8 @@ chmod +x bin/*
 export PATH="$PWD/bin:$PATH" CALL_LOG="$PWD/provider.log"
 export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
 export CLAUDECODE=1
-cp "$kit/pod.config" .
+grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
+printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
 run_number=0
 run_role() {
     local expected=$1 role_name=$2
@@ -431,6 +432,17 @@ run_role 0 spec --provider codex
 exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
+printf "effort.codex.strong=high\n" >>pod.config
+run_role 0 review --provider codex
+exact "$CALL_LOG" "model_reasoning_effort=high"
+exact "$report_path" "effort: high"
+run_role 0 review --provider claude
+exact "$report_path" "effort: xhigh"
+printf "effort.codex.strong=extreme\n" >>pod.config
+run_role 2 review --provider codex
+contains "$temp/output" "invalid effort.codex.strong"
+printf "effort.codex.strong=\n" >>pod.config
+ok "run-role applies a provider's tier effort in place of the role's"
 
 printf "fallback.claude=on\nfallback.codex=on\n" >>pod.config
 run_role 0 build
@@ -544,6 +556,134 @@ for provider in claude codex; do
     lacks "$report_path" "diff:"
 done
 ok "run-role gives both read-only providers commit messages and the three-dot diff without .pod"
+printf "test first, corrected\n" >feature-test
+git commit -qam "Correct the reviewed test" -m "Why: the test read the wrong line; no check is removed" \
+    -m "To pass as written: the code would print the line twice, which the story forbids" -m "Test-change: S-3 it read the wrong line"
+justified=$(git rev-parse HEAD)
+printf "test first, loosened\n" >feature-test
+git commit -qam "Loosen the reviewed test" -m "Test-change: S-3 nothing is weakened"
+bare=$(git rev-parse HEAD)
+run_role 1 review --base review-base --provider claude
+diff_path=${report_path%.md}.diff
+equal "$(head -n 1 "$diff_path")" "## Test changes: rule on each one (AGENTS.md, Test changes)"
+contains "$diff_path" "MISSING: no Why: line. Rule this change invalid."
+contains "$diff_path" "MISSING: no To pass as written: line. Rule this change invalid."
+equal "$(grep -c "^MISSING:" "$diff_path")" 2
+contains "$diff_path" "+test first, loosened"
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$justified")"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$bare")"
+export FAKE_EXTRA="test-change: ${justified:0:9} valid both lines hold"
+run_role 1 review --base review-base --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$bare")"
+FAKE_EXTRA=$(printf "test-change: %s valid. both lines hold\ntest-change: %s invalid: no Why: line; put the test back" "${justified:0:9}" "${bare:0:7}")
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no why for the $(git rev-parse --short "$justified") ruling"
+exact "$report_path" "run-role: no real code line for invalid $(git rev-parse --short "$bare")"
+FAKE_EXTRA=$(printf "test-change: %s valid. the Why holds and correct code cannot pass it\ntest-change: %s invalid: no Why: line; put the test back\nreal code: %s. print the line once, as the story says" "${justified:0:9}" "${bare:0:7}" "${bare:0:8}")
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: changes"
+lacks "$report_path" "run-role:"
+FAKE_EXTRA=$(printf "test-change: %s valid the Why holds and correct code cannot pass it\ntest-change: %s valid the reason holds against the changed lines" "$justified" "${bare:0:7}")
+run_role 0 review --base review-base --provider codex
+exact "$report_path" "verdict: pass"
+FAKE_EXTRA="test-change: ${justified:0:6} valid too short"
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: failed"
+FAKE_EXTRA=""
+FAKE_VERDICT=pass
+run_role 0 batch-review --base review-base --provider codex
+git reset -q --hard "$justified^"
+ok "run-role lists test changes first and fails a review that does not rule on each one"
+FAKE_VERDICT="done" FAKE_MODE=file
+run_role 0 build --provider claude
+lacks "$CALL_LOG" "real code: lines are your solution"
+next_story=S-$((run_number + 1))
+printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000000Z.md"
+printf "verdict: pass\n---\nno rulings\n" >".pod/reports/$next_story-review-20000101T000001Z.md"
+run_role 0 build --provider claude
+lacks "$CALL_LOG" "real code: lines are your solution"
+for role in build fix; do
+    next_story=S-$((run_number + 1))
+    printf "verdict: pass\n---\nno rulings\n" >".pod/reports/$next_story-review-20000101T000001Z.md"
+    printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000002Z.md"
+    run_role 0 "$role" --provider codex
+    contains "$CALL_LOG" "The latest review, .pod/reports/$story_id-review-20000101T000002Z.md, ruled test changes invalid. Its real code: lines are your solution"
+done
+run_role 0 prd --provider claude
+lacks "$CALL_LOG" "real code: lines are your solution"
+rm .pod/reports/S-*-review-2000*.md
+ok "run-role hands the latest review's real code lines to build and fix"
+FAKE_VERDICT=pass FAKE_MODE=final
+printf "test first, loosened again\n" >feature-test
+git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
+loosened=$(git rev-parse HEAD)
+printf "test first\n" >feature-test
+git commit -qam "Put back the test" -m "Restores: ${loosened:0:9}" -m "Test-change: S-3 put back ${loosened:0:9}"
+printf "test first\nand a second check\n" >feature-test
+git commit -qam "Add a check to the test" -m "Why: the story adds a second line to check" -m "Test-change: S-3 add a check"
+added=$(git rev-parse HEAD)
+FAKE_EXTRA=$(printf -- "- \`test-change: %s valid the new check is right and nothing is removed\`\r" "${added:0:8}")
+export FAKE_EXTRA
+run_role 0 review --base review-base --provider claude
+diff_path=${report_path%.md}.diff
+contains "$diff_path" "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips"
+contains "$diff_path" "## Test changes put back exactly (checked by run-role; no ruling needed)"
+contains "$diff_path" "put back by"
+equal "$(grep -c "^MISSING:" "$diff_path")" 0
+exact "$report_path" "verdict: pass"
+git reset -q --hard "$loosened"
+printf "test first, nearly\n" >feature-test
+git commit -qam "Put back most of the test" -m "Restores: ${loosened:0:9}" -m "Test-change: S-3 put back ${loosened:0:9}"
+run_role 1 review --base review-base --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$loosened")"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short HEAD)"
+lacks "${report_path%.md}.diff" "put back by"
+FAKE_EXTRA=""
+git reset -q --hard "$loosened^"
+ok "run-role skips exact put-backs, marks additions, and reads bulleted rulings"
+FAKE_VERDICT=pass FAKE_MODE=final FAKE_EXTRA=""
+printf "other check\n" >"other test.txt"
+git add "other test.txt"
+git commit -qm "Add another test" -m "Tests: S-3"
+start=$(git rev-parse HEAD)
+expect_listed() {
+    run_role 1 review --base review-base --provider claude
+    local hash
+    for hash in "$@"; do exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$hash")"; done
+}
+printf "test first, weak\n" >feature-test
+git commit -qam "Weaken" -m "Why: w" -m "To pass as written: w" -m "Test-change: S-3 w"
+weak=$(git rev-parse HEAD)
+printf "test first\n" >feature-test
+printf "pass\n" >"other test.txt"
+git commit -qam "Put back and gut another" -m "Restores: ${weak:0:9}" -m "Test-change: S-3 put back"
+expect_listed "$weak" HEAD
+git reset -q --hard "$weak"
+printf "test first\n" >feature-test
+git commit -qam "Put back" -m "Restores: ${weak:0:9}" -m "Test-change: S-3 put back"
+first_restore=$(git rev-parse HEAD)
+printf "test first, weak\n" >feature-test
+git commit -qam "Put back the put-back" -m "Restores: ${first_restore:0:9}" -m "Test-change: S-3 put back"
+expect_listed HEAD
+lacks "$report_path" "no test-change ruling for $(git rev-parse --short "$weak")"
+git reset -q --hard "$start"
+printf "pass\n" >"other test.txt"
+git commit -qam "Weaken the spaced file" -m "Why: w" -m "To pass as written: w" -m "Test-change: S-3 w"
+spaced=$(git rev-parse HEAD)
+git commit -q --allow-empty -m "Pretend to put it back" -m "Restores: ${spaced:0:9}" -m "Test-change: S-3 put back"
+expect_listed "$spaced" HEAD
+git reset -q --hard "$start"
+git mv "other test.txt" "other test.disabled"
+git commit -qm "Move a test out of collection" -m "Why: w" -m "Test-change: S-3 w"
+run_role 1 review --base review-base --provider claude
+lacks "${report_path%.md}.diff" "ADDITIONS ONLY"
+contains "${report_path%.md}.diff" "MISSING: no To pass as written: line."
+git reset -q --hard "$start^"
+ok "run-role refuses put-backs that carry other changes, undo a put-back, or miss spaced names"
 FAKE_VERDICT=changes
 run_role 1 review --provider claude
 exact "$report_path" "verdict: changes"
@@ -630,7 +770,7 @@ git push -q origin main
 cp "$kit/tests/fake-gh.sh" "$temp/roles/bin/gh"
 chmod +x "$temp/roles/bin/gh"
 cp "$kit/pod.config" .
-printf "%s\n" 'release.migrations=migrations/*.sql  # SQL migrations' \
+printf "%s\n" 'release.deploy=yes' 'release.migrations=migrations/*.sql  # SQL migrations' \
     "release.backup=printf \"backed up\\n\" >>\"\$RELEASE_ROOT/backup\"" \
     "release.deployed_commit=cat \"\$RELEASE_ROOT/merged\"" \
     "release.live_check=printf \"healthy\\n\" >\"\$RELEASE_ROOT/live\"" \
@@ -686,3 +826,15 @@ contains "$temp/output" "live check failed"
 [[ ! -e RELEASES.md ]] || fail "release created a redundant log"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 2
 ok "release does not tag a deployment whose live check fails"
+git commit -qm "One more change" --allow-empty
+git push -q origin main
+expect 0 "$kit/release" prepare
+printf "release.deploy=maybe\n" >>pod.config
+expect 1 "$kit/release" merge
+contains "$temp/output" "set release.deploy to yes or no"
+printf "release.deploy=no\nrelease.deployed_commit=\nrelease.live_check=\n" >>pod.config
+rm -f live
+expect 0 "$kit/release" merge
+[[ ! -e live ]] || fail "release ran the live check with release.deploy=no"
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
+ok "release with deploy=no merges and tags without waiting for a deploy"

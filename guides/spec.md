@@ -11,7 +11,7 @@ List what the PRD says that shapes the architecture: the kinds of user, the data
 1. **Simple first.** Start from the fewest parts that meet every requirement: often one app, one database and one place to run it. Add a part only when a requirement fails without it.
 2. **Nothing for a future the PRD does not ask for.** No queue, cache, second service, second database, plugin system or config option unless you can name the `R-<n>` or must-have that needs it. If you cannot name one, remove it.
 3. **"Scalable" means it can grow without a rewrite.** It does not mean built for load nobody has. In practice:
-   - Data access sits behind one layer, so storage can change without touching the rest.
+   - Data access goes through one layer, the framework's own where it has one, so storage can change without touching the rest.
    - The app keeps no state in its own memory or on local disk, so a second copy can run beside the first.
    - The database schema changes only through migrations, from the first day.
    - Settings and secrets come from the environment, not from code.
@@ -43,13 +43,9 @@ Then state the trigger for moving up. It is an event a person can measure. For e
 
 Write one file for each stack the tier uses, for example one for the back end and one for the web app. Keep each to about a page. Cover five things: layers, folders, naming, error handling, and the lint checks CI runs.
 
-Every line is a rule a reviewer can check: they could point at one line of a diff and say "this breaks that rule". The right kind:
+Every line is a rule a reviewer can check: they could point at one line of a diff and say "this breaks that rule". These show the form only. Take the content from the stack's own practice, never from here:
 
-> For the FastAPI back end: routes call services, services call repositories, routes never touch the database; constants live in `app/constants/`, shared helpers in `app/utils/`.
-
-More of the right kind:
-
-- "A service raises `AppError` with a code; only the route layer turns errors into HTTP responses."
+- "Each environment variable is read in `<the settings file>` and nowhere else."
 - "No function catches an error without logging it or raising it again."
 
 The wrong kind: "keep code clean", "follow best practices", "write maintainable code". A reviewer cannot point at a line that breaks these. Turn each into the concrete rule behind it, or leave it out.
@@ -67,7 +63,7 @@ After the tiers, add a section `## Baseline for Story 0` to `docs/spec.md`. The 
 
 ## Release settings
 
-Fill these keys in `pod.config`; the release script reads them:
+Fill these keys in `pod.config`; the release script reads them. With `release.deploy=no` (the default) `./release merge` merges and tags `release` without deploying; the app must still be fully set up to deploy to the chosen host. With `yes` it also waits for the deploy and runs the live check:
 
 - `release.migrations`: a glob that matches the migration files.
 - `release.backup`: the command that backs up production data.
