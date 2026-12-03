@@ -278,7 +278,7 @@ git commit -qam "Neuter the lock"
 neutered=$(git rev-parse HEAD)
 git checkout -q --orphan unrelated
 git rm -rqf .
-mkdir -p ci && printf "exit 0\n" >ci/test-lock.sh && chmod "$(stat -f %Lp "$kit/ci/test-lock.sh" 2>/dev/null || stat -c %a "$kit/ci/test-lock.sh")" ci/test-lock.sh
+mkdir -p ci && printf "exit 0\n" >ci/test-lock.sh && chmod 755 ci/test-lock.sh
 git add ci/test-lock.sh && git commit -qm "Unrelated root holding the same file"
 root=$(git rev-parse HEAD)
 git checkout -q --detach "$root"
