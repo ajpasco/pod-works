@@ -3,7 +3,7 @@ name: Pod test lock
 # Nothing from the pull request is executed: its commits are fetched as data and read by git.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read

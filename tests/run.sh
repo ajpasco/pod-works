@@ -272,6 +272,27 @@ contains "$temp/output" "pod-lock.yml, a file that enforces the checks"
 git commit --amend -qm "Kit-change: in the subject"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "in the subject; use the commit body"
+git reset -q --hard "$base"
+printf "exit 0\n" >ci/test-lock.sh
+git commit -qam "Neuter the lock"
+neutered=$(git rev-parse HEAD)
+git checkout -q --orphan unrelated
+git rm -rqf .
+mkdir -p ci && printf "exit 0\n" >ci/test-lock.sh && chmod "$(stat -f %Lp "$kit/ci/test-lock.sh" 2>/dev/null || stat -c %a "$kit/ci/test-lock.sh")" ci/test-lock.sh
+git add ci/test-lock.sh && git commit -qm "Unrelated root holding the same file"
+root=$(git rev-parse HEAD)
+git checkout -q --detach "$root"
+git merge -q --allow-unrelated-histories --no-commit -s ours "$neutered" >/dev/null 2>&1 || :
+git read-tree -m -u "$neutered"
+git commit -qm "Merge with the unrelated root first"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "a file that enforces the checks; requires Kit-change: <reason>"
+git checkout -q --detach "$root"
+git merge -q --allow-unrelated-histories --no-commit -s ours "$base" >/dev/null 2>&1 || :
+git commit -qm "Keep the unrelated root's script over base's"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "a file that enforces the checks; requires Kit-change: <reason>"
+git checkout -q -f main
 ok "test lock guards its own script and workflows with Kit-change"
 
 new_repo "$temp/claude-tests"

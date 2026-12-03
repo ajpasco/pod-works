@@ -85,11 +85,11 @@ for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head")
     done <"$paths"
 done
 
-# The enforcement files, locked from the commit that first added each one.
+# The enforcement files, locked from base whenever base has them. Base is trusted; the pull
+# request's own history is not, so it never decides where these locks start.
 for path in "${kit_files[@]}"; do
-    added=$(git log --diff-filter=A --format=%H "$head" -- "$path" | tail -n 1)
-    [[ -n $added ]] || continue
-    locked_paths[count]=$path lock_ids[count]=kit lock_commits[count]=$added
+    [[ $(blob "$base" "$path") != none ]] || continue
+    locked_paths[count]=$path lock_ids[count]=kit lock_commits[count]=$base
     count=$((count + 1))
 done
 
