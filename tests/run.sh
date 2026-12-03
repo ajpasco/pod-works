@@ -94,6 +94,161 @@ git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Repl
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock checks both merge parents and honors the matching exception"
 
+new_repo "$temp/history-lock"
+printf "story 1 test\n" >s1-test
+git add s1-test
+git commit -qm "Test story 1" -m "Tests: S-1"
+batch=$(git rev-parse HEAD)
+git switch -qc story-2
+printf "loosened\n" >s1-test
+git commit -qam "Loosen story 1's test"
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+contains "$temp/output" "modified s1-test locked by S-1"
+lacks "$temp/output" "S-1 locks s1-test"
+git rm -q s1-test
+git commit -qm "Drop story 1's test"
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+ok "test lock reads locks from history before base"
+git reset -q --hard "$batch"
+printf "story 1 test, extended\n" >s1-test
+git commit -qam "Extend story 1's test" -m "Test-change: S-1 the new route joins the list"
+printf "story 2 test\n" >s2-test
+git add s2-test
+git commit -qm "Test story 2" -m "Tests: S-2"
+git switch -q main
+git merge -q --no-ff --no-edit story-2
+expect 0 "$kit/ci/test-lock.sh" "$batch" HEAD
+expect 0 "$kit/ci/test-lock.sh" "$(git rev-list --max-parents=0 HEAD)" HEAD
+ok "test lock passes a merge that brings in announced test changes"
+git switch -qc story-3
+printf "story 3 extends it again\n" >s1-test
+git commit -qam "Extend story 1's test for story 3" -m "Tests: S-3" -m "Test-change: S-1 story 3 adds a case"
+git switch -qc story-4
+printf "story 4 changes it\n" >s1-test
+git commit -qam "Change the shared test for story 4" -m "Test-change: S-1 story 4 renames the route"
+expect 0 "$kit/ci/test-lock.sh" "$batch" HEAD
+git commit --amend -qm "Change the shared test for story 4"
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+contains "$temp/output" "locked by S-1, S-3"
+ok "test lock accepts any story that locked a file and names them all when none is given"
+
+new_repo "$temp/merge-sides"
+printf "a\nb\nc\nd\ne\nf\ng\n" >"two sides test"
+git add -- "two sides test"
+git commit -qm "Lock the test" -m "Tests: S-1"
+base=$(git rev-parse HEAD)
+git switch -qc side
+printf "A\nb\nc\nd\ne\nf\ng\n" >"two sides test"
+git commit -qam "Change the top" -m "Test-change: S-1 top case"
+git switch -q main
+printf "a\nb\nc\nd\ne\nf\nG\n" >"two sides test"
+git commit -qam "Change the bottom" -m "Test-change: S-1 bottom case"
+git merge -q --no-ff --no-edit side
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock passes a clean merge of two announced changes to one test"
+git reset -q --hard HEAD^
+git merge -q --no-ff --no-commit side || true
+printf "a\nb\nc\nd\ne\nf\ng\n" >"two sides test"
+git add -- "two sides test"
+git commit -qm "Merge, undoing both changes"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+equal "$(grep -c "modified" "$temp/output")" 1
+git commit --amend -qm "Merge, undoing both changes" -m "Test-change: S-1 both cases moved to another file"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock refuses a merge that undoes an announced test change, once, unless it is announced"
+
+new_repo "$temp/late-lock"
+printf "a\nb\nc\nd\ne\nf\ng\n" >t
+git add t
+git commit -qm "Add a test file"
+base=$(git rev-parse HEAD)
+git switch -qc story-2
+printf "WEAKENED\nb\nc\nd\ne\nf\ng\n" >t
+git commit -qam "Edit before the lock"
+git switch -q main
+printf "a\nb\nc\nd\ne\nf\nG\n" >t
+git commit -qam "Lock the test" -m "Tests: S-1"
+git merge -q --no-ff --no-edit story-2
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+git reset -q --hard HEAD^
+git switch -q story-2
+git reset -q --hard "$base"
+git mv t u
+git commit -qm "Rename before the lock"
+git switch -q main
+git merge -q --no-ff --no-edit story-2
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+ok "test lock refuses a merge that carries an unlocked side's edit or rename into a locked test"
+
+new_repo "$temp/unrelated"
+base=$(git rev-parse HEAD)
+printf "test\n" >t
+git add t
+git commit -qm "Lock" -m "Tests: S-1"
+git switch -q --orphan other
+git rm -rqf . 2>/dev/null || true
+printf "other\n" >o
+git add o
+git commit -qm "Other history"
+git switch -q main
+git merge -q --no-edit --allow-unrelated-histories other
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock handles a merge of unrelated histories"
+
+new_repo "$temp/octopus"
+git switch -qc old
+printf "old\n" >o
+git add o
+git commit -qm "Old side"
+git switch -q main
+printf "x\n" >t
+git add t
+git commit -qm "Lock" -m "Tests: S-1"
+base=$(git rev-parse HEAD)
+git switch -qc story
+printf "y\n" >t
+git commit -qam "Change it" -m "Test-change: S-1 stronger case"
+git switch -q main
+git merge -q --no-ff --no-edit -s ours story old
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+ok "test lock refuses an octopus merge that undoes an announced change"
+
+new_repo "$temp/mode"
+printf "test\n" >t
+chmod +x t
+git add t
+git commit -qm "Lock" -m "Tests: S-1"
+base=$(git rev-parse HEAD)
+git switch -qc side
+printf "app\n" >app
+git add app
+git commit -qm "Unrelated"
+git switch -q main
+git merge -q --no-ff --no-commit side
+chmod -x t
+git add t
+git commit -qm "Merge and drop the executable bit"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "modified t locked by S-1"
+ok "test lock refuses a mode change made in a merge"
+
+new_repo "$temp/merge-locks"
+base=$(git rev-parse HEAD)
+git switch -qc story
+printf "test\n" >t
+git add t
+git commit -qm "Add a test"
+git switch -q main
+git merge -q --no-ff story -m "Merge story" -m "Tests: S-5"
+printf "loosened\n" >t
+git commit -qam "Loosen it"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+exact "$temp/output" "S-5 locks t"
+ok "test lock locks what a merge with a Tests line brings in"
+
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
 printf "count words test\n" >count-words-test
