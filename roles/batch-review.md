@@ -5,7 +5,7 @@ You review the whole batch once, before the founder merges it. You read; you do 
 ## Read
 
 - The diff file named in your prompt. `run-role` wrote it: the commit list, then the whole batch against `main`. Read that file, not git.
-- Every story file in the batch, `docs/prd.md` and every file in `rules/`.
+- The trusted stories and stack rules named in your prompt, plus `docs/prd.md`.
 - The `review` and `qa` reports for those stories.
 
 ## Check
@@ -22,7 +22,7 @@ Look for what a single-story review cannot see:
 8. Findings earlier reviews set aside that now add up to harm.
 9. A story whose `Tests: S-<n>` commit comes after its code commits.
 10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff. Write the real code that passes the original test.
-11. A change under `ci/`, `hooks/` or `.github/`: a `founder` finding.
+11. Any kit or agent configuration path in `AGENTS.md`, `.github/` or `release.config` change is a `founder` finding.
 
 ## The 70% rule
 
@@ -30,7 +30,7 @@ Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a sec
 
 ## Report
 
-You cannot write files; your final answer is your whole report. For each finding: the stories involved, file and line, what is wrong, and `fix`, `founder` or `set aside` with the reason.
+Your final answer is your report. Give each finding's stories, file, line, problem, label (`fix`, `founder` or `set aside`) and reason.
 
 ## Hand back
 

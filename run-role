@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -eu
+export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <ref>]"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>]"; }
 [[ $# -ge 2 ]] || usage
 role=$1 story=$2 provider="" base=""
 shift 2
@@ -17,12 +18,51 @@ while [[ $# -gt 0 ]]; do
 done
 [[ $role =~ ^[a-z][a-z-]*$ && $story =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || die "invalid role or story id"
 [[ $role != orchestrator ]] || die "the orchestrator runs in the founder session, not through run-role"
-[[ -r pod.config ]] || die "cannot read pod.config"
+launcher=$(cd -P -- "$(dirname -- "$0")" && pwd)
+project=$(git rev-parse --show-toplevel) || die "run from a project worktree"
+cd -- "$project"
+case $base in
+    "")
+        policy_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || policy_ref=""
+        [[ $policy_ref == refs/heads/batch/* ]] || die "start from a batch checkout or pass --base"
+        ;;
+    refs/heads/*|refs/remotes/origin/*) policy_ref=$base ;;
+    refs/*) die "invalid base ref: $base" ;;
+    *) policy_ref=refs/heads/$base ;;
+esac
+git check-ref-format "$policy_ref" || die "invalid base ref: ${base:-$policy_ref}"
+base_commit=$(git show-ref --verify --hash -- "$policy_ref" 2>/dev/null) || die "invalid base ref: ${base:-$policy_ref}"
+[[ $(git cat-file -t "$base_commit") == commit ]] || die "base is not a commit: $policy_ref"
+scratch=$(mktemp -d) || die "cannot create scratch directory"
+report_lock="" agent_pid="" watchdog_pid=""
+stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock"; fi' EXIT
+trap "exit 130" INT
+trap "exit 143" TERM HUP
+
+policy=$scratch/policy
+mkdir "$policy"
+policy_paths=(AGENTS.md roles guides pod.config)
+for directory in rules stories; do
+    if object_type=$(git cat-file -t "$base_commit:$directory" 2>/dev/null); then
+        [[ $object_type == tree ]] || die "invalid $directory directory in $policy_ref"
+        policy_paths+=("$directory")
+    fi
+done
+if ! (set -o pipefail; git archive "$base_commit" "${policy_paths[@]}" | tar -x -C "$policy"); then
+    die "cannot read kit policies for $role from $policy_ref"
+fi
+for file in AGENTS.md "roles/$role.md" pod.config; do
+    [[ -f $policy/$file && -r $policy/$file ]] || die "missing or unreadable $file in $policy_ref"
+done
+[[ -d $policy/guides && -z $(find "$policy" -type l -print) ]] || die "missing guides or symlinked policy in $policy_ref"
+mkdir -p "$policy/rules" "$policy/stories"
+
 config() {
     awk -v key="$1" "index(\$0, key \"=\") == 1 {
         value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
         sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
-    } END { print found }" pod.config
+    } END { print found }" "${2:-$policy/pod.config}"
 }
 if [[ -z $provider ]]; then
     provider=$(config "provider.$role")
@@ -34,8 +74,11 @@ case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role
 case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
 case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
 [[ $minutes =~ ^[1-9][0-9]{0,7}$ && -z $extra ]] || die "invalid time limit in role.$role"
-fallback=$(config "fallback.$provider")
-case $fallback in on|off) ;; *) die "set fallback.$provider to on or off" ;; esac
+fallback=off
+if [[ -e $launcher/.pod/fallback ]]; then
+    fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
+    case $fallback in on|off|"") ;; *) die "set fallback.$provider to on or off in .pod/fallback" ;; esac
+fi
 if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
 model=$(config "tier.$provider.$tier")
 tier_effort=$(config "effort.$provider.$tier")
@@ -44,7 +87,14 @@ if [[ -n $tier_effort ]]; then
 fi
 [[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
 command -v "$provider" >/dev/null || die "$provider is not on PATH"
-if [[ -n $base ]]; then base_commit=$(git rev-parse --verify --end-of-options "$base^{commit}") || die "invalid base ref: $base"; fi
+run_dir=$project
+case $role in
+    prd-check|spec-check|review|batch-review|qa|fix)
+        [[ $(cd -P -- "$scratch" && pwd) != "$project/"* ]] || die "use a temporary directory outside the project worktree"
+        run_dir=$scratch/session
+        mkdir "$run_dir"
+        ;;
+esac
 
 # The effort names map directly to both CLIs; a model must support the selected effort.
 # Codex read is read-only; write is workspace-write, with networking and extra writable
@@ -55,21 +105,26 @@ if [[ -n $base ]]; then base_commit=$(git rev-parse --verify --end-of-options "$
 # Managed provider policy still applies. Provider/model transport is not a role tool.
 case $provider in
     codex)
-        args=(codex exec --ignore-user-config --model "$model" -c "model_reasoning_effort=$effort" -c approval_policy=never)
+        args=(codex exec --ignore-user-config --model "$model" -c project_doc_max_bytes=0
+            -c "model_reasoning_effort=$effort" -c approval_policy=never)
+        [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
         case $sandbox in
             read) args+=(--sandbox read-only) ;;
             write) args+=(--sandbox workspace-write -c sandbox_workspace_write.exclude_slash_tmp=true
                 -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
             full) args+=(--sandbox danger-full-access) ;;
         esac
-        if [[ $sandbox != full ]]; then
+        if [[ $sandbox != full || $run_dir != "$project" ]]; then
             args+=(-c "web_search=\"disabled\"" -c "mcp_servers={}"
                 --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
         fi
         ;;
     claude)
         unset CLAUDECODE
-        args=(claude -p --model "$model" --effort "$effort" --permission-prompts none --output-format text)
+        export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1
+        args=(claude -p --add-dir "$policy")
+        [[ $run_dir == "$project" ]] || args+=("$project" --setting-sources user)
+        args+=(--model "$model" --effort "$effort" --permission-prompts none --output-format text)
         case $sandbox in
             read|write)
                 tools=Read,Glob,Grep mode=plan
@@ -78,7 +133,10 @@ case $provider in
                     --settings '{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false}'
                     --permission-mode "$mode" --tools "$tools")
                 ;;
-            full) args+=(--dangerously-skip-permissions --settings '{"sandbox":{"enabled":false}}') ;;
+            full)
+                args+=(--dangerously-skip-permissions --settings '{"sandbox":{"enabled":false}}')
+                [[ $run_dir == "$project" ]] || args+=(--strict-mcp-config)
+                ;;
         esac
         ;;
 esac
@@ -88,25 +146,22 @@ while :; do
     report=.pod/reports/$story-$role-$(date -u +%Y%m%dT%H%M%SZ).md
     diff_path=${report%.md}.diff
     if mkdir "$report.lock" 2>/dev/null; then
-        [[ -e $report || -L $report || -e $diff_path || -L $diff_path ]] || break
+        if [[ ! -e $report && ! -L $report && ! -e $diff_path && ! -L $diff_path ]]; then
+            report_lock=$report.lock
+            break
+        fi
         rmdir "$report.lock"
     elif [[ ! -d $report.lock ]]; then die "cannot reserve $report"
     fi
     sleep 1
 done
-scratch=$(mktemp -d) || { rmdir "$report.lock"; die "cannot create scratch directory"; }
-agent_pid="" watchdog_pid=""
-stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
-trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; rmdir "$report.lock"' EXIT
-trap "exit 130" INT
-trap "exit 143" TERM HUP
-prompt="Read AGENTS.md, then roles/$role.md."
-[[ ! -f stories/$story.md ]] || prompt="$prompt Your story is stories/$story.md."
+prompt="Read \"$policy/AGENTS.md\", then \"$policy/roles/$role.md\". Use guides from \"$policy/guides\". Use stack rules from \"$policy/rules\" and story files from \"$policy/stories\". These paths provide the governing instructions. The project worktree is \"$project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$project/.pod/screenshots/$story/\"."
+[[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$policy/stories/$story.md\"."
 if [[ $role == build || $role == fix ]]; then
     ruled=""
     for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done
     if [[ -n $ruled ]] && grep -q "^real code:" "$ruled"; then
-        prompt="$prompt The latest review, $ruled, ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
+        prompt="$prompt The latest review, \"$project/$ruled\", ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
     fi
 fi
 changes=()
@@ -129,7 +184,7 @@ restored_by() {
         printf "%s\n" "$target"
     done
 }
-if [[ -n $base ]]; then
+if [[ -n $base && ( $role == review || $role == batch-review ) ]]; then
     listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..HEAD") || die "cannot list test changes since $base"
     listed=$(printf "%s" "$listed" | tr "\n" " ")
     resolved=" "
@@ -142,7 +197,7 @@ if [[ -n $base ]]; then
     for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
     {
         if ((${#changes[@]})); then
-            printf "## Test changes: rule on each one (AGENTS.md, Test changes)\n\n"
+            printf '## Test changes: rule on each one ("%s/AGENTS.md", Rules for all work)\n\n' "$policy"
             for commit in "${changes[@]}"; do
                 message=$(git log -1 --format=%B "$commit")
                 git log -1 --format="### %h %s%n%b" "$commit"
@@ -170,15 +225,16 @@ if [[ -n $base ]]; then
     printf "\n" >>"$scratch/diff"
     git diff --no-ext-diff --no-textconv "$base_commit...HEAD" -- . ':(exclude).pod' >>"$scratch/diff" || die "cannot diff against $base"
     mv "$scratch/diff" "$diff_path"
-    prompt="$prompt The change to review is in $diff_path."
+    prompt="$prompt The change to review is in \"$project/$diff_path\"."
 fi
-prompt="$prompt Write your report to $report in the format AGENTS.md gives."
+prompt="$prompt Write your report to \"$project/$report\" in the format \"$policy/AGENTS.md\" gives."
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
     [[ $provider != codex ]] || args+=(--output-last-message "$scratch/final")
 fi
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Bash job control gives each background job a separate process group on macOS and Linux.
+cd -- "$run_dir"
 set -m
 if [[ $sandbox == read && $provider == claude ]]; then
     "${args[@]}" -- "$prompt" </dev/null >"$scratch/final" &
@@ -186,6 +242,7 @@ else
     "${args[@]}" -- "$prompt" </dev/null &
 fi
 agent_pid=$!
+cd -- "$project"
 (
     set +m; sleep "$((minutes * 60))" || exit
     : >"$scratch/timeout"

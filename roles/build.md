@@ -28,6 +28,6 @@ Code and tests, within the story's `Files:`; any other file goes in your report 
 ## Never
 
 - Weaken or delete a test to make it pass. A wrong test goes through `Test-change`; one that contradicts the PRD or another story goes back as `blocked`.
-- Change `ci/`, `hooks/` or `.github/workflows/` without the founder's word, except Story 0 filling in the checks `pod.yml` leaves as TODO. Either needs `Kit-change: <reason>`.
+- Change kit paths outside the process in `AGENTS.md`.
 - Commit secrets, `.env` files or screenshots, or skip a git hook.
 - Push to `main` or `release`, or merge anything.

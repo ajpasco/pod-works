@@ -28,15 +28,18 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 - The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
+- Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `release`, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. The founder merges kit-only pull requests into `main`; each kit change needs a `Kit-change: <reason>` commit. The first Story 0 pull request may fill in the project checks with the same trailer while `main` still has the kit's starter `pod.yml`. Later workflow fixes go to `main` in a kit-only pull request before syncing to the batch.
+- Story pull requests into a batch also protect `.agents/`, `.codex/`, `.claude/`, `.mcp.json`, `CLAUDE.local.md` and `AGENTS.override.md`. Bring kit and agent configuration updates into an active batch by merging `main` in a sync pull request. Keep its kit and agent configuration exactly, with the option to keep the batch's existing `pod.yml`.
+- `release.config` is a project file. It reaches `main` through a project pull request, either directly or as part of a batch. `.pod/fallback` stays untracked.
 - Stack rules live in `rules/<stack>.md`. The spec role writes them. Builders follow them; reviewers check against them.
 
 ## Running a role
 
 ```
-./run-role <role> <story-id> [--provider claude|codex] [--base <ref>]
+./run-role <role> <story-id> [--provider claude|codex] [--base <branch>]
 ```
 
-It starts one fresh agent, waits, and prints the report path last. Exit 0 means `done` or `pass`; 1, any other verdict; 2, a usage or config error. `pod.config` sets each role's model, effort, sandbox and time limit.
+It starts one fresh agent, waits, and prints the report path last. Exit 0 means `done` or `pass`; 1, any other verdict; 2, a usage or config error. Run the launcher from a trusted checkout. Its checked-out batch supplies the policy by default. Use `--base` to select a trusted branch explicitly. The branch supplies the instructions, stories, rules and `pod.config`.
 
 ## Report file
 

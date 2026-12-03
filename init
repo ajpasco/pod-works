@@ -44,4 +44,10 @@ if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- .pod/screenshots/ "$target/.g
         printf ".pod/screenshots/\n"
     } >>"$target/.gitignore"
 fi
+exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
+ensure_dir "$(dirname -- "$exclude")"
+[[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
+if [[ ! -f $exclude ]] || ! grep -Fxq -- /.pod/fallback "$exclude"; then
+    printf "\n/.pod/fallback\n" >>"$exclude"
+fi
 git -C "$target" config --local core.hooksPath hooks

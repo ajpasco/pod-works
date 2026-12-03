@@ -7,6 +7,7 @@ trap 'rm -rf "$temp"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export GIT_AUTHOR_NAME="Kit test" GIT_AUTHOR_EMAIL=kit@example.test
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+unset GH_REPO
 
 fail() { printf "not ok - %s\n" "$*" >&2; exit 1; }
 equal() { [[ $1 == "$2" ]] || fail "expected [$2], got [$1]"; }
@@ -250,50 +251,248 @@ exact "$temp/output" "S-5 locks t"
 ok "test lock locks what a merge with a Tests line brings in"
 
 new_repo "$temp/kit-files"
-mkdir -p ci .github/workflows
-cp "$kit/ci/test-lock.sh" ci/
-cp "$kit/templates/pod-lock.yml" .github/workflows/pod-lock.yml
+mkdir -p ci hooks roles guides .github/workflows
+kit_paths=(AGENTS.md CLAUDE.md roles/review.md guides/spec.md run-role release hooks/pre-commit
+    ci/test-lock.sh .github/workflows/pod.yml .github/workflows/pod-lock.yml pod.config)
+for file in "${kit_paths[@]}"; do printf "installed kit\n" >"$file"; done
+cp "$kit/templates/pod.yml" .github/workflows/pod.yml
 git add -A
 git commit -qm "Add the kit"
 base=$(git rev-parse HEAD)
-printf "exit 0\n" >ci/test-lock.sh
-git commit -qam "Make the lock pass"
-expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
-contains "$temp/output" "a file that enforces the checks; requires Kit-change: <reason>"
-git commit --amend -qm "Make the lock pass" -m "Test-change: S-1 not the right line"
-expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
-git commit --amend -qm "Update the lock" -m "Kit-change: take the kit's newer lock, approved by the founder"
-expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
-git reset -q --hard "$base"
+git update-ref refs/remotes/origin/main "$base"
+git branch batch/example
+git switch -qc story/S-1
+check_kit() {
+    local expected=$1
+    shift
+    BASE_REF=$1 HEAD_REF=$2 expect "$expected" "$kit/ci/test-lock.sh" "$3" "${4:-HEAD}"
+}
+
+for file in "${kit_paths[@]}"; do
+    printf "changed kit\n" >"$file"
+    git commit -qam "Edit the kit"
+    check_kit 1 batch/example story/S-1 "$base"
+    contains "$temp/output" "$file"
+    git commit --amend -qm "Edit the kit" -m "Kit-change: self-declared"
+    check_kit 1 batch/example story/S-1 "$base"
+    git reset -q --hard "$base"
+done
+mkdir -p roles/sub
+printf "new role\n" >"roles/sub/new role.md"
+git add roles
+git commit -qm "Add a role"
+check_kit 1 batch/example story/S-1 "$base"
+contains "$temp/output" new
+mkdir roles-extra
+printf "project material\n" >roles-extra/file
+git add roles-extra
+git reset -q --soft "$base"
+git reset -q -- roles
+git commit -qm "Add a project file with a similar prefix"
+check_kit 0 batch/example story/S-1 "$base"
+rm -rf roles/sub
 git rm -q .github/workflows/pod-lock.yml
-git commit -qm "Drop the lock workflow"
-expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
-contains "$temp/output" "pod-lock.yml, a file that enforces the checks"
-git commit --amend -qm "Kit-change: in the subject"
-expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
-contains "$temp/output" "in the subject; use the commit body"
+git commit -qm "Remove the lock workflow"
+check_kit 1 batch/example story/S-1 "$base"
+ok "kit lock covers every installed path, additions under prefixes and deletions"
+
+for file in .agents/skills/steer/SKILL.md .codex/config.toml .claude/settings.json .mcp.json CLAUDE.local.md AGENTS.override.md; do
+    git reset -q --hard "$base"
+    mkdir -p "$(dirname "$file")"
+    printf "project agent configuration\n" >"$file"
+    git add "$file"
+    git commit -qm "Configure the agent from a story" -m "Kit-change: self-declared"
+    check_kit 1 batch/example story/S-1 "$base"
+    check_kit 1 batch/example story/S-0 "$base"
+    contains "$temp/output" "$file"
+done
 git reset -q --hard "$base"
-printf "exit 0\n" >ci/test-lock.sh
-git commit -qam "Neuter the lock"
-neutered=$(git rev-parse HEAD)
-git checkout -q --orphan unrelated
-git rm -rqf .
-mkdir -p ci && printf "exit 0\n" >ci/test-lock.sh && chmod 755 ci/test-lock.sh
-git add ci/test-lock.sh && git commit -qm "Unrelated root holding the same file"
-root=$(git rev-parse HEAD)
-git checkout -q --detach "$root"
-git merge -q --allow-unrelated-histories --no-commit -s ours "$neutered" >/dev/null 2>&1 || :
-git read-tree -m -u "$neutered"
-git commit -qm "Merge with the unrelated root first"
-expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
-contains "$temp/output" "a file that enforces the checks; requires Kit-change: <reason>"
-git checkout -q --detach "$root"
-git merge -q --allow-unrelated-histories --no-commit -s ours "$base" >/dev/null 2>&1 || :
-git commit -qm "Keep the unrelated root's script over base's"
-expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
-contains "$temp/output" "a file that enforces the checks; requires Kit-change: <reason>"
-git checkout -q -f main
-ok "test lock guards its own script and workflows with Kit-change"
+mkdir -p .pod
+printf "fallback.claude=on\n" >.pod/fallback
+git add .pod/fallback
+git commit -qm "Try to track fallback"
+for target_ref in main batch/example release; do
+    check_kit 1 "$target_ref" story/S-1 "$base"
+    contains "$temp/output" .pod/fallback
+done
+ok "the lock refuses project agent configuration in story PRs and tracked fallback on all targets"
+
+mkdir "$temp/kit-bin"
+cp "$kit/tests/fake-gh.sh" "$temp/kit-bin/gh"
+chmod +x "$temp/kit-bin/gh"
+check_story_zero() {
+    PATH="$temp/kit-bin:$PATH" GH_REPO=example/project FAKE_STORY_ZERO_MERGE=$2 \
+        check_kit "$1" batch/example story/S-0 "$3"
+}
+git switch -qc story/S-0 "$base"
+printf "project checks\n" >.github/workflows/pod.yml
+printf "release.deploy=no\n" >release.config
+git add .github/workflows/pod.yml release.config
+git commit -qm "Set up the project checks"
+check_kit 1 batch/example story/S-0 "$base"
+git commit --amend -qm "Set up the project checks" -m "Kit-change: fill in the project checks"
+check_story_zero 0 "" "$base"
+check_kit 1 batch/example story/S-9 "$base"
+check_kit 1 batch/example story/S-00 "$base"
+check_kit 1 main batch/example "$base"
+git switch -q batch/example
+git merge -q --no-ff --no-edit story/S-0
+git update-ref refs/remotes/origin/batch/example HEAD
+check_kit 1 main batch/example "$base"
+story_zero_merge=$(git rev-parse HEAD)
+check_batch_main() {
+    PATH="$temp/kit-bin:$PATH" GH_REPO=example/project FAKE_STORY_ZERO_MERGE=$2 \
+        check_kit "$1" main batch/example "$base"
+}
+check_batch_main 0 "$story_zero_merge"
+check_batch_main 1 "$(git rev-parse story/S-0)"
+printf "later workflow edit\n" >.github/workflows/pod.yml
+git commit -qam "Change the workflow after Story 0" -m "Kit-change: later work"
+git update-ref refs/remotes/origin/batch/example HEAD
+check_batch_main 1 "$story_zero_merge"
+git switch -qc retry-zero "$story_zero_merge"
+printf "workflow correction\n" >.github/workflows/pod.yml
+git commit -qam "Correct project CI" -m "Kit-change: correct the project command"
+check_story_zero 1 "$story_zero_merge" "$story_zero_merge"
+check_kit 1 batch/example story/B-1 "$story_zero_merge"
+git switch -qc fix-project-ci "$base"
+git checkout retry-zero -- .github/workflows/pod.yml
+git commit -qm "Correct project CI on main" -m "Kit-change: correct the project command"
+check_kit 0 main fix-project-ci "$base"
+fixed_ci=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/main "$fixed_ci"
+git switch -qc deliver-ci-fix "$story_zero_merge"
+expect 1 git merge --no-ff --no-commit "$fixed_ci"
+git checkout --theirs -- .github/workflows/pod.yml
+git add .github/workflows/pod.yml
+git commit -qm "Sync the corrected CI from main"
+check_kit 0 batch/example deliver-ci-fix "$story_zero_merge"
+git update-ref refs/remotes/origin/batch/example HEAD
+BASE_REF=main HEAD_REF=batch/example GH_REPO=example/project FAKE_STORY_ZERO_MERGE=$story_zero_merge \
+    PATH="$temp/kit-bin:$PATH" expect 0 "$kit/ci/test-lock.sh" "$fixed_ci" HEAD
+git switch -q story/S-0
+printf "alter the reviewer too\n" >roles/review.md
+git commit -qam "Change another kit file" -m "Kit-change: alter the reviewer"
+check_kit 1 batch/example story/S-0 "$base"
+ok "Story 0 can configure only pod.yml and its canonical batch can bring it to main"
+
+git switch -qc publish-first-batch "$base"
+git merge -q --no-ff --no-edit "$story_zero_merge"
+configured_main=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/main "$configured_main"
+git switch -qc pretend-story-zero "$configured_main"
+printf "weakened project checks\n" >.github/workflows/pod.yml
+git commit -qam "Pretend to set up CI again" -m "Kit-change: change the established checks"
+PATH="$temp/kit-bin:$PATH" GH_REPO=example/project FAKE_STORY_ZERO_MERGE="" \
+    check_kit 1 batch/second story/S-0 "$configured_main"
+git switch -qc batch/second "$configured_main"
+git merge -q --no-ff --no-edit pretend-story-zero
+second_zero_merge=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/batch/second HEAD
+PATH="$temp/kit-bin:$PATH" GH_REPO=example/project FAKE_STORY_ZERO_MERGE="$second_zero_merge" \
+    check_kit 1 main batch/second "$configured_main"
+contains "$temp/output" "Story 0 cannot replace main's configured workflow"
+git switch -qc approve-ci-fix "$configured_main"
+printf "new approved project checks\n" >.github/workflows/pod.yml
+git commit -qam "Fix established CI through main" -m "Kit-change: fix established CI"
+check_kit 0 main approve-ci-fix "$configured_main"
+ok "a later batch cannot reopen Story 0 after main has configured its checks"
+
+git switch -qc upgrade-before-ci "$base"
+printf "updated guide\n" >guides/spec.md
+git commit -qam "Upgrade the guide without configuring project checks" -m "Kit-change: upgrade to v1.2"
+starter_upgrade=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/main "$starter_upgrade"
+git switch -qc sync-before-ci "$story_zero_merge"
+git merge -q --no-ff --no-edit "$starter_upgrade"
+check_kit 0 batch/example sync-before-ci "$story_zero_merge"
+git update-ref refs/remotes/origin/batch/example HEAD
+BASE_REF=main HEAD_REF=batch/example GH_REPO=example/project FAKE_STORY_ZERO_MERGE=$story_zero_merge \
+    PATH="$temp/kit-bin:$PATH" expect 0 "$kit/ci/test-lock.sh" "$starter_upgrade" HEAD
+
+git switch -qc upgrade "$base"
+printf "new reviewer\n" >roles/review.md
+printf "new lock\n" >ci/test-lock.sh
+printf "upgraded workflow\n" >.github/workflows/pod.yml
+git commit -qam "Install kit v1.2"
+check_kit 1 main upgrade "$base"
+git commit --amend -qm "Install kit v1.2" -m "Kit-change: upgrade to v1.2"
+check_kit 0 main upgrade "$base"
+upgrade=$(git rev-parse HEAD)
+printf "project release settings\n" >release.config
+git add release.config
+git commit -qm "Also change the project"
+check_kit 1 main upgrade "$base"
+git reset -q --hard "$upgrade"
+git update-ref refs/remotes/origin/main "$upgrade"
+check_kit 0 release main "$base"
+check_kit 1 release upgrade "$base"
+git switch -qc batch/active "$base"
+printf "batch product work\n" >app
+git add app
+git commit -qm "Build in the running batch"
+batch=$(git rev-parse HEAD)
+git switch -qc sync-main
+git merge -q --no-ff --no-edit refs/remotes/origin/main
+check_kit 0 batch/active sync-main "$batch"
+printf "slightly different reviewer\n" >roles/review.md
+git commit -qam "Edit after syncing" -m "Kit-change: upgrade to v1.2"
+check_kit 1 batch/active sync-main "$batch"
+git reset -q --hard HEAD^
+chmod +x roles/review.md
+git add roles/review.md
+git commit -qm "Alter a kit file mode"
+check_kit 1 batch/active sync-main "$batch"
+git switch -qc lookalike "$batch"
+git cherry-pick "$upgrade" >/dev/null
+git commit --amend -qm "Copy kit without bringing in main" -m "Kit-change: upgrade to v1.2"
+check_kit 1 batch/active lookalike "$batch"
+git switch -qc sync-conflict "$story_zero_merge"
+expect 1 git merge --no-ff --no-commit refs/remotes/origin/main
+git checkout --theirs -- .github/workflows/pod.yml
+git add .github/workflows/pod.yml
+git commit -qm "Resolve the kit workflow to match main"
+check_kit 0 batch/example sync-conflict "$story_zero_merge"
+git switch -qc keep-story-ci "$story_zero_merge"
+expect 1 git merge --no-ff --no-commit refs/remotes/origin/main
+git checkout --ours -- .github/workflows/pod.yml
+git add .github/workflows/pod.yml
+git commit -qm "Sync kit while preserving the batch's working CI"
+check_kit 0 batch/example keep-story-ci "$story_zero_merge"
+git update-ref refs/remotes/origin/batch/example HEAD
+BASE_REF=main HEAD_REF=batch/example GH_REPO=example/project FAKE_STORY_ZERO_MERGE=$story_zero_merge \
+    PATH="$temp/kit-bin:$PATH" expect 1 "$kit/ci/test-lock.sh" "$upgrade" HEAD
+contains "$temp/output" "Story 0 cannot replace main's configured workflow"
+printf "a third workflow\n" >.github/workflows/pod.yml
+git commit -qam "Make an unapproved CI change" -m "Kit-change: a third version"
+check_kit 1 batch/example keep-story-ci "$story_zero_merge"
+ok "kit-only upgrades go through main and only exact main imports reach a running batch or release"
+
+git switch -qc detour "$upgrade"
+printf "temporary kit edit\n" >guides/spec.md
+git commit -qam "Edit the kit temporarily" -m "Kit-change: temporary edit"
+git revert --no-edit HEAD >/dev/null
+check_kit 1 batch/active detour "$upgrade"
+git switch -qc pre-upgrade "$base"
+printf "older branch's app\n" >old-app
+git add old-app
+git commit -qm "Work on the app before the upgrade"
+git switch -qc stale-merge "$upgrade"
+git merge -q --no-ff --no-commit pre-upgrade
+git restore --source="$base" --staged --worktree -- roles/review.md
+git commit -qm "Bring back the older reviewer in the merge"
+check_kit 1 batch/active stale-merge "$upgrade"
+contains "$temp/output" roles/review.md
+git switch -q --orphan unrelated
+mkdir -p ci
+printf "different kit\n" >ci/test-lock.sh
+git add ci/test-lock.sh
+git commit -qm "Start an unrelated root with a kit file"
+git merge -q --allow-unrelated-histories --no-commit -s ours "$base"
+git commit -qm "Keep an unrelated kit file over the installed one"
+check_kit 1 batch/active unrelated "$base"
+contains "$temp/output" ci/test-lock.sh
+ok "reverted edits, quiet merge downgrades and kit files from unrelated roots are refused"
 
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
@@ -349,7 +548,12 @@ git add .pod/screenshots/S-1/after.png
 expect 1 "$kit/hooks/pre-commit"
 contains "$temp/output" "screenshots"
 git reset -q -- .pod/screenshots/S-1/after.png
-ok "pre-commit rejects env files and screenshots"
+printf "fallback.claude=on\n" >.pod/fallback
+git add .pod/fallback
+expect 1 "$kit/hooks/pre-commit"
+contains "$temp/output" "fallback"
+git reset -q -- .pod/fallback
+ok "pre-commit rejects env files, screenshots and the local fallback switch"
 for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_ github_pat_; do
     case $prefix in
         -----*) suffix=KEY----- ;;
@@ -382,7 +586,10 @@ done
 ok "pre-push allows branch creation and tags, but rejects main and release updates and deletions"
 
 new_repo "$temp/roles"
-mkdir bin stories
+mkdir -p bin stories roles guides rules
+cp "$kit/AGENTS.md" .
+cp "$kit"/roles/*.md roles/
+cp "$kit"/guides/*.md guides/
 cp "$kit/tests/fake-provider.sh" bin/claude
 cp "$kit/tests/fake-provider.sh" bin/codex
 cp "$kit/tests/fake-sleep.sh" bin/sleep
@@ -392,6 +599,18 @@ export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
 export CLAUDECODE=1
 grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
+printf "trusted story\n" >stories/S-900.md
+printf "trusted stack rule\n" >rules/stack.md
+git add AGENTS.md roles guides rules stories pod.config
+git commit -qm "Install trusted role policies"
+git worktree add -qb batch/roles "$temp/trusted roles"
+launcher="$temp/trusted roles/run-role"
+cp "$kit/run-role" "$launcher"
+trust_config() {
+    cp pod.config "$temp/trusted roles/pod.config"
+    git -C "$temp/trusted roles" add pod.config
+    git -C "$temp/trusted roles" commit -qm "Configure a trusted role"
+}
 run_number=0
 run_role() {
     local expected=$1 role_name=$2
@@ -401,13 +620,15 @@ run_role() {
     printf "story fixture\n" >"stories/$story_id.md"
     rm -f "$CALL_LOG.devnull"
     printf "stdin must not reach provider\n" >run-input
-    expect "$expected" "$kit/run-role" "$role_name" "$story_id" "$@" <run-input
+    expect "$expected" "$launcher" "$role_name" "$story_id" "$@" <run-input
     if [[ $expected != 2 ]]; then
         report_path=$(tail -n 1 "$temp/output")
         [[ $report_path =~ ^\.pod/reports/$story_id-$role_name-[0-9]{8}T[0-9]{6}Z\.md$ && -f $report_path ]] || fail "invalid report path: $report_path"
         [[ ! -s $CALL_LOG.stdin && -f $CALL_LOG.devnull ]] || fail "provider stdin was not /dev/null"
-        contains "$CALL_LOG" "Read AGENTS.md, then roles/$role_name.md. Your story is stories/$story_id.md."
-        contains "$CALL_LOG" "Write your report to $report_path"
+        contains "$CALL_LOG" "/AGENTS.md"
+        contains "$CALL_LOG" "/roles/$role_name.md"
+        contains "$CALL_LOG" "The project worktree is"
+        contains "$CALL_LOG" "/$report_path\""
     fi
 }
 run_role 0 build
@@ -416,11 +637,13 @@ exact "$CALL_LOG" claude-opus-5-5
 exact "$CALL_LOG" -p
 exact "$CALL_LOG" --dangerously-skip-permissions
 printf "provider.build=codex  # override build provider\n" >>pod.config
+trust_config
 run_role 2 build
 contains "$temp/output" "set tier.codex.strong"
 run_role 2 spec --provider codex
 contains "$temp/output" "set tier.codex.top"
 printf "tier.codex.top=codex-top\ntier.codex.strong=codex-strong\ntier.codex.light=codex-light\n" >>pod.config
+trust_config
 run_role 0 build
 equal "$(head -n 1 "$CALL_LOG")" codex
 exact "$CALL_LOG" codex-strong
@@ -433,18 +656,24 @@ exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
 printf "effort.codex.strong=high\n" >>pod.config
+trust_config
 run_role 0 review --provider codex
 exact "$CALL_LOG" "model_reasoning_effort=high"
 exact "$report_path" "effort: high"
 run_role 0 review --provider claude
 exact "$report_path" "effort: xhigh"
 printf "effort.codex.strong=extreme\n" >>pod.config
+trust_config
 run_role 2 review --provider codex
 contains "$temp/output" "invalid effort.codex.strong"
 printf "effort.codex.strong=\n" >>pod.config
+trust_config
 ok "run-role applies a provider's tier effort in place of the role's"
 
-printf "fallback.claude=on\nfallback.codex=on\n" >>pod.config
+mkdir -p "$temp/trusted roles/.pod"
+printf "fallback.claude=on\nfallback.codex=on\n" >"$temp/trusted roles/.pod/fallback"
+mkdir -p .pod
+printf "fallback.codex=bad\n" >.pod/fallback
 run_role 0 build
 exact "$CALL_LOG" codex-light
 run_role 0 build --provider claude
@@ -456,20 +685,28 @@ exact "$CALL_LOG" codex-strong
 run_role 0 batch-review --provider codex
 exact "$CALL_LOG" codex-top
 printf "role.batch-review=strong high read 60\n" >>pod.config
+trust_config
 run_role 0 batch-review --provider codex
 exact "$CALL_LOG" codex-strong
-ok "run-role fallback uses light only for eligible strong-tier roles"
+printf "fallback.codex=bad\n" >"$temp/trusted roles/.pod/fallback"
+run_role 2 build --provider codex
+contains "$temp/output" "set fallback.codex to on or off in .pod/fallback"
+rm "$temp/trusted roles/.pod/fallback" .pod/fallback
+ok "run-role fallback uses the launcher checkout and downgrades only eligible strong-tier roles"
 
 for provider in claude codex; do
     for level in low medium high xhigh max; do
         for sandbox in read write full; do
             printf "role.build=strong %s %s 240\n" "$level" "$sandbox" >>pod.config
+            trust_config
             FAKE_MODE="file"
             if [[ $sandbox == read ]]; then FAKE_MODE=final; fi
             run_role 0 build --provider "$provider"
             if [[ $provider == claude ]]; then
                 exact "$CALL_LOG" --effort
                 exact "$CALL_LOG" "$level"
+                exact "$CALL_LOG.env" "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1"
+                exact "$CALL_LOG" --add-dir
                 exact "$CALL_LOG" --permission-prompts
                 if [[ $sandbox != full ]]; then
                     exact "$CALL_LOG" --strict-mcp-config
@@ -486,6 +723,8 @@ for provider in claude codex; do
                 esac
             else
                 exact "$CALL_LOG" --ignore-user-config
+                lacks "$CALL_LOG" --skip-git-repo-check
+                exact "$CALL_LOG" project_doc_max_bytes=0
                 exact "$CALL_LOG" "model_reasoning_effort=$level"
                 exact "$CALL_LOG" approval_policy=never
                 if [[ $sandbox != full ]]; then
@@ -510,6 +749,62 @@ for provider in claude codex; do
 done
 ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null"
 
+for provider in claude codex; do
+    for full_role in qa fix; do
+        FAKE_MODE=file FAKE_VERDICT="done"
+        run_role 0 "$full_role" --provider "$provider" --base batch/roles
+        [[ ! -e ${report_path%.md}.diff ]] || fail "$full_role wrote a policy-only diff"
+        project_root=$(git rev-parse --show-toplevel)
+        contains "$CALL_LOG" "The project worktree is \"$project_root\"."
+        contains "$CALL_LOG" "Resolve every relative project path against that worktree"
+        contains "$CALL_LOG" "Save screenshots in \"$project_root/.pod/screenshots/$story_id/\"."
+        if [[ $provider == claude ]]; then
+            exact "$CALL_LOG" --setting-sources
+            exact "$CALL_LOG" user
+        else
+            exact "$CALL_LOG" --skip-git-repo-check
+            for feature in apps browser_use computer_use plugins hooks; do exact "$CALL_LOG" "$feature"; done
+            exact "$CALL_LOG" 'mcp_servers={}'
+        fi
+        lacks "$CALL_LOG.cwd" "$PWD"
+    done
+done
+ok "full QA and fix use isolated launch roots, disable project customization and skip policy-only diffs"
+contains "$kit/roles/qa.md" "headless Chromium with Playwright"
+contains "$kit/roles/qa.md" "1280 and 390"
+contains "$kit/roles/qa.md" "page.screenshot"
+ok "web QA documents its headless browser, both viewport widths and screenshot capture"
+
+FAKE_MODE=final FAKE_VERDICT=pass
+git tag batch/roles HEAD
+printf "worktree changes the rules\n" >rules/stack.md
+printf "worktree changes the story\n" >stories/S-900.md
+git add rules/stack.md stories/S-900.md
+git commit -qm "Change inputs in the reviewed worktree"
+for provider in claude codex; do
+    expect 0 "$launcher" review S-900 --base batch/roles --provider "$provider"
+    report_path=$(tail -n 1 "$temp/output")
+    exact "$CALL_LOG.story" "trusted story"
+    exact "$CALL_LOG.rule" "trusted stack rule"
+    contains "$CALL_LOG" '/policy/stories/S-900.md'
+    contains "$CALL_LOG" '/policy/rules'
+    lacks "$CALL_LOG.cwd" "$PWD"
+    exact "$report_path" "sandbox: read"
+done
+git tag -d batch/roles >/dev/null
+git reset -q --hard HEAD^
+git tag tag-only HEAD
+expect 2 "$launcher" review S-900 --base tag-only
+git tag refs/heads/ref-lookalike HEAD
+expect 2 "$launcher" review S-900 --base ref-lookalike
+expect 2 "$launcher" review S-900 --base refs/heads/ref-lookalike
+base_policy=$(git show-ref --verify --hash refs/heads/batch/roles)
+git replace "$base_policy" HEAD
+expect 0 "$launcher" review S-900 --base batch/roles --provider codex
+exact "$CALL_LOG.story" "trusted story"
+git replace -d "$base_policy" >/dev/null
+ok "explicit bases resolve branch names and review pinned story and stack rules"
+
 FAKE_MODE=final FAKE_VERDICT=pass
 run_role 0 review --provider codex
 equal "$(sed -n '1,6p' "$report_path")" "$(printf "role: review\nstory: %s\nprovider: codex\nmodel: codex-strong\neffort: xhigh\nsandbox: read\n" "$story_id")"
@@ -521,7 +816,33 @@ exact "$report_path" "commits: abc123"
 exact "$report_path" "exit: body is unchanged"
 lacks "$report_path" incorrect
 [[ ! -e ${report_path%.md}.diff ]] || fail "diff written without --base"
-git switch -qc review-base
+# The fake reads the actual files while the provider is running, before scratch cleanup.
+for file in AGENTS.md roles/review.md guides/spec.md; do
+    printf "worktree instructions\n" >"$file"
+done
+printf "tier.codex.strong=worktree-model\nrole.review=light low full 60\n" >>pod.config
+printf "dirty launcher policy\n" >"$temp/trusted roles/roles/review.md"
+git add AGENTS.md roles/review.md guides/spec.md pod.config
+git commit -qm "Change the instructions and reviewer model in the worktree"
+for provider in claude codex; do
+    run_role 0 review --provider "$provider"
+    cmp "$kit/AGENTS.md" "$CALL_LOG.agents"
+    cmp "$kit/roles/review.md" "$CALL_LOG.role"
+    cmp "$kit/guides/spec.md" "$CALL_LOG.guide"
+    exact "$report_path" "sandbox: read"
+    lacks "$CALL_LOG" worktree-model
+done
+git reset -q --hard HEAD^
+git -C "$temp/trusted roles" restore roles/review.md
+git ls-tree -r --name-only refs/heads/batch/roles | grep -Fxq .pod/fallback && fail "fallback is tracked"
+ok "run-role uses the batch policies and models when the worktree changes its judge"
+git switch -qc review-base refs/heads/batch/roles
+printf "explicit reviewer\n" >roles/review.md
+printf "explicit guide\n" >guides/spec.md
+printf "explicit rules\n" >AGENTS.md
+printf "tier.codex.strong=explicit-model\n" >>pod.config
+git add AGENTS.md roles/review.md guides/spec.md pod.config
+git commit -qm "Set distinct policies on the explicit base"
 printf "only on base\n" >base-note
 git add base-note
 git commit -qm "Advance base separately"
@@ -542,6 +863,10 @@ for provider in claude codex; do
     else
         run_role 0 review --provider codex --base review-base
     fi
+    exact "$CALL_LOG.role" "explicit reviewer"
+    exact "$CALL_LOG.guide" "explicit guide"
+    exact "$CALL_LOG.agents" "explicit rules"
+    if [[ $provider == codex ]]; then exact "$CALL_LOG" explicit-model; fi
     diff_path=${report_path%.md}.diff
     {
         git log --reverse --format="%h %s%n%b" review-base..HEAD
@@ -552,7 +877,7 @@ for provider in claude codex; do
     contains "$diff_path" "Tests: S-3"
     lacks "$diff_path" ".pod/reports/old"
     cmp "$CALL_LOG.diff" "$diff_path" || fail "provider did not receive the saved diff before launch"
-    contains "$CALL_LOG" "The change to review is in $diff_path."
+    contains "$CALL_LOG" "/$diff_path\"."
     lacks "$report_path" "diff:"
 done
 ok "run-role gives both read-only providers commit messages and the three-dot diff without .pod"
@@ -565,7 +890,9 @@ git commit -qam "Loosen the reviewed test" -m "Test-change: S-3 nothing is weake
 bare=$(git rev-parse HEAD)
 run_role 1 review --base review-base --provider claude
 diff_path=${report_path%.md}.diff
-equal "$(head -n 1 "$diff_path")" "## Test changes: rule on each one (AGENTS.md, Test changes)"
+contains "$diff_path" '## Test changes: rule on each one ("'
+contains "$diff_path" '/policy/AGENTS.md", Rules for all work)'
+lacks "$diff_path" '(AGENTS.md, Test changes)'
 contains "$diff_path" "MISSING: no Why: line. Rule this change invalid."
 contains "$diff_path" "MISSING: no To pass as written: line. Rule this change invalid."
 equal "$(grep -c "^MISSING:" "$diff_path")" 2
@@ -610,7 +937,7 @@ for role in build fix; do
     printf "verdict: pass\n---\nno rulings\n" >".pod/reports/$next_story-review-20000101T000001Z.md"
     printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000002Z.md"
     run_role 0 "$role" --provider codex
-    contains "$CALL_LOG" "The latest review, .pod/reports/$story_id-review-20000101T000002Z.md, ruled test changes invalid. Its real code: lines are your solution"
+    contains "$CALL_LOG" "/.pod/reports/$story_id-review-20000101T000002Z.md\", ruled test changes invalid. Its real code: lines are your solution"
 done
 run_role 0 prd --provider claude
 lacks "$CALL_LOG" "real code: lines are your solution"
@@ -700,15 +1027,21 @@ FAKE_MODE=silent FAKE_EXIT=17
 run_role 1 review --provider codex
 exact "$report_path" "verdict: failed"
 exact "$report_path" "exit: 17"
-expect 2 "$kit/run-role" build
-expect 2 "$kit/run-role" build ../escape
+expect 2 "$launcher" build
+expect 2 "$launcher" build ../escape
 expect 2 "$kit/run-role" missing S-1
-expect 2 "$kit/run-role" build S-1 --provider invalid
+expect 2 "$launcher" build S-1 --provider invalid
 rm "$CALL_LOG"
 run_role 2 review --base no-such-ref
 contains "$temp/output" "invalid base ref: no-such-ref"
 run_role 2 review --base
 run_role 2 review --base HEAD --base HEAD
+cp "$kit/run-role" ./run-role
+expect 2 ./run-role review S-4
+contains "$temp/output" "start from a batch checkout or pass --base"
+FAKE_MODE=final FAKE_EXIT=0 FAKE_VERDICT=pass
+expect 0 ./run-role review S-4 --base review-base --provider codex
+rm ./run-role "$CALL_LOG"
 lacks pod.config role.orchestrator=
 printf "role.orchestrator=strong medium full 600\n" >>pod.config
 run_role 2 orchestrator
@@ -717,6 +1050,7 @@ contains "$temp/output" "orchestrator runs in the founder session"
 ok "run-role normalizes all owned fields and returns exit codes 0, 1 and 2"
 
 printf "role.build=strong medium full 1  # use the short test timeout\n" >>pod.config
+trust_config
 FAKE_MODE=sleeper FAKE_EXIT=0
 run_role 1 build
 exact "$report_path" "exit: 124"
@@ -742,6 +1076,8 @@ printf "guide fixture\n" >"$fixture/guides/prd.md"
 printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
+git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fallback switch"
+[[ ! -e release.config ]] || fail "init copied project-owned release settings"
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
@@ -755,6 +1091,22 @@ expect 0 "$fixture/init" "$target" --force
 exact AGENTS.md "process fixture"
 equal "$(grep -Fxc -- .pod/screenshots/ .gitignore)" 1
 ok "init copies a partial set of roles, preserves files by default, and installs hooks"
+
+new_repo "$temp/real-kit-install"
+expect 0 "$kit/init" "$PWD"
+expect 0 "$kit/ci/test-lock.sh" --kit-paths
+while IFS= read -r installed; do
+    if [[ -d $installed ]]; then
+        find "$installed" -type f
+    else
+        [[ -f $installed ]] || fail "kit lock names a file init did not install: $installed"
+        printf "%s\n" "$installed"
+    fi
+done <"$temp/output" | LC_ALL=C sort >"$temp/locked-kit"
+git add -A
+git ls-files -- . ':(exclude).gitignore' | LC_ALL=C sort >"$temp/installed-kit"
+cmp "$temp/installed-kit" "$temp/locked-kit" || fail "kit lock and init disagree on installed paths"
+ok "the lock covers exactly the kit files installed by init"
 
 new_repo "$temp/release"
 export RELEASE_ROOT=$PWD EXPECTED_BACKUPS=1
@@ -770,15 +1122,16 @@ git push -q origin main
 cp "$kit/tests/fake-gh.sh" "$temp/roles/bin/gh"
 chmod +x "$temp/roles/bin/gh"
 cp "$kit/pod.config" .
+printf "release.deploy=maybe\n" >>pod.config
 printf "%s\n" 'release.deploy=yes' 'release.migrations=migrations/*.sql  # SQL migrations' \
     "release.backup=printf \"backed up\\n\" >>\"\$RELEASE_ROOT/backup\"" \
     "release.deployed_commit=cat \"\$RELEASE_ROOT/merged\"" \
     "release.live_check=printf \"healthy\\n\" >\"\$RELEASE_ROOT/live\"" \
-    "release.wait_minutes=1  # short deployment timeout" >>pod.config
+    "release.wait_minutes=1  # short deployment timeout" >>release.config
 expect 1 "$kit/release" merge
 contains "$temp/output" "run ./release prepare first"
-original_config=$(cat pod.config)
-printf "release.backup=false\n" >>pod.config
+original_config=$(cat release.config)
+printf "release.backup=false\n" >>release.config
 expect 0 "$kit/release" prepare
 equal "$(tail -n 1 "$temp/output")" https://example.test/pull/42
 [[ ! -e backup ]] || fail "release prepare ran a backup"
@@ -786,7 +1139,7 @@ expect 1 "$kit/release" merge
 contains "$temp/output" "backup failed"
 [[ -e open && ! -e merged ]] || fail "release did not leave the PR open after a failed backup"
 lacks gh.log "pr merge"
-printf "%s\n" "$original_config" >pod.config
+printf "%s\n" "$original_config" >release.config
 expect 0 "$kit/release" prepare
 equal "$(tail -n 1 "$temp/output")" https://example.test/pull/42
 [[ ! -e backup ]] || fail "repeat prepare ran a backup"
@@ -820,7 +1173,7 @@ ok "release skips backup when migrations have not changed since the last tag"
 git commit -qm "Another change" --allow-empty
 git push -q origin main
 expect 0 "$kit/release" prepare
-printf "release.live_check=false\n" >>pod.config
+printf "release.live_check=false\n" >>release.config
 expect 1 "$kit/release" merge
 contains "$temp/output" "live check failed"
 [[ ! -e RELEASES.md ]] || fail "release created a redundant log"
@@ -829,10 +1182,10 @@ ok "release does not tag a deployment whose live check fails"
 git commit -qm "One more change" --allow-empty
 git push -q origin main
 expect 0 "$kit/release" prepare
-printf "release.deploy=maybe\n" >>pod.config
+printf "release.deploy=maybe\n" >>release.config
 expect 1 "$kit/release" merge
 contains "$temp/output" "set release.deploy to yes or no"
-printf "release.deploy=no\nrelease.deployed_commit=\nrelease.live_check=\n" >>pod.config
+printf "release.deploy=no\nrelease.deployed_commit=\nrelease.live_check=\n" >>release.config
 rm -f live
 expect 0 "$kit/release" merge
 [[ ! -e live ]] || fail "release ran the live check with release.deploy=no"
@@ -853,3 +1206,13 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`fix\`, \`founder\` or \`set aside\`"
 done
 ok "the 70% rule has one home, with a 30% bar for high-risk findings"
+
+for role in review batch-review; do
+    contains "$kit/roles/$role.md" "\`.github/\`"
+    contains "$kit/roles/$role.md" "\`release.config\`"
+done
+contains "$kit/README.md" 'project pull request'
+contains "$kit/README.md" "into \`main\`"
+contains "$kit/README.md" 'ignored'
+equal "$(grep -c '^## Upgrading to v1.2$' "$kit/README.md")" 1
+ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"

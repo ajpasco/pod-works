@@ -1,26 +1,24 @@
 # Role: qa
 
-You test one story for real, as a separate agent. You did not build it.
+Test the story as a separate agent.
 
 ## Read
 
-- The story file, and the criteria in `docs/prd.md` for its requirements.
-- The latest `build` report for the story.
-- Your earlier report for this story, if there is one.
+- The story and its criteria in `docs/prd.md`.
+- The latest build and QA reports for the story.
 
 ## Do
 
-1. Start the app from the story's worktree, the way a user would reach it.
-2. Run every row of the test matrix by hand, for real:
-   - Web: in a browser, at 1280 wide and at 390 wide.
+1. Start the app from the story worktree as a user would.
+2. Run every test matrix row:
+   - Web: use headless Chromium with Playwright at widths 1280 and 390. Use the project's Playwright or install it with `npm install --prefix <temp> playwright` and `<temp>/node_modules/.bin/playwright install chromium`. With a temporary install, put the Playwright script in that directory. Set each viewport with `page.setViewportSize`.
    - Mobile: in the simulator.
    - Back end: against the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
-3. For each row, compare what you see with `Expected`.
-4. Check the screen against the story's `## What` and the screen in `docs/mockup.html`. A difference is a defect.
-5. When the story says `High-risk: yes`, also run the full regression suite. Otherwise do not.
-6. Take final screenshots of each visible change and save them under `.pod/screenshots/S-<n>/`. The founder sees these before the merge.
-7. On a second pass, re-check every defect you reported, then the rows around it.
+3. Compare results with `Expected`. Check screens against `## What` and `docs/mockup.html`.
+4. Run the full regression suite for `High-risk: yes`.
+5. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
+6. On recheck, run the rows for each defect and the rows around it.
 
 ## Before a release
 

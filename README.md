@@ -11,14 +11,13 @@ instructions.
 ## Start a project
 
 ```
-git init my-app && cd my-app
+git init -b main my-app && cd my-app
 /path/to/pod-works/init .
+# Set the Codex models in pod.config here if you use Codex.
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
-Then fill in the Codex models in `pod.config` if you use Codex, and open your agent (Claude Code
-or Codex) in the project. `AGENTS.md` tells it how to work; `roles/orchestrator.md` is the session
-you talk to.
+Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orchestrator.md`.
 
 ## What is in the kit
 
@@ -30,8 +29,8 @@ you talk to.
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
 | `guides/founder.md` | How the orchestrator asks, recommends and offers |
-| `run-role`, `pod.config` | Starts a role with Claude or Codex; models as tiers, sandbox and time limit per role |
-| `ci/test-lock.sh` | Fails a change to a story's tests after its `Tests: S-<n>` commit and a change to the files that enforce the checks without `Kit-change:` |
+| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
+| `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain git hooks: no secrets or env files, no direct push to `main` or `release` |
 | `templates/pod.yml` | Starter CI for a project |
@@ -55,11 +54,33 @@ first merge a pull request that adds `pod-lock.yml` and keeps the old `test-lock
 
 ## Upgrading to v1.1
 
-Add `release.deploy=no` (or `yes`) to `pod.config`: `./release merge` stops until it is set. Add the
-`Chosen stack:` and `Chosen host:` lines under `Chosen tier:` at the top of `docs/spec.md`.
+For v1.1, set `release.deploy` to `no` or `yes` in `pod.config`. Add `Chosen stack:` and
+`Chosen host:` under `Chosen tier:` at the top of `docs/spec.md`.
 
 ## Upgrading to v1.2
 
-Copy `AGENTS.md`, `roles/review.md` and `roles/batch-review.md` from the kit. Reviews gain a third
-finding type, `founder`: a finding about sign-in, one account reaching another's data, payments,
-migrations or secrets is fixed above 30% likely and goes to the founder below that.
+Reviews gain a `founder` finding. The rules in `AGENTS.md` send findings about sign-in, one
+account reaching another's data, payments, migrations or secrets to the founder below the 30%
+bar and mark them `fix` above it.
+
+1. Copy the project's `release.*` lines from `pod.config` to a root-level `release.config`.
+   Merge this project change into `main` through a regular project pull request or a batch pull
+   request. Keep the old lines in place until the kit upgrade.
+2. Run `/path/to/pod-works/init . --force` on a kit-upgrade branch. Reapply your configured
+   models and project CI commands in `pod.config` and `.github/workflows/pod.yml`. Commit only
+   the kit changes with `Kit-change: upgrade to v1.2` in the commit body and open a pull request
+   into `main` for the founder to merge.
+3. To update an active batch, merge `main` into a branch off the batch and open a pull request into
+   the batch. Keep the kit and agent configuration from `main`. You can keep the batch's existing
+   `pod.yml` if it already has working checks. For a later fix to those checks, make the change in a
+   kit-only pull request into `main`, then take the corrected `pod.yml` in the sync.
+
+Run `run-role` from a trusted checkout. In a story worktree, use the absolute path to the batch's
+launcher. Use `--base main` for roles that run before the batch exists. Set any active
+`fallback.<provider>=on` in the launcher's local `.pod/fallback`. Old `fallback.*` lines in
+`pod.config` are ignored. `init` adds the local switch to Git's
+exclude file. In other clones, add `/.pod/fallback` to the file named by
+`git rev-parse --git-path info/exclude`.
+
+The lock uses GitHub's merged pull request record to carry Story 0's workflow into `main`
+while `main` still has the kit's starter `pod.yml`. Merge Story 0 with a merge commit.
