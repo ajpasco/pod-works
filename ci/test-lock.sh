@@ -10,6 +10,8 @@ set -eu
 # it, the file must end exactly as one of those sides had it. Anything else (a conflict
 # resolution, undoing a side's change, a mode change, any locked change in an octopus merge)
 # needs its own Test-change line.
+# The files that enforce the checks (this script and the CI workflows) are locked the same way from
+# the commit that added them; a change to one needs `Kit-change: <reason>`, which the founder approves.
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
 [[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head>"
@@ -21,6 +23,8 @@ count=0
 status=0
 tests_pattern="^Tests: ([SB]-[0-9]+)$"
 change_pattern="^Test-change: ([SB]-[0-9]+)[[:blank:]]+[^[:space:]]"
+kit_pattern="^Kit-change:[[:blank:]]+[^[:space:]]"
+kit_files=(ci/test-lock.sh .github/workflows/pod.yml .github/workflows/pod-lock.yml)
 
 is_ancestor() {
     local result=0
@@ -37,7 +41,7 @@ read_message() {
     {
         IFS= read -r subject
         case $subject in
-            *Tests:*|*Test-change:*) ((strict == 0)) || die "$commit has Tests: or Test-change: in the subject; use the commit body" ;;
+            *Tests:*|*Test-change:*|*Kit-change:*) ((strict == 0)) || die "$commit has Tests:, Test-change: or Kit-change: in the subject; use the commit body" ;;
         esac
         while IFS= read -r line; do
             if [[ $line =~ $tests_pattern ]]; then
@@ -46,6 +50,8 @@ read_message() {
                 ((strict == 0)) || die "$commit has an invalid Tests: line: $line"
             elif [[ $line =~ $change_pattern ]]; then
                 allowed+=("${BASH_REMATCH[1]}")
+            elif [[ $line =~ $kit_pattern ]]; then
+                allowed+=(kit)
             fi
         done
     } < <(git show -s --format="%s%n%b" "$commit")
@@ -79,6 +85,14 @@ for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head")
     done <"$paths"
 done
 
+# The enforcement files, locked from base whenever base has them. Base is trusted; the pull
+# request's own history is not, so it never decides where these locks start.
+for path in "${kit_files[@]}"; do
+    [[ $(blob "$base" "$path") != none ]] || continue
+    locked_paths[count]=$path lock_ids[count]=kit lock_commits[count]=$base
+    count=$((count + 1))
+done
+
 # 2. Every commit after base: each locked file it changes from any parent.
 check_paths() {
     local path index exception parent holders kept merged auto id
@@ -110,8 +124,13 @@ check_paths() {
         for exception in "${allowed[@]+${allowed[@]}}"; do
             for id in "${ids[@]}"; do [[ $exception != "$id" ]] || continue 3; done
         done
-        printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
-            "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2
+        if [[ ${ids[0]} == kit ]]; then
+            printf "test-lock: %s modified %q, a file that enforces the checks; requires Kit-change: <reason>\n" \
+                "$commit" "$path" >&2
+        else
+            printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
+                "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2
+        fi
         status=1
     done <"$paths"
 }
