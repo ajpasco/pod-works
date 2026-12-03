@@ -25,7 +25,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
   - A test that contradicts the PRD or another story is not a test change: hand back `blocked`; the founder decides.
 - The author never reviews its own work. A separate agent does every check, review and QA.
-- The 70% rule: a review finding is fixed when it is harmful and more than 70% likely. Every other finding is listed with the reason.
+- The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
 - Stack rules live in `rules/<stack>.md`. The spec role writes them. Builders follow them; reviewers check against them.

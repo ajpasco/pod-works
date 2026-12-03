@@ -57,3 +57,9 @@ first merge a pull request that adds `pod-lock.yml` and keeps the old `test-lock
 
 Add `release.deploy=no` (or `yes`) to `pod.config`: `./release merge` stops until it is set. Add the
 `Chosen stack:` and `Chosen host:` lines under `Chosen tier:` at the top of `docs/spec.md`.
+
+## Upgrading to v1.2
+
+Copy `AGENTS.md`, `roles/review.md` and `roles/batch-review.md` from the kit. Reviews gain a third
+finding type, `founder`: a finding about sign-in, one account reaching another's data, payments,
+migrations or secrets is fixed above 30% likely and goes to the founder below that.

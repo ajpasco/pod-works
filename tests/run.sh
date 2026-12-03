@@ -838,3 +838,18 @@ expect 0 "$kit/release" merge
 [[ ! -e live ]] || fail "release ran the live check with release.deploy=no"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
+
+for role in "$kit"/roles/*.md; do
+    words=$(wc -w <"$role" | tr -d " ")
+    (( words <= 400 )) || fail "$role has $words words, over 400"
+done
+ok "every role file is 400 words or fewer"
+
+contains "$kit/AGENTS.md" "sign-in, one account reaching another's data, payments, migrations or secrets is \`fix\` when more than 30% likely"
+contains "$kit/AGENTS.md" "never \`set aside\`"
+for role in review batch-review; do
+    contains "$kit/roles/$role.md" "the 70% rule in AGENTS.md"
+    lacks "$kit/roles/$role.md" "more than 70% likely"
+    contains "$kit/roles/$role.md" "\`fix\`, \`founder\` or \`set aside\`"
+done
+ok "the 70% rule has one home, with a 30% bar for high-risk findings"

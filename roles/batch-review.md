@@ -22,15 +22,15 @@ Look for what a single-story review cannot see:
 8. Findings earlier reviews set aside that now add up to harm.
 9. A story whose `Tests: S-<n>` commit comes after its code commits.
 10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff. Write the real code that passes the original test.
-11. A change under `ci/`, `hooks/` or `.github/`: a finding for the founder.
+11. A change under `ci/`, `hooks/` or `.github/`: a `founder` finding.
 
 ## The 70% rule
 
-Mark a finding **fix** when it is harmful and more than 70% likely to be real. Mark the rest **set aside**, with the reason.
+Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a security hole or a broken rule.
 
 ## Report
 
-You cannot write files; your final answer is your whole report. For each finding: the stories involved, file and line, what is wrong, and `fix` or `set aside` with the reason.
+You cannot write files; your final answer is your whole report. For each finding: the stories involved, file and line, what is wrong, and `fix`, `founder` or `set aside` with the reason.
 
 ## Hand back
 
