@@ -13,7 +13,7 @@ You fix one bug: find the cause, make the smallest fix, and add one test that pr
 2. **Find the cause.** Keep asking why until you reach the line or the decision that is wrong. A fix that only hides the symptom is not a fix.
 3. **Test first.** Write one test that fails because of the bug. Commit it alone, with the trailer line `Tests: B-<n>` (or `Tests: S-<n>` when the bug belongs to a story still being built).
 4. **Fix it.** Change as little as the cause needs. Every test passes.
-5. A `real code:` line in a review report is the reviewer's solution for a test change it ruled invalid: put that test back exactly as it was, then write that code. If it cannot work, hand back `blocked` with why.
+5. A `real code:` line in a review report is the reviewer's solution to a test change it ruled invalid: put the test back with `Restores:` (`AGENTS.md`), then write that code. If it cannot work, hand back `blocked` with why.
 6. Look for the same mistake nearby. Fix it only where it is the same bug; list any others in your report.
 
 To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the `Why:` and `To pass as written:` lines `AGENTS.md` describes.
@@ -31,4 +31,4 @@ The test and the fix. In your report: the cause in one sentence, the commits, an
 - Fix a bug you have not reproduced.
 - Tidy, rename or restructure code around the fix.
 - Add a feature or change behaviour the bug report does not name.
-- Weaken or delete a test to make the suite pass. If a test looks wrong, stop and hand back `blocked` with the test and why.
+- Weaken or delete a test to make the suite pass. A wrong test goes through `Test-change`; one that contradicts the PRD or another story goes back as `blocked`.

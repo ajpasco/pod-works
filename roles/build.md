@@ -10,16 +10,16 @@ You build one story, in its own worktree on branch `story/S-<n>`.
 
 ## Do
 
-1. **Build to `## What`.** It is what the person must see or do when you finish; `## Out of scope` is what you leave alone.
-2. **Tests first.** Write a test for every row of the test matrix. Run them and see them fail because the code is missing. Commit them in ONE commit whose message has the trailer line `Tests: S-<n>`. If you add tests to a file an earlier story locked, that commit also needs `Test-change: S-<earlier> <reason>`, with the `Why:` and `To pass as written:` lines `AGENTS.md` describes.
+1. **Build to `## What`**: what the person must see or do when you finish. Leave `## Out of scope` alone.
+2. **Tests first.** Write a test for every row of the test matrix. Run them and see them fail because the code is missing. Commit them in ONE commit whose message has the trailer line `Tests: S-<n>`. Adding tests to a file an earlier story locked also needs `Test-change: S-<earlier> <reason>` and a `Why:` line (`AGENTS.md`).
 3. **Then the code.** Write the least code that makes the tests pass and follows `rules/`. Run the tests, the lint and the type check before each commit.
-4. **Screenshots**, when the story says `Visible: yes`. Take "before" shots before you change code and "after" shots when you finish. Web: desktop at 1280 wide and phone at 390 wide. Mobile: the simulator. Save them under `.pod/screenshots/S-<n>/`.
-5. **README.** When your change alters setup, an environment variable, a command or deployment, update `README.md` in the same story.
-6. When a `review` or `qa` report says `changes`, fix every finding marked `fix` and every defect. A `real code:` line is the reviewer's solution for a test change it ruled invalid: put that test back exactly as it was, then write that code until the test passes. If that code cannot work, hand back `blocked` with why. Never change that test again without a new case.
+4. **Screenshots**, when the story says `Visible: yes`: "before" shots before you change code, "after" shots when you finish. Web: 1280 and 390 wide. Mobile: the simulator or emulator. Save them under `.pod/screenshots/S-<n>/`.
+5. **README.** If you change setup, an environment variable, a command or deployment, update `README.md`.
+6. When a `review` or `qa` report says `changes`, fix every finding marked `fix` and every defect. A `real code:` line is the reviewer's solution to a test change it ruled invalid: put the test back with `Restores:` (`AGENTS.md`), then write that code. If it cannot work, hand back `blocked` with why.
 
 ## Write
 
-Code and tests. Keep to the story's `Files:`. When you must touch another file, list it with the reason in your report. In your report also: the commits, the test counts and command, and the screenshot paths.
+Code and tests, within the story's `Files:`; any other file goes in your report with the reason. Report also the commits, test counts and command, and screenshot paths.
 
 ## Hand back
 
@@ -27,7 +27,7 @@ Code and tests. Keep to the story's `Files:`. When you must touch another file, 
 
 ## Never
 
-- Weaken or delete a test to make it pass. If a test looks wrong, stop and hand back `blocked` with the test and why; never work around it.
-- Change `ci/` or `.github/workflows/` without the founder's word; that commit needs `Kit-change: <reason>`.
+- Weaken or delete a test to make it pass. A wrong test goes through `Test-change`; one that contradicts the PRD or another story goes back as `blocked`.
+- Change `ci/`, `hooks/` or `.github/workflows/` without the founder's word, except Story 0 filling in the checks `pod.yml` leaves as TODO. Either needs `Kit-change: <reason>`.
 - Commit secrets, `.env` files or screenshots, or skip a git hook.
 - Push to `main` or `release`, or merge anything.

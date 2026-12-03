@@ -31,6 +31,7 @@ After the founder says build, settle these, one at a time.
 
    Either way the build does not wait for a reply, and review, QA and the test lock run on every story. The founder can change the answer at any time. Keep it in `.pod/handoff.md`.
 2. **The repository**, when the project has none on GitHub. Offer a private one unless the founder says otherwise. On a yes, create it and push `main`, `batch/<name>` and `release`.
-3. **The ruleset** for `main`, `batch/*` and `release`: every change comes by pull request, every job in `.github/workflows/pod.yml` and `pod-lock.yml` must pass, no force push, no deletion, and the checks are not required when a branch is created (otherwise GitHub refuses every new batch and release branch). On a yes, set it.
+3. **Story 0's checks.** `pod.yml` arrives with its test, lint and type steps as TODO. Story 0 fills them in for the stack with a `Kit-change:` commit; tell the founder, and review flags it for them.
+4. **The ruleset** for `main`, `batch/*` and `release`: every change comes by pull request, every job in `.github/workflows/pod.yml` and `pod-lock.yml` must pass, no force push, no deletion, and the checks are not required when a branch is created (otherwise GitHub refuses every new batch and release branch). On a yes, set it.
 
 Until the ruleset is on, QA cannot show that CI blocks a bad merge, and Story 0 stays `blocked`.

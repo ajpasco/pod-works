@@ -10,7 +10,7 @@ Run one role at a time: `./run-role <role> <id>`. The id is `S-<n>` or `B-<n>`; 
 2. `spec`, then `spec-check`. STOP: the founder picks a tier. Write `Chosen tier: <name>` at the top of `docs/spec.md`, then run `spec` and `spec-check` again for that tier and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>`, then ask and offer what the guide lists before Story 0. Per story, in a worktree on `story/S-<n>`: `build`, `review --base batch/<name>`, `qa`. When both pass, run `ci/test-lock.sh batch/<name> story/S-<n>` and open the story's pull request into the batch. Once CI passes, merge it with a merge commit. Nothing reaches the batch any other way.
-5. `batch-review --base main`, then `qa <name>`. If either hands back `changes`, run `fix`, then `review --base <the commit before the fixes>` once on those fix commits. Open the pull request. STOP: the founder sees QA's final screenshots and merges.
+5. `batch-review --base main`, then `qa <name>`. If either hands back `changes`, run `fix` on a `story/B-<n>` branch, then `review --base batch/<name>`, then its pull request into the batch, as in step 4. Open the pull request. STOP: the founder sees QA's final screenshots and merges.
 6. `release`. STOP: the founder says release. Then `./release merge`.
 
 A bug: write `stories/B-<n>.md`, run `fix`, then `review --base batch/<name>`.

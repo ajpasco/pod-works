@@ -21,6 +21,9 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   - `Why:` what is wrong with the test, naming every check removed or loosened and why that is safe.
   - `To pass as written:` the real code that would pass the test unchanged, and why that code would be wrong (it breaks a requirement or another test). Real code means the logic the test is checking, never a special case for the test's input.
   If correct code could pass the test as written, the test is right: write that code instead. A story review rules on every test change; an invalid one is put back.
+  - Only adding tests to a locked file, with no line removed or changed, needs just the `Why:` line.
+  - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
+  - A test that contradicts the PRD or another story is not a test change: hand back `blocked`; the founder decides.
 - The author never reviews its own work. A separate agent does every check, review and QA.
 - The 70% rule: a review finding is fixed when it is harmful and more than 70% likely. Every other finding is listed with the reason.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.

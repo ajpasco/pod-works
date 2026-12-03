@@ -604,6 +604,35 @@ run_role 0 prd --provider claude
 lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
 ok "run-role hands the latest review's real code lines to build and fix"
+FAKE_VERDICT=pass FAKE_MODE=final
+printf "test first, loosened again\n" >feature-test
+git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
+loosened=$(git rev-parse HEAD)
+printf "test first\n" >feature-test
+git commit -qam "Put back the test" -m "Restores: ${loosened:0:9}" -m "Test-change: S-3 put back ${loosened:0:9}"
+printf "test first\nand a second check\n" >feature-test
+git commit -qam "Add a check to the test" -m "Why: the story adds a second line to check" -m "Test-change: S-3 add a check"
+added=$(git rev-parse HEAD)
+FAKE_EXTRA=$(printf -- "- \`test-change: %s valid the new check is right and nothing is removed\`\r" "${added:0:8}")
+export FAKE_EXTRA
+run_role 0 review --base review-base --provider claude
+diff_path=${report_path%.md}.diff
+contains "$diff_path" "ADDITIONS ONLY: no line removed or changed."
+contains "$diff_path" "## Test changes put back exactly (checked by run-role; no ruling needed)"
+contains "$diff_path" "put back by"
+equal "$(grep -c "^MISSING:" "$diff_path")" 0
+exact "$report_path" "verdict: pass"
+git reset -q --hard "$loosened"
+printf "test first, nearly\n" >feature-test
+git commit -qam "Put back most of the test" -m "Restores: ${loosened:0:9}" -m "Test-change: S-3 put back ${loosened:0:9}"
+run_role 1 review --base review-base --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short "$loosened")"
+exact "$report_path" "run-role: no test-change ruling for $(git rev-parse --short HEAD)"
+lacks "${report_path%.md}.diff" "put back by"
+FAKE_EXTRA=""
+git reset -q --hard "$loosened^"
+ok "run-role skips exact put-backs, marks additions, and reads bulleted rulings"
 FAKE_VERDICT=changes
 run_role 1 review --provider claude
 exact "$report_path" "verdict: changes"
