@@ -19,9 +19,11 @@ When the spec or stories change, show what changed and ask "Does this look right
 
 ## The PRD stop
 
+Before the first `prd` run that will draw a mockup, use `docs/prd.md` to write a query of two to five words naming the product type and platform. Run `./design-brief` with the quoted query from the project root. For example, run `./design-brief "volunteer shift scheduling web app"`. Continue if it skips. The founder's brand choices, including colours, logo and feel, override the design guidance. For app screens, use the brief's relevant guidance and name any unsuitable landing advice omitted in the mockup's opening section.
+
 Run `prd`, then `prd-check`. On `changes`, send the findings back to `prd` and run `prd-check` again. Review the rendered screens when there is a mockup, even if the source check passes. If a screen breaks a rule, record the findings in `.pod/handoff.md` under `## Mockup findings` with the section ID, width and rule. Rerun `prd` and `prd-check`, capture and inspect fresh screenshots, and clear resolved findings. Repeat until the checks pass.
 
-Show the PRD and describe any changes. When there is a mockup, open `docs/mockup.html` in the founder's browser or share its path and the screenshots at both widths. Ask "Do you approve the PRD and the mockup?" For a product without screens, ask "Do you approve the PRD?"
+Show the PRD and describe any changes. When there is a mockup, open `docs/mockup.html` in the founder's browser or share its path and the screenshots at both widths. Show `docs/design-brief.md` beside the mockup if it exists. Ask "Do you approve the PRD and the mockup?" For a product without screens, ask "Do you approve the PRD?"
 
 Record the requested changes under `## Founder's words` in `docs/prd.md`. Repeat the `prd`, `prd-check` and mockup review loop above before showing what changed and asking again. Repeat until the founder approves the PRD and any mockup in words. Never start `spec` before that approval.
 

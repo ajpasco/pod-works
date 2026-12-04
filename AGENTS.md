@@ -28,7 +28,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 - The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
-- Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `release`, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. A PR changing them in `main` must contain only kit changes in the merge result and have a `Kit-change: <reason>` line in a commit body. The founder merges it.
+- Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `design-brief`, `release`, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. A PR changing them in `main` must contain only kit changes in the merge result and have a `Kit-change: <reason>` line in a commit body. The founder merges it.
 - Batch pull requests also protect `.github/workflows/` and agent configuration at any depth: `AGENTS.md`, `CLAUDE.md`, `AGENTS.override.md`, `CLAUDE.local.md`, `.agents/`, `.codex/`, `.claude/` and `.mcp.json`. The merge result must match the batch on those paths and the kit, provided the head holds no commits from `main` that the batch lacks, or it must match `main` on all those paths. Sync by merging `main` in a pull request to the batch.
 - `checks/` is project-owned and exempt from the test lock. Story 0 fills in the test, lint and type-check scripts. Review and batch review report script changes as founder findings.
 - `release.config` is a project file. It reaches `main` through a project pull request, either directly or as part of a batch. `.pod/fallback` stays untracked.
@@ -74,6 +74,7 @@ The read-only roles (`prd-check`, `spec-check`, `review`, `batch-review`) cannot
 ## Where files live
 
 - `docs/prd.md`, `docs/mockup.html`, `docs/spec.md`: the product and its architecture.
+- `docs/design-brief.md`: optional design guidance for the mockup.
 - `stories/S-<n>.md`: stories. `S-0` is the production baseline.
 - `roles/<role>.md`, `guides/`: instructions for agents.
 - `.pod/reports/`: reports, committed.

@@ -6,7 +6,7 @@ You are the founder's session. Write no report. Read `guides/founder.md`.
 
 Run roles one at a time. Use `product` for planning, `S-<n>` or `B-<n>` for stories, and the batch name for batch review, QA and release. Before the batch, run `./run-role` from `main` with `--base main`.
 
-1. Interview the founder. Run `prd`, then `prd-check`. Follow the guide's PRD loop and inspect screenshots when there is a mockup. STOP: the founder approves the PRD and any mockup.
+1. Interview the founder. Follow the guide's PRD loop from the design brief through `prd` and `prd-check`. Inspect screenshots when there is a mockup. STOP: the founder approves the PRD and any mockup.
 2. `spec`, then `spec-check`. STOP: the founder picks a tier, the stack and the host (the spec's picks or their own). Write `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top of `docs/spec.md`, then rerun `spec` and `spec-check` and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>` from committed plans. Follow the guide for Story 0 and each story's build, review, QA and pull request.

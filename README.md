@@ -31,6 +31,7 @@ Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orch
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
 | `guides/founder.md` | How the orchestrator asks, recommends and offers |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
+| `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain git hooks: no secrets or env files, no direct push to `main` or `release` |
@@ -38,6 +39,25 @@ Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orch
 | `checks/test`, `checks/lint`, `checks/types` | Project-owned scripts filled in by Story 0 |
 | `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
 | `init` | Copies the kit into a project |
+
+## Optional mockup design guidance
+
+`./design-brief` uses UI UX Pro Max (MIT), pinned to
+`eceaaca451febd5d6928f7edde90809ad20d7831` in `pod.config`. Give it a quoted, two- to
+five-word query naming the product type and platform from the PRD. For example, run
+`./design-brief "volunteer shift scheduling web app"`. The skill runs locally and the
+kit records the query and recommendations in `docs/design-brief.md`. The founder can
+override its recommendations. [UI UX Pro Max source](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
+
+The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. Later runs reuse
+the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an
+external directory for the pinned checkout. Update by deliberately changing `design.skill_commit`
+to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed
+without the brief when Python 3 or the download is unavailable.
+
+For an installed project using the kit lock from before this feature, first merge a kit-only
+pull request that updates `ci/test-lock.sh` to recognize `design-brief`. Then install the
+script and other kit updates in a second kit-only pull request.
 
 ## Tests
 

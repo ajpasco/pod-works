@@ -23,6 +23,112 @@ expect() {
 new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
 ok() { printf "ok - %s\n" "$*"; }
 
+new_repo "$temp/fake design origin"
+design_origin=$PWD
+design_skill=.claude/skills/ui-ux-pro-max
+mkdir -p "$design_skill/scripts"
+cat >"$design_skill/scripts/search.py" <<'PY'
+import sys
+
+assert sys.argv[1:-1] == ["--design-system", "--format", "markdown", "--"]
+print("### Fake style, palette and fonts")
+print("Input received: " + sys.argv[-1])
+PY
+git add .
+git commit -qm "Pin the fake skill"
+design_pin=$(git rev-parse HEAD)
+printf 'raise SystemExit("never run the current branch")\n' >"$design_skill/scripts/search.py"
+git commit -qam "Advance the default branch"
+
+new_repo "$temp/design project"
+mkdir docs "$temp/design home" "$temp/no python"
+ln -s "$(command -v bash)" "$temp/no python/bash"
+ln -s "$(command -v dirname)" "$temp/no python/dirname"
+printf 'An unrelated product description that must never reach the search tool.\n' >docs/prd.md
+{
+    printf 'design.skill_repo=%s\n' "$design_origin"
+    printf 'design.skill_commit=%s\n' "$design_pin"
+    printf 'design.skill_dir=\n'
+} >pod.config
+run_design() { env GIT_ALLOW_PROTOCOL=file HOME="$temp/design home" "$kit/design-brief" "$@"; }
+brief=docs/design-brief.md
+design_cache="$temp/design home/.pod-works/ui-ux-pro-max/$design_pin"
+expect 0 run_design
+contains "$temp/output" 'Usage: ./design-brief'
+equal "$(wc -l <"$temp/output" | tr -d '[:space:]')" 1
+for invalid in '' 'scheduling' 'a scheduling web app for volunteers' $'scheduling\nweb app'; do
+    expect 0 run_design "$invalid"
+    contains "$temp/output" 'Usage: ./design-brief'
+    equal "$(wc -l <"$temp/output" | tr -d '[:space:]')" 1
+done
+expect 0 run_design 'scheduling app' 'extra argument'
+contains "$temp/output" 'Usage: ./design-brief'
+[[ ! -e $brief && ! -e $design_cache ]] || fail "design-brief wrote files without a valid query"
+ok "design-brief prints usage and writes nothing without one two- to five-word query"
+
+design_query='volunteer shift scheduling web app'
+expect 0 run_design "$design_query"
+equal "$(git -C "$design_cache" rev-parse HEAD)" "$design_pin"
+contains "$brief" "$design_pin"
+contains "$brief" 'scripts/search.py'
+contains "$brief" '--design-system --format markdown --'
+contains "$brief" 'founder can override'
+exact "$brief" '### Fake style, palette and fonts'
+exact "$brief" "Query: $design_query"
+exact "$brief" "Input received: $design_query"
+lacks "$brief" 'An unrelated product description'
+[[ ! -e design-system ]] || fail "design-brief wrote extra upstream files"
+ok "design-brief passes only the supplied query and records it with the pinned Markdown output"
+
+mkdir "$temp/design home/empty cache"
+cp pod.config "$temp/default design config"
+printf 'design.skill_dir=~/empty cache\n' >>pod.config
+expect 0 run_design "$design_query"
+equal "$(git -C "$temp/design home/empty cache" rev-parse HEAD)" "$design_pin"
+mv "$temp/default design config" pod.config
+ok "design-brief installs into an empty configured cache directory"
+
+mv "$design_origin" "$temp/offline design origin"
+design_literal='-timer tablet $(touch injected)'
+expect 0 run_design "$design_literal"
+exact "$brief" "Query: $design_literal"
+exact "$brief" "Input received: $design_literal"
+[[ ! -e injected ]] || fail "design-brief evaluated the query as shell code"
+cp "$brief" "$temp/saved-brief"
+expect 0 run_design
+contains "$temp/output" 'Usage: ./design-brief'
+cmp "$brief" "$temp/saved-brief"
+expect 0 env PATH="$temp/no python" HOME="$temp/design home" GIT_ALLOW_PROTOCOL=file "$kit/design-brief" "$design_query"
+contains "$temp/output" 'python3'
+equal "$(wc -l <"$temp/output" | tr -d '[:space:]')" 1
+cmp "$brief" "$temp/saved-brief"
+ok "design-brief reuses the pin offline, quotes the query and skips cleanly without Python"
+
+printf 'design.skill_dir=%s\n' "$temp/offline parent/cache" >>pod.config
+expect 0 run_design "$design_query"
+contains "$temp/output" 'fetch'
+equal "$(wc -l <"$temp/output" | tr -d '[:space:]')" 1
+cmp "$brief" "$temp/saved-brief"
+[[ ! -e "$temp/offline parent" ]] || fail "a failed fetch left cache directories"
+rm "$brief"
+expect 0 run_design "$design_query"
+[[ ! -e $brief ]] || fail "a failed fetch created a brief"
+ok "design-brief degrades to a one-line skip when the pin is unavailable"
+
+printf 'design.skill_dir=%s\n' "$temp/offline design origin" >>pod.config
+expect 0 run_design "$design_query"
+contains "$temp/output" 'commit'
+[[ ! -e $brief ]] || fail "design-brief ran the wrong cached commit"
+git -C "$temp/offline design origin" checkout -q --detach "$design_pin"
+expect 0 run_design "$design_query"
+exact "$brief" '### Fake style, palette and fonts'
+cp "$brief" "$temp/saved-brief"
+printf 'print("unverified changes")\n' >>"$temp/offline design origin/$design_skill/scripts/search.py"
+expect 0 run_design "$design_query"
+contains "$temp/output" 'changes'
+cmp "$brief" "$temp/saved-brief"
+ok "design-brief uses a configured cache only when its skill matches the pin"
+
 new_repo "$temp/test-lock"
 base=$(git rev-parse HEAD)
 locked_file="test file.txt"
@@ -1084,7 +1190,7 @@ new_repo "$temp/target repo"
 target=$PWD
 fixture=$temp/kit
 mkdir -p "$fixture/roles" "$fixture/guides" "$fixture/templates"
-cp -p "$kit/init" "$kit/run-role" "$kit/release" "$kit/pod.config" "$fixture"
+cp -p "$kit/init" "$kit/run-role" "$kit/design-brief" "$kit/release" "$kit/pod.config" "$fixture"
 cp -pR "$kit/ci" "$kit/hooks" "$fixture"
 cp "$kit/templates/pod.yml" "$kit/templates/pod-lock.yml" "$fixture/templates"
 printf "process fixture\n" >"$fixture/AGENTS.md"
@@ -1100,10 +1206,10 @@ git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fall
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
-for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml; do
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role design-brief pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml; do
     [[ -f $file ]] || fail "init missed $file"
 done
-for file in run-role release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
+for file in run-role design-brief release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
 for dir in docs rules stories .pod/reports; do [[ -d $dir ]] || fail "init missed $dir"; done
 equal "$(git config --local core.hooksPath)" hooks
 expect 0 "$fixture/init" "$target" --force
@@ -1292,6 +1398,22 @@ contains "$kit/roles/prd.md" '`docs/mockup.html`, if it exists'
 contains "$kit/roles/prd.md" "On a rerun, change only what"
 lacks "$kit/roles/prd.md" "You run once"
 ok "PRD reruns read the current mockup and limit changes to the requested revisions"
+exact "$kit/pod.config" 'design.skill_repo=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill'
+exact "$kit/pod.config" 'design.skill_commit=eceaaca451febd5d6928f7edde90809ad20d7831'
+contains "$kit/roles/orchestrator.md" "PRD loop"
+contains "$kit/guides/founder.md" '`./design-brief`'
+contains "$kit/guides/founder.md" '`docs/design-brief.md`'
+contains "$kit/guides/founder.md" 'product type and platform'
+contains "$kit/guides/founder.md" './design-brief "volunteer shift scheduling web app"'
+contains "$kit/guides/prd.md" '`docs/design-brief.md`'
+contains "$kit/roles/prd.md" '`docs/design-brief.md`'
+contains "$kit/roles/prd.md" 'style, palette and fonts'
+contains "$kit/roles/prd.md" 'landing sections, heroes and CTA funnels'
+contains "$kit/roles/prd.md" 'Name those omissions'
+contains "$kit/roles/prd-check.md" '`docs/design-brief.md`'
+contains "$kit/roles/prd-check.md" 'touch targets'
+contains "$kit/roles/prd-check.md" 'each deviation'
+ok "the planning roles use the optional design brief and show it at the PRD stop"
 lacks "$kit/guides/prd.md" "one accent colour"
 contains "$kit/guides/prd.md" "Colours are named once and reused on every screen."
 ok "the mockup guide leaves the palette to the designer"
