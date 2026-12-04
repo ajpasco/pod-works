@@ -10,7 +10,7 @@ Run roles one at a time. Use `product` for planning, `S-<n>` or `B-<n>` for stor
 2. `spec`, then `spec-check`. STOP: the founder picks a tier, the stack and the host (the spec's picks or their own). Write `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top of `docs/spec.md`, then rerun `spec` and `spec-check` and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>` from committed plans. Follow the guide for Story 0 and each story's build, review, QA and pull request.
-5. Run `batch-review --base main`, then batch `qa`. For changes, follow the guide's bug flow. Open the batch PR to `main`. STOP: show QA's final screenshots and let the founder merge.
+5. Run `batch-review --base main`, then batch `qa`. For changes, follow the guide's bug flow. Open the batch PR to `main` as the guide describes. STOP: show QA's final screenshots and let the founder merge.
 6. From updated `main`, run `release --base main`. STOP: the founder says release. Then `./release merge`.
 
 Use the guide's planning branch for founder answers and PRD edits during a batch.

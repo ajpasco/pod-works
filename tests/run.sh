@@ -22,6 +22,7 @@ expect() {
 }
 new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
 ok() { printf "ok - %s\n" "$*"; }
+skip_python() { ok "$1 (skipped: python3 not found)"; }
 
 new_repo "$temp/test-lock"
 base=$(git rev-parse HEAD)
@@ -252,7 +253,7 @@ ok "test lock locks what a merge with a Tests line brings in"
 
 new_repo "$temp/kit-files"
 mkdir -p ci hooks roles guides .github/workflows
-kit_paths=(AGENTS.md CLAUDE.md roles/review.md guides/spec.md run-role release hooks/pre-commit
+kit_paths=(AGENTS.md CLAUDE.md roles/review.md guides/spec.md run-role cost release hooks/pre-commit
     ci/test-lock.sh .github/workflows/pod.yml .github/workflows/pod-lock.yml pod.config)
 for file in "${kit_paths[@]}"; do printf "installed kit\n" >"$file"; done
 cp "$kit/templates/pod.yml" .github/workflows/pod.yml
@@ -277,6 +278,17 @@ for file in "${kit_paths[@]}"; do
     check_kit 1 batch/example story/S-1 "$base"
     git reset -q --hard "$base"
 done
+git switch -q batch/example
+git commit -qm "Advance the batch independently" --allow-empty
+batch_head=$(git rev-parse HEAD)
+git switch -q story/S-1
+printf 'merged kit change\n' >cost
+git commit -qam "Change cost on the story branch"
+check_kit 1 batch/example story/S-1 "$batch_head"
+contains "$temp/output" cost
+git reset -q --hard "$base"
+git branch -f batch/example "$base"
+ok "the batch merge-result lock covers cost"
 mkdir -p roles/sub
 printf "new role\n" >"roles/sub/new role.md"
 git add roles
@@ -556,7 +568,7 @@ trust_config() {
 }
 run_number=0
 run_role() {
-    local expected=$1 role_name=$2 root=$PWD
+    local expected=$1 role_name=$2 root=$PWD actual=0
     shift 2
     if [[ $role_name == batch-review ]]; then root=$batch_root; fi
     run_number=$((run_number + 1))
@@ -564,9 +576,11 @@ run_role() {
     printf "story fixture\n" >"stories/$story_id.md"
     rm -f "$CALL_LOG.devnull"
     printf "stdin must not reach provider\n" >run-input
-    expect "$expected" invoke_role "$root" "$role_name" "$story_id" "$@" <run-input
+    invoke_role "$root" "$role_name" "$story_id" "$@" <run-input >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
+    cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
+    if [[ $actual != "$expected" ]]; then cat "$temp/output" >&2; fail "expected exit $expected, got $actual: $role_name $story_id $*"; fi
     if [[ $expected != 2 ]]; then
-        report_path=$(tail -n 1 "$temp/output")
+        report_path=$(tail -n 1 "$temp/role-stdout")
         [[ $report_path =~ ^\.pod/reports/$story_id-$role_name-[0-9]{8}T[0-9]{6}Z\.md$ && -f $root/$report_path ]] || fail "invalid report path: $report_path"
         [[ ! -s $CALL_LOG.stdin && -f $CALL_LOG.devnull ]] || fail "provider stdin was not /dev/null"
         contains "$CALL_LOG" "/AGENTS.md"
@@ -581,6 +595,16 @@ equal "$(head -n 1 "$CALL_LOG")" claude
 exact "$CALL_LOG" claude-opus-5-5
 exact "$CALL_LOG" -p
 exact "$CALL_LOG" --dangerously-skip-permissions
+if command -v python3 >/dev/null; then
+    exact "$CALL_LOG" json
+    exact "$report_path" 'tokens: input=1200 cached=480000 cache_write=9000 output=3100'
+    exact "$report_path" 'cost_usd: 1.24'
+    exact "$report_path" 'turns: 4'
+    lacks "$report_path" incorrect
+    ok "Claude takes usage, cost and turns from the JSON envelope for a writable role"
+else
+    skip_python "Claude takes usage, cost and turns from the JSON envelope for a writable role"
+fi
 printf "provider.build=codex  # override build provider\n" >>pod.config
 trust_config
 run_role 2 build
@@ -600,6 +624,116 @@ run_role 0 spec --provider codex
 exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
+
+if command -v python3 >/dev/null; then
+    cp pod.config "$temp/role-config-before-metering"
+    printf 'tier.codex.strong=gpt-6.2-sol\nbudget.review=6.00\n' >>pod.config
+    trust_config
+    printf 'price.gpt-6.2-sol=99,99,99\nbudget.review=1000\n' >>pod.config
+    FAKE_MODE=final FAKE_VERDICT=pass
+    printf 'raise RuntimeError("the project must not control launcher imports")\n' >json.py
+    run_role 0 review --provider codex
+    exact "$CALL_LOG" --json
+    exact "$CALL_LOG" --output-last-message
+    exact "$report_path" 'tokens: input=2000000 cached=1000000 cache_write=0 output=500000'
+    exact "$report_path" 'cost_usd: 7.10'
+    exact "$temp/output" 'cost_usd: 7.10'
+    exact "$report_path" 'turns: 1'
+    exact "$report_path" 'exit: body is unchanged'
+    contains "$temp/output" 'warning: review cost_usd 7.10 exceeds budget.review 6.00'
+    lacks "$temp/output" total_token_usage
+    FAKE_METERING=completed run_role 0 review --provider codex
+    exact "$report_path" 'tokens: input=2000000 cached=1000000 cache_write=500 output=500000'
+    exact "$report_path" 'cost_usd: 7.10'
+    FAKE_METERING=missing run_role 0 review --provider codex
+    exact "$report_path" 'tokens: unknown (no Codex usage)'
+    exact "$report_path" 'cost_usd: unknown (no Codex usage)'
+    lacks "$temp/output" warning:
+    run_role 0 review --provider claude
+    exact "$report_path" 'cost_usd: 1.24'
+    exact "$report_path" 'exit: body is unchanged'
+    lacks "$temp/output" warning:
+    FAKE_METERING=missing run_role 0 review --provider claude
+    exact "$report_path" 'tokens: unknown (no Claude usage)'
+    exact "$report_path" 'cost_usd: unknown (no Claude cost)'
+    exact "$report_path" 'exit: body is unchanged'
+    rm json.py
+    ok "both read-only providers preserve the final message and missing usage, and Codex prices the last usage from trusted config"
+
+    FAKE_MODE=file FAKE_VERDICT="done" FAKE_METERING=malformed run_role 0 build --provider claude
+    exact "$report_path" 'verdict: done'
+    exact "$report_path" 'tokens: unknown (malformed Claude JSON)'
+    exact "$report_path" 'cost_usd: unknown (malformed Claude JSON)'
+    FAKE_MODE=final FAKE_VERDICT=pass FAKE_METERING=malformed run_role 0 review --provider codex
+    exact "$report_path" 'verdict: pass'
+    exact "$report_path" 'exit: body is unchanged'
+    exact "$report_path" 'tokens: unknown (malformed Codex JSON)'
+    exact "$report_path" 'cost_usd: unknown (malformed Codex JSON)'
+    ok "malformed telemetry preserves a written Claude report and a Codex final message"
+
+    broken_meter=$temp/broken-meter
+    mkdir "$broken_meter"
+    cat >"$broken_meter/python3" <<'EOF'
+#!/bin/sh
+if [ "${2-}" = - ]; then exit 17; fi
+exec "$REAL_PYTHON3" "$@"
+EOF
+    chmod +x "$broken_meter/python3"
+    for provider in claude codex; do
+        REAL_PYTHON3=$(command -v python3) PATH="$broken_meter:$PATH" FAKE_MODE=final FAKE_VERDICT=pass run_role 0 review --provider "$provider"
+        exact "$report_path" 'verdict: pass'
+        exact "$report_path" 'exit: body is unchanged'
+        exact "$report_path" 'cost_usd: unknown (could not read provider telemetry)'
+    done
+    ok "a failed metering parser preserves both providers' verdicts and final messages"
+
+    FAKE_MODE=final FAKE_VERDICT=pass FAKE_METERING=plain run_role 0 review --provider claude
+    exact "$report_path" 'verdict: pass'
+    exact "$report_path" 'exit: body is unchanged'
+    exact "$report_path" 'cost_usd: unknown (malformed Claude JSON)'
+    ok "a plain Claude final report survives a missing JSON envelope"
+
+    cp "$temp/role-config-before-metering" pod.config
+    printf 'tier.codex.strong=gpt-6.1-terra\n' >>pod.config
+    trust_config
+    FAKE_MODE=file FAKE_VERDICT="done" run_role 0 build --provider codex
+    exact "$report_path" 'cost_usd: unknown (no price for gpt-6.1-terra)'
+    exact "$report_path" 'tokens: input=2000000 cached=1000000 cache_write=0 output=500000'
+    cp "$temp/role-config-before-metering" pod.config
+    trust_config
+    ok "Codex reports token counts when the selected model has no price"
+else
+    skip_python "both read-only providers preserve the final message and missing usage, and Codex prices the last usage from trusted config"
+    skip_python "malformed telemetry preserves a written Claude report and a Codex final message"
+    skip_python "a failed metering parser preserves both providers' verdicts and final messages"
+    skip_python "a plain Claude final report survives a missing JSON envelope"
+    skip_python "Codex reports token counts when the selected model has no price"
+fi
+
+no_python=$temp/no-python
+mkdir "$no_python"
+for program in awk bash cat cp date dirname find git grep mkdir mktemp mv rm rmdir sed sort tail tr; do
+    ln -s "$(command -v "$program")" "$no_python/$program"
+done
+(PATH="$PWD/bin:$no_python"; ! command -v python3 >/dev/null) || fail "python3 leaked into the restricted PATH"
+FAKE_MODE=final FAKE_VERDICT=pass
+for provider in claude codex; do
+    PATH="$PWD/bin:$no_python" run_role 0 review --provider "$provider"
+    exact "$report_path" 'verdict: pass'
+    exact "$report_path" 'exit: body is unchanged'
+    exact "$report_path" 'tokens: not recorded'
+    exact "$report_path" 'turns: unknown'
+    if [[ $provider == claude ]]; then exact "$CALL_LOG" text
+    else exact "$CALL_LOG" --output-last-message
+    fi
+    exact "$report_path" 'cost_usd: unknown (python3 not found)'
+done
+FAKE_MODE=file FAKE_VERDICT="done"
+PATH="$PWD/bin:$no_python" run_role 0 build --provider claude
+exact "$report_path" 'verdict: done'
+exact "$report_path" 'cost_usd: unknown (python3 not found)'
+ok "without Python both providers return read-only reports and Claude can write a report"
+
 printf "effort.codex.strong=high\n" >>pod.config
 trust_config
 run_role 0 review --provider codex
@@ -1074,17 +1208,77 @@ FAKE_MODE=sleeper FAKE_EXIT=0
 run_role 1 build
 exact "$report_path" "exit: 124"
 exact "$report_path" "verdict: failed"
+if command -v python3 >/dev/null; then
+    exact "$report_path" 'tokens: unknown (no Claude usage)'
+    exact "$report_path" 'cost_usd: unknown (no Claude cost)'
+    ok "a timed-out Claude role records the absence of provider telemetry"
+else
+    skip_python "a timed-out Claude role records the absence of provider telemetry"
+fi
 [[ -s $CALL_LOG.child ]] || fail "fake did not start its child"
 exact "$CALL_LOG.term" TERM
 /bin/sleep 2
 [[ ! -e $CALL_LOG.survived ]] || fail "timeout did not kill the provider child group"
 ok "run-role sends TERM on timeout, then kills a child that ignores TERM"
 
+rm -f "$CALL_LOG.term" "$CALL_LOG.child" "$CALL_LOG.survived"
+# Delay the watchdog's first grace poll past the child's write if the launcher leaves it running.
+FAKE_SLOW_GRACE=yes run_role 1 build
+exact "$report_path" "exit: 124"
+[[ -s $CALL_LOG.child ]] || fail "fake did not start its child"
+exact "$CALL_LOG.term" TERM
+[[ ! -e $CALL_LOG.survived ]] || fail "provider child ran during slow timeout cleanup"
+ok "run-role kills remaining children when the timed-out provider exits during grace"
+
+if command -v python3 >/dev/null; then
+    new_repo "$temp/cost batch"
+    mkdir -p .pod/reports
+    cat >.pod/reports/S-1-build-first.md <<'EOF'
+role: build
+story: S-1
+tokens: input=1200 cached=480000 cache_write=9000 output=3100
+cost_usd: 1.24
+---
+cost_usd: 900.00
+EOF
+    printf 'role: review\nstory: S-1\n---\ntokens: input=1 cached=2 cache_write=3 output=4\ncost_usd: 50.00\n' >.pod/reports/S-1-review-old.md
+    git add .pod/reports
+    git commit -qm 'Keep reports on the batch'
+    git worktree add -qb story/S-2 "$temp/cost story"
+    printf 'role: build\nstory: S-2\ntokens: input=2000000 cached=1000000 cache_write=0 output=500000\ncost_usd: unknown (no price for gpt-6.1-terra)\n---\n' >"$temp/cost story/.pod/reports/S-2-build-first.md"
+    printf 'role: review\nstory: S-2\ntokens: unknown (no Claude usage)\ncost_usd: 0.33\n---\n' >"$temp/cost story/.pod/reports/S-2-review-first.md"
+    expect 0 "$kit/cost" "$temp/cost story" "$temp/cost story/."
+    exact "$temp/output" 'Role build: cost_usd=1.24 (1 unknown, 0 not recorded); tokens: input=2001200 cached=1480000 cache_write=9000 output=503100 (0 unknown, 0 not recorded)'
+    exact "$temp/output" 'Story S-1: cost_usd=1.24 (0 unknown, 1 not recorded); tokens: input=1200 cached=480000 cache_write=9000 output=3100 (0 unknown, 1 not recorded)'
+    exact "$temp/output" 'Total: cost_usd=1.57 (1 unknown, 1 not recorded); tokens: input=2001200 cached=1480000 cache_write=9000 output=503100 (1 unknown, 1 not recorded)'
+    ok "cost summarizes both grouping keys and totals, counting inherited reports once and ignoring body fields"
+
+    printf 'role: review\nstory: S-2\ntokens: not recorded\ncost_usd: unknown (python3 not found)\n---\n' >"$temp/cost story/.pod/reports/S-2-review-no-python.md"
+    cp -p "$kit/cost" ./cost
+    printf 'raise RuntimeError("cost must not import modules from its checkout")\n' >argparse.py
+    cat >"$temp/minimal-env" <<'EOF'
+#!/bin/sh
+case $1 in
+    -*) printf 'env: unrecognized option: %s\n' "$1" >&2; exit 1 ;;
+esac
+exec "$@"
+EOF
+    chmod +x "$temp/minimal-env"
+    # An absolute shebang bypasses PATH lookup for env. Pass its single interpreter argument as the kernel does.
+    shebang=$(head -n 1 ./cost)
+    expect 0 "$temp/minimal-env" "${shebang#\#!/usr/bin/env }" ./cost "$temp/cost story"
+    exact "$temp/output" 'Total: cost_usd=1.57 (2 unknown, 1 not recorded); tokens: input=2001200 cached=1480000 cache_write=9000 output=503100 (1 unknown, 2 not recorded)'
+    ok "cost runs with a minimal env and counts explicitly unrecorded tokens"
+else
+    skip_python "cost summarizes both grouping keys and totals, counting inherited reports once and ignoring body fields"
+    skip_python "cost runs with a minimal env and counts explicitly unrecorded tokens"
+fi
+
 new_repo "$temp/target repo"
 target=$PWD
 fixture=$temp/kit
 mkdir -p "$fixture/roles" "$fixture/guides" "$fixture/templates"
-cp -p "$kit/init" "$kit/run-role" "$kit/release" "$kit/pod.config" "$fixture"
+cp -p "$kit/init" "$kit/run-role" "$kit/cost" "$kit/release" "$kit/pod.config" "$fixture"
 cp -pR "$kit/ci" "$kit/hooks" "$fixture"
 cp "$kit/templates/pod.yml" "$kit/templates/pod-lock.yml" "$fixture/templates"
 printf "process fixture\n" >"$fixture/AGENTS.md"
@@ -1100,10 +1294,10 @@ git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fall
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
-for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml; do
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role cost pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml; do
     [[ -f $file ]] || fail "init missed $file"
 done
-for file in run-role release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
+for file in run-role cost release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
 for dir in docs rules stories .pod/reports; do [[ -d $dir ]] || fail "init missed $dir"; done
 equal "$(git config --local core.hooksPath)" hooks
 expect 0 "$fixture/init" "$target" --force
@@ -1130,7 +1324,9 @@ expect 0 "$kit/init" "$PWD"
 expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the three failing check starters and force leaves project scripts alone"
+[[ -x cost ]] || fail "init missed the executable cost command"
 expect 0 "$kit/ci/test-lock.sh" --kit-paths
+exact "$temp/output" cost
 while IFS= read -r installed; do
     if [[ -d $installed ]]; then
         find "$installed" -type f

@@ -24,6 +24,7 @@ Write three tiers for the whole product: Simple, Medium and Complex. Each is at 
 1. **What it is**: the stack, the parts, and where it runs.
 2. **What it handles and when it is outgrown**, in numbers: users at once, data size, team size.
 3. **Cost to build and run**: days of build work, and the monthly bill at the PRD's expected use.
+   Cite the host's pricing page with its date under `## Sources`, or label the monthly cost `estimate, no source`.
 4. **What moving up later takes**: which parts change, which stay, and roughly how many days.
 
 All three must be real choices:
