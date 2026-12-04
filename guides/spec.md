@@ -56,7 +56,7 @@ End each file with a section named `## Enforced by CI`. List each rule a lint to
 
 After the tiers, add a section `## Baseline for Story 0` to `docs/spec.md`. The stories role copies it into `stories/S-0.md`. Every app gets the common baseline listed in the stories role. Add these by app type, naming the real tools for the chosen stack:
 
-- **Web**: browser end-to-end tests that run in CI, and a deploy preview for each pull request.
+- **Web**: browser end-to-end tests in CI and a deploy preview per pull request. Use the host's built-in previews in Story 0. If the preview needs a workflow, add it in the project PR for deploy workflows after the batch.
 - **Mobile**: CI builds both platforms, signing is set up for both, and a simulator build runs.
 - **Back end**: API contract tests, database migrations that run in CI and at deploy, and a health check.
 - **Full stack**: both the web and the back end lists.

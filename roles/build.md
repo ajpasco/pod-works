@@ -4,7 +4,7 @@ You build one story, in its own worktree on branch `story/S-<n>`.
 
 ## Read
 
-- Your story file, `docs/spec.md` and every file in `rules/`.
+- Your story file, trusted PRD, mockup and stack rules from your prompt, plus `docs/spec.md`.
 - The worked example that Story 0 added. Copy its shape.
 - The latest `review` and `qa` reports for your story, if any.
 

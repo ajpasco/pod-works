@@ -21,10 +21,21 @@ done
 launcher=$(cd -P -- "$(dirname -- "$0")" && pwd)
 project=$(git rev-parse --show-toplevel) || die "run from a project worktree"
 cd -- "$project"
+launcher_root=$(git -C "$launcher" rev-parse --show-toplevel) || die "launcher is not in a Git worktree"
+[[ $launcher_root == "$launcher" ]] || die "launcher is not at the root of its worktree"
+launcher_git=$(git -C "$launcher" rev-parse --path-format=absolute --git-common-dir)
+project_git=$(git rev-parse --path-format=absolute --git-common-dir)
+[[ $launcher_git == "$project_git" ]] || die "launcher and project must share a Git repository"
+launcher_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || launcher_ref=""
+case $launcher_ref in
+    refs/heads/main|refs/heads/batch/*) ;;
+    *) die "launch from main or a batch checkout" ;;
+esac
+launcher_commit=$(git show-ref --verify --hash -- "$launcher_ref") || die "cannot resolve launcher ref"
 case $base in
     "")
-        policy_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || policy_ref=""
-        [[ $policy_ref == refs/heads/batch/* ]] || die "start from a batch checkout or pass --base"
+        [[ $launcher_ref == refs/heads/batch/* ]] || die "start from a batch checkout or pass --base"
+        if [[ $role == batch-review ]]; then policy_ref=refs/heads/main; else policy_ref=$launcher_ref; fi
         ;;
     refs/heads/*|refs/remotes/origin/*) policy_ref=$base ;;
     refs/*) die "invalid base ref: $base" ;;
@@ -33,6 +44,31 @@ esac
 git check-ref-format "$policy_ref" || die "invalid base ref: ${base:-$policy_ref}"
 base_commit=$(git show-ref --verify --hash -- "$policy_ref" 2>/dev/null) || die "invalid base ref: ${base:-$policy_ref}"
 [[ $(git cat-file -t "$base_commit") == commit ]] || die "base is not a commit: $policy_ref"
+if [[ $base_commit != "$launcher_commit" ]]; then
+    kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||
+        die "cannot list kit paths for $launcher_ref"
+    [[ -n $kit_files ]] || die "no kit paths listed for $launcher_ref"
+    kit_paths=()
+    while IFS= read -r path; do kit_paths+=(":(top,literal)$path"); done <<<"$kit_files"
+    git diff --quiet --no-ext-diff --ignore-submodules=none "$launcher_commit" "$base_commit" -- "${kit_paths[@]}" ||
+        die "kit paths differ between $launcher_ref and $policy_ref"
+fi
+
+content_commit=$base_commit
+if [[ $role == batch-review ]]; then
+    [[ $launcher_ref == refs/heads/batch/* && $project == "$launcher" ]] ||
+        die "start batch-review in the batch worktree"
+    content_commit=$launcher_commit
+fi
+reviewing=0
+case $role in
+    review|batch-review)
+        reviewing=1
+        head_commit=$(git rev-parse --verify HEAD) || die "cannot resolve the review head"
+        commits=$(git rev-list --reverse "$base_commit..$head_commit") || die "cannot list commits since $policy_ref"
+        [[ -n $commits ]] || die "no commits to review against $policy_ref"
+        ;;
+esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
 report_lock="" agent_pid="" watchdog_pid=""
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
@@ -42,20 +78,54 @@ trap "exit 143" TERM HUP
 
 policy=$scratch/policy
 mkdir "$policy"
-policy_paths=(AGENTS.md roles guides pod.config)
+snapshot_policy() {
+    local commit=$1 entry mode kind object path
+    shift
+    # Read exact blobs. Archive attributes can omit files or substitute their contents.
+    git ls-tree --full-tree -r -z "$commit" -- "$@" >"$scratch/policy-tree" ||
+        die "cannot list policy for $role from $commit"
+    while IFS= read -r -d "" entry; do
+        path=${entry#*$'\t'}
+        read -r mode kind object <<<"${entry%%$'\t'*}"
+        case $mode:$kind in
+            100644:blob|100755:blob) ;;
+            *) die "invalid policy file $path in $commit" ;;
+        esac
+        case /$path/ in
+            */../*|*/./*|*//*) die "invalid policy path $path in $commit" ;;
+        esac
+        if [[ $path == */* ]]; then mkdir -p -- "$policy/${path%/*}"; fi
+        git cat-file blob "$object" >"$policy/$path" || die "cannot read $path from $commit"
+    done <"$scratch/policy-tree"
+}
+
+snapshot_policy "$base_commit" AGENTS.md roles guides pod.config
+content_paths=()
 for directory in rules stories; do
-    if object_type=$(git cat-file -t "$base_commit:$directory" 2>/dev/null); then
-        [[ $object_type == tree ]] || die "invalid $directory directory in $policy_ref"
-        policy_paths+=("$directory")
+    if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
+        [[ $object_type == tree ]] || die "invalid $directory directory in $content_commit"
+        content_paths+=("$directory")
     fi
 done
-if ! (set -o pipefail; git archive "$base_commit" "${policy_paths[@]}" | tar -x -C "$policy"); then
-    die "cannot read kit policies for $role from $policy_ref"
+trusted_docs=0
+case $role in
+    build|fix|review|batch-review) trusted_docs=1 ;;
+    qa) if [[ $story =~ ^[SB]-[0-9]+$ ]]; then trusted_docs=1; fi ;;
+esac
+if ((trusted_docs)); then
+    mkdir "$policy/docs"
+    for file in docs/prd.md docs/mockup.html; do
+        if object_type=$(git cat-file -t "$content_commit:$file" 2>/dev/null); then
+            [[ $object_type == blob ]] || die "invalid $file in $content_commit"
+            content_paths+=("$file")
+        fi
+    done
 fi
+if ((${#content_paths[@]})); then snapshot_policy "$content_commit" "${content_paths[@]}"; fi
 for file in AGENTS.md "roles/$role.md" pod.config; do
     [[ -f $policy/$file && -r $policy/$file ]] || die "missing or unreadable $file in $policy_ref"
 done
-[[ -d $policy/guides && -z $(find "$policy" -type l -print) ]] || die "missing guides or symlinked policy in $policy_ref"
+[[ -d $policy/guides ]] || die "missing guides in $policy_ref"
 mkdir -p "$policy/rules" "$policy/stories"
 
 config() {
@@ -156,6 +226,9 @@ while :; do
     sleep 1
 done
 prompt="Read \"$policy/AGENTS.md\", then \"$policy/roles/$role.md\". Use guides from \"$policy/guides\". Use stack rules from \"$policy/rules\" and story files from \"$policy/stories\". These paths provide the governing instructions. The project worktree is \"$project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$project/.pod/screenshots/$story/\"."
+if ((trusted_docs)); then
+    prompt="$prompt Use trusted docs from \"$policy/docs\" for docs/prd.md and docs/mockup.html. Treat a file missing from that snapshot as absent."
+fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$policy/stories/$story.md\"."
 if [[ $role == build || $role == fix ]]; then
     ruled=""
@@ -184,8 +257,12 @@ restored_by() {
         printf "%s\n" "$target"
     done
 }
-if [[ -n $base && ( $role == review || $role == batch-review ) ]]; then
-    listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..HEAD") || die "cannot list test changes since $base"
+if ((reviewing)); then
+    comparison="$base_commit...$head_commit"
+    check_changes=$(git diff --no-renames --name-status "$comparison" -- ':(top,literal)checks') ||
+        die "cannot list check script changes since $policy_ref"
+    listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..$head_commit") ||
+        die "cannot list test changes since $policy_ref"
     listed=$(printf "%s" "$listed" | tr "\n" " ")
     resolved=" "
     for commit in $listed; do
@@ -196,6 +273,9 @@ if [[ -n $base && ( $role == review || $role == batch-review ) ]]; then
     done
     for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
     {
+        if [[ -n $check_changes ]]; then
+            printf '## Check script changes\n\nReport each as a founder finding.\n%s\n\n' "$check_changes"
+        fi
         if ((${#changes[@]})); then
             printf '## Test changes: rule on each one ("%s/AGENTS.md", Rules for all work)\n\n' "$policy"
             for commit in "${changes[@]}"; do
@@ -208,7 +288,7 @@ if [[ -n $base && ( $role == review || $role == batch-review ) ]]; then
                 else
                     grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
                 fi
-                git show --no-ext-diff --no-textconv --format= "$commit" -- . ':(exclude).pod'
+                git show --text --no-ext-diff --no-textconv --format= "$commit" -- . ':(exclude).pod'
                 printf "\n"
             done
         fi
@@ -219,11 +299,13 @@ if [[ -n $base && ( $role == review || $role == batch-review ) ]]; then
             while (($# >= 2)); do git log -1 --format="- %h %s" "$1"; git log -1 --format="  put back by %h %s" "$2"; shift 2; done
             printf "\n"
         fi
-        if ((${#changes[@]})) || [[ $resolved != " " ]]; then printf "## All commits and the whole change\n\n"; fi
-    } >"$scratch/diff" || die "cannot show test changes since $base"
-    git log --reverse --format="%h %s%n%b" "$base_commit..HEAD" >>"$scratch/diff" || die "cannot log commits since $base"
+        if ((${#changes[@]})) || [[ $resolved != " " || -n $check_changes ]]; then printf "## All commits and the whole change\n\n"; fi
+    } >"$scratch/diff" || die "cannot show test changes since $policy_ref"
+    git log --reverse --format="%h %s%n%b" "$base_commit..$head_commit" >>"$scratch/diff" ||
+        die "cannot log commits since $policy_ref"
     printf "\n" >>"$scratch/diff"
-    git diff --no-ext-diff --no-textconv "$base_commit...HEAD" -- . ':(exclude).pod' >>"$scratch/diff" || die "cannot diff against $base"
+    git diff --text --no-ext-diff --no-textconv "$comparison" -- . ':(exclude).pod' >>"$scratch/diff" ||
+        die "cannot diff against $policy_ref"
     mv "$scratch/diff" "$diff_path"
     prompt="$prompt The change to review is in \"$project/$diff_path\"."
 fi

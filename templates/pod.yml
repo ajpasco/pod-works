@@ -30,12 +30,12 @@ jobs:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
-      - name: "TODO: replace with the project test command"
+      - name: Test
         if: matrix.check == 'test'
-        run: echo "Configure the project test command" >&2; exit 1
-      - name: "TODO: replace with the project lint command"
+        run: bash checks/test
+      - name: Lint
         if: matrix.check == 'lint'
-        run: echo "Configure the project lint command" >&2; exit 1
-      - name: "TODO: replace with the project type check"
+        run: bash checks/lint
+      - name: Type check
         if: matrix.check == 'types'
-        run: echo "Configure the project type check" >&2; exit 1
+        run: bash checks/types

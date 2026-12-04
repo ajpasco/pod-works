@@ -33,6 +33,12 @@ if [[ $prompt =~ $story_pattern ]]; then cp "${BASH_REMATCH[1]}" "$CALL_LOG.stor
 if [[ $prompt =~ $rules_pattern && -f ${BASH_REMATCH[1]}/stack.md ]]; then
     cp "${BASH_REMATCH[1]}/stack.md" "$CALL_LOG.rule"
 fi
+docs_pattern='Use trusted docs from "([^"]+)"'
+if [[ $prompt =~ $docs_pattern ]]; then
+    for doc in prd.md mockup.html; do
+        if [[ -f ${BASH_REMATCH[1]}/$doc ]]; then cp "${BASH_REMATCH[1]}/$doc" "$CALL_LOG.${doc%.*}"; fi
+    done
+fi
 diff_pattern='The change to review is in "([^"]+)"[.]'
 if [[ $prompt =~ $diff_pattern ]]; then cp "${BASH_REMATCH[1]}" "$CALL_LOG.diff"; fi
 report_pattern='Write your report to "([^"]+)" in the format'

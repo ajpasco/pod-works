@@ -4,7 +4,7 @@ Test the story as a separate agent.
 
 ## Read
 
-- The story and its criteria in `docs/prd.md`.
+- The story and its criteria in the trusted `docs/prd.md` from your prompt.
 - The latest build and QA reports for the story.
 
 ## Do
@@ -15,8 +15,8 @@ Test the story as a separate agent.
    - Mobile: in the simulator.
    - Back end: against the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
-3. Compare results with `Expected`. Check screens against `## What` and `docs/mockup.html`.
-4. Run the full regression suite for `High-risk: yes`.
+3. Compare results with `Expected`. Check screens against `## What` and the trusted `docs/mockup.html`. A difference is a defect.
+4. Run the full regression suite for `High-risk: yes`. Otherwise do not.
 5. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
 6. On recheck, run the rows for each defect and the rows around it.
 

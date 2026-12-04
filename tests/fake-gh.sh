@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
 set -eu
 
-if [[ $1 == api ]]; then
-    [[ $* == *"repos/example/project/pulls"* && $* == *"state=closed"* &&
-        $* == *"base=batch/"* && $* == *"head=example:story/S-0"* ]] || exit 3
-    printf "%s\n" "$FAKE_STORY_ZERO_MERGE"
-    exit 0
-fi
-
 [[ $GH_PROMPT_DISABLED == 1 ]] || exit 3
 printf "%s\n" "$*" >>"$RELEASE_ROOT/gh.log"
 base="$(git --git-dir="$RELEASE_ROOT/origin.git" rev-parse release)"
