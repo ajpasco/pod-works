@@ -20,7 +20,7 @@ git init -b main my-app && cd my-app
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
-Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orchestrator.md`.
+Open Claude Code or Codex in the project and type `start pod-works`.
 
 ## What is in the kit
 
@@ -31,11 +31,13 @@ Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orch
 | `guides/prd.md` | The basics every PRD covers without the founder asking |
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
+| `guides/defects.md` | How to rate defects and write bug stories |
 | `guides/founder.md` | How the orchestrator asks, recommends and offers |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
+| `ci/severity-check.sh` | Checks bug stories before batch review |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain git hooks: no secrets or env files, no direct push to `main` or `release` |
 | `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
@@ -134,3 +136,19 @@ launcher. Use `--base main` for roles that run before the batch exists. Set any 
 `pod.config` are ignored. `init` adds the local switch to Git's
 exclude file. In other clones, add `/.pod/fallback` to the file named by
 `git rev-parse --git-path info/exclude`.
+
+## v1.3
+
+- Give every defect and bug story a severity and category. Data and security defects are critical. Broken deploys and core flows with no workaround are at least high. Visual and test-only defects are at most medium.
+- Fix critical and high defects during the batch. Review and QA pass with medium or low defects and the orchestrator files them in the backlog. Invalid locked-test changes still block review and must be put back. The two-round limit stays in place.
+- The orchestrator runs `./ci/severity-check.sh` just before batch review. It checks bug story fields and category bounds outside CI.
+- Locked-test changes need a `Why:` line with `Test-change:`. A put-back with `Restores:` is exempt. Pure additions to registries declared in the base's `pod.config` need no trailer. Review still checks the additions.
+- Web QA and web tests use Chromium only by default. The founder can widen one project setting shared by QA and CI.
+- Story QA covers only the story's criteria. Batch QA runs the full regression once before the batch pull request.
+- Ask for founder-only values at the spec choice. The deploy config passes them through. Production refuses to start when a required value is missing.
+- `init` prints how to start a session and where to find this README. A session without an assigned role acts as the orchestrator and opens a new project with the welcome.
+- The kit uses the MIT licence.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

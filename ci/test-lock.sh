@@ -3,13 +3,14 @@ set -eu
 
 # The tests-first lock. A commit whose body has `Tests: S-<n>` (or B-<n>) locks the files it adds
 # or changes, except for project check scripts under checks/. A later commit in <base>..<head> that changes or deletes a locked file needs
-# `Test-change: <id> <reason>` naming one of the stories that locked it. Locks are read from all
-# of <head>'s history, so a story cannot change an earlier story's tests unannounced.
+# `Test-change: <id> <reason>` naming one of the stories that locked it, plus a Why: line.
+# Pure additions to registries declared in the base commit are exempt. Locks are read from
+# all of <head>'s history, so a story cannot change an earlier story's tests unannounced.
 # A merge commit answers only for what it changes itself. When every side held the lock, a locked
 # file must end as git's own merge of the two parents would leave it. When only some sides held
 # it, the file must end exactly as one of those sides had it. Anything else (a conflict
 # resolution, undoing a side's change, a mode change, any locked change in an octopus merge)
-# needs its own Test-change line.
+# needs its own Test-change line unless it only adds registry lines.
 # Kit paths are checked in the prospective pull request merge. BASE_REF comes from the pull
 # request metadata, and origin/main comes from the base repository.
 
@@ -30,6 +31,9 @@ count=0
 status=0
 tests_pattern="^Tests: ([SB]-[0-9]+)$"
 change_pattern="^Test-change: ([SB]-[0-9]+)[[:blank:]]+[^[:space:]]"
+why_pattern='^Why:[[:blank:]]*[^[:space:]]'
+restore_pattern='^Restores: ([0-9a-f]{7,40})$'
+put_back_pattern='^Test-change: [SB]-[0-9]+ put back ([0-9a-f]{7,40})$'
 kit_pattern="^Kit-change:[[:blank:]]+[^[:space:]]"
 is_ancestor() {
     local result=0
@@ -43,6 +47,29 @@ blob() {
     local entry
     entry=$(git --literal-pathspecs ls-tree --full-tree "$1" -- "$2" | cut -f1)
     printf "%s" "${entry:-none}"
+}
+
+# Read declarations as data from the base, never from the proposed change.
+registries=()
+if [[ $(git cat-file -t "$base:pod.config" 2>/dev/null) == blob ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+        case $line in registry=?*) registries+=("${line#registry=}") ;; esac
+    done < <(git cat-file blob "$base:pod.config")
+fi
+
+registry_addition() {
+    local path=$1 before=$2 after=$3 registry old_mode new_mode old_kind new_kind old_oid new_oid added removed
+    for registry in "${registries[@]+"${registries[@]}"}"; do
+        [[ $registry == "$path" ]] || continue
+        read -r old_mode old_kind old_oid <<<"$before"
+        read -r new_mode new_kind new_oid <<<"$after"
+        [[ $old_mode == "$new_mode" && $old_kind == blob && $new_kind == blob ]] || return 1
+        case $old_mode in 100644|100755) ;; *) return 1 ;; esac
+        read -r added removed _ < <(git diff --no-ext-diff --no-textconv --numstat "$old_oid" "$new_oid")
+        [[ $added =~ ^[1-9][0-9]*$ && $removed == 0 ]]
+        return
+    done
+    return 1
 }
 
 protected_diff() {
@@ -107,10 +134,26 @@ check_kit() {
 [[ $(blob "$head" .pod/fallback) == none ]] || die ".pod/fallback must stay untracked"
 check_kit
 
+# A Restores line cannot excuse an unrelated edit. Compare modes, blob IDs and paths
+# with the original change in reverse. Reports are excluded, as in run-role.
+exact_put_back() {
+    local commit=$1 hash=$2 target message original reversed
+    target=$(git rev-parse -q --verify "$hash^{commit}") || return 1
+    [[ $target != "$commit" ]] && is_ancestor "$target" "$commit" || return 1
+    message=$(git show -s --format=%b "$target") || return 1
+    grep -Eq "$change_pattern" <<<"$message" || return 1
+    if grep -q '^Restores:' <<<"$message"; then return 1; fi
+    original=$(set -o pipefail; git diff --raw --no-abbrev --no-renames -z "$target^" "$target" -- ':(top,exclude).pod' |
+        git hash-object --stdin) || return 1
+    reversed=$(set -o pipefail; git diff --raw --no-abbrev --no-renames -z "$commit" "$commit^" -- ':(top,exclude).pod' |
+        git hash-object --stdin) || return 1
+    [[ $original == "$reversed" ]]
+}
+
 # Reads one commit's message into `locking` and `allowed`. Malformed lines are refused only in
 # commits after base; older history is read as it is.
 read_message() {
-    local commit=$1 strict=$2 subject line
+    local commit=$1 strict=$2 subject line why=0 restore="" put_back=""
     locking=() allowed=()
     {
         IFS= read -r subject
@@ -124,9 +167,23 @@ read_message() {
                 ((strict == 0)) || die "$commit has an invalid Tests: line: $line"
             elif [[ $line =~ $change_pattern ]]; then
                 allowed+=("${BASH_REMATCH[1]}")
+                if [[ $line =~ $put_back_pattern ]]; then put_back=${BASH_REMATCH[1]}; fi
+            elif [[ $line == Test-change:* ]]; then
+                ((strict == 0)) || die "$commit has an invalid Test-change: line: $line"
+            elif [[ $line =~ $why_pattern ]]; then
+                why=1
+            elif [[ $line =~ $restore_pattern ]]; then
+                restore=${BASH_REMATCH[1]}
             fi
         done
     } < <(git show -s --format="%s%n%b" "$commit")
+    if ((strict && !why)) && [[ -n ${allowed[0]:-} ]]; then
+        if [[ ${#allowed[@]} == 1 && -n $restore && $restore == "$put_back" ]] &&
+            exact_put_back "$commit" "$restore"; then
+            return 0
+        fi
+        die "$commit has Test-change: and requires a Why: line"
+    fi
 }
 
 # 1. Every lock in head's history.
@@ -154,7 +211,7 @@ done
 
 # 2. Every commit after base: each locked file it changes from any parent.
 check_paths() {
-    local path index exception parent holders kept merged auto id
+    local path index exception parent holders kept merged auto id previous only_additions
     local -a ids
     while IFS= read -r -d "" path; do
         merged=$(blob "$commit" "$path") auto=none
@@ -162,11 +219,16 @@ check_paths() {
         ids=()
         for ((index=0; index<count; index++)); do
             [[ ${locked_paths[index]} == "$path" ]] || continue
-            holders=0 kept=0
+            holders=0 kept=0 only_additions=1
             for parent in "${parents[@]}"; do
                 is_ancestor "${lock_commits[index]}" "$parent" || continue
                 holders=$((holders + 1))
-                [[ $(blob "$parent" "$path") != "$merged" ]] || kept=1
+                previous=$(blob "$parent" "$path")
+                if [[ $previous == "$merged" ]]; then
+                    kept=1
+                elif ! registry_addition "$path" "$previous" "$merged"; then
+                    only_additions=0
+                fi
             done
             ((holders > 0)) || continue
             # Every side held the lock, so each side's commits answered for their own changes:
@@ -177,6 +239,7 @@ check_paths() {
             elif ((${#parents[@]} == 2 && kept == 1)); then
                 continue
             fi
+            if ((only_additions && kept < holders)); then continue; fi
             ids+=("${lock_ids[index]}")
         done
         [[ -n ${ids[0]:-} ]] || continue

@@ -60,3 +60,6 @@ if [[ ! -f $exclude ]] || ! grep -Fxq -- /.pod/fallback "$exclude"; then
     printf "\n/.pod/fallback\n" >>"$exclude"
 fi
 git -C "$target" config --local core.hooksPath hooks
+printf '%s\n' 'pod-works is installed.' \
+    'Next: open Claude Code or Codex in this folder and type: start pod-works' \
+    "README: $source_dir/README.md"

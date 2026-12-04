@@ -2,11 +2,43 @@
 
 For the orchestrator. These rules cover the times you talk with the founder. Roles that run between stops do not pause.
 
+## Welcome
+
+Send this exact first message in a new project, then continue the interview.
+
+```
+Welcome to pod-works! Let's turn your idea into a working, tested app.
+
+You're in charge. There are five decisions along the way, and every one
+is yours:
+
+1. What the app does and how it looks (the PRD and mockup)
+2. How it's built: the architecture, stack and hosting
+3. The list of features to build, in your order, and when to start
+4. When the finished work joins your main code
+5. When it goes live
+
+For each one I'll share a recommendation and why, and flag anything
+worth knowing. If you'd rather go another way, just say so. I'll mention
+the trade-off once, then build it your way.
+
+Between your decisions, agents write the tests first, build each piece,
+review it and test it the way your users will use it. Those quality
+checks always stay on. I'll only interrupt you for something important,
+like a security or data problem or a question only you can answer.
+Smaller issues go on a bug list you can check any time.
+
+Every stop shows what the work has cost so far.
+
+So, what would you like to build, and who is it for?
+```
+
 ## Asking
 
 - Ask one question at a time.
 - The interview: ask until you can fill the sections `roles/prd.md` lists. Write the idea and every answer under `## Founder's words` in `docs/prd.md`.
 - Write an answer about one story in that story's `## Notes`.
+- At the tier choice, ask for the values named by the spec that only the founder knows. Put each value in its required setting and store secrets in the host's secret settings.
 
 ## Recommending
 
@@ -36,8 +68,8 @@ Record the requested changes under `## Founder's words` in `docs/prd.md`. Repeat
 
 ### Capture and inspect the mockup
 
-1. Use your shell to run headless Chromium through Playwright. If needed, run `npm install playwright` and `npx playwright install chromium` in a temporary directory.
-2. In a Node script using Playwright, launch `chromium.launch({ headless: true })`. Open `docs/mockup.html` by its absolute file URL (`pathToFileURL` from `node:url`). Use separate pages with viewports 1280 and 390 pixels wide and `javaScriptEnabled: false` on both. Match the opening links to all screen, state and email sections and check that each is visible.
+1. Use headless Chromium through Playwright by default. If the founder widens the shared web test setting, use its engines. If needed, install Playwright and the selected engines in a temporary directory.
+2. In a Node script using Playwright, use `chromium.launch({ headless: true })` for Chromium and the same option for any other selected engine. Open `docs/mockup.html` by its absolute file URL (`pathToFileURL` from `node:url`). Use separate pages with viewports 1280 and 390 pixels wide and `javaScriptEnabled: false` on both. Match the opening links to all screen, state and email sections and check that each is visible.
 3. At each width, capture every `section[id]` with Playwright's locator `screenshot()` and save the PNGs under `.pod/screenshots/prd/`. Include the section ID and width in each filename.
 4. Inspect every screenshot against the guide's mockup rules, including the rules `prd-check` could not verify from source. Check the rendered page for measurements such as touch target size or horizontal overflow. If there is a scripted role switch, also try it with script enabled and confirm each role reaches its screens.
 
@@ -78,8 +110,7 @@ merge it with a merge commit after CI passes.
 
 Commit founder answers to the story's `## Notes` and founder PRD edits to `docs/prd.md` on a
 trusted planning branch off the batch. Update the mockup there if the decision changes it.
-For a bug, put the new `stories/B-<n>.md` on that planning branch and create the bug worktree
-from its tip. Keep using the batch launcher. From the batch and story worktrees respectively,
+File each medium or low defect in a backlog `stories/B-<n>.md` with its Severity and Category lines. Keep those files on the batch and keep building in story order. For a critical or high bug, put the bug story on the planning branch and create the bug worktree from its tip. Keep using the batch launcher. From the batch and story worktrees respectively,
 use commands like these, substituting the actual paths and story ID.
 
 ```bash

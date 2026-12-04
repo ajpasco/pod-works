@@ -132,6 +132,7 @@ ok "design-brief uses a configured cache only when its skill matches the pin"
 
 new_repo "$temp/test-lock"
 base=$(git rev-parse HEAD)
+lock_repo=$PWD
 locked_file="test file.txt"
 printf "test\n" >"$locked_file"
 git add -- "$locked_file"
@@ -144,7 +145,7 @@ expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 exact "$temp/output" "S-7 locks test\ file.txt"
 ok "test lock passes with unchanged tests"
 git rm -q -- "$locked_file"
-git commit -qm "Delete tests" -m "Test-change: S-8 Wrong story"
+git commit -qm "Delete tests" -m "Test-change: S-8 Wrong story" -m "Why: Wrong story"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "$(git rev-parse HEAD)"
 contains "$temp/output" "test\\ file.txt"
@@ -155,9 +156,80 @@ expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 git commit --amend -qm "Test-change: S-7 Replace obsolete coverage"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "in the subject; use the commit body"
-git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -m "Why: Replace obsolete coverage"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock requires a reason and allows matching Test-change in any body paragraph"
+git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "requires a Why: line"
+git commit --amend -qm "Delete tests" -m "Why:   " -m "Test-change: S-7 Replace obsolete coverage"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock requires a non-empty Why line in the body"
+
+new_repo "$temp/registry"
+printf 'registry=test registry.txt\n' >pod.config
+git add pod.config
+git commit -qm "Declare a registry"
+registry_base=$(git rev-parse HEAD)
+printf 'first row\n' >"test registry.txt"
+cp "test registry.txt" ordinary
+git add .
+git commit -qm "Lock tests" -m "Tests: S-7"
+registry_lock=$(git rev-parse HEAD)
+printf 'second row\n' >>"test registry.txt"
+git commit -qam "Add a registry row"
+expect 0 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+printf 'second row\n' >>ordinary
+printf 'registry=ordinary\n' >>pod.config
+git commit -qam "Declare and extend an ordinary locked file"
+expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+contains "$temp/output" "modified ordinary"
+git reset -q --hard "$registry_lock"
+printf 'second row\n' >>"test registry.txt"
+git commit -qam "Add a row before testing removal"
+printf 'first row\n' >"test registry.txt"
+git commit -qam "Remove a registry row"
+expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+git reset -q --hard "$registry_lock"
+printf 'second row\n' >"test registry.txt"
+git commit -qam "Replace a registry row"
+expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+git commit --amend -qm "Replace a registry row" -m "Why: the first row used the wrong case" -m "Test-change: S-7 correct registry"
+expect 0 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+registry_edit=$(git rev-parse --short HEAD)
+printf 'first row\n' >"test registry.txt"
+git commit -qam "Restore the registry" -m "Test-change: S-7 put back $registry_edit" -m "Restores: $registry_edit"
+expect 0 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+git commit --amend -qm "Restore the registry" -m "Test-change: S-7 correct registry" -m "Restores: $registry_edit"
+expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+printf 'different row\n' >"test registry.txt"
+git commit --amend -qam "Pretend to restore the registry" -m "Test-change: S-7 put back $registry_edit" -m "Restores: $registry_edit"
+expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+ok "test lock exempts pure additions to trusted registries and allows an exact put-back without Why"
+
+mkdir -p "$temp/severity/stories"
+cd "$temp/severity"
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: critical\nCategory: security\n' >stories/B-1.md
+printf 'Severity: medium\nCategory: core-flow\nWorkaround: use the alternate entry point\n' >stories/B-2.md
+printf 'Severity: high\nCategory: deploy\n' >stories/B-3.md
+printf 'Severity: medium\nCategory: visual' >stories/B-4.md
+printf 'ignored\n' >stories/S-1.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: high\nCategory: data\n' >stories/B-5.md
+printf 'Severity: low\nCategory: deploy\n' >stories/B-6.md
+printf 'Severity: medium\nCategory: core-flow\n' >stories/B-7.md
+printf 'Severity: critical\nCategory: test\n' >stories/B-8.md
+printf 'Severity: medium\n' >stories/B-9.md
+printf 'Category: visual\n' >stories/B-10.md
+printf 'Severity: high\nCategory: security\n' >stories/B-11.md
+printf 'Severity: high\nCategory: visual\n' >stories/B-12.md
+printf 'Severity: low\nSeverity: high\nCategory: prd\n' >stories/B-13.md
+expect 1 "$kit/ci/severity-check.sh"
+for id in 5 6 7 8 9 10 11 12 13; do contains "$temp/output" "stories/B-$id.md:"; done
+ok "severity check validates both fields and reports each category violation"
+
+cd "$lock_repo"
 git switch -qc bug-check "$lock"
 printf "regression\n" >bug-test
 git add bug-test
@@ -198,7 +270,7 @@ expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 exact "$temp/output" "S-3 locks shared-test"
 contains "$temp/output" "$(git rev-parse HEAD) modified shared-test locked by S-3"
 lacks "$temp/output" "locked by S-2"
-git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Replace conflicting coverage"
+git commit --amend -qm "Merge story 3 taking our test" -m "Test-change: S-3 Replace conflicting coverage" -m "Why: Replace conflicting coverage"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock checks both merge parents and honors the matching exception"
 
@@ -219,7 +291,7 @@ expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
 ok "test lock reads locks from history before base"
 git reset -q --hard "$batch"
 printf "story 1 test, extended\n" >s1-test
-git commit -qam "Extend story 1's test" -m "Test-change: S-1 the new route joins the list"
+git commit -qam "Extend story 1's test" -m "Test-change: S-1 the new route joins the list" -m "Why: the new route joins the list"
 printf "story 2 test\n" >s2-test
 git add s2-test
 git commit -qm "Test story 2" -m "Tests: S-2"
@@ -230,10 +302,10 @@ expect 0 "$kit/ci/test-lock.sh" "$(git rev-list --max-parents=0 HEAD)" HEAD
 ok "test lock passes a merge that brings in announced test changes"
 git switch -qc story-3
 printf "story 3 extends it again\n" >s1-test
-git commit -qam "Extend story 1's test for story 3" -m "Tests: S-3" -m "Test-change: S-1 story 3 adds a case"
+git commit -qam "Extend story 1's test for story 3" -m "Tests: S-3" -m "Test-change: S-1 story 3 adds a case" -m "Why: story 3 adds a case"
 git switch -qc story-4
 printf "story 4 changes it\n" >s1-test
-git commit -qam "Change the shared test for story 4" -m "Test-change: S-1 story 4 renames the route"
+git commit -qam "Change the shared test for story 4" -m "Test-change: S-1 story 4 renames the route" -m "Why: story 4 renames the route"
 expect 0 "$kit/ci/test-lock.sh" "$batch" HEAD
 git commit --amend -qm "Change the shared test for story 4"
 expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
@@ -247,10 +319,10 @@ git commit -qm "Lock the test" -m "Tests: S-1"
 base=$(git rev-parse HEAD)
 git switch -qc side
 printf "A\nb\nc\nd\ne\nf\ng\n" >"two sides test"
-git commit -qam "Change the top" -m "Test-change: S-1 top case"
+git commit -qam "Change the top" -m "Test-change: S-1 top case" -m "Why: top case"
 git switch -q main
 printf "a\nb\nc\nd\ne\nf\nG\n" >"two sides test"
-git commit -qam "Change the bottom" -m "Test-change: S-1 bottom case"
+git commit -qam "Change the bottom" -m "Test-change: S-1 bottom case" -m "Why: bottom case"
 git merge -q --no-ff --no-edit side
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock passes a clean merge of two announced changes to one test"
@@ -261,7 +333,7 @@ git add -- "two sides test"
 git commit -qm "Merge, undoing both changes"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 equal "$(grep -c "modified" "$temp/output")" 1
-git commit --amend -qm "Merge, undoing both changes" -m "Test-change: S-1 both cases moved to another file"
+git commit --amend -qm "Merge, undoing both changes" -m "Test-change: S-1 both cases moved to another file" -m "Why: both cases moved to another file"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock refuses a merge that undoes an announced test change, once, unless it is announced"
 
@@ -317,7 +389,7 @@ git commit -qm "Lock" -m "Tests: S-1"
 base=$(git rev-parse HEAD)
 git switch -qc story
 printf "y\n" >t
-git commit -qam "Change it" -m "Test-change: S-1 stronger case"
+git commit -qam "Change it" -m "Test-change: S-1 stronger case" -m "Why: stronger case"
 git switch -q main
 git merge -q --no-ff --no-edit -s ours story old
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
@@ -1442,9 +1514,13 @@ printf "read AGENTS.md\n" >"$fixture/CLAUDE.md"
 printf "role fixture\n" >"$fixture/roles/build.md"
 printf "guide fixture\n" >"$fixture/guides/spec.md"
 printf "guide fixture\n" >"$fixture/guides/prd.md"
+printf "readme fixture\n" >"$fixture/README.md"
 printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
+equal "$(cat "$temp/output")" "pod-works is installed.
+Next: open Claude Code or Codex in this folder and type: start pod-works
+README: $(cd -P "$fixture" && pwd)/README.md"
 git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fallback switch"
 [[ ! -e release.config ]] || fail "init copied project-owned release settings"
 equal "$(cat AGENTS.md)" "keep me"
@@ -1667,7 +1743,7 @@ ok "the mockup guide leaves the palette to the designer"
 contains "$kit/roles/orchestrator.md" "After two rounds, stop"
 contains "$kit/guides/founder.md" "When both pass"
 contains "$kit/roles/qa.md" "A difference is a defect."
-contains "$kit/roles/qa.md" "Otherwise do not."
+contains "$kit/roles/qa.md" "Run the full regression once"
 contains "$kit/roles/review.md" 'A change under `ci/`, `hooks/` or `.github/` is a `founder` finding.'
 lacks "$kit/roles/review.md" 'path in `AGENTS.md`'
 contains "$kit/guides/founder.md" 'git switch -c planning/'
