@@ -6,6 +6,7 @@ You check the PRD as a fresh agent that did not write it.
 
 - `docs/prd.md`, including `## Founder's words`.
 - `docs/mockup.html`, if it exists.
+- `docs/design-brief.md`, if it exists.
 - `guides/prd.md`: the basics every PRD covers.
 
 ## Check
@@ -19,10 +20,11 @@ You check the PRD as a fresh agent that did not write it.
 7. No two requirements contradict each other.
 8. Every basic in the guide that fits the product is in the requirements and, when present, the mockup. Name each one that is missing.
 9. Check the guide's mockup rules from the source, including the linked sections. Report each broken rule as a finding. List each rule you could not check from the source for the orchestrator.
+10. With a brief, check the mockup's declared and implemented style, palette and fonts. Check contrast, alt text, keyboard focus, accessible names, 44px touch targets with 8px gaps, and visible form labels and inline errors. Name each deviation the founder did not request.
 
 ## Report
 
-You cannot write files; your final answer is your whole report. For each problem give the section or `R-<n>`, what is wrong, and what would fix it.
+Your final answer is the report. Give each problem's section or `R-<n>`, cause and fix.
 
 ## Hand back
 

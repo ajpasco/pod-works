@@ -21,8 +21,9 @@ Every product needs these. The founder does not have to ask for them, and they d
 
 ## The mockup
 
+- Use `docs/design-brief.md` for the visual direction when it exists. Follow the founder's brand choices.
 - Make it look like a product consumers would pay for, next to the best apps in its category. At the top of the mockup, name two or three of those apps without links and say what you take from each.
-- Use one typeface with at most four sizes, spacing on a 4/8-pixel scale, text contrast of at least 4.5:1, and touch targets at least 44 pixels in each dimension. Choose your own palette. Colours are named once and reused on every screen.
+- Use one typeface by default and at most four sizes. Use spacing on a 4/8-pixel scale, text contrast of at least 4.5:1, and touch targets at least 44 pixels in each dimension. Colours are named once and reused on every screen.
 - Use one set of buttons, fields and cards. Draw their hover, focus, disabled and loading states where those states apply.
 - Its content is realistic: real names, a long name, an empty list and a busy one.
 - It works at the screen sizes the product runs on (a web app: 1280 and 390 wide), with nothing cut off.
