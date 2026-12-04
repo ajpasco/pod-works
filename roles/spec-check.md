@@ -15,7 +15,7 @@ Before the founder picks (no `Chosen tier:` line):
 
 1. **What would you remove?** Go through every layer, service, database, queue, cache and tool in each tier. Name the requirement `R-<n>` or must-have each one serves. List for removal any that serves none.
 2. **All three tiers are real choices.** Each one meets every requirement in the PRD. Simple could ship as it stands. Medium and Complex differ from it in parts, not in adjectives.
-3. Each tier is at most half a page and states the four things the guide lists.
+3. Check the guide's tier limits and required details, including the monthly cost source or estimate label.
 4. The recommendation is Simple, or it quotes the PRD line that calls for more.
 5. The trigger for moving up is something a person can measure.
 

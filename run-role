@@ -72,6 +72,19 @@ esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
 report_lock="" agent_pid="" watchdog_pid=""
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+group_running() {
+    kill -0 -- "-$1" 2>/dev/null || return 1
+    [[ $OSTYPE == linux* ]] || return 0
+    # Linux counts zombies in kill -0, even though they cannot run or write output.
+    local stat entry state pgid
+    for stat in /proc/[0-9]*/stat; do
+        { IFS= read -r -d '' entry || :; } 2>/dev/null <"$stat" || continue
+        # After the parenthesized process name come the state, parent PID and group ID.
+        read -r state _ pgid _ <<<"${entry##*) }"
+        if [[ $pgid == "$1" && $state != Z ]]; then return 0; fi
+    done
+    return 1
+}
 trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock"; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
@@ -158,6 +171,13 @@ if [[ -n $tier_effort ]]; then
 fi
 [[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
 command -v "$provider" >/dev/null || die "$provider is not on PATH"
+telemetry_unavailable=""
+if ! command -v python3 >/dev/null; then
+    telemetry_unavailable="python3 not found"
+elif ! python3 -I -c 'import decimal, json, pathlib, re' >/dev/null 2>&1; then
+    telemetry_unavailable="python3 unavailable"
+fi
+provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
     prd-check|spec-check|review|batch-review|qa|fix)
@@ -180,7 +200,8 @@ case $provider in
         # The interactive --search flag does not set the mode for codex exec.
         web_search=disabled
         [[ -z $web ]] || web_search=live
-        args=(codex exec --ignore-user-config --model "$model" -c project_doc_max_bytes=0
+        args=(codex exec --json --output-last-message "$scratch/final"
+            --ignore-user-config --model "$model" -c project_doc_max_bytes=0
             -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\"")
         [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
         case $sandbox in
@@ -199,7 +220,13 @@ case $provider in
         export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1
         args=(claude -p --add-dir "$policy")
         [[ $run_dir == "$project" ]] || args+=("$project" --setting-sources user)
-        args+=(--model "$model" --effort "$effort" --permission-prompts none --output-format text)
+        output_format=json
+        if [[ -n $telemetry_unavailable ]]; then
+            # Claude's JSON carries both telemetry and the final message. Text needs no decoder.
+            output_format=text
+            provider_output=$scratch/final
+        fi
+        args+=(--model "$model" --effort "$effort" --permission-prompts none --output-format "$output_format")
         case $sandbox in
             read|write)
                 tools=Read,Glob,Grep mode=plan
@@ -319,17 +346,12 @@ fi
 prompt="$prompt Write your report to \"$project/$report\" in the format \"$policy/AGENTS.md\" gives."
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
-    [[ $provider != codex ]] || args+=(--output-last-message "$scratch/final")
 fi
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Bash job control gives each background job a separate process group on macOS and Linux.
 cd -- "$run_dir"
 set -m
-if [[ $sandbox == read && $provider == claude ]]; then
-    "${args[@]}" -- "$prompt" </dev/null >"$scratch/final" &
-else
-    "${args[@]}" -- "$prompt" </dev/null &
-fi
+"${args[@]}" -- "$prompt" </dev/null >"$provider_output" &
 agent_pid=$!
 cd -- "$project"
 (
@@ -342,19 +364,165 @@ cd -- "$project"
 watchdog_pid=$!
 code=0
 wait "$agent_pid" 2>/dev/null || code=$?
-if [[ -f $scratch/timeout ]]; then code=124; else stop_group "$watchdog_pid"; fi
+# Join the watchdog before reading the timeout marker so it cannot race the check.
+stop_group "$watchdog_pid"
 wait "$watchdog_pid" 2>/dev/null || :
-watchdog_pid="" agent_pid=""
+watchdog_pid=""
+if [[ -f $scratch/timeout ]]; then
+    code=124
+    # Grace is for the provider to shut down. Once it exits, kill any remaining children.
+    stop_group "$agent_pid"
+    while group_running "$agent_pid"; do
+        stop_group "$agent_pid"
+        sleep .05
+    done
+fi
+agent_pid=""
 finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
+# Extract Claude's final response independently of optional metering.
+if [[ $provider == claude && $provider_output != "$scratch/final" ]]; then
+    python3 -I -c '
+import json
+import sys
+from pathlib import Path
+
+payload = Path(sys.argv[1]).read_bytes()
+try:
+    envelope = json.loads(payload)
+except (ValueError, RecursionError):
+    # A plain report is usable even when the JSON envelope is missing.
+    if payload.startswith(b"role:"):
+        sys.stdout.buffer.write(payload)
+else:
+    if isinstance(envelope, dict) and isinstance(envelope.get("result"), str):
+        sys.stdout.buffer.write(envelope["result"].encode("utf-8", errors="replace"))
+' "$provider_output" >"$scratch/final" || :
+fi
+
+read_metering() {
+    # Keep launcher-owned parsing isolated from Python modules in the project under review.
+    python3 -I - "$scratch" "$provider" "$model" "$(config "price.$model")" "$role" "$(config "budget.$role")" <<'PY'
+import json
+import re
+import sys
+from decimal import Decimal, ROUND_HALF_UP, getcontext
+from pathlib import Path
+
+scratch, provider, model, price, role, budget = sys.argv[1:]
+scratch = Path(scratch)
+getcontext().rounding = ROUND_HALF_UP
+money = r"[0-9]+(?:\.[0-9]+)?"
+
+
+def object_from(data):
+    try:
+        parsed = json.loads(data, parse_float=Decimal)
+    except (ValueError, RecursionError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def count(value):
+    return type(value) is int and value >= 0
+
+
+def token_counts(usage, cached_key, write_key):
+    if not isinstance(usage, dict):
+        return None
+    values = (usage.get("input_tokens"), usage.get(cached_key),
+              usage.get(write_key, 0), usage.get("output_tokens"))
+    return values if all(count(value) for value in values) else None
+
+
+with (scratch / "provider-output").open("rb") as output:
+    if provider == "claude":
+        payload = output.read()
+        result = object_from(payload)
+        token_reason, cost_reason = "no Claude usage", "no Claude cost"
+        if result is None and payload.strip():
+            token_reason = cost_reason = "malformed Claude JSON"
+        result = result or {}
+        tokens = token_counts(result.get("usage"), "cache_read_input_tokens", "cache_creation_input_tokens")
+        turns = result.get("num_turns")
+        amount = result.get("total_cost_usd")
+    else:
+        total_usage = completed_usage = None
+        started = completed = 0
+        malformed = False
+        for line in output:
+            event = object_from(line)
+            if event is None:
+                malformed = malformed or bool(line.strip())
+                continue
+            info = event.get("info")
+            if "total_token_usage" in event:
+                total_usage = event["total_token_usage"]
+            elif isinstance(info, dict) and "total_token_usage" in info:
+                total_usage = info["total_token_usage"]
+            if event.get("type") == "turn.started":
+                started += 1
+            elif event.get("type") == "turn.completed":
+                completed += 1
+                completed_usage = event.get("usage")
+        # Some Codex versions expose cumulative usage only on turn.completed.
+        usage = total_usage if total_usage is not None else completed_usage
+        tokens = token_counts(usage, "cached_input_tokens", "cache_write_input_tokens")
+        turns = max(started, completed) or None
+        amount = None
+        token_reason = cost_reason = "malformed Codex JSON" if malformed else "no Codex usage"
+        if tokens:
+            input_tokens, cached, _, output_tokens = tokens
+            if cached > input_tokens:
+                tokens = None
+                token_reason = cost_reason = "invalid Codex usage"
+            elif not price:
+                cost_reason = f"no price for {model}"
+            elif not re.fullmatch(rf"{money},\s*{money},\s*{money}", price):
+                cost_reason = f"invalid price for {model}"
+            else:
+                input_rate, cached_rate, output_rate = map(Decimal, price.split(","))
+                amount = ((input_tokens - cached) * input_rate + cached * cached_rate
+                          + output_tokens * output_rate) / 1_000_000
+
+if tokens:
+    fields = ("input", "cached", "cache_write", "output")
+    print("tokens:", " ".join(f"{key}={value}" for key, value in zip(fields, tokens)))
+else:
+    print(f"tokens: unknown ({token_reason})")
+print(f"turns: {turns if count(turns) else 'unknown'}")
+if type(amount) in (int, Decimal) and Decimal(amount).is_finite() and amount >= 0:
+    displayed_cost = f"{Decimal(amount):.2f}"
+    print(f"cost_usd: {displayed_cost}")
+    if re.fullmatch(money, budget) and Decimal(displayed_cost) > Decimal(budget):
+        print(f"run-role: warning: {role} cost_usd {displayed_cost} exceeds budget.{role} {budget}", file=sys.stderr)
+else:
+    print(f"cost_usd: unknown ({cost_reason})")
+PY
+}
+
+if [[ -n $telemetry_unavailable ]]; then
+    printf 'tokens: not recorded\nturns: unknown\ncost_usd: unknown (%s)\n' "$telemetry_unavailable" >"$scratch/usage"
+elif ! read_metering >"$scratch/usage" || ! grep -q '^cost_usd:' "$scratch/usage"; then
+    printf 'tokens: unknown (could not read provider telemetry)\nturns: unknown\ncost_usd: unknown (could not read provider telemetry)\n' >"$scratch/usage"
+fi
+
 verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
-if [[ $sandbox == read && $code == 0 && -s $scratch/final ]]; then cp "$scratch/final" "$report"; fi
+if [[ -s $scratch/final ]]; then
+    if [[ $sandbox == read ]]; then
+        if [[ $code == 0 ]]; then cp "$scratch/final" "$report"; fi
+    else
+        cat "$scratch/final"
+        printf '\n'
+    fi
+fi
 {
     printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
         "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"
+    cat "$scratch/usage"
     if [[ -s $report ]]; then
         [[ -n $(verdict_of "$report") ]] || printf "verdict: failed\n"
-        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit):/" "$report"
+        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
     else
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
@@ -394,5 +562,6 @@ if [[ $role == review ]] && ((${#changes[@]})); then
     mv -f "$scratch/ruled" "$scratch/report"
 fi
 mv -f "$scratch/report" "$report"
+grep '^cost_usd:' "$scratch/usage"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

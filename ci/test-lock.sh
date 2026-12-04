@@ -14,7 +14,7 @@ set -eu
 # request metadata, and origin/main comes from the base repository.
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
-kit_files=(AGENTS.md CLAUDE.md roles guides run-role release hooks ci
+kit_files=(AGENTS.md CLAUDE.md roles guides run-role cost release hooks ci
     .github/workflows/pod.yml .github/workflows/pod-lock.yml pod.config)
 if [[ $# == 1 && $1 == --kit-paths ]]; then
     printf "%s\n" "${kit_files[@]}"

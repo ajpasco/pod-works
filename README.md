@@ -11,6 +11,8 @@ instructions.
 
 ## Start a project
 
+Python 3 is optional for running roles. It enables usage recording and the `./cost` summary.
+
 ```
 git init -b main my-app && cd my-app
 /path/to/pod-works/init .
@@ -31,6 +33,7 @@ Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orch
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
 | `guides/founder.md` | How the orchestrator asks, recommends and offers |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
+| `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain git hooks: no secrets or env files, no direct push to `main` or `release` |
@@ -55,6 +58,19 @@ bash tests/run.sh
 
 The earlier, larger kit is kept as `pod-works-complex`.
 
+## Run costs
+
+Each role report shows `cost_usd` as an API-price equivalent. Subscription billing is separate.
+Claude supplies its total. Codex estimates its total using standard input, cached input and output
+rates in `pod.config`. The output rate covers reasoning tokens. The estimate excludes cache-write
+surcharges. Missing usage or an unavailable price produces an `unknown` cost with a reason.
+
+Run `./cost` from the project or batch root. Pass the paths of any story worktrees with additional
+reports. The summary adds the amounts as rounded to cents in each report and counts absent fields
+in older reports as `not recorded`. Claude's input count excludes cache reads and writes. Codex's
+input count includes cached input. Set `budget.<role>` in `pod.config` to receive a warning when
+a run's reported cost exceeds the threshold.
+
 ## Moving a project from the old lock
 
 GitHub runs `pull_request_target` workflows from the default branch, so the pull request that adds
@@ -78,10 +94,13 @@ Plan to upgrade between batches.
 1. Copy the project's `release.*` lines from `pod.config` to a root-level `release.config`. Move
    the commands and setup from your existing CI into `checks/test`, `checks/lint` and
    `checks/types`. Merge these project files into `main` through a project pull request or
-   a batch. Keep the old configuration in place until the kit upgrade.
-2. Run `/path/to/pod-works/init . --force` on a kit-upgrade branch. Reapply your configured
-   models in `pod.config`. Commit only the kit changes with `Kit-change: upgrade to v1.2` in
-   the commit body and open a pull request into `main` for the founder to merge.
+   a batch. Keep the old configuration in place until the kit upgrade. If the current lock requires
+   kit-only pull requests and `./ci/test-lock.sh --kit-paths` omits `cost`, include the unchanged
+   v1.2 `cost` executable in the project pull request so the kit upgrade can adopt it.
+2. Run `/path/to/pod-works/init . --force` on a kit-upgrade branch to install the kit, including
+   `./cost`. Reapply your configured models and prices in `pod.config`. Commit only the kit
+   changes with `Kit-change: upgrade to v1.2` in the commit body and open a pull request into
+   `main` for the founder to merge.
 3. If you need to sync an active batch, merge `main` into a branch off the batch, take its
    kit, agent configuration and workflows, and open a pull request into the batch. For a
    v1.1 batch, include `Kit-change: upgrade to v1.2` on the merge commit.
