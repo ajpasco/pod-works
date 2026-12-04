@@ -39,6 +39,14 @@ Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orch
 | `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
 | `init` | Copies the kit into a project |
 
+## Web access for spec roles
+
+`spec` and `spec-check` have the `web` flag by default in `pod.config`. They use built-in web tools
+to check current stack conventions and published costs and to verify the sources in the spec.
+Append `web` after the time limit on a `role.<name>` line to enable these tools for that role.
+The launcher disables the built-in web tools for entries without the flag. Each role keeps its
+configured sandbox.
+
 ## Tests
 
 ```
