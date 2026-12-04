@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # literal backticks in expected role text
 set -eu
 
 kit=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
