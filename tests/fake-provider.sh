@@ -9,9 +9,12 @@ cat >"$CALL_LOG.stdin"
 [[ /dev/fd/0 -ef /dev/null ]] || exit 3
 : >"$CALL_LOG.devnull"
 final=
+format=text
 skip_git_check=0
 while [[ $1 != -- ]]; do
     if [[ $1 == --output-last-message ]]; then final=$2; shift; fi
+    if [[ $1 == --output-format ]]; then format=$2; shift; fi
+    if [[ $1 == --json ]]; then format=jsonl; fi
     if [[ $1 == --skip-git-repo-check ]]; then skip_git_check=1; fi
     shift
 done
@@ -46,12 +49,17 @@ report_pattern='Write your report to "([^"]+)" in the format'
 report=${BASH_REMATCH[1]}
 write_report() {
     printf "role: incorrect\nstory: incorrect\nprovider: incorrect\nmodel: incorrect\neffort: incorrect\nsandbox: incorrect\nstarted: incorrect\nfinished: incorrect\nexit: 99\n"
+    printf "tokens: incorrect\ncost_usd: incorrect\nturns: incorrect\n"
     printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$FAKE_VERDICT"
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
 case $FAKE_MODE in
     file) write_report >"$report" ;;
-    final) if [[ -n $final ]]; then write_report >"$final"; else write_report; fi ;;
+    final)
+        if [[ -n $final ]]; then write_report >"$final"
+        elif [[ $format == text ]]; then write_report
+        fi
+        ;;
     silent) ;;
     sleeper)
         trap 'printf "TERM\n" >"$CALL_LOG.term"; exit 0' TERM
@@ -60,4 +68,43 @@ case $FAKE_MODE in
         wait
         ;;
 esac
+if [[ $FAKE_MODE == file || $FAKE_MODE == final ]]; then
+    case $format in
+        json)
+            if [[ ${FAKE_METERING:-} == plain ]]; then
+                write_report
+                exit "$FAKE_EXIT"
+            fi
+            if [[ ${FAKE_METERING:-} == malformed ]]; then
+                printf '%s\n' '{"type":"unfinished'
+                exit "$FAKE_EXIT"
+            fi
+            write_report | python3 -I -c '
+import json, os, sys
+result = {"type": "result", "result": sys.stdin.read(), "num_turns": 4}
+if os.environ.get("FAKE_METERING") != "missing":
+    result.update(total_cost_usd=1.235, usage={"input_tokens": 1200,
+        "cache_read_input_tokens": 480000, "cache_creation_input_tokens": 9000,
+        "output_tokens": 3100})
+print(json.dumps(result))'
+            ;;
+        jsonl)
+            printf '%s\n' '{"type":"thread.started"}' '{"type":"turn.started"}'
+            case ${FAKE_METERING:-} in
+                missing) ;;
+                malformed) printf '%s\n' '{"type":"unfinished' ;;
+                completed)
+                    printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":2000000,"cached_input_tokens":1000000,"cache_write_input_tokens":500,"output_tokens":500000,"reasoning_output_tokens":100000}}'
+                    ;;
+                *)
+                    printf '%s\n' \
+                        '{"type":"token_count","total_token_usage":{"input_tokens":6,"cached_input_tokens":4,"output_tokens":1}}' \
+                        '{"type":"token_count","total_token_usage":{"input_tokens":2000000,"cached_input_tokens":1000000,"output_tokens":500000}}' \
+                        '{"type":"turn.completed","usage":{"input_tokens":6,"cached_input_tokens":4,"output_tokens":1}}'
+                    printf '%s\n' '{"type":"unfinished'
+                    ;;
+            esac
+            ;;
+    esac
+fi
 exit "$FAKE_EXIT"
