@@ -1,6 +1,6 @@
 # Guide: the basics of a PRD
 
-Every product needs these. The founder does not have to ask for them, and they do not count as added features. Write each one that fits the product into the requirements and show it in the mockup. If you leave one out, say why under **Assumptions**.
+Every product needs these. The founder does not have to ask for them, and they do not count as added features. Write each one that fits the product into the requirements and show it when there is a mockup. If you leave one out, say why under **Assumptions**.
 
 ## Forms
 
@@ -21,9 +21,11 @@ Every product needs these. The founder does not have to ask for them, and they d
 
 ## The mockup
 
-- It looks like a product consumers would pay for, next to the best apps in its category. Name two or three of those apps at the top of the mockup and what you take from each.
-- Its rules: one typeface with at most four sizes; spacing on an 8-pixel grid; text contrast at least 4.5:1; touch targets at least 44 pixels; one set of buttons, fields and cards, each drawn with its hover, focus, disabled and loading states.
+- Make it look like a product consumers would pay for, next to the best apps in its category. At the top of the mockup, name two or three of those apps without links and say what you take from each.
+- Use one typeface with at most four sizes, spacing on a 4/8-pixel scale, text contrast of at least 4.5:1, and touch targets at least 44 pixels in each dimension. Choose your own palette. Colours are named once and reused on every screen.
+- Use one set of buttons, fields and cards. Draw their hover, focus, disabled and loading states where those states apply.
 - Its content is realistic: real names, a long name, an empty list and a busy one.
 - It works at the screen sizes the product runs on (a web app: 1280 and 390 wide), with nothing cut off.
 - It shows the states the requirements name: an empty list, a full or unavailable item, each field's error message, a failure message.
-- It shows every screen for every role that uses it (for example organizer, member, signed out), each as that role sees it, reachable from a role switch, and each email the product sends. Open it with a list of every role and screen it shows.
+- Show every screen for every role that uses it (for example organizer, member, signed out), each as that role sees it, and each email the product sends.
+- For each role, put each screen and state in its own `<section>` with a unique `id`. Give email previews their own sections too. Keep all sections visible without script. The opening list names every role and links to each section. Use a role switch to let people browse by role. It may use script to filter the sections.
