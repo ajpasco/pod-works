@@ -72,6 +72,19 @@ esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
 report_lock="" agent_pid="" watchdog_pid=""
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+group_running() {
+    kill -0 -- "-$1" 2>/dev/null || return 1
+    [[ $OSTYPE == linux* ]] || return 0
+    # Linux counts zombies in kill -0, even though they cannot run or write output.
+    local stat entry state pgid
+    for stat in /proc/[0-9]*/stat; do
+        { IFS= read -r -d '' entry || :; } 2>/dev/null <"$stat" || continue
+        # After the parenthesized process name come the state, parent PID and group ID.
+        read -r state _ pgid _ <<<"${entry##*) }"
+        if [[ $pgid == "$1" && $state != Z ]]; then return 0; fi
+    done
+    return 1
+}
 trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock"; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
@@ -344,9 +357,20 @@ cd -- "$project"
 watchdog_pid=$!
 code=0
 wait "$agent_pid" 2>/dev/null || code=$?
-if [[ -f $scratch/timeout ]]; then code=124; else stop_group "$watchdog_pid"; fi
+# Join the watchdog before reading the timeout marker so it cannot race the check.
+stop_group "$watchdog_pid"
 wait "$watchdog_pid" 2>/dev/null || :
-watchdog_pid="" agent_pid=""
+watchdog_pid=""
+if [[ -f $scratch/timeout ]]; then
+    code=124
+    # Grace is for the provider to shut down. Once it exits, kill any remaining children.
+    stop_group "$agent_pid"
+    while group_running "$agent_pid"; do
+        stop_group "$agent_pid"
+        sleep .05
+    done
+fi
+agent_pid=""
 finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 # Extract Claude's final response independently of optional metering.

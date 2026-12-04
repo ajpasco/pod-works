@@ -1221,6 +1221,15 @@ exact "$CALL_LOG.term" TERM
 [[ ! -e $CALL_LOG.survived ]] || fail "timeout did not kill the provider child group"
 ok "run-role sends TERM on timeout, then kills a child that ignores TERM"
 
+rm -f "$CALL_LOG.term" "$CALL_LOG.child" "$CALL_LOG.survived"
+# Delay the watchdog's first grace poll past the child's write if the launcher leaves it running.
+FAKE_SLOW_GRACE=yes run_role 1 build
+exact "$report_path" "exit: 124"
+[[ -s $CALL_LOG.child ]] || fail "fake did not start its child"
+exact "$CALL_LOG.term" TERM
+[[ ! -e $CALL_LOG.survived ]] || fail "provider child ran during slow timeout cleanup"
+ok "run-role kills remaining children when the timed-out provider exits during grace"
+
 if command -v python3 >/dev/null; then
     new_repo "$temp/cost batch"
     mkdir -p .pod/reports
