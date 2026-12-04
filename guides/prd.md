@@ -22,7 +22,7 @@ Every product needs these. The founder does not have to ask for them, and they d
 ## The mockup
 
 - It looks like a product consumers would pay for, next to the best apps in its category. Name two or three of those apps at the top of the mockup and what you take from each.
-- Its rules: one typeface with at most four sizes; spacing on an 8-pixel grid; one accent colour on neutrals; text contrast at least 4.5:1; touch targets at least 44 pixels; one set of buttons, fields and cards, each drawn with its hover, focus, disabled and loading states.
+- Its rules: one typeface with at most four sizes; spacing on an 8-pixel grid; text contrast at least 4.5:1; touch targets at least 44 pixels; one set of buttons, fields and cards, each drawn with its hover, focus, disabled and loading states.
 - Its content is realistic: real names, a long name, an empty list and a busy one.
 - It works at the screen sizes the product runs on (a web app: 1280 and 390 wide), with nothing cut off.
 - It shows the states the requirements name: an empty list, a full or unavailable item, each field's error message, a failure message.
