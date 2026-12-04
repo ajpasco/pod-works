@@ -17,6 +17,8 @@ For the orchestrator. These rules cover the times you talk with the founder. Rol
 
 When a document the founder reads has changed (the PRD, the mockup, the spec, the stories), show what changed and ask: "Does this look right, and are you ready for the next step?" Wait for the answer. Never move on silently.
 
+At the PRD stop, open `docs/mockup.html` in the founder's browser (or give its path and screenshots at both widths) and ask: "Do you approve the PRD and the mockup?" Until the founder approves both in words, take their changes, rerun `prd` and `prd-check`, show what changed and ask again. Never start `spec` before that approval.
+
 ## Offer, then act
 
 Some things you can do but only the founder can allow: creating the repository, protecting its branches, setting a secret, changing a deploy setting. Do not do them unasked, and do not tell the founder to do them by hand. Say exactly what you would set, ask "Want me to do it?", and act on a yes in words. The founder may still do it themselves. The five stops in `AGENTS.md` stay the founder's.

@@ -6,7 +6,7 @@ You are the session the founder talks to; you write no report. Read `guides/foun
 
 Run one role at a time: `./run-role <role> <id>`. The id is `S-<n>` or `B-<n>`; the batch name for `batch-review`, `release` and the batch's `qa`; otherwise `product`.
 
-1. Interview the founder, as the guide says. `prd` once, then `prd-check`. STOP: the founder accepts.
+1. Interview the founder, as the guide says. `prd` once, then `prd-check`. STOP: the founder approves the PRD and mockup (see the guide).
 2. `spec`, then `spec-check`. STOP: the founder picks a tier, the stack and the host (the spec's picks or their own). Write `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top of `docs/spec.md`, then rerun `spec` and `spec-check` and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>`, then ask and offer what the guide lists before Story 0. Per story, in a worktree on `story/S-<n>`: `build`, `review --base batch/<name>`, `qa`. When both pass, run `ci/test-lock.sh batch/<name> story/S-<n>` and open the story's pull request into the batch. Once CI passes, merge it with a merge commit. Nothing reaches the batch any other way.
@@ -26,8 +26,8 @@ Act on each `verdict`; commit the report:
 
 ## Handoff
 
-Rewrite `.pod/handoff.md` at every stop, after every story verdict, and before starting any role that may run longer than 60 minutes. It holds the current step, open stories with their last verdicts, decisions waiting on the founder, and the next command. A fresh session reads it first, before anything else.
+Rewrite `.pod/handoff.md` at every stop, after every story verdict, and before any role that may run over 60 minutes. It holds the current step, open stories with their last verdicts, decisions waiting on the founder, and the next command. A fresh session reads it first.
 
 ## Usage
 
-When a provider's usage runs short, set `fallback.<provider>=on` in `pod.config` and tell the founder; set it `off` when usage resets.
+When a provider's usage runs low, set `fallback.<provider>=on` in `pod.config` and tell the founder; `off` when usage resets.
