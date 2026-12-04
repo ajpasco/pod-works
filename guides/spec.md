@@ -56,14 +56,14 @@ End each file with a section named `## Enforced by CI`. List each rule a lint to
 
 After the tiers, add a section `## Baseline for Story 0` to `docs/spec.md`. The stories role copies it into `stories/S-0.md`. Every app gets the common baseline listed in the stories role. Add these by app type, naming the real tools for the chosen stack:
 
-- **Web**: browser end-to-end tests that run in CI, and a deploy preview for each pull request.
+- **Web**: browser end-to-end tests in CI and a deploy preview per pull request. Use the host's built-in previews in Story 0. If the preview needs a workflow, add it in the project PR for deploy workflows after the batch.
 - **Mobile**: CI builds both platforms, signing is set up for both, and a simulator build runs.
 - **Back end**: API contract tests, database migrations that run in CI and at deploy, and a health check.
 - **Full stack**: both the web and the back end lists.
 
 ## Release settings
 
-Fill these keys in `pod.config`; the release script reads them. With `release.deploy=no` (the default) `./release merge` merges and tags `release` without deploying; the app must still be fully set up to deploy to the chosen host. With `yes` it also waits for the deploy and runs the live check:
+Write `release.config` at the project root with one `release.*=value` setting per line. Set `release.deploy=no` unless the founder wants `./release merge` to wait for the deploy and run the live check. The app must still be fully set up to deploy to the chosen host. Include these settings:
 
 - `release.migrations`: a glob that matches the migration files.
 - `release.backup`: the command that backs up production data.

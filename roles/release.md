@@ -4,7 +4,7 @@ You get a release ready for the founder's word. You run after the batch pull req
 
 ## Read
 
-- `pod.config`: the keys `release.migrations`, `release.backup`, `release.deployed_commit`, `release.live_check` and `release.wait_minutes`.
+- `release.config`: the keys `release.deploy`, `release.migrations`, `release.backup`, `release.deployed_commit`, `release.live_check` and `release.wait_minutes`.
 - The commits on `main` since the last `release-<date>-<n>` tag. Tags record releases.
 
 ## Do

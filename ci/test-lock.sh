@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -eu
 
-# The tests-first lock. A commit whose body has `Tests: S-<n>` (or B-<n>) locks every file it adds
-# or changes. A later commit in <base>..<head> that changes or deletes a locked file needs
+# The tests-first lock. A commit whose body has `Tests: S-<n>` (or B-<n>) locks the files it adds
+# or changes, except for project check scripts under checks/. A later commit in <base>..<head> that changes or deletes a locked file needs
 # `Test-change: <id> <reason>` naming one of the stories that locked it. Locks are read from all
 # of <head>'s history, so a story cannot change an earlier story's tests unannounced.
 # A merge commit answers only for what it changes itself. When every side held the lock, a locked
@@ -10,13 +10,20 @@ set -eu
 # it, the file must end exactly as one of those sides had it. Anything else (a conflict
 # resolution, undoing a side's change, a mode change, any locked change in an octopus merge)
 # needs its own Test-change line.
-# The files that enforce the checks (this script and the CI workflows) are locked the same way from
-# the commit that added them; a change to one needs `Kit-change: <reason>`, which the founder approves.
+# Kit paths are checked in the prospective pull request merge. BASE_REF comes from the pull
+# request metadata, and origin/main comes from the base repository.
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
-[[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head>"
+kit_files=(AGENTS.md CLAUDE.md roles guides run-role release hooks ci
+    .github/workflows/pod.yml .github/workflows/pod-lock.yml pod.config)
+if [[ $# == 1 && $1 == --kit-paths ]]; then
+    printf "%s\n" "${kit_files[@]}"
+    exit 0
+fi
+[[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head> | --kit-paths"
 base=$(git rev-parse --verify --end-of-options "$1^{commit}") || die "invalid base: $1"
 head=$(git rev-parse --verify --end-of-options "$2^{commit}") || die "invalid head: $2"
+base_ref=${BASE_REF:-}
 paths=$(mktemp)
 trap 'rm -f "$paths"' EXIT
 count=0
@@ -24,14 +31,81 @@ status=0
 tests_pattern="^Tests: ([SB]-[0-9]+)$"
 change_pattern="^Test-change: ([SB]-[0-9]+)[[:blank:]]+[^[:space:]]"
 kit_pattern="^Kit-change:[[:blank:]]+[^[:space:]]"
-kit_files=(ci/test-lock.sh .github/workflows/pod.yml .github/workflows/pod-lock.yml)
-
 is_ancestor() {
     local result=0
     git merge-base --is-ancestor "$1" "$2" || result=$?
     ((result < 2)) || die "cannot determine ancestry of $1 and $2"
     return "$result"
 }
+
+# A file's mode and content in a commit or tree, or "none" when it is absent.
+blob() {
+    local entry
+    entry=$(git --literal-pathspecs ls-tree --full-tree "$1" -- "$2" | cut -f1)
+    printf "%s" "${entry:-none}"
+}
+
+protected_diff() {
+    git diff --no-renames --no-ext-diff --ignore-submodules=none "$@"
+}
+
+check_kit() {
+    local target_tree main_head shared_main common path
+    local -a kit_paths project_paths batch_paths
+    case $base_ref in
+        main|batch/*|release) ;;
+        *) return 0 ;;
+    esac
+    main_head=$(git show-ref --verify --hash -- refs/remotes/origin/main 2>/dev/null) || main_head=""
+    if [[ $base_ref == release ]]; then
+        [[ $head == "$main_head" ]] || die "release takes main's head only"
+        return 0
+    fi
+    target_tree=$(git merge-tree --write-tree --no-messages "$base" "$head") ||
+        die "pull request does not merge cleanly into $base_ref"
+    target_tree=${target_tree%%$'\n'*}
+
+    kit_paths=() project_paths=()
+    for path in "${kit_files[@]}"; do
+        kit_paths+=(":(top,literal)$path")
+        project_paths+=(":(exclude,top,literal)$path")
+    done
+
+    if [[ $base_ref == main ]]; then
+        if protected_diff --quiet "$base" "$target_tree" -- "${kit_paths[@]}"; then return 0; fi
+        protected_diff --quiet "$base" "$target_tree" -- "${project_paths[@]}" ||
+            die "a kit pull request into main must contain only kit changes"
+        [[ -n $(git log -1 --format=%H -E --grep="$kit_pattern" "$base..$head") ]] ||
+            die "a kit pull request into main needs Kit-change: <reason> in a commit body"
+        return 0
+    fi
+
+    batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows'
+        ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/AGENTS.override.md'
+        ':(glob)**/CLAUDE.local.md' ':(glob)**/.mcp.json'
+        ':(glob)**/.agents' ':(glob)**/.agents/**' ':(glob)**/.codex' ':(glob)**/.codex/**'
+        ':(glob)**/.claude' ':(glob)**/.claude/**')
+    if [[ -n $main_head ]] && protected_diff --quiet "$main_head" "$target_tree" -- "${batch_paths[@]}"; then
+        return 0
+    fi
+    if [[ -n $main_head ]]; then
+        # Check every merge base. One can be on main but missing from the batch even when
+        # another is already in the batch. Keeping the old kit in that case can undo a later sync.
+        shared_main=$(git merge-base --all "$main_head" "$head") || {
+            [[ $? == 1 ]] || die "cannot compare the pull request's history with main"
+        }
+        for common in $shared_main; do
+            is_ancestor "$common" "$base" || die "head holds main commits the batch lacks without matching main's protected paths"
+        done
+    fi
+    protected_diff --quiet "$base" "$target_tree" -- "${batch_paths[@]}" && return 0
+    printf "test-lock: pull request would change protected paths in %s:\n" "$base_ref" >&2
+    protected_diff --name-only "$base" "$target_tree" -- "${batch_paths[@]}" >&2
+    die "sync the protected paths from main"
+}
+
+[[ $(blob "$head" .pod/fallback) == none ]] || die ".pod/fallback must stay untracked"
+check_kit
 
 # Reads one commit's message into `locking` and `allowed`. Malformed lines are refused only in
 # commits after base; older history is read as it is.
@@ -50,18 +124,9 @@ read_message() {
                 ((strict == 0)) || die "$commit has an invalid Tests: line: $line"
             elif [[ $line =~ $change_pattern ]]; then
                 allowed+=("${BASH_REMATCH[1]}")
-            elif [[ $line =~ $kit_pattern ]]; then
-                allowed+=(kit)
             fi
         done
     } < <(git show -s --format="%s%n%b" "$commit")
-}
-
-# A file's mode and content in a commit or tree, or "none" when it is absent.
-blob() {
-    local entry
-    entry=$(git ls-tree --full-tree "$1" -- "$2" | cut -f1)
-    printf "%s" "${entry:-none}"
 }
 
 # 1. Every lock in head's history.
@@ -77,20 +142,14 @@ for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head")
         git diff-tree --root --no-commit-id --no-renames --diff-filter=ACMT --name-only -r -z "$commit" >"$paths"
     fi
     while IFS= read -r -d "" path; do
+        # CI scripts are project configuration. Reviews flag their changes for the founder.
+        [[ $path != checks && $path != checks/* ]] || continue
         for id in "${locking[@]}"; do
             locked_paths[count]=$path lock_ids[count]=$id lock_commits[count]=$commit
             ((strict == 0)) || printf "%s locks %q\n" "$id" "$path"
             count=$((count + 1))
         done
     done <"$paths"
-done
-
-# The enforcement files, locked from base whenever base has them. Base is trusted; the pull
-# request's own history is not, so it never decides where these locks start.
-for path in "${kit_files[@]}"; do
-    [[ $(blob "$base" "$path") != none ]] || continue
-    locked_paths[count]=$path lock_ids[count]=kit lock_commits[count]=$base
-    count=$((count + 1))
 done
 
 # 2. Every commit after base: each locked file it changes from any parent.
@@ -124,22 +183,22 @@ check_paths() {
         for exception in "${allowed[@]+${allowed[@]}}"; do
             for id in "${ids[@]}"; do [[ $exception != "$id" ]] || continue 3; done
         done
-        if [[ ${ids[0]} == kit ]]; then
-            printf "test-lock: %s modified %q, a file that enforces the checks; requires Kit-change: <reason>\n" \
-                "$commit" "$path" >&2
-        else
-            printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
-                "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2
-        fi
+        printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
+            "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2
         status=1
     done <"$paths"
 }
 
 for commit in $(git rev-list --reverse --topo-order "$base..$head"); do
     read_message "$commit" 1
+    ((count > 0)) || continue
     read -r -a parents <<<"$(git show -s --format=%P "$commit")"
-    [[ -n ${parents[0]:-} ]] || continue
     auto_tree=""
+    if [[ -z ${parents[0]:-} ]]; then
+        git diff-tree --root --no-commit-id --no-renames --name-only -r -z "$commit" >"$paths"
+        check_paths
+        continue
+    fi
     if (( ${#parents[@]} == 2 )); then
         result=0
         auto_tree=$(git merge-tree --write-tree --no-messages "${parents[0]}" "${parents[1]}" 2>/dev/null) || result=$?
@@ -147,7 +206,7 @@ for commit in $(git rev-list --reverse --topo-order "$base..$head"); do
         if ((result < 2)); then auto_tree=${auto_tree%%$'\n'*}; else auto_tree=""; fi
     fi
     for parent in "${parents[@]}"; do
-        git diff --no-renames --name-only -z "$parent" "$commit" --
+        git diff --no-renames --ignore-submodules=none --name-only -z "$parent" "$commit" --
     done | sort -zu >"$paths"
     check_paths
 done

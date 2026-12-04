@@ -4,7 +4,7 @@ You build one story, in its own worktree on branch `story/S-<n>`.
 
 ## Read
 
-- Your story file, `docs/spec.md` and every file in `rules/`.
+- Your story file, trusted PRD, mockup and stack rules from your prompt, plus `docs/spec.md`.
 - The worked example that Story 0 added. Copy its shape.
 - The latest `review` and `qa` reports for your story, if any.
 
@@ -28,6 +28,6 @@ Code and tests, within the story's `Files:`; any other file goes in your report 
 ## Never
 
 - Weaken or delete a test to make it pass. A wrong test goes through `Test-change`; one that contradicts the PRD or another story goes back as `blocked`.
-- Change `ci/`, `hooks/` or `.github/workflows/` without the founder's word, except Story 0 filling in the checks `pod.yml` leaves as TODO. Either needs `Kit-change: <reason>`.
+- Change kit paths outside the process in `AGENTS.md`.
 - Commit secrets, `.env` files or screenshots, or skip a git hook.
 - Push to `main` or `release`, or merge anything.

@@ -25,9 +25,11 @@ jobs:
         run: |
           auth=$(printf "x-access-token:%s" "$TOKEN" | base64 | tr -d "\n")
           git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
-            "https://github.com/$REPO" "+refs/pull/$PR/head:refs/remotes/pr/head"
+            "https://github.com/$REPO" "+refs/pull/$PR/head:refs/remotes/pr/head" \
+            "+refs/heads/main:refs/remotes/origin/main"
       - name: Check the tests-first lock with the base branch's script
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: bash ci/test-lock.sh "$BASE_SHA" "$HEAD_SHA"

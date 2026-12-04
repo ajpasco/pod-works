@@ -46,7 +46,47 @@ After the founder says build, settle these, one at a time.
 
    Either way the build does not wait for a reply, and review, QA and the test lock run on every story. The founder can change the answer at any time. Keep it in `.pod/handoff.md`.
 2. **The repository**, when the project has none on GitHub. Offer a private one unless the founder says otherwise. On a yes, create it and push `main`, `batch/<name>` and `release`.
-3. **Story 0's checks.** `pod.yml` arrives with its test, lint and type steps as TODO. Story 0 fills them in for the stack with a `Kit-change:` commit; tell the founder, and review flags it for them.
+3. **Story 0's checks.** Fill in `checks/test`, `checks/lint` and `checks/types`. Each script sets up what its job needs, including starting a database or toolchain when required. Review flags the scripts for the founder. Set up deploy settings as part of Story 0 and deliver the deploy workflow in its own project PR to `main` after the batch.
 4. **The ruleset** for `main`, `batch/*` and `release`: every change comes by pull request, every job in `.github/workflows/pod.yml` and `pod-lock.yml` must pass, no force push, no deletion, and the checks are not required when a branch is created (otherwise GitHub refuses every new batch and release branch). On a yes, set it.
 
 Until the ruleset is on, QA cannot show that CI blocks a bad merge, and Story 0 stays `blocked`.
+
+## Build and check stories
+
+Create each `story/S-<n>` worktree from the batch. From the story worktree, invoke the batch
+launcher's absolute path for `build`, `review` and `qa`, with the batch as their default base.
+When both pass, run the lock using the batch's script from the story worktree.
+
+```bash
+git fetch origin +refs/heads/main:refs/remotes/origin/main
+BASE_REF=batch/current /absolute/path/to/batch/ci/test-lock.sh batch/current story/S-3
+```
+
+Substitute the branch names before running the command. Open the story PR into the batch and
+merge it with a merge commit after CI passes.
+
+## Record founder decisions during a batch
+
+Commit founder answers to the story's `## Notes` and founder PRD edits to `docs/prd.md` on a
+trusted planning branch off the batch. Update the mockup there if the decision changes it.
+For a bug, put the new `stories/B-<n>.md` on that planning branch and create the bug worktree
+from its tip. Keep using the batch launcher. From the batch and story worktrees respectively,
+use commands like these, substituting the actual paths and story ID.
+
+```bash
+# In the batch worktree
+git switch -c planning/S-3 batch/current
+git add stories/S-3.md docs/prd.md
+git commit -m "Record the founder's decision for S-3"
+git switch batch/current
+
+# In the story worktree
+git merge --no-edit planning/S-3
+/absolute/path/to/batch/run-role build S-3 --base planning/S-3
+/absolute/path/to/batch/run-role review S-3 --base planning/S-3
+/absolute/path/to/batch/run-role qa S-3 --base planning/S-3
+```
+
+Stage only the files the decision changed. For a bug, use `fix B-<n>` in place of the build
+command, then run review and QA for that bug with the same planning base. Open the PR into the
+batch and follow the same checks.

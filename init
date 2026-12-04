@@ -38,10 +38,25 @@ for entry in AGENTS.md CLAUDE.md roles guides run-role pod.config hooks ci relea
 done
 copy_entry "$source_dir/templates/pod.yml" "$target/.github/workflows/pod.yml"
 copy_entry "$source_dir/templates/pod-lock.yml" "$target/.github/workflows/pod-lock.yml"
+if [[ $force != --force ]]; then
+    ensure_dir "$target/checks"
+    for check in test lint types; do
+        script=$target/checks/$check
+        if [[ ! -e $script && ! -L $script ]]; then
+            (set -C; printf '#!/usr/bin/env bash\nprintf "fill in checks/%s\\n" >&2\nexit 1\n' "$check" >"$script")
+        fi
+    done
+fi
 if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- .pod/screenshots/ "$target/.gitignore"; then
     {
         if [[ -s $target/.gitignore ]]; then printf "\n"; fi
         printf ".pod/screenshots/\n"
     } >>"$target/.gitignore"
+fi
+exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
+ensure_dir "$(dirname -- "$exclude")"
+[[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
+if [[ ! -f $exclude ]] || ! grep -Fxq -- /.pod/fallback "$exclude"; then
+    printf "\n/.pod/fallback\n" >>"$exclude"
 fi
 git -C "$target" config --local core.hooksPath hooks

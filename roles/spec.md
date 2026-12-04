@@ -18,7 +18,7 @@ On the second run, for the chosen tier, stack and host only. Leave the three tie
 1. Check the stack's current practice first, as `guides/architecture.md` says.
 2. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
 3. `rules/<stack>.md`: one file of about a page for each stack in the tier.
-4. In `pod.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
+4. In `release.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
 
 When a `spec-check` report lists problems, fix each one.
 

@@ -26,7 +26,7 @@ What this story deliberately leaves out.
 ## Notes
 ```
 
-`stories/S-0.md` is always the production baseline: the repository; CI that refuses a merge without tests, lint, types and a secret scan; deploy config for the chosen host, deploying from `release` only; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
+`stories/S-0.md` is always the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; release-only deploy settings for the host; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
 
 `S-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
 

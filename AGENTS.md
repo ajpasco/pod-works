@@ -28,15 +28,19 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 - The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
+- Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `release`, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. A PR changing them in `main` must contain only kit changes in the merge result and have a `Kit-change: <reason>` line in a commit body. The founder merges it.
+- Batch pull requests also protect `.github/workflows/` and agent configuration at any depth: `AGENTS.md`, `CLAUDE.md`, `AGENTS.override.md`, `CLAUDE.local.md`, `.agents/`, `.codex/`, `.claude/` and `.mcp.json`. The merge result must match the batch on those paths and the kit, provided the head holds no commits from `main` that the batch lacks, or it must match `main` on all those paths. Sync by merging `main` in a pull request to the batch.
+- `checks/` is project-owned and exempt from the test lock. Story 0 fills in the test, lint and type-check scripts. Review and batch review report script changes as founder findings.
+- `release.config` is a project file. It reaches `main` through a project pull request, either directly or as part of a batch. `.pod/fallback` stays untracked.
 - Stack rules live in `rules/<stack>.md`. The spec role writes them. Builders follow them; reviewers check against them.
 
 ## Running a role
 
 ```
-./run-role <role> <story-id> [--provider claude|codex] [--base <ref>]
+./run-role <role> <story-id> [--provider claude|codex] [--base <branch>]
 ```
 
-It starts one fresh agent, waits, and prints the report path last. Exit 0 means `done` or `pass`; 1, any other verdict; 2, a usage or config error. `pod.config` sets each role's model, effort, sandbox and time limit.
+It starts one fresh agent, waits, and prints the report path last. Exit 0 means `done` or `pass`; 1, any other verdict; 2, a usage or config error. Use the launcher at the root of a trusted `main` or `batch/*` checkout of the same repository. The batch supplies policy by default. An explicit `--base` must have identical kit paths. Story roles use the trusted story, rules, PRD and mockup. Run batch review in the batch worktree. It compares against `main` by default and reads the batch's stories, rules, PRD and mockup. Planning roles read the working PRD and mockup.
 
 ## Report file
 
