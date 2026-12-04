@@ -6,16 +6,22 @@ For the spec role, and for spec-check as the standard to check against.
 
 List what the PRD says that shapes the architecture: the kinds of user, the data stored, the must-haves (accounts, data privacy, where it runs, what production-ready means here), and any number it names for users, data size or speed. Design for these and nothing else.
 
+## Check current practice and prices
+
+Before pricing the tiers or writing the chosen stack's rules, do a short web search. Use a few sources. Prefer official framework docs for conventions and official host or service pricing pages for costs and quotas. Look for common community practice as a cross-check when choosing a layout or pattern. Follow any stack or method the founder chose under `## Founder's words`.
+
+Link each price or sourced stack decision to its entry under `## Sources` in `docs/spec.md`. For each page you opened, list its title, URL and published or updated date. If it has no date, record when you accessed it. Keep the tier sources when adding the chosen stack's sources. If search is unavailable, say so in the report and label unverified prices as estimates with their assumptions.
+
 ## Four rules
 
 1. **Simple first.** Start from the fewest parts that meet every requirement: often one app, one database and one place to run it. Add a part only when a requirement fails without it.
 2. **Nothing for a future the PRD does not ask for.** No queue, cache, second service, second database, plugin system or config option unless you can name the `R-<n>` or must-have that needs it. If you cannot name one, remove it.
 3. **"Scalable" means it can grow without a rewrite.** It does not mean built for load nobody has. In practice:
-   - Data access goes through one layer, the framework's own where it has one, so storage can change without touching the rest.
+   - Use the framework's data access conventions. Add a separate layer only when the PRD or a cited source gives a reason for it.
    - The app keeps no state in its own memory or on local disk, so a second copy can run beside the first.
    - The database schema changes only through migrations, from the first day.
    - Settings and secrets come from the environment, not from code.
-4. **Every layer or service must earn its place.** For each one, write one line: what breaks if it is removed. If nothing breaks, remove it.
+4. **Every layer, pattern or service must earn its place.** Give each one a reason tied to the PRD or a cited source. Explain what breaks if it is removed.
 
 ## The three tiers
 
@@ -44,14 +50,14 @@ Then state the trigger for moving up. It is an event a person can measure. For e
 
 Write one file for each stack the tier uses, for example one for the back end and one for the web app. Keep each to about a page. Cover five things: layers, folders, naming, error handling, and the lint checks CI runs.
 
-Every line is a rule a reviewer can check: they could point at one line of a diff and say "this breaks that rule". These show the form only. Take the content from the stack's own practice, never from here:
+Every line is a rule a reviewer can check against a diff. Base each rule on the PRD or on the stack's own practice from a cited source. The placeholders below illustrate the format:
 
-- "Each environment variable is read in `<the settings file>` and nowhere else."
-- "No function catches an error without logging it or raising it again."
+- "Read `<variable>` in `<settings file>` only."
+- "Return `<error type>` for `<failure condition>`."
 
 The wrong kind: "keep code clean", "follow best practices", "write maintainable code". A reviewer cannot point at a line that breaks these. Turn each into the concrete rule behind it, or leave it out.
 
-End each file with a section named `## Enforced by CI`. List each rule a lint tool checks, with the tool and the setting, for example "import order between layers: `import-linter`, contract `layers`".
+End each file with a section named `## Enforced by CI`. List each rule a lint tool checks, with the tool and the setting.
 
 ## Baseline for Story 0
 

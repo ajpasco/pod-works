@@ -1,6 +1,6 @@
 # Role: spec-check
 
-You check the tech spec as a fresh agent that did not write it, once after each of the spec role's two runs. Your main question is: what would you remove?
+As a fresh agent, check the tech spec after each spec run. Ask what you would remove.
 
 ## Read
 
@@ -8,6 +8,8 @@ You check the tech spec as a fresh agent that did not write it, once after each 
 - `docs/prd.md`, `docs/spec.md` and every file in `rules/`.
 
 ## Check
+
+On both runs, flag uncited host or service prices and stack rules without a PRD reason or dated source. Open sources as needed to verify the claims they support.
 
 Before the founder picks (no `Chosen tier:` line):
 

@@ -152,11 +152,12 @@ if [[ -z $provider ]]; then
     [[ -n $provider ]] || provider=$(config provider.default)
 fi
 case $provider in claude|codex) ;; *) die "invalid provider: $provider" ;; esac
-read -r tier effort sandbox minutes extra < <(config "role.$role")
+read -r tier effort sandbox minutes web extra < <(config "role.$role")
 case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
 case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
 case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
-[[ $minutes =~ ^[1-9][0-9]{0,7}$ && -z $extra ]] || die "invalid time limit in role.$role"
+[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "invalid time limit in role.$role"
+[[ -z $extra && ( -z $web || $web == web ) ]] || die "invalid web flag in role.$role"
 fallback=off
 if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
@@ -187,17 +188,21 @@ case $role in
 esac
 
 # The effort names map directly to both CLIs; a model must support the selected effort.
-# Codex read is read-only; write is workspace-write, with networking and extra writable
-# roots off; full is danger-full-access, including networking and writes outside the repo.
+# Codex read is read-only; write is workspace-write, with shell networking and extra
+# writable roots off; full is danger-full-access, including writes outside the repo.
 # Claude read exposes only read tools; write also exposes file edits in the worktree.
-# Restricted Claude sessions exclude shell, web, browser and configured MCP servers.
+# Restricted Claude sessions exclude shell, browser and configured MCP servers.
 # Claude full bypasses permission prompts and disables the optional shell sandbox.
+# Both providers expose their built-in web tools only for roles with the web flag.
 # Managed provider policy still applies. Provider/model transport is not a role tool.
 case $provider in
     codex)
+        # The interactive --search flag does not set the mode for codex exec.
+        web_search=disabled
+        [[ -z $web ]] || web_search=live
         args=(codex exec --json --output-last-message "$scratch/final"
             --ignore-user-config --model "$model" -c project_doc_max_bytes=0
-            -c "model_reasoning_effort=$effort" -c approval_policy=never)
+            -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\"")
         [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
         case $sandbox in
             read) args+=(--sandbox read-only) ;;
@@ -206,7 +211,7 @@ case $provider in
             full) args+=(--sandbox danger-full-access) ;;
         esac
         if [[ $sandbox != full || $run_dir != "$project" ]]; then
-            args+=(-c "web_search=\"disabled\"" -c "mcp_servers={}"
+            args+=(-c "mcp_servers={}"
                 --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
         fi
         ;;
@@ -226,6 +231,7 @@ case $provider in
             read|write)
                 tools=Read,Glob,Grep mode=plan
                 [[ $sandbox == read ]] || { tools+=,Edit,Write; mode=acceptEdits; }
+                [[ -z $web ]] || tools+=,WebSearch,WebFetch
                 args+=(--restricted --strict-mcp-config --no-chrome --disallowed-tools 'mcp__*'
                     --settings '{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false}'
                     --permission-mode "$mode" --tools "$tools")
@@ -233,6 +239,7 @@ case $provider in
             full)
                 args+=(--dangerously-skip-permissions --settings '{"sandbox":{"enabled":false}}')
                 [[ $run_dir == "$project" ]] || args+=(--strict-mcp-config)
+                [[ -n $web ]] || args+=(--disallowed-tools 'WebSearch,WebFetch')
                 ;;
         esac
         ;;

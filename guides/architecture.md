@@ -4,13 +4,7 @@ For the spec role on its second run, after the founder has picked a tier, and fo
 
 ## Check current practice first
 
-Before you write, search for how this stack is built today. Keep it short: a few searches, not a research project.
-
-- Read the official documentation for each framework in the tier, and find what its community most prefers.
-- Follow the framework's own conventions. Do not bring a pattern over from another stack.
-- A layer, pattern or tool goes in only when the PRD or a source gives a reason for it.
-- A stack or method the founder chose under `## Founder's words` stands. Build on it.
-- List what you used under `## Sources` in `docs/spec.md`: the page, its address and its date. Cite only pages you opened. If you cannot search, say so in your report and cite nothing.
+Follow the short search and citation instructions in `guides/spec.md` for the chosen stack. Use the framework's own conventions for the engineering and rules files.
 
 ## The engineering section
 

@@ -731,6 +731,50 @@ exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
 
+for role in spec spec-check; do
+    FAKE_MODE=file FAKE_VERDICT="done"
+    claude_tools=Read,Glob,Grep,Edit,Write,WebSearch,WebFetch
+    claude_mode=acceptEdits codex_sandbox=workspace-write
+    if [[ $role == spec-check ]]; then
+        FAKE_MODE=final FAKE_VERDICT=pass
+        claude_tools=Read,Glob,Grep,WebSearch,WebFetch
+        claude_mode=plan codex_sandbox=read-only
+    fi
+    run_role 0 "$role" --provider claude
+    exact "$CALL_LOG" --tools
+    exact "$CALL_LOG" "$claude_tools"
+    exact "$CALL_LOG" "$claude_mode"
+    exact "$CALL_LOG" --restricted
+    exact "$CALL_LOG" --strict-mcp-config
+    exact "$CALL_LOG" --no-chrome
+    exact "$CALL_LOG" 'mcp__*'
+    run_role 0 "$role" --provider codex
+    exact "$CALL_LOG" 'web_search="live"'
+    lacks "$CALL_LOG" 'web_search="disabled"'
+    exact "$CALL_LOG" "$codex_sandbox"
+    exact "$CALL_LOG" 'mcp_servers={}'
+    for feature in apps browser_use computer_use plugins hooks; do exact "$CALL_LOG" "$feature"; done
+done
+ok "run-role enables web tools for spec and spec-check while retaining their restrictions"
+
+printf "role.prd=strong medium write 120 web # trusted opt-in\n" >>pod.config
+trust_config
+FAKE_MODE=file FAKE_VERDICT="done"
+run_role 0 prd --provider codex
+exact "$CALL_LOG" 'web_search="live"'
+rm "$CALL_LOG"
+for invalid in "search" "web extra"; do
+    printf "role.prd=strong medium write 120 %s\n" "$invalid" >>pod.config
+    trust_config
+    run_role 2 prd --provider codex
+    contains "$temp/output" "invalid web flag in role.prd"
+    [[ ! -e $CALL_LOG ]] || fail "run-role started a provider for an invalid web flag"
+done
+printf "role.prd=strong medium write 120\n" >>pod.config
+trust_config
+run_role 0 prd --provider codex
+exact "$CALL_LOG" 'web_search="disabled"'
+ok "run-role honors a role's web flag and rejects invalid flags before launching"
 if command -v python3 >/dev/null; then
     cp pod.config "$temp/role-config-before-metering"
     printf 'tier.codex.strong=gpt-6.2-sol\nbudget.review=6.00\n' >>pod.config
@@ -908,7 +952,12 @@ for provider in claude codex; do
                 case $sandbox in
                     read) exact "$CALL_LOG" Read,Glob,Grep; exact "$CALL_LOG" plan ;;
                     write) exact "$CALL_LOG" Read,Glob,Grep,Edit,Write; exact "$CALL_LOG" acceptEdits ;;
-                    full) exact "$CALL_LOG" --dangerously-skip-permissions; exact "$CALL_LOG" '{"sandbox":{"enabled":false}}' ;;
+                    full)
+                        exact "$CALL_LOG" --dangerously-skip-permissions
+                        exact "$CALL_LOG" '{"sandbox":{"enabled":false}}'
+                        exact "$CALL_LOG" --disallowed-tools
+                        exact "$CALL_LOG" WebSearch,WebFetch
+                        ;;
                 esac
             else
                 exact "$CALL_LOG" --ignore-user-config
@@ -916,8 +965,9 @@ for provider in claude codex; do
                 exact "$CALL_LOG" project_doc_max_bytes=0
                 exact "$CALL_LOG" "model_reasoning_effort=$level"
                 exact "$CALL_LOG" approval_policy=never
+                exact "$CALL_LOG" 'web_search="disabled"'
+                lacks "$CALL_LOG" 'web_search="live"'
                 if [[ $sandbox != full ]]; then
-                    exact "$CALL_LOG" 'web_search="disabled"'
                     exact "$CALL_LOG" "mcp_servers={}"
                     for feature in apps browser_use computer_use plugins hooks; do exact "$CALL_LOG" "$feature"; done
                 fi

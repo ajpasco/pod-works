@@ -15,7 +15,7 @@ On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each 
 
 On the second run, for the chosen tier, stack and host only. Leave the three tiers as they are.
 
-1. Check the stack's current practice first, as `guides/architecture.md` says.
+1. Check the stack's current practice first, as `guides/spec.md` says.
 2. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
 3. `rules/<stack>.md`: one file of about a page for each stack in the tier.
 4. In `release.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
