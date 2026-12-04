@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # literal backticks in expected role text
 set -eu
 
 kit=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
@@ -853,3 +854,47 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`fix\`, \`founder\` or \`set aside\`"
 done
 ok "the 70% rule has one home, with a 30% bar for high-risk findings"
+
+contains "$kit/guides/prd.md" "every role that uses it"
+contains "$kit/guides/prd.md" "a role switch"
+contains "$kit/guides/prd.md" "each email the product sends"
+contains "$kit/guides/prd.md" 'each screen and state in its own `<section>` with a unique `id`'
+contains "$kit/guides/prd.md" "visible without script"
+contains "$kit/guides/prd.md" "links to each section"
+contains "$kit/roles/prd-check.md" "for every role that reaches it"
+contains "$kit/roles/prd-check.md" "and no screen the journeys do not name"
+lacks "$kit/roles/prd-check.md" "and nothing else"
+ok "the mockup covers every screen for every role, and the check names each gap"
+contains "$kit/guides/prd.md" "a product consumers would pay for"
+contains "$kit/guides/prd.md" "at most four sizes"
+contains "$kit/guides/prd.md" "spacing on a 4/8-pixel scale"
+contains "$kit/guides/prd.md" "where those states apply"
+contains "$kit/guides/prd.md" "without links"
+contains "$kit/roles/prd-check.md" "the guide's mockup rules from the source"
+contains "$kit/roles/prd-check.md" "each rule you could not check"
+lacks "$kit/roles/prd-check.md" '`fix`'
+ok "the mockup guide sets a consumer bar with checkable rules"
+contains "$kit/guides/founder.md" "headless Chromium through Playwright"
+contains "$kit/guides/founder.md" "1280 and 390 pixels wide"
+contains "$kit/guides/founder.md" "Inspect every screenshot"
+contains "$kit/guides/founder.md" 'record the findings in `.pod/handoff.md`'
+contains "$kit/roles/prd.md" 'mockup findings in `.pod/handoff.md`'
+ok "the orchestrator captures and checks each screen at both widths before approval"
+contains "$kit/guides/founder.md" "Do you approve the PRD and the mockup?"
+contains "$kit/guides/founder.md" "Do you approve the PRD?"
+contains "$kit/guides/founder.md" "when there is a mockup"
+contains "$kit/guides/founder.md" "Record the requested changes under \`## Founder's words\`"
+contains "$kit/guides/founder.md" "Never start \`spec\` before that approval."
+contains "$kit/roles/orchestrator.md" "when there is a mockup"
+lacks "$kit/roles/orchestrator.md" '`prd` once'
+lacks "$kit/roles/prd-check.md" "You do not run again"
+contains "$kit/AGENTS.md" "Approve the PRD and mockup"
+contains "$kit/README.md" "approve the PRD and mockup"
+ok "the PRD stop shows the mockup and loops until the founder approves both"
+contains "$kit/roles/prd.md" '`docs/mockup.html`, if it exists'
+contains "$kit/roles/prd.md" "On a rerun, change only what"
+lacks "$kit/roles/prd.md" "You run once"
+ok "PRD reruns read the current mockup and limit changes to the requested revisions"
+lacks "$kit/guides/prd.md" "one accent colour"
+contains "$kit/guides/prd.md" "Colours are named once and reused on every screen."
+ok "the mockup guide leaves the palette to the designer"

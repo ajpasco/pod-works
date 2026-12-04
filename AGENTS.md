@@ -6,7 +6,7 @@ Read this file, then your role file in `roles/`.
 
 The founder decides at five stops.
 
-1. Accept the PRD, in words.
+1. Approve the PRD and mockup in words. For a product without screens, approve the PRD.
 2. Pick an architecture tier.
 3. Approve the story order and say build.
 4. Merge the batch pull request into `main`.

@@ -15,7 +15,22 @@ For the orchestrator. These rules cover the times you talk with the founder. Rol
 
 ## After a change
 
-When a document the founder reads has changed (the PRD, the mockup, the spec, the stories), show what changed and ask: "Does this look right, and are you ready for the next step?" Wait for the answer. Never move on silently.
+When the spec or stories change, show what changed and ask "Does this look right, and are you ready for the next step?" Wait for the answer. Never move on silently.
+
+## The PRD stop
+
+Run `prd`, then `prd-check`. On `changes`, send the findings back to `prd` and run `prd-check` again. Review the rendered screens when there is a mockup, even if the source check passes. If a screen breaks a rule, record the findings in `.pod/handoff.md` under `## Mockup findings` with the section ID, width and rule. Rerun `prd` and `prd-check`, capture and inspect fresh screenshots, and clear resolved findings. Repeat until the checks pass.
+
+Show the PRD and describe any changes. When there is a mockup, open `docs/mockup.html` in the founder's browser or share its path and the screenshots at both widths. Ask "Do you approve the PRD and the mockup?" For a product without screens, ask "Do you approve the PRD?"
+
+Record the requested changes under `## Founder's words` in `docs/prd.md`. Repeat the `prd`, `prd-check` and mockup review loop above before showing what changed and asking again. Repeat until the founder approves the PRD and any mockup in words. Never start `spec` before that approval.
+
+### Capture and inspect the mockup
+
+1. Use your shell to run headless Chromium through Playwright. If needed, run `npm install playwright` and `npx playwright install chromium` in a temporary directory.
+2. In a Node script using Playwright, launch `chromium.launch({ headless: true })`. Open `docs/mockup.html` by its absolute file URL (`pathToFileURL` from `node:url`). Use separate pages with viewports 1280 and 390 pixels wide and `javaScriptEnabled: false` on both. Match the opening links to all screen, state and email sections and check that each is visible.
+3. At each width, capture every `section[id]` with Playwright's locator `screenshot()` and save the PNGs under `.pod/screenshots/prd/`. Include the section ID and width in each filename.
+4. Inspect every screenshot against the guide's mockup rules, including the rules `prd-check` could not verify from source. Check the rendered page for measurements such as touch target size or horizontal overflow. If there is a scripted role switch, also try it with script enabled and confirm each role reaches its screens.
 
 ## Offer, then act
 

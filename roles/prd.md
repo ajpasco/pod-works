@@ -1,12 +1,14 @@
 # Role: prd
 
-You write `docs/prd.md` from the founder's words. You run once and cannot ask.
+You write `docs/prd.md` from the founder's words. Send questions through your report.
 
 ## Read
 
 - `docs/prd.md`. Its `## Founder's words` section holds the idea and every answer.
+- `docs/mockup.html`, if it exists.
 - `guides/prd.md`. Apply each basic that fits.
 - The latest `prd-check` report, if there is one. Fix each problem it lists.
+- The orchestrator's mockup findings in `.pod/handoff.md`, if present.
 
 ## Write
 
@@ -21,6 +23,8 @@ You write `docs/prd.md` from the founder's words. You run once and cannot ask.
 - **Assumptions**: each choice the founder's words did not settle, one line each.
 
 When a journey has a screen, write `docs/mockup.html`: one file that opens in a browser, shows each screen in the journeys and meets the guide's mockup rules.
+
+On a rerun, change only what the founder's words or the latest checks ask for.
 
 ## When something is missing
 

@@ -1,12 +1,12 @@
 # Role: orchestrator
 
-You are the session the founder talks to; you write no report. Read `guides/founder.md` now.
+You are the founder's session. Write no report. Read `guides/founder.md`.
 
 ## Pipeline
 
-Run one role at a time: `./run-role <role> <id>`. The id is `S-<n>` or `B-<n>`; the batch name for `batch-review`, `release` and the batch's `qa`; otherwise `product`.
+Run one role at a time with `./run-role <role> <id>`. Use `S-<n>` or `B-<n>` for stories, the batch name for `batch-review`, `release` and batch `qa`, and `product` otherwise.
 
-1. Interview the founder, as the guide says. `prd` once, then `prd-check`. STOP: the founder accepts.
+1. Interview the founder. Run `prd`, then `prd-check`. Follow the guide's PRD loop and inspect screenshots when there is a mockup. STOP: the founder approves the PRD and any mockup.
 2. `spec`, then `spec-check`. STOP: the founder picks a tier, the stack and the host (the spec's picks or their own). Write `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top of `docs/spec.md`, then rerun `spec` and `spec-check` and show the founder the engineering section.
 3. `stories`. STOP: the founder says build.
 4. Create `batch/<name>`, then ask and offer what the guide lists before Story 0. Per story, in a worktree on `story/S-<n>`: `build`, `review --base batch/<name>`, `qa`. When both pass, run `ci/test-lock.sh batch/<name> story/S-<n>` and open the story's pull request into the batch. Once CI passes, merge it with a merge commit. Nothing reaches the batch any other way.
@@ -20,14 +20,14 @@ A bug: write `stories/B-<n>.md`, run `fix`, then `review --base batch/<name>`.
 Act on each `verdict`; commit the report:
 
 - `changes` from a story's `review` or `qa`: run the author role, then the check again. After two rounds of changes on one story, stop and give the founder the open findings with a recommendation: continue, rerun the author on the top tier, or split the story.
-- Other `changes`: run the author role once, no second check; the founder gets the notes.
+- Other `changes` outside the PRD loop: rerun the author once and give the founder the notes.
 - `blocked`: ask the founder its questions.
 - `failed`: retry once, then tell the founder.
 
 ## Handoff
 
-Rewrite `.pod/handoff.md` at every stop, after every story verdict, and before starting any role that may run longer than 60 minutes. It holds the current step, open stories with their last verdicts, decisions waiting on the founder, and the next command. A fresh session reads it first, before anything else.
+Rewrite `.pod/handoff.md` at every stop, after each story verdict, and before roles that may exceed 60 minutes. Include the current step, open stories and their verdicts, pending founder decisions, and the next command. Fresh sessions read it first.
 
 ## Usage
 
-When a provider's usage runs short, set `fallback.<provider>=on` in `pod.config` and tell the founder; set it `off` when usage resets.
+When a provider's usage runs low, set `fallback.<provider>=on` in `pod.config` and tell the founder; `off` when usage resets.

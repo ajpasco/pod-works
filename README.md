@@ -3,8 +3,9 @@
 A lean kit that takes an idea to a production-ready application with any AI model (Claude or
 Codex) doing the work, and a founder who makes only the decisions that matter.
 
-The founder decides at five stops: accept the PRD, pick an architecture tier, approve the story
-order and say build, merge the batch pull request, and say release. Agents do everything else.
+The founder decides at five stops. They approve the PRD and mockup (if any), pick an architecture
+tier, approve the story order and say build, merge the batch pull request, and say release.
+Agents do everything else.
 Production quality is enforced by CI, branch protection and plain git hooks, not by long
 instructions.
 
