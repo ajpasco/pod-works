@@ -6,6 +6,7 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 
 - `docs/prd.md`. Its `## Founder's words` section holds the idea and every answer.
 - `docs/mockup.html`, if it exists.
+- `docs/design-brief.md`, if it exists.
 - `guides/prd.md`. Apply each basic that fits.
 - The latest `prd-check` report, if there is one. Fix each problem it lists.
 - The orchestrator's mockup findings in `.pod/handoff.md`, if present.
@@ -23,6 +24,8 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 - **Assumptions**: each choice the founder's words did not settle, one line each.
 
 When a journey has a screen, write `docs/mockup.html`: one file that opens in a browser, shows each screen in the journeys and meets the guide's mockup rules.
+
+Apply the brief's visual guidance when available. The founder's brand choices override it. In the mockup's opening section, name the style, palette and fonts you took from the brief. For app screens, omit unsuitable guidance such as landing sections, heroes and CTA funnels. Name those omissions there.
 
 On a rerun, change only what the founder's words or the latest checks ask for.
 
