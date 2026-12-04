@@ -853,3 +853,13 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`fix\`, \`founder\` or \`set aside\`"
 done
 ok "the 70% rule has one home, with a 30% bar for high-risk findings"
+
+contains "$kit/guides/prd.md" "every role that uses it"
+contains "$kit/guides/prd.md" "a role switch"
+contains "$kit/guides/prd.md" "each email the product sends"
+contains "$kit/roles/prd-check.md" "for every role that reaches it"
+ok "the mockup covers every screen for every role, and the check names each gap"
+contains "$kit/guides/prd.md" "a product consumers would pay for"
+contains "$kit/guides/prd.md" "at most four sizes"
+contains "$kit/roles/prd-check.md" "a broken rule is a \`fix\` finding"
+ok "the mockup guide sets a consumer bar with checkable rules"

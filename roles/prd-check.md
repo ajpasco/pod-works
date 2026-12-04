@@ -15,9 +15,10 @@ You check the PRD once, as a fresh agent that did not write it.
 3. Nothing was added that the founder did not ask for. Compare each requirement with `## Founder's words`. List any that has no source there. The guide's basics are not additions.
 4. Nothing the founder asked for is missing, and every choice the founder did not make is listed under **Assumptions**.
 5. The must-haves are answered: accounts, data privacy, where it runs, what production-ready means here.
-6. The mockup shows every screen the journeys name, and nothing else.
+6. The mockup shows every screen the journeys name, for every role that reaches it, and each email, and nothing else. Name each missing role and screen.
 7. No two requirements contradict each other.
 8. Every basic in the guide that fits the product is in the requirements and in the mockup. Name each one that is missing.
+9. The mockup meets each of the guide's mockup rules. Name each rule a screen breaks; a broken rule is a `fix` finding.
 
 ## Report
 
