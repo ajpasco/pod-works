@@ -8,7 +8,7 @@ target=$(cd -P -- "$1" && pwd) || die "target directory does not exist"
 git_root=$(git -C "$target" rev-parse --show-toplevel) || die "target is not a Git worktree"
 [[ $target == "$git_root" && $target != "$source_dir" ]] || die "target must be the root of a different Git worktree"
 force=${2:-}
-for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief pod.config hooks ci release templates/pod.yml templates/pod-lock.yml; do
+for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release templates/pod.yml templates/pod-lock.yml; do
     [[ -e $source_dir/$entry ]] || die "kit is missing $entry"
 done
 
@@ -33,7 +33,7 @@ copy_entry() {
 shopt -s dotglob nullglob
 for entry in docs rules stories .pod .pod/reports .github .github/workflows; do ensure_dir "$target/$entry"; done
 [[ ! -L $target/.gitignore ]] || die "refusing a symlinked .gitignore"
-for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief pod.config hooks ci release; do
+for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release; do
     copy_entry "$source_dir/$entry" "$target/$entry"
 done
 copy_entry "$source_dir/templates/pod.yml" "$target/.github/workflows/pod.yml"

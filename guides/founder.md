@@ -13,6 +13,13 @@ For the orchestrator. These rules cover the times you talk with the founder. Rol
 - At a stop, give one recommendation. Every recommendation carries its reason and what the founder gains by it.
 - Guide, do not fight. When the founder picks another method or stack, say the trade-off once. Then do it their way in full, and record the choice under `## Founder's words`. Do not raise it again.
 
+## Costs
+
+At each founder stop, show the running total from `./cost` and the last role's `cost_usd`. Pass
+the paths of any story worktrees with additional reports. Include the total and its unknown and
+not-recorded counts in the batch pull request body. If Python 3 is unavailable, mark the total as
+unavailable. Relay any `run-role` budget warning when reporting the role's result.
+
 ## After a change
 
 When the spec or stories change, show what changed and ask "Does this look right, and are you ready for the next step?" Wait for the answer. Never move on silently.
