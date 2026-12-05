@@ -1519,7 +1519,8 @@ printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
-Next: open Claude Code or Codex in this folder and type: start pod-works
+Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
+A sandboxed Codex session cannot start roles.
 README: $(cd -P "$fixture" && pwd)/README.md"
 git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fallback switch"
 [[ ! -e release.config ]] || fail "init copied project-owned release settings"
@@ -1701,10 +1702,10 @@ lacks "$kit/roles/prd-check.md" '`fix`'
 ok "the mockup guide sets a consumer bar with checkable rules"
 contains "$kit/guides/founder.md" "headless Chromium through Playwright"
 contains "$kit/guides/founder.md" "1280 and 390 pixels wide"
-contains "$kit/guides/founder.md" "Inspect every screenshot"
+contains "$kit/guides/founder.md" "Inspect screenshots of new or changed screens"
 contains "$kit/guides/founder.md" 'record the findings in `.pod/handoff.md`'
 contains "$kit/roles/prd.md" 'mockup findings in `.pod/handoff.md`'
-ok "the orchestrator captures and checks each screen at both widths before approval"
+ok "the orchestrator captures each screen and checks new or changed screens before approval"
 contains "$kit/guides/founder.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/founder.md" "Do you approve the PRD?"
 contains "$kit/guides/founder.md" "when there is a mockup"

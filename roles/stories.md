@@ -13,7 +13,6 @@ One file per story, in this format:
 ```
 # S-<n>: <title>
 Requirements: R-1, R-4
-High-risk: yes|no            (yes when it touches stored data, payments, login, concurrency, or the PRD's core flow)
 Visible: yes|no              (a person sees the change)
 Product: yes|no              (the founder can try it in the running app)
 Files: <paths or globs the story is expected to touch>
@@ -30,7 +29,7 @@ What this story deliberately leaves out.
 
 `S-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
 
-Then `stories/S-<n>.md`: thin slices of a day or two. Each one works from end to end and leaves the app running. Order them so no story needs a later one.
+Then `stories/S-<n>.md`: thin slices. Split work into one screen or flow, or one data change per story. Each one works from end to end and leaves the app running. Order them so no story needs a later one.
 
 Every `R-<n>` appears in at least one story. Every test matrix has at least one row of each kind.
 
@@ -40,7 +39,6 @@ Every `R-<n>` appears in at least one story. Every test matrix has at least one 
 
 ## Never
 
-- Write a story longer than two days. Split it.
 - Write a story that serves no requirement, except `S-0`.
 - Add anything the PRD does not ask for.
 - Write code or tests.

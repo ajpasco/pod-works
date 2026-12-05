@@ -19,6 +19,6 @@ Rarity changes severity only within those bounds. A privacy breach exposes data 
 
 B-24: a removed member's waiting claim answered with the old group's list, names included. Rare timing, still security, so critical.
 
-Review applies the likelihood rule in AGENTS.md before deciding which findings need action. Only critical and high defects block review or QA and get fixed during the batch. The orchestrator files each reported medium or low defect as a backlog bug. Keep the approved story order. Bring founder findings to the next stop.
+Review applies the likelihood rule in AGENTS.md before deciding which findings need action. Critical and high defects block review or QA. Fix them during the batch. At the batch stop, also fix any mockup differences the founder chooses. The orchestrator files each reported medium or low defect as a backlog bug. Keep the approved story order. Bring founder findings to the next stop.
 
 An invalid locked-test change always blocks review. Put it back through the process in AGENTS.md.

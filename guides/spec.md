@@ -25,8 +25,8 @@ Write Simple, Medium and Complex for the whole product. Each takes at most half 
 
 1. Stack, parts and hosting.
 2. What it handles and when it is outgrown. Give concurrent users, data size and team size.
-3. Build days and monthly costs at expected use. Cite dated host pricing in `## Sources` or label the cost `estimate, no source`.
-4. What changes or stays when moving up, and how many days that takes.
+3. Build time in AI hours and monthly costs at expected use. Cite dated host pricing in `## Sources` or label the cost `estimate, no source`.
+4. What changes or stays when moving up, and how many AI hours that takes.
 
 Every tier meets every requirement. Keep one stack where you can. Moving up should add parts. Medium adds parts for a named kind of growth. Complex has parts that deploy on their own. Say what each owns.
 
@@ -38,7 +38,7 @@ Write about a page per stack in `rules/<stack>.md`. Cover layers, folders, namin
 
 ## Founder-only settings
 
-Before the tier choice, list values only the founder knows, such as the sender address, domain or support email. The orchestrator collects them when the founder picks. Make them required in production as the architecture guide describes.
+Before the tier choice, list values only the founder knows, such as the sender address, domain or support email. The orchestrator asks when the founder picks and follows up before release if they say "later". Make them required in production as the architecture guide describes.
 
 ## Baseline for Story 0
 
