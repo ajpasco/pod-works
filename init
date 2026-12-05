@@ -22,7 +22,7 @@ copy_entry() {
         ensure_dir "$dest"
         for child in "$source"/*; do copy_entry "$child" "$dest/${child##*/}"; done
     elif [[ ! -e $dest && ! -L $dest ]]; then
-        cp -npP -- "$source" "$dest"
+        cp -pP -- "$source" "$dest"
     elif [[ $force == --force ]]; then
         [[ ! -d $dest || -L $dest ]] || die "cannot replace a directory: $dest"
         [[ ! -L $dest ]] || rm -- "$dest"
