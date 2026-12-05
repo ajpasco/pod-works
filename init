@@ -22,7 +22,7 @@ copy_entry() {
         ensure_dir "$dest"
         for child in "$source"/*; do copy_entry "$child" "$dest/${child##*/}"; done
     elif [[ ! -e $dest && ! -L $dest ]]; then
-        cp -npP -- "$source" "$dest"
+        cp -pP -- "$source" "$dest"
     elif [[ $force == --force ]]; then
         [[ ! -d $dest || -L $dest ]] || die "cannot replace a directory: $dest"
         [[ ! -L $dest ]] || rm -- "$dest"
@@ -60,3 +60,7 @@ if [[ ! -f $exclude ]] || ! grep -Fxq -- /.pod/fallback "$exclude"; then
     printf "\n/.pod/fallback\n" >>"$exclude"
 fi
 git -C "$target" config --local core.hooksPath hooks
+printf '%s\n' 'pod-works is installed.' \
+    'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \
+    'A sandboxed Codex session cannot start roles.' \
+    "README: $source_dir/README.md"

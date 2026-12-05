@@ -22,7 +22,7 @@ The folder tree, down to the level where a builder decides where a new file goes
 
 What an engineer expects before real users arrive. One line each: what is done, and with which tool or setting in this stack.
 
-- Configuration and secrets.
+- Configuration and secrets. List required founder-only settings by name. Production refuses to start when any is missing, with no placeholder value. The deploy config passes through the real settings. Keep secret values out of the repository.
 - Errors, logging and monitoring.
 - Data: migrations, backup and restore.
 - Security: sign-in and sessions, access checks, input checks, dependency updates.

@@ -30,12 +30,12 @@ Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a sec
 
 ## Report
 
-Your final answer is your report. Give each finding's stories, file, line, problem, label (`fix`, `founder` or `set aside`) and reason.
+Your final answer is your report. Give each finding's stories, file, line, problem, label (`fix`, `founder` or `set aside`) and reason. Add Severity and Category lines per AGENTS.md.
 
 ## Hand back
 
-- `pass`: no finding marked `fix`.
-- `changes`: at least one. The fix role fixes each. You do not run again; your notes go to the founder.
+- `pass`: no critical or high finding marked `fix` and no invalid locked-test change. Report medium and low defects for the backlog.
+- `changes`: a critical or high `fix` finding or an invalid locked-test change. The fix role handles blockers. You do not run again; your notes go to the founder.
 - `failed`: you could not read the diff.
 
 ## Never

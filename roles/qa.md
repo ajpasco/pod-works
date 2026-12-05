@@ -11,27 +11,26 @@ Test the story as a separate agent.
 
 1. Start the app from the story worktree as a user would.
 2. Run every test matrix row:
-   - Web: use headless Chromium with Playwright at widths 1280 and 390. Use the project's Playwright or install it with `npm install --prefix <temp> playwright` and `<temp>/node_modules/.bin/playwright install chromium`. With a temporary install, put the Playwright script in that directory. Set each viewport with `page.setViewportSize`.
+   - Web: default to headless Chromium with Playwright at widths 1280 and 390. Use only the engines in the project's shared setting if the founder widened it. Use project Playwright or install it with `npm install --prefix <temp> playwright`. Run `<temp>/node_modules/.bin/playwright install <engines>` with those engines and place your script in `<temp>`. Set viewports with `page.setViewportSize`.
    - Mobile: in the simulator.
    - Back end: against the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
 3. Compare results with `Expected`. Check screens against `## What` and the trusted `docs/mockup.html`. A difference is a defect.
-4. Run the full regression suite for `High-risk: yes`. Otherwise do not.
-5. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
-6. On recheck, run the rows for each defect and the rows around it.
+4. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
+5. On recheck, run each defect row and nearby rows. Limit story QA to its own criteria at any risk level.
 
-## Before a release
+## Before the batch pull request
 
-When your id is a batch name, there is no story. On a fresh clone of `batch/<name>`, do exactly what `README.md` says to set up, start, test, lint and type-check. A step that fails or is missing is a defect.
+For a batch ID there is no story. Use a fresh `batch/<name>` clone. Follow `README.md` exactly for setup, start, tests, lint and type-check. Run the full regression once, counting the README test step if it runs it. Failed or missing steps are defects.
 
 ## Write
 
-Only your report and the screenshots. For each defect: the matrix row, the steps, what you expected and what happened. List the screenshot paths, and the regression result when you ran it.
+Write only the report and screenshots. For each defect give Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result.
 
 ## Hand back
 
-- `pass`: every row behaved as expected.
-- `changes`: at least one defect. The build role fixes them, then you check again.
+- `pass`: no critical or high defect. Report remaining defects.
+- `changes`: a critical or high defect. Build fixes blockers, then you recheck.
 - `blocked`: a row waits on something only the founder can allow. Name the row and what it needs.
 - `failed`: you could not start the app or run the rows; say why.
 

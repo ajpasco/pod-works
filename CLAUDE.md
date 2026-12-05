@@ -1,1 +1,1 @@
-Read AGENTS.md. It holds every rule for this repository.
+Read AGENTS.md. If you were given no role, read roles/orchestrator.md and act as the orchestrator.

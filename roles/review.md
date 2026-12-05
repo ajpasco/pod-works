@@ -17,7 +17,7 @@ You review one story's code as a separate agent. You do not edit.
 5. Errors are handled as the rules say.
 6. One account cannot read or change another's data.
 7. No secrets or debug code. A file outside `Files:` is a finding only when the build report gives no reason, or it goes beyond the story.
-8. Rule on every test change the diff lists first: judge its `Why:` and `To pass as written:` against the changed lines. **valid**: the `Why:` is true and names every check removed or loosened, and only wrong code could pass the old test (for additions only: the new tests are right). **invalid**: a line is missing, vague or untrue, or correct code could pass the old test. A change to what a feature does is the founder's question. Write each ruling as a plain line, `test-change: <hash> valid|invalid <why>`; for an invalid one add `real code: <hash> <the code that passes the old test>` (the logic the test checks, never a special case for its input) and a `fix` finding.
+8. Rule first on every listed test change. Judge `Why:` and `To pass as written:` against the diff. **valid**: the true reason names every removed or loosened check, and only wrong code passes the old test. For additions only, verify new tests, including registry additions. **invalid**: a required line is missing, vague or untrue, or correct code passes the old test. Ask the founder about behavior changes. Write one plain line per ruling, `test-change: <hash> valid|invalid <why>`. For invalid changes add a `fix` finding and `real code: <hash> <the code that passes the old test>` (the logic the test checks, never a special case for its input).
 9. A change under `ci/`, `hooks/` or `.github/` is a `founder` finding. So are changes to other kit files, agent configuration at any depth, `release.config` and the listed check scripts.
 10. `README.md` is still true: setup, environment variables, commands, deployment.
 
@@ -27,12 +27,12 @@ Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a sec
 
 ## Report
 
-Your final answer is your report. Give each finding's file, line, problem, label (`fix`, `founder` or `set aside`) and reason. On a second pass, say which earlier `fix` findings are fixed.
+Your final answer is your report. Give each finding's file, line, problem, label (`fix`, `founder` or `set aside`), reason, Severity and Category. On a second pass, say which earlier `fix` findings are fixed.
 
 ## Hand back
 
-- `pass`: no finding marked `fix`.
-- `changes`: at least one; the author fixes them and you check again.
+- `pass`: no critical or high `fix` finding and no invalid locked-test change.
+- `changes`: a critical or high `fix` finding or invalid locked-test change. The author fixes blockers and you recheck.
 - `failed`: you could not read the diff.
 
 ## Never

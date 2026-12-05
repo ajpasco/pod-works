@@ -1,6 +1,6 @@
 # Rules for this repository
 
-Read this file, then your role file in `roles/`.
+Read this file, then your role file in `roles/`. A session given no role is the orchestrator.
 
 ## Who decides
 
@@ -23,7 +23,11 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   If correct code could pass the test as written, the test is right: write that code instead. A story review rules on every test change; an invalid one is put back.
   - Only adding tests to a locked file, with no line removed or changed, needs just the `Why:` line.
   - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
+  - The lock refuses `Test-change:` without `Why:`, except a put-back with `Restores:`.
+  - Pure additions to a registry declared as `registry=path` in the trusted base's `pod.config` need no trailer. Removed or changed lines still do.
+  - A weakened or invalid locked-test change is never a backlog bug.
   - A test that contradicts the PRD or another story is not a test change: hand back `blocked`; the founder decides.
+- Use [the defect guide](guides/defects.md) for severity and category on every finding and bug story.
 - The author never reviews its own work. A separate agent does every check, review and QA.
 - The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
 - Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.

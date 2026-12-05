@@ -3,8 +3,9 @@
 A lean kit that takes an idea to a production-ready application with any AI model (Claude or
 Codex) doing the work, and a founder who makes only the decisions that matter.
 
-The founder decides at five stops. They approve the PRD and mockup (if any), pick an architecture
-tier, approve the story order and say build, merge the batch pull request, and say release.
+The founder makes the decisions. They approve the PRD and mockup (if any), pick an architecture
+tier, approve the story order and say build, and merge each batch pull request. The fifth decision, saying release, happens
+only if the founder chooses phase 2.
 Agents do everything else.
 Production quality is enforced by CI, branch protection and plain git hooks, not by long
 instructions.
@@ -20,7 +21,8 @@ git init -b main my-app && cd my-app
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
-Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orchestrator.md`.
+Open Claude Code or Codex in the project and type `start pod-works`. A sandboxed Codex session
+cannot start roles.
 
 ## What is in the kit
 
@@ -31,11 +33,13 @@ Open Claude Code or Codex in the project. Start with `AGENTS.md` and `roles/orch
 | `guides/prd.md` | The basics every PRD covers without the founder asking |
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
+| `guides/defects.md` | How to rate defects and write bug stories |
 | `guides/founder.md` | How the orchestrator asks, recommends and offers |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
+| `ci/severity-check.sh` | Checks bug stories before batch review |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain git hooks: no secrets or env files, no direct push to `main` or `release` |
 | `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
@@ -129,8 +133,27 @@ On a fresh project, before the first batch lands, kit-only PRs cannot merge beca
 checks fail on `main`, and deploy workflows go to `main` by their own project PR after the batch.
 
 Run `run-role` from a trusted checkout. In a story worktree, use the absolute path to the batch's
-launcher. Use `--base main` for roles that run before the batch exists. Set any active
+launcher. Use the launcher from the `main` checkout with `--base main` for roles that run before the batch exists. Set any active
 `fallback.<provider>=on` in the launcher's local `.pod/fallback`. Old `fallback.*` lines in
 `pod.config` are ignored. `init` adds the local switch to Git's
 exclude file. In other clones, add `/.pod/fallback` to the file named by
 `git rev-parse --git-path info/exclude`.
+
+## v1.3
+
+- Give every defect and bug story a severity and category. Data and security defects are critical. Broken deploys and core flows with no workaround are at least high. Visual and test-only defects are at most medium.
+- Fix critical and high defects during the batch. Review and QA pass with medium or low defects and the orchestrator files them in the backlog. Invalid locked-test changes still block review and must be put back. The two-round limit stays in place.
+- The orchestrator runs `./ci/severity-check.sh` just before batch review. It checks bug story fields and category bounds outside CI.
+- Locked-test changes need a `Why:` line with `Test-change:`. A put-back with `Restores:` is exempt. Pure additions to registries declared in the base's `pod.config` need no trailer. Review still checks the additions.
+- Web QA and web tests use Chromium only by default. The founder can widen one project setting shared by QA and CI.
+- Build in batches of four to six stories, with a smaller batch when fewer remain. Story QA covers each story's criteria. Batch QA runs the full regression before the batch pull request. At the merge stop, the founder chooses which open mockup differences to fix now.
+- Estimate build time in AI hours and give a cost range from the project's story history. Before any story merges, use 30 minutes to 2 hours per story and the prices in `pod.config`.
+- After the last batch merges, the completion message covers what users can do, what was checked, what it cost and any open bugs. It offers to start the app. Release is optional phase 2.
+- Ask for changes in plain words. After the last batch merges, feature work starts on a planning branch off `main`. During a batch, plan edits off the batch.
+- Ask for founder-only values at the spec choice. Accept "later" and ask again before release. The deploy config passes them through. Production refuses to start when a required value is missing.
+- `init` prints when to commit the kit, how to start a session and where to find this README. A session without an assigned role acts as the orchestrator and opens a new project with the welcome.
+- The kit uses the MIT licence.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
