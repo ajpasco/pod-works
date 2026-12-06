@@ -23,9 +23,9 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 - **Must-haves**: accounts (who signs in, and how), data privacy (what is stored, who may see it), where it runs, and what production-ready means here.
 - **Assumptions**: each choice the founder's words did not settle, one line each.
 
-For screen journeys, write one browser-ready `docs/mockup.html` that covers the journeys and meets the guide's mockup rules. For a first mockup without an agreed look, draw only the core flow's main screen three ways in different colour families, one from the brief if available. Wait for the recorded pick before drawing the full mockup.
+For screen journeys, write one browser-ready `docs/mockup.html` that covers the journeys and meets the guide's mockup rules. For a first mockup without an agreed look, draw only the core flow's main screen three ways that differ in layout, type and density, one using the brief's whole system. Wait for the recorded pick before the full mockup.
 
-Follow the founder's brand or chosen direction. In the opening, name the style, palette and fonts taken from the brief. For app screens, omit unsuitable landing sections, heroes and CTA funnels. Name those omissions there.
+Follow the founder's brand or chosen direction. In the opening, name the style, palette and fonts from the brief. For app screens, omit landing sections, heroes and CTA funnels. Name those omissions there.
 
 On a rerun, change only what the founder's words or latest checks ask for.
 

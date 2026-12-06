@@ -190,6 +190,10 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   `JRN-<n>` for journeys. Acceptance criteria stay `AC<n>`. Existing projects keep their `S-`, `B-`,
   `R-` and `J-` ids: `run-role`, the test lock and the severity check accept both forms, and an old
   story or bug id and its new form name the same lock.
+- A first mockup draws the main screen three ways that differ in layout, type and density. Before
+  the founder picks, the orchestrator screenshots them at 1280 and 390 wide (390 through an iframe
+  when the browser will not lay out that narrow), logs shared layouts, weak points and a main action
+  that needs scrolling on the phone, and reruns `prd` once to fix them.
 
 ## Licence
 
