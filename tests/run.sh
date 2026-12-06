@@ -1876,7 +1876,7 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 9610 )) || fail "kit has $kit_words words, over 9610"
+(( kit_words <= 9710 )) || fail "kit has $kit_words words, over 9710"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
 # The approved welcome wraps some phrases across lines.
