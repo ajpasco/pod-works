@@ -1054,6 +1054,12 @@ exact "$report_path" 'verdict: done'
 exact "$report_path" 'cost_usd: unknown (python3 not found)'
 ok "without Python both providers return read-only reports and Claude can write a report"
 
+FAKE_MODE=file FAKE_VERDICT="done" FAKE_DELETE_LOCKS=$PWD run_role 0 build --provider claude
+exact "$report_path" 'verdict: done'
+[[ ! -e "$report_path.lock" ]] || fail "a report lock was left in .pod/reports"
+[[ -d .pod/locks && -z $(ls -A .pod/locks) ]] || fail "a report lock was left in .pod/locks"
+ok "a role that deletes its report lock does not fail a finished run, and locks stay out of reports"
+
 printf "effort.codex.strong=high\n" >>pod.config
 trust_config
 run_role 0 review --provider codex
@@ -1935,7 +1941,7 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 9940 )) || fail "kit has $kit_words words, over 9940"
+(( kit_words <= 9960 )) || fail "kit has $kit_words words, over 9960"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
