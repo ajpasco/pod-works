@@ -112,7 +112,7 @@ group_running() {
     done
     return 1
 }
-trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock"; fi' EXIT
+trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -322,17 +322,20 @@ case $provider in
         ;;
 esac
 
-mkdir -p .pod/reports
+mkdir -p .pod/reports .pod/locks
+# The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
+# folders, which Git never tracks, and a lock deleted mid-run does not fail a finished run.
 while :; do
     report=.pod/reports/$story-$role-$(date -u +%Y%m%dT%H%M%SZ).md
     diff_path=${report%.md}.diff
-    if mkdir "$report.lock" 2>/dev/null; then
+    lock=.pod/locks/${report##*/}.lock
+    if mkdir "$lock" 2>/dev/null; then
         if [[ ! -e $report && ! -L $report && ! -e $diff_path && ! -L $diff_path ]]; then
-            report_lock=$report.lock
+            report_lock=$PWD/$lock
             break
         fi
-        rmdir "$report.lock"
-    elif [[ ! -d $report.lock ]]; then die "cannot reserve $report"
+        rmdir "$lock"
+    elif [[ ! -d $lock ]]; then die "cannot reserve $report"
     fi
     sleep 1
 done

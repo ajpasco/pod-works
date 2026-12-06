@@ -10,7 +10,7 @@ On a yes, replay live at pause-each or share the recording otherwise. For screen
 
 ## Label the demo
 
-- Record only the app, one video per story in `.pod/demo/`. GIF only as a preview.
+- Record only the app, one video per story in `.pod/demo/`. GIF only as a preview. On Windows, if Playwright saves no video, record with the system `ffmpeg`.
 - Caption each part `DEMO · STR-4 · REQ-24 · AC2: place in line shown`. Use a scripted bar on web or a title card on mobile or CLI.
 - Show every AC once, including errors. Group simultaneous errors under all their ACs.
 - Show off-screen AC evidence on a card marked ✓ evidence.
