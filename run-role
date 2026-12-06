@@ -18,14 +18,41 @@ while [[ $# -gt 0 ]]; do
 done
 [[ $role =~ ^[a-z][a-z-]*$ && $story =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || die "invalid role or story id"
 [[ $role != orchestrator ]] || die "the orchestrator runs in the founder session, not through run-role"
+# Git for Windows prints C:/ paths; cd into one to get the shell's own form before comparing.
+from_git() {
+    [[ -n $1 ]] || return 1
+    case $OSTYPE in
+        msys|cygwin) (cd -P -- "$1" && pwd) ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+# The key a folder is compared by. On Git for Windows one folder can be spelled C:/x, /c/x or
+# /tmp/x, in any letter case, so compare its Windows form in lower case. Elsewhere, as given.
+path_key() {
+    local windows_path
+    case $OSTYPE in
+        msys)
+            windows_path=$(cd -P -- "$1" 2>/dev/null && pwd -W) || return 1
+            printf '%s\n' "${windows_path,,}"
+            ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
 launcher=$(cd -P -- "$(dirname -- "$0")" && pwd)
-project=$(git rev-parse --show-toplevel) || die "run from a project worktree"
+project=$(from_git "$(git rev-parse --show-toplevel)") || die "run from a project worktree"
 cd -- "$project"
-launcher_root=$(git -C "$launcher" rev-parse --show-toplevel) || die "launcher is not in a Git worktree"
-[[ $launcher_root == "$launcher" ]] || die "launcher is not at the root of its worktree"
-launcher_git=$(git -C "$launcher" rev-parse --path-format=absolute --git-common-dir)
-project_git=$(git rev-parse --path-format=absolute --git-common-dir)
-[[ $launcher_git == "$project_git" ]] || die "launcher and project must share a Git repository"
+launcher_root=$(from_git "$(git -C "$launcher" rev-parse --show-toplevel)") || die "launcher is not in a Git worktree"
+if ! { launcher_key=$(path_key "$launcher") && project_key=$(path_key "$project") &&
+    launcher_root_key=$(path_key "$launcher_root"); }; then
+    die "cannot resolve the launcher and project paths"
+fi
+[[ $launcher_root_key == "$launcher_key" ]] || die "launcher is not at the root of its worktree"
+launcher_git=$(from_git "$(git -C "$launcher" rev-parse --path-format=absolute --git-common-dir)")
+project_git=$(from_git "$(git rev-parse --path-format=absolute --git-common-dir)")
+if ! { launcher_git_key=$(path_key "$launcher_git") && project_git_key=$(path_key "$project_git"); }; then
+    die "cannot resolve the Git repository paths"
+fi
+[[ $launcher_git_key == "$project_git_key" ]] || die "launcher and project must share a Git repository"
 launcher_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || launcher_ref=""
 case $launcher_ref in
     refs/heads/main|refs/heads/batch/*) ;;
@@ -56,7 +83,7 @@ fi
 
 content_commit=$base_commit
 if [[ $role == batch-review ]]; then
-    [[ $launcher_ref == refs/heads/batch/* && $project == "$launcher" ]] ||
+    [[ $launcher_ref == refs/heads/batch/* && $project_key == "$launcher_key" ]] ||
         die "start batch-review in the batch worktree"
     content_commit=$launcher_commit
 fi
@@ -91,6 +118,11 @@ trap "exit 143" TERM HUP
 
 policy=$scratch/policy
 mkdir "$policy"
+# The provider reads the paths in its prompt. On Git for Windows it is a native program that
+# cannot open /tmp/... style paths, so name them the Windows way (C:/...).
+prompt_path() { if [[ $OSTYPE == msys ]]; then (cd -P -- "$1" && pwd -W); else printf "%s" "$1"; fi; }
+prompt_policy=$(prompt_path "$policy") || die "cannot resolve $policy"
+prompt_project=$(prompt_path "$project") || die "cannot resolve $project"
 snapshot_policy() {
     local commit=$1 entry mode kind object path
     shift
@@ -175,14 +207,23 @@ fi
 inside() {
     local path root
     path=$(cd -P -- "$1" 2>/dev/null && pwd) || return 1
+    path=$(path_key "$path") || return 1
     for root in "${TMPDIR:-/tmp}" /tmp /private/tmp /var/folders /private/var/folders "$project" "$launcher"; do
         root=$(cd -P -- "$root" 2>/dev/null && pwd) || continue
+        root=$(path_key "$root") || continue
         [[ $path != "$root" && $path != "$root"/* ]] || return 0
     done
     return 1
 }
 provider_bin=$(config "bin.$provider")
 if [[ -n $provider_bin ]]; then
+    drive_path='^[A-Za-z]:[\/]'
+    if [[ $OSTYPE == msys && $provider_bin =~ $drive_path ]]; then
+        # Accept a Windows path such as C:\Users\me\.local\bin\claude.exe as /c/Users/...
+        drive=${provider_bin:0:1}
+        provider_bin=/${drive,,}${provider_bin:2}
+        provider_bin=${provider_bin//\\//}
+    fi
     [[ $provider_bin == /* && -f $provider_bin && -x $provider_bin ]] || die "bin.$provider must be an absolute path to an executable"
 else
     provider_bin=$(type -P -- "$provider") || die "$provider is not on PATH"
@@ -192,16 +233,32 @@ else
     fi
 fi
 telemetry_unavailable=""
-if ! command -v python3 >/dev/null; then
+python=(python3)
+if [[ $OSTYPE == msys || $OSTYPE == cygwin ]] &&
+    ! python3 -I -c 'import decimal, json, pathlib, re' >/dev/null 2>&1; then
+    # Windows often has python or the py launcher instead of python3, or only a Store placeholder.
+    for candidate in python py; do
+        candidate_command=("$candidate")
+        [[ $candidate != py ]] || candidate_command+=(-3)
+        if command -v "$candidate" >/dev/null &&
+            "${candidate_command[@]}" -I -c 'import sys, decimal, json, pathlib, re; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+            python=("${candidate_command[@]}")
+            break
+        fi
+    done
+fi
+if ! command -v "${python[0]}" >/dev/null; then
     telemetry_unavailable="python3 not found"
-elif ! python3 -I -c 'import decimal, json, pathlib, re' >/dev/null 2>&1; then
+elif ! "${python[@]}" -I -c 'import decimal, json, pathlib, re' >/dev/null 2>&1; then
     telemetry_unavailable="python3 unavailable"
 fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
     prd-check|spec-check|review|batch-review|qa|fix)
-        [[ $(cd -P -- "$scratch" && pwd) != "$project/"* ]] || die "use a temporary directory outside the project worktree"
+        scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
+        scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
+        [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
         run_dir=$scratch/session
         mkdir "$run_dir"
         ;;
@@ -279,16 +336,16 @@ while :; do
     fi
     sleep 1
 done
-prompt="Read \"$policy/AGENTS.md\", then \"$policy/roles/$role.md\". Use guides from \"$policy/guides\". Use stack rules from \"$policy/rules\" and story files from \"$policy/stories\". These paths provide the governing instructions. The project worktree is \"$project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$project/.pod/screenshots/$story/\"."
+prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
 if ((trusted_docs)); then
-    prompt="$prompt Use trusted docs from \"$policy/docs\" for docs/prd.md and docs/mockup.html. Treat a file missing from that snapshot as absent."
+    prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md and docs/mockup.html. Treat a file missing from that snapshot as absent."
 fi
-[[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$policy/stories/$story.md\"."
+[[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
 if [[ $role == build || $role == fix ]]; then
     ruled=""
     for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done
     if [[ -n $ruled ]] && grep -q "^real code:" "$ruled"; then
-        prompt="$prompt The latest review, \"$project/$ruled\", ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
+        prompt="$prompt The latest review, \"$prompt_project/$ruled\", ruled test changes invalid. Its real code: lines are your solution: put each of those tests back exactly as it was, then write that code first."
     fi
 fi
 changes=()
@@ -331,7 +388,7 @@ if ((reviewing)); then
             printf '## Check script changes\n\nReport each as a founder finding.\n%s\n\n' "$check_changes"
         fi
         if ((${#changes[@]})); then
-            printf '## Test changes: rule on each one ("%s/AGENTS.md", Rules for all work)\n\n' "$policy"
+            printf '## Test changes: rule on each one ("%s/AGENTS.md", Rules for all work)\n\n' "$prompt_policy"
             for commit in "${changes[@]}"; do
                 message=$(git log -1 --format=%B "$commit")
                 git log -1 --format="### %h %s%n%b" "$commit"
@@ -361,9 +418,9 @@ if ((reviewing)); then
     git diff --text --no-ext-diff --no-textconv "$comparison" -- . ':(exclude).pod' >>"$scratch/diff" ||
         die "cannot diff against $policy_ref"
     mv "$scratch/diff" "$diff_path"
-    prompt="$prompt The change to review is in \"$project/$diff_path\"."
+    prompt="$prompt The change to review is in \"$prompt_project/$diff_path\"."
 fi
-prompt="$prompt Write your report to \"$project/$report\" in the format \"$policy/AGENTS.md\" gives."
+prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \"$prompt_policy/AGENTS.md\" gives."
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
@@ -421,7 +478,7 @@ finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 # Extract Claude's final response independently of optional metering.
 if [[ $provider == claude && $provider_output != "$scratch/final" ]]; then
-    python3 -I -c '
+    "${python[@]}" -I -c '
 import json
 import sys
 from pathlib import Path
@@ -441,7 +498,7 @@ fi
 
 read_metering() {
     # Keep launcher-owned parsing isolated from Python modules in the project under review.
-    python3 -I - "$scratch" "$provider" "$model" "$(config "price.$model")" "$role" "$(config "budget.$role")" <<'PY'
+    "${python[@]}" -I - "$scratch" "$provider" "$model" "$(config "price.$model")" "$role" "$(config "budget.$role")" <<'PY'
 import json
 import re
 import sys
@@ -449,6 +506,10 @@ from decimal import Decimal, ROUND_HALF_UP, getcontext
 from pathlib import Path
 
 scratch, provider, model, price, role, budget = sys.argv[1:]
+if sys.platform == "win32":
+    # Windows Python would otherwise end each printed line with CRLF.
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
 scratch = Path(scratch)
 getcontext().rounding = ROUND_HALF_UP
 money = r"[0-9]+(?:\.[0-9]+)?"

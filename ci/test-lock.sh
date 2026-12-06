@@ -17,6 +17,7 @@ set -eu
 
 die() { printf "test-lock: %s\n" "$*" >&2; exit 1; }
 kit_files=(AGENTS.md CLAUDE.md roles guides run-role design-brief cost release hooks ci
+    run-role.cmd design-brief.cmd cost.cmd release.cmd
     .github/workflows/pod.yml .github/workflows/pod-lock.yml pod.config)
 if [[ $# == 1 && $1 == --kit-paths ]]; then
     printf "%s\n" "${kit_files[@]}"

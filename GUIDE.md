@@ -32,17 +32,21 @@ At each one the orchestrator gives a recommendation and its reason. You can alwa
 - **A GitHub account**, with the GitHub command-line tool `gh` installed and signed in (`gh auth login`). The kit uses GitHub to run the checks and protect your main code.
   - Branch protection on a **private** repository needs a paid GitHub plan (Pro or higher). On a free plan, make the app's repository public, or ask the orchestrator what it recommends.
 
-**On your computer** (macOS or Linux; Windows through WSL)
+**On your computer** (macOS, Linux or Windows)
 
-- `git` and `bash` (already on macOS and Linux)
-- `jq` (only for going live; `brew install jq` on macOS)
-- Python 3 (optional; it adds cost tracking and design guidance)
+- `git` and `bash` (already on macOS and Linux; on Windows, install [Git for Windows](https://git-scm.com/download/win), which brings both)
+- `jq` (only for going live; `brew install jq` on macOS, `winget install jqlang.jq` on Windows)
+- Python 3 (optional; it adds cost tracking and design guidance). On Windows, install it from python.org or `winget install Python.Python.3.13`; the Microsoft Store placeholder that only opens the Store does not count.
+
+WSL on Windows also works: follow the macOS and Linux steps inside it.
 
 **Access to the kit.** pod-works is in a private repository for now. Ask Allan to add your GitHub username, then:
 
 ```
 git clone https://github.com/ajpasco/pod-works.git ~/pod-works
 ```
+
+On Windows (Command Prompt): `git clone https://github.com/ajpasco/pod-works.git %USERPROFILE%\pod-works`
 
 **Money and time.** The orchestrator shows what the work has cost at every stop, as the equivalent API price. If you use a Claude or ChatGPT subscription, that's what it would cost at API prices, not what you're billed. In our test runs, planning (description, mockup, technical plan, story list) took 2 to 4 hours and $20 to $90; each feature then took 30 minutes to 2 hours and roughly $10 to $35. A small app is a day of AI time, mostly unattended. Heavy use can reach your subscription's limits; the orchestrator tells you if it switches to a fallback.
 
@@ -55,6 +59,18 @@ git init -b main ~/my-app && cd ~/my-app
 ~/pod-works/init .
 git add -A && git commit -m "Add the pod-works kit"
 ```
+
+**On Windows**, in Command Prompt or PowerShell (this assumes you cloned the kit to `%USERPROFILE%\pod-works`):
+
+```
+git init -b main %USERPROFILE%\my-app
+cd %USERPROFILE%\my-app
+%USERPROFILE%\pod-works\init.cmd .
+git add -A
+git commit -m "Add the pod-works kit"
+```
+
+In PowerShell, run the kit with `& "$env:USERPROFILE\pod-works\init.cmd" .` and use `$env:USERPROFILE` instead of `%USERPROFILE%` in the other lines. Type `init.cmd` in full: PowerShell would open the file named `init` instead of running it. On Windows, `init` also marks the kit's scripts executable in Git by staging them, so they stay runnable for collaborators on macOS and Linux; the `git add -A` that follows picks them up. The kit's other commands come with the same `.cmd` helpers (`.\cost.cmd`, `.\design-brief.cmd`, `.\release.cmd`, `.\run-role.cmd`); each runs the real script through Git for Windows. `init` also adds rules to `.gitattributes` so Windows keeps the kit's scripts in the format bash needs.
 
 If you use Codex, open `pod.config` in a text editor first and check the model lines near the top match models your account can use.
 
