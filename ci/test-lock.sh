@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 
-# The tests-first lock. A commit whose body has `Tests: S-<n>` (or B-<n>) locks the files it adds
+# The tests-first lock. A commit whose body has `Tests: STR-<n>` (or BUG-<n>) locks the files it adds
 # or changes, except for project check scripts under checks/. A later commit in <base>..<head> that changes or deletes a locked file needs
 # `Test-change: <id> <reason>` naming one of the stories that locked it, plus a Why: line.
 # Pure additions to registries declared in the base commit are exempt. Locks are read from
@@ -11,6 +11,7 @@ set -eu
 # it, the file must end exactly as one of those sides had it. Anything else (a conflict
 # resolution, undoing a side's change, a mode change, any locked change in an octopus merge)
 # needs its own Test-change line unless it only adds registry lines.
+# The v1.4 ids S-<n> and B-<n> still count and match STR-<n> and BUG-<n>, so older locks hold.
 # Kit paths are checked in the prospective pull request merge. BASE_REF comes from the pull
 # request metadata, and origin/main comes from the base repository.
 
@@ -29,17 +30,26 @@ paths=$(mktemp)
 trap 'rm -f "$paths"' EXIT
 count=0
 status=0
-tests_pattern="^Tests: ([SB]-[0-9]+)$"
-change_pattern="^Test-change: ([SB]-[0-9]+)[[:blank:]]+[^[:space:]]"
+id_pattern="(STR|BUG|S|B)-[0-9]+"
+tests_pattern="^Tests: ($id_pattern)$"
+change_pattern="^Test-change: ($id_pattern)[[:blank:]]+[^[:space:]]"
 why_pattern='^Why:[[:blank:]]*[^[:space:]]'
 restore_pattern='^Restores: ([0-9a-f]{7,40})$'
-put_back_pattern='^Test-change: [SB]-[0-9]+ put back ([0-9a-f]{7,40})$'
+put_back_pattern="^Test-change: $id_pattern put back ([0-9a-f]{7,40})\$"
 kit_pattern="^Kit-change:[[:blank:]]+[^[:space:]]"
 is_ancestor() {
     local result=0
     git merge-base --is-ancestor "$1" "$2" || result=$?
     ((result < 2)) || die "cannot determine ancestry of $1 and $2"
     return "$result"
+}
+# Sets id_canon to the current form of a story or bug id.
+canon() {
+    case $1 in
+        S-*) id_canon=STR-${1#S-} ;;
+        B-*) id_canon=BUG-${1#B-} ;;
+        *) id_canon=$1 ;;
+    esac
 }
 
 # A file's mode and content in a commit or tree, or "none" when it is absent.
@@ -166,8 +176,9 @@ read_message() {
             elif [[ $line == Tests:* ]]; then
                 ((strict == 0)) || die "$commit has an invalid Tests: line: $line"
             elif [[ $line =~ $change_pattern ]]; then
-                allowed+=("${BASH_REMATCH[1]}")
-                if [[ $line =~ $put_back_pattern ]]; then put_back=${BASH_REMATCH[1]}; fi
+                canon "${BASH_REMATCH[1]}"
+                allowed+=("$id_canon")
+                if [[ $line =~ $put_back_pattern ]]; then put_back=${BASH_REMATCH[2]}; fi
             elif [[ $line == Test-change:* ]]; then
                 ((strict == 0)) || die "$commit has an invalid Test-change: line: $line"
             elif [[ $line =~ $why_pattern ]]; then
@@ -244,7 +255,7 @@ check_paths() {
         done
         [[ -n ${ids[0]:-} ]] || continue
         for exception in "${allowed[@]+${allowed[@]}}"; do
-            for id in "${ids[@]}"; do [[ $exception != "$id" ]] || continue 3; done
+            for id in "${ids[@]}"; do canon "$id"; [[ $exception != "$id_canon" ]] || continue 3; done
         done
         printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
             "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2

@@ -16,7 +16,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 
 ## Rules for all work
 
-- Tests first. Commit a story's tests in one commit whose message has the trailer line `Tests: S-<n>` (`Tests: B-<n>` for a bug). Then write the code.
+- Tests first. Commit a story's tests in one commit whose message has the trailer line `Tests: STR-<n>` (`Tests: BUG-<n>` for a bug). Then write the code.
 - CI locks those test files. A later commit may change one only with the trailer `Test-change: <id> <reason>` and two lines in the message body:
   - `Why:` what is wrong with the test, naming every check removed or loosened and why that is safe.
   - `To pass as written:` the real code that would pass the test unchanged, and why that code would be wrong (it breaks a requirement or another test). Real code means the logic the test is checking, never a special case for the test's input.
@@ -30,7 +30,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 - Use [the defect guide](guides/defects.md) for severity and category on every finding and bug story.
 - The author never reviews its own work. A separate agent does every check, review and QA.
 - The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
-- Build each story in its own worktree on branch `story/S-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
+- Build each story in its own worktree on branch `story/STR-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
 - Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `design-brief`, `cost`, `release`, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. A PR changing them in `main` must contain only kit changes in the merge result and have a `Kit-change: <reason>` line in a commit body. The founder merges it.
 - Batch pull requests also protect `.github/workflows/` and agent configuration at any depth: `AGENTS.md`, `CLAUDE.md`, `AGENTS.override.md`, `CLAUDE.local.md`, `.agents/`, `.codex/`, `.claude/` and `.mcp.json`. The merge result must match the batch on those paths and the kit, provided the head holds no commits from `main` that the batch lacks, or it must match `main` on all those paths. Sync by merging `main` in a pull request to the batch.
@@ -52,7 +52,7 @@ Each run writes one report to the path it is given, `.pod/reports/<story-id>-<ro
 
 ```
 role: build
-story: S-3
+story: STR-3
 provider: claude
 model: claude-opus-5-5
 effort: medium
@@ -67,7 +67,7 @@ verdict: done          (build, fix, prd, spec, stories, release: done | blocked 
                        (prd-check, spec-check, review, qa, batch-review: pass | changes | failed; qa: or blocked)
 commits: 3f2a1bc 9d0e7aa
 tests: passed=41 failed=0 command="npm test"
-screenshots: .pod/screenshots/S-3/before-desktop.png .pod/screenshots/S-3/after-phone.png
+screenshots: .pod/screenshots/STR-3/before-desktop.png .pod/screenshots/STR-3/after-phone.png
 ---
 What was done, in under 200 words. For review and batch-review: findings fixed, and findings
 set aside each with its reason. For blocked: each question for the founder, with a
@@ -80,6 +80,6 @@ Write the whole report. `run-role` fills `role` through `cost_usd`, using `unkno
 
 - `docs/prd.md`, `docs/mockup.html`, `docs/spec.md`: the product and its architecture.
 - `docs/design-brief.md`: optional design guidance for the mockup.
-- `stories/S-<n>.md`: stories. `S-0` is the production baseline.
+- `stories/STR-<n>.md`: stories. `STR-0` is the production baseline. Older `S-`, `B-`, `R-` and `J-` ids stay as written.
 - `.pod/reports/`: committed reports.
 - `.pod/screenshots/`, `.pod/demo/`, `.pod/memory/`: local files.

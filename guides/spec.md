@@ -12,6 +12,10 @@ Do a short web search before pricing tiers or writing stack rules. Prefer offici
 
 Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Give each page's title, URL and published or updated date. Use the access date if no date is given. Keep the tier sources when adding stack sources. If search is unavailable, say so in the report and label unverified prices as estimates with assumptions.
 
+## Hosting
+
+Follow the founder's hosting answer. Their own host: design for it; show no hosting price. A budget: recommend a host within it, with the monthly cost. Build only: production-ready and deployable anywhere (settings from the environment, standard database setup, a health check, written deploy steps); no deploy. Design around a named host's limits. If a choice is unusually expensive on that host, say so in one sentence.
+
 ## Design rules
 
 - Start with the fewest parts that meet every requirement. Add a queue, cache, service, database, plugin system or setting only for a named requirement or must-have.
@@ -42,7 +46,7 @@ Before the tier choice, list values only the founder knows, such as the sender a
 
 ## Baseline for Story 0
 
-Add `## Baseline for Story 0` after the tiers in `docs/spec.md`. The stories role copies it into `stories/S-0.md`. Document the full regression command for batch QA. Add these to the common baseline, naming the tools for the chosen stack:
+Add `## Baseline for Story 0` after the tiers in `docs/spec.md`. The stories role copies it into `stories/STR-0.md`. Document the full regression command for batch QA. Add these to the common baseline, naming the tools for the chosen stack:
 
 - **Web**: run end-to-end tests in CI and set up a deploy preview per pull request. Share one engine setting across local QA and CI. Default to Chromium only and widen at the founder's direction. Document the setting in the project README. Use the host's built-in previews. If the preview needs a workflow, add it in the deploy workflow PR after the batch.
 - **Mobile**: build both platforms in CI. Set up signing for both and run a simulator build.

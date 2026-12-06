@@ -228,6 +228,13 @@ printf 'Severity: low\nSeverity: high\nCategory: prd\n' >stories/B-13.md
 expect 1 "$kit/ci/severity-check.sh"
 for id in 5 6 7 8 9 10 11 12 13; do contains "$temp/output" "stories/B-$id.md:"; done
 ok "severity check validates both fields and reports each category violation"
+rm stories/B-*.md
+printf 'Severity: low\nCategory: data\n' >stories/BUG-14.md
+expect 1 "$kit/ci/severity-check.sh"
+contains "$temp/output" "stories/BUG-14.md:"
+printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
+expect 0 "$kit/ci/severity-check.sh"
+ok "severity check reads BUG-<n> files as well as B-<n> files"
 
 cd "$lock_repo"
 git switch -qc bug-check "$lock"
@@ -239,6 +246,34 @@ git commit -qam "Modify a locked bug test"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "B-2"
 ok "test lock applies to bug ids"
+git switch -qc renamed-ids "$lock"
+printf "edited\n" >"$locked_file"
+git commit -qam "Edit an S-7 test unannounced"
+expect 1 "$kit/ci/test-lock.sh" "$lock" HEAD
+contains "$temp/output" "locked by S-7"
+git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-8 wrong story" -m "Why: wrong story"
+expect 1 "$kit/ci/test-lock.sh" "$lock" HEAD
+git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-7 the rename keeps the lock" -m "Why: the rename keeps the lock"
+expect 0 "$kit/ci/test-lock.sh" "$lock" HEAD
+printf "story test\n" >str-test
+git add str-test
+git commit -qm "Test a story under the new id" -m "Tests: STR-9"
+printf "bug test\n" >bug-new
+git add bug-new
+git commit -qm "Test a bug under the new id" -m "Tests: BUG-4"
+renamed=$(git rev-parse HEAD)
+expect 0 "$kit/ci/test-lock.sh" "$lock" HEAD
+exact "$temp/output" "STR-9 locks str-test"
+exact "$temp/output" "BUG-4 locks bug-new"
+printf "more\n" >>str-test
+printf "more\n" >>bug-new
+git commit -qam "Edit both new-id tests" -m "Test-change: S-9 old form still names it" -m "Why: old form still names it"
+expect 1 "$kit/ci/test-lock.sh" "$renamed" HEAD
+contains "$temp/output" "locked by BUG-4"
+lacks "$temp/output" "locked by STR-9"
+git commit --amend -qm "Edit both new-id tests" -m "Test-change: S-9 old form still names it" -m "Test-change: B-4 old form still names it" -m "Why: old form still names it"
+expect 0 "$kit/ci/test-lock.sh" "$renamed" HEAD
+ok "test lock reads STR-, BUG-, S- and B- ids as one, and a lock made under S-<n> still holds"
 git switch -qc deleted-tests "$lock"
 printf "legacy test\n" >legacy-test
 git add legacy-test
@@ -730,6 +765,8 @@ export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
 export CLAUDECODE=1
 grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
+# The fakes live in a temporary directory, which run-role refuses unless pod.config names them.
+printf "bin.claude=%s/bin/claude\nbin.codex=%s/bin/codex\n" "$PWD" "$PWD" >>pod.config
 printf "trusted story\n" >stories/S-900.md
 printf "trusted stack rule\n" >rules/stack.md
 printf 'initial PRD\n' >docs/prd.md
@@ -812,6 +849,30 @@ run_role 0 spec --provider codex
 exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
+cp pod.config "$temp/config-with-bin"
+grep -v '^bin\.' "$temp/config-with-bin" >pod.config
+trust_config
+for provider in claude codex; do
+    rm -f "$CALL_LOG"
+    run_role 2 build --provider "$provider"
+    contains "$temp/output" "refusing $PWD/bin/$provider: role launches use the installed $provider"
+    [[ ! -e $CALL_LOG ]] || fail "run-role launched a $provider found in a temporary directory"
+done
+printf 'bin.claude=bin/claude\n' >>pod.config
+trust_config
+run_role 2 build --provider claude
+contains "$temp/output" "bin.claude must be an absolute path to an executable"
+cp "$temp/config-with-bin" pod.config
+trust_config
+run_role 0 build --provider claude
+equal "$(head -n 1 "$CALL_LOG")" claude
+contains "$kit/roles/orchestrator.md" "Never change how roles launch or add to their prompts"
+contains "$kit/roles/orchestrator.md" "Never end a turn while a role runs, unless asking the founder something."
+contains "$kit/roles/orchestrator.md" 'rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words)'
+for card in prd-stop tier-stop stories-stop batch-stop mid-batch complete; do
+    equal "$(tail -n 1 "$kit/guides/flows/$card.md")" 'After saving the answer, say "Saved. Type /clear, then: continue."'
+done
+ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
 for role in spec spec-check; do
     FAKE_MODE=file FAKE_VERDICT="done"
@@ -1189,6 +1250,15 @@ for snapshot_role in build fix review qa; do
     exact "$CALL_LOG.mockup" "founder mockup edit"
     exact "$CALL_LOG.story" "founder story answer"
 done
+FAKE_MODE=file FAKE_VERDICT="done"
+for qa_id in STR-900 BUG-900; do
+    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup"
+    expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
+    exact "$CALL_LOG.prd" "founder PRD edit"
+done
+rm -f "$CALL_LOG.prd"
+expect 0 "$launcher" qa all --base review-base --provider claude
+[[ ! -e $CALL_LOG.prd ]] || fail "qa all received snapshotted docs"
 git -C "$temp/trusted roles" merge -q --ff-only review-base
 printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
@@ -1516,12 +1586,13 @@ fi
 
 new_repo "$temp/round project"
 cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
 cp -pR "$kit/roles" "$kit/guides" .
 git add .
 git commit -qm "Install role policies"
 mkdir -p .pod/reports
 export FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXIT=0
-for entry in build:S-1 fix:B-1; do
+for entry in build:S-1 fix:B-1 build:STR-1 fix:BUG-1; do
     role_name=${entry%:*}
     story_id=${entry#*:}
     printf 'verdict: failed\n---\nverdict: done\n' >".pod/reports/$story_id-$role_name-20000101T000000Z.md"
@@ -1539,7 +1610,7 @@ for entry in build:S-1 fix:B-1; do
         equal "$(grep -Fc "starting round" "$temp/output")" 1
     done
 done
-ok "run-role explains the cap once per author round from round three onward, without counting failed attempts"
+ok "run-role explains the cap once per author round from round three onward, for old and new ids, without counting failed attempts"
 
 new_repo "$temp/target repo"
 target=$PWD
@@ -1832,8 +1903,19 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 9610 )) || fail "kit has $kit_words words, over 9610"
+(( kit_words <= 9940 )) || fail "kit has $kit_words words, over 9940"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
+
+if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
+    "$kit/roles" "$kit/guides" "$kit/templates"; then
+    fail "kit text still uses an old S-, B-, R- or J- id for new work"
+fi
+contains "$kit/roles/prd.md" '`JRN-<n>`'
+contains "$kit/roles/prd.md" '`REQ-<n>`'
+contains "$kit/AGENTS.md" '`stories/STR-<n>.md`'
+contains "$kit/AGENTS.md" '`Tests: BUG-<n>`'
+contains "$kit/AGENTS.md" 'Older `S-`, `B-`, `R-` and `J-` ids stay as written.'
+ok "kit text names new work STR-, BUG-, REQ- and JRN- and says older ids stay"
 
 # The approved welcome wraps some phrases across lines.
 paste -sd ' ' "$kit/guides/flows/welcome.md" >"$temp/welcome-on-one-line"
@@ -1920,7 +2002,7 @@ contains "$kit/guides/founder.md" 'For founder-authorized setup (repository'
 contains "$kit/roles/orchestrator.md" 'Before a flow, read its card in `guides/flows/`; never work a flow from memory.'
 contains "$kit/guides/flows/complete.md" 'Say no serious issues are open only if that is true.'
 contains "$kit/README.md" 'no secrets or env files, no direct push to `main` or `release`'
-contains "$kit/guides/flows/story-loop.md" '`BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/S-<n>` from the story worktree'
+contains "$kit/guides/flows/story-loop.md" '`BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/STR-<n>` from the story worktree'
 ok "the founder guide, completion card, README and story card retain the safeguards where they apply"
 
 contains "$kit/guides/flows/demo.md" 'It takes about [time] to prepare and [time] to watch.'
@@ -1979,6 +2061,14 @@ contains "$kit/guides/flows/mockup-check.md" "1280 and 390 pixels wide"
 contains "$kit/guides/flows/mockup-check.md" "Inspect screenshots of new or changed screens"
 contains "$kit/guides/flows/mockup-check.md" '`docs/mockup-findings.md`'
 contains "$kit/roles/prd.md" '`docs/mockup-findings.md`'
+contains "$kit/guides/flows/mockup-check.md" "load the page in a 390-pixel iframe"
+contains "$kit/roles/prd.md" "three ways that differ in layout, type and density, one using the brief's whole system"
+lacks "$kit/roles/prd.md" "colour families"
+contains "$kit/guides/prd.md" "Finish each screen: one focal point"
+contains "$kit/guides/flows/prd-stop.md" "screenshot the first \`prd\` run's three directions as \`mockup-check\` does"
+contains "$kit/guides/flows/prd-stop.md" "a main action that needs scrolling on the phone"
+contains "$kit/guides/flows/prd-stop.md" "rerun \`prd\` once"
+lacks "$kit/guides/flows/prd-stop.md" "score"
 ok "the orchestrator captures each screen and checks new or changed screens before approval"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
@@ -2033,3 +2123,17 @@ contains "$kit/README.md" 'on the merge commit'
 contains "$kit/README.md" "before the first batch lands"
 contains "$kit/README.md" "deploy workflows go"
 ok "the founder guide, role prompts and upgrade notes preserve the approval and deployment rules"
+
+contains "$kit/guides/flows/tier-stop.md" '"Do you already have a hosting provider for this app?"'
+contains "$kit/guides/flows/tier-stop.md" '"Would you like us to recommend one based on your monthly budget?"'
+contains "$kit/guides/flows/tier-stop.md" 'ask the budget'
+contains "$kit/guides/flows/tier-stop.md" '"Shall we just build the app and you handle deployment?"'
+contains "$kit/guides/spec.md" 'Their own host: design for it; show no hosting price.'
+contains "$kit/guides/spec.md" 'recommend a host within it, with the monthly cost'
+contains "$kit/guides/spec.md" 'Build only: production-ready and deployable anywhere'
+contains "$kit/guides/spec.md" 'no deploy'
+contains "$kit/guides/spec.md" "Design around a named host's limits."
+contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one sentence'
+contains "$kit/roles/spec.md" "none for the founder's own host"
+contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy workflow'
+ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"

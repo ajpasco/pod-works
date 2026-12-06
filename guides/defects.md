@@ -1,6 +1,6 @@
 # Guide to defects
 
-Record both lines for every defect and in every `stories/B-<n>.md`:
+Record both lines for every defect and in every `stories/BUG-<n>.md`:
 
 ```
 Severity: critical|high|medium|low
@@ -17,7 +17,7 @@ Pick one category and one severity. Use the category that describes the harm.
 
 Rarity changes severity only within those bounds. A privacy breach exposes data the person was never entitled to at the time of the request. If the request was authorized when it began, revoking access milliseconds later does not make that response a breach.
 
-B-24: a removed member's waiting claim answered with the old group's list, names included. Rare timing, still security, so critical.
+BUG-24: a removed member's waiting claim answered with the old group's list, names included. Rare timing, still security, so critical.
 
 Review applies the likelihood rule in AGENTS.md before deciding which findings need action. Critical and high defects block review or QA. Fix them during the batch. At the batch stop, also fix any mockup differences the founder chooses. The orchestrator files each reported medium or low defect as a backlog bug. Keep the approved story order. Bring founder findings to the next stop.
 

@@ -6,8 +6,10 @@ Use `guides/defects.md`. Keep medium and low bug stories on the batch and build 
 
 Use a trusted `planning/<id>` branch off the batch for critical and high bugs, chosen mockup fixes and founder edits. Commit the story's `## Notes` and update `docs/prd.md` or the mockup when affected. Stage only affected files.
 
-For a new bug worktree, start at the planning tip. For an existing story worktree, merge the planning branch. Use the batch launcher with `--base planning/<id>` for author, review and QA. Use `fix B-<n>` for a bug.
+For a new bug worktree, start at the planning tip. For an existing story worktree, merge the planning branch. Use the batch launcher with `--base planning/<id>` for author, review and QA. Use `fix BUG-<n>` for a bug.
 
 When the spec or stories change, show the change and ask "Does this look right, and are you ready for the next step?" Wait for the answer.
 
 Next: `story-loop` to check and merge, then return to the interrupted flow.
+
+After saving the answer, say "Saved. Type /clear, then: continue."

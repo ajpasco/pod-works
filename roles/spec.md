@@ -11,7 +11,7 @@ You write the tech spec in two runs. The first gives the founder three architect
 
 ## Write
 
-On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Give your recommendation and the trigger for moving up. Then, for the recommended tier, three picks the founder may replace with their own: **the stack**, **where it runs** (the host) and **outside services** (email, storage, payments). For each: your pick, why, the rough monthly cost, and one or two alternatives. Never assume a host the founder has not chosen.
+On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Give your recommendation and the trigger for moving up. Then, for the recommended tier, three picks the founder may replace with their own: **the stack**, **where it runs** (the host) and **outside services** (email, storage, payments). For each: your pick, why, the rough monthly cost (none for the founder's own host), and one or two alternatives. Never assume a host the founder has not chosen.
 
 On the second run, cover only the chosen tier, stack and host. Keep the tiers.
 

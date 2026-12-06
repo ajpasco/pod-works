@@ -3,7 +3,7 @@ set -eu
 
 # Run from the batch root before batch review.
 shopt -s nullglob
-stories=(stories/B-*.md)
+stories=(stories/BUG-*.md stories/B-*.md)
 [[ -n ${stories[0]:-} ]] || exit 0
 status=0
 for story in "${stories[@]}"; do

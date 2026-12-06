@@ -1,6 +1,6 @@
 # Working with the founder
 
-Start each message with "Need from you: ..." or "Nothing needed from you". Repeat any open question until answered. Use plain words alongside every ID, branch or role name. Announce long runs in one line.
+Start each message with "Need from you: ..." or "Nothing needed from you". Repeat any open question until answered. Use plain words alongside every ID, branch or role name. Announce long runs in one line. Give each file to open as its full path on its own line.
 
 Ask one question at a time. Never ask for a manual check when an automated check can tell. After the same answer twice, ask once "Shall I do that every time?" Save a yes as a standing answer and apply it.
 

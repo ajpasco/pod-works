@@ -3,6 +3,8 @@
 A lean kit that takes an idea to a production-ready application with any AI model (Claude or
 Codex) doing the work, and a founder who makes only the decisions that matter.
 
+**New to pod-works? Start with [the guide](GUIDE.md)**: what you need, how to start, and what happens at each step, in plain English.
+
 The founder makes the decisions. They approve the PRD and mockup (if any), pick an architecture
 tier, approve the story order and say build, and merge each batch pull request. The fifth decision, saying release, happens
 only if the founder chooses phase 2.
@@ -183,6 +185,25 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
 - To install the flow cards and session-start hooks in an existing project, use the kit upgrade
   process between batches. `init` preserves any existing `.claude/settings.local.json` and
   `.codex/hooks.json`.
+
+## v1.5
+
+- New work uses the ids `STR-<n>` for stories, `BUG-<n>` for bugs, `REQ-<n>` for requirements and
+  `JRN-<n>` for journeys. Acceptance criteria stay `AC<n>`. Existing projects keep their `S-`, `B-`,
+  `R-` and `J-` ids: `run-role`, the test lock and the severity check accept both forms, and an old
+  story or bug id and its new form name the same lock.
+- A first mockup draws the main screen three ways that differ in layout, type and density. Before
+  the founder picks, the orchestrator screenshots them at 1280 and 390 wide (390 through an iframe
+  when the browser will not lay out that narrow), logs shared layouts, weak points and a main action
+  that needs scrolling on the phone, and reruns `prd` once to fix them.
+- Before the first spec run the orchestrator asks whether the founder already has a hosting
+  provider. With one, the spec designs for it and shows no hosting price. Without one, it offers a
+  recommendation within a monthly budget, with the monthly cost. If the founder declines, the app is
+  built production-ready and deployable on any host, with written deploy steps and no deploy. The
+  spec designs around a named host's limits and says when a choice is unusually expensive there.
+- `run-role` refuses a provider CLI found first on `PATH` in a temporary, project or launcher
+  directory, so a wrapper cannot add to role prompts. Set an absolute `bin.claude=` or `bin.codex=`
+  in `pod.config` to name the CLI. The orchestrator never changes how roles launch.
 
 ## Licence
 

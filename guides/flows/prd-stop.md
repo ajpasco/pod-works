@@ -6,7 +6,7 @@ Before the first mockup, ask:
 
 Record the answer under `## Founder's words`. Run `./design-brief` unless the founder says skip. Use a quoted two- to five-word query naming the product type and platform. The founder's brand choices override the design guidance.
 
-With no look given, show the first `prd` run's three directions and ask "Which direction should I use?" Record the pick under `## Founder's words` before drawing the full mockup.
+With no look given, screenshot the first `prd` run's three directions as `mockup-check` does and look at them. Log in `docs/mockup-findings.md` any two that share a layout, each one's weakest points beside the apps it names, and a main action that needs scrolling on the phone. With findings, rerun `prd` once and clear them. Then show the directions and ask "Which direction should I use?" Record the pick under `## Founder's words` before drawing the full mockup.
 
 Run `prd`, then `prd-check` on the complete PRD and mockup. Send findings to `prd` and repeat both. Before asking for approval, follow `mockup-check` when there is a mockup.
 
@@ -17,3 +17,5 @@ Ask "Do you approve the PRD and the mockup?" For a product without screens ask "
 Record the requested changes under `## Founder's words`, repeat the checks and ask again. Never start `spec` before that approval.
 
 Next: `tier-stop` after approval in words.
+
+After saving the answer, say "Saved. Type /clear, then: continue."

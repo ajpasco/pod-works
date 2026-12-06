@@ -11,7 +11,7 @@ On a yes, replay live at pause-each or share the recording otherwise. For screen
 ## Label the demo
 
 - Record only the app, one video per story in `.pod/demo/`. GIF only as a preview.
-- Caption each part `DEMO · S-4 · R-24 · AC2: place in line shown`. Use a scripted bar on web or a title card on mobile or CLI.
+- Caption each part `DEMO · STR-4 · REQ-24 · AC2: place in line shown`. Use a scripted bar on web or a title card on mobile or CLI.
 - Show every AC once, including errors. Group simultaneous errors under all their ACs.
 - Show off-screen AC evidence on a card marked ✓ evidence.
 - End with each AC ✓ shown, ✓ evidence or ✗ not met. Never mark what you did not see. Rate each ✗ and follow `mid-batch` after the demo. If the PRD was met, record requested changes and plan off the batch.
