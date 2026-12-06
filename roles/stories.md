@@ -11,8 +11,8 @@ You cut the PRD into an ordered list of stories for the chosen tier.
 One file per story, in this format:
 
 ```
-# S-<n>: <title>
-Requirements: R-1, R-4
+# STR-<n>: <title>
+Requirements: REQ-1, REQ-4
 Visible: yes|no              (a person sees the change)
 Product: yes|no              (the founder can try it in the running app)
 Files: <paths or globs the story is expected to touch>
@@ -25,15 +25,15 @@ What this story deliberately leaves out.
 ## Notes
 ```
 
-`stories/S-0.md` is always the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; release-only deploy settings for the host; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
+`stories/STR-0.md` is always the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; release-only deploy settings for the host; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
 
 Local only, refused in production: a sample-data command, which each later story extends for its journey, and a way to read sent messages.
 
-`S-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, sample data, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
+`STR-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, sample data, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
 
-Then `stories/S-<n>.md`: thin slices. Split work into one screen or flow, or one data change per story. Each one works from end to end and leaves the app running. Order them so no story needs a later one.
+Then `stories/STR-<n>.md`: thin slices. Split work into one screen or flow, or one data change per story. Each one works from end to end and leaves the app running. Order them so no story needs a later one.
 
-Every `R-<n>` appears in at least one story. Every test matrix has at least one row of each kind.
+Every `REQ-<n>` appears in at least one story. Every test matrix has at least one row of each kind.
 
 ## Hand back
 
@@ -41,6 +41,6 @@ Every `R-<n>` appears in at least one story. Every test matrix has at least one 
 
 ## Never
 
-- Write a story that serves no requirement, except `S-0`.
+- Write a story that serves no requirement, except `STR-0`.
 - Add anything the PRD does not ask for.
 - Write code or tests.

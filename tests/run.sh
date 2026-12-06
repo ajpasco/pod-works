@@ -1879,6 +1879,17 @@ kit_words=$(
 (( kit_words <= 9710 )) || fail "kit has $kit_words words, over 9710"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
+if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
+    "$kit/roles" "$kit/guides" "$kit/templates"; then
+    fail "kit text still uses an old S-, B-, R- or J- id for new work"
+fi
+contains "$kit/roles/prd.md" '`JRN-<n>`'
+contains "$kit/roles/prd.md" '`REQ-<n>`'
+contains "$kit/AGENTS.md" '`stories/STR-<n>.md`'
+contains "$kit/AGENTS.md" '`Tests: BUG-<n>`'
+contains "$kit/AGENTS.md" 'Older `S-`, `B-`, `R-` and `J-` ids stay as written.'
+ok "kit text names new work STR-, BUG-, REQ- and JRN- and says older ids stay"
+
 # The approved welcome wraps some phrases across lines.
 paste -sd ' ' "$kit/guides/flows/welcome.md" >"$temp/welcome-on-one-line"
 while IFS= read -r phrase; do
@@ -1964,7 +1975,7 @@ contains "$kit/guides/founder.md" 'For founder-authorized setup (repository'
 contains "$kit/roles/orchestrator.md" 'Before a flow, read its card in `guides/flows/`; never work a flow from memory.'
 contains "$kit/guides/flows/complete.md" 'Say no serious issues are open only if that is true.'
 contains "$kit/README.md" 'no secrets or env files, no direct push to `main` or `release`'
-contains "$kit/guides/flows/story-loop.md" '`BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/S-<n>` from the story worktree'
+contains "$kit/guides/flows/story-loop.md" '`BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/STR-<n>` from the story worktree'
 ok "the founder guide, completion card, README and story card retain the safeguards where they apply"
 
 contains "$kit/guides/flows/demo.md" 'It takes about [time] to prepare and [time] to watch.'

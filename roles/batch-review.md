@@ -20,7 +20,7 @@ Look for what a single-story review cannot see:
 6. One account reading or changing another's data.
 7. Leftovers: debug code, dead code, secrets, files no story names.
 8. Findings earlier reviews set aside that now add up to harm.
-9. A story whose `Tests: S-<n>` commit comes after its code commits.
+9. A story whose `Tests: STR-<n>` commit comes after its code commits.
 10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff. Write the real code that passes the original test.
 11. Changes to kit files, agent configuration at any depth, `.github/`, `release.config` or the listed check scripts are `founder` findings.
 

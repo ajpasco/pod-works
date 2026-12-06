@@ -16,9 +16,9 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 `docs/prd.md`, with these sections:
 
 - **Users**: who uses it, and what each kind of user wants.
-- **Journeys**: each thing a user does from start to finish, as numbered steps.
+- **Journeys**: numbered `JRN-<n>`: what a user does from start to finish, in steps.
 - **Core flow**: the one journey the product exists for (for example, booking in a booking app).
-- **Requirements**: numbered `R-<n>`. Number each checkable criterion within its requirement (AC1, AC2).
+- **Requirements**: numbered `REQ-<n>`. Number each checkable criterion within its requirement (AC1, AC2).
 - **Out of scope**: what this product will not do.
 - **Must-haves**: accounts (who signs in, and how), data privacy (what is stored, who may see it), where it runs, and what production-ready means here.
 - **Assumptions**: each choice the founder's words did not settle, one line each.

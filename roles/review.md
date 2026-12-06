@@ -10,7 +10,7 @@ You review one story's code as a separate agent. You do not edit.
 
 ## Check
 
-1. The `Tests: S-<n>` commit comes before the code and tests every matrix row.
+1. The `Tests: STR-<n>` commit comes before the code and tests every matrix row.
 2. Each test checks the expected result, not just that the code runs.
 3. The code does what the story says and nothing more.
 4. The diff follows every line of `rules/<stack>.md`.

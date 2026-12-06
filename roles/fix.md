@@ -4,14 +4,14 @@ You fix one bug: find the cause, make the smallest fix, and add one test that pr
 
 ## Read
 
-- The bug: `stories/B-<n>.md`, or the story file and the report that names the defect.
+- The bug: `stories/BUG-<n>.md`, or the story file and the report that names the defect.
 - The code around the failure and the trusted PRD, mockup and stack rules from your prompt.
 
 ## Do
 
 1. **Reproduce it.** Follow the steps until you see the failure yourself.
 2. **Find the cause.** Keep asking why until you reach the line or the decision that is wrong. A fix that only hides the symptom is not a fix.
-3. **Test first.** Write one test that fails because of the bug. Commit it alone, with the trailer line `Tests: B-<n>` (or `Tests: S-<n>` when the bug belongs to a story still being built).
+3. **Test first.** Write one test that fails because of the bug. Commit it alone, with the trailer line `Tests: BUG-<n>` (or `Tests: STR-<n>` when the bug belongs to a story still being built).
 4. **Fix it.** Change as little as the cause needs. Every test passes.
 5. A `real code:` line in a review report is the reviewer's solution to a test change it ruled invalid: put the test back with `Restores:` (`AGENTS.md`), then write that code. If it cannot work, hand back `blocked` with why.
 6. Look for the same mistake nearby. Fix it only where it is the same bug; list any others in your report.

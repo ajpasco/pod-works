@@ -184,6 +184,13 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   process between batches. `init` preserves any existing `.claude/settings.local.json` and
   `.codex/hooks.json`.
 
+## v1.5
+
+- New work uses the ids `STR-<n>` for stories, `BUG-<n>` for bugs, `REQ-<n>` for requirements and
+  `JRN-<n>` for journeys. Acceptance criteria stay `AC<n>`. Existing projects keep their `S-`, `B-`,
+  `R-` and `J-` ids: `run-role`, the test lock and the severity check accept both forms, and an old
+  story or bug id and its new form name the same lock.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
