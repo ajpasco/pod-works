@@ -867,6 +867,8 @@ trust_config
 run_role 0 build --provider claude
 equal "$(head -n 1 "$CALL_LOG")" claude
 contains "$kit/roles/orchestrator.md" "Never change how roles launch or add to their prompts"
+contains "$kit/roles/orchestrator.md" "Never end a turn while a role runs, unless asking the founder something."
+contains "$kit/roles/orchestrator.md" 'rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words)'
 for card in prd-stop tier-stop stories-stop batch-stop mid-batch complete; do
     equal "$(tail -n 1 "$kit/guides/flows/$card.md")" 'After saving the answer, say "Saved. Type /clear, then: continue."'
 done
