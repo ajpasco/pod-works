@@ -24,6 +24,25 @@ git add -A && git commit -m "Add the pod-works kit"
 Open Claude Code or Codex in the project and type `start pod-works`. A sandboxed Codex session
 cannot start roles.
 
+The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the checkout you open.
+They stay local. After saving your answer at a stop, the orchestrator will ask you to type
+`/clear`, then `continue`. A fresh session reads the note and its named flow card.
+
+`init` registers `hooks/session-start` as a SessionStart hook for both agents, in the untracked
+`.claude/settings.local.json` and `.codex/hooks.json`, when each file is new. If a file already
+exists, `init` keeps it and prints the hook JSON to add. Claude Code's folder-trust prompt names
+this file and offers **Yes, I trust this folder**. Claude Code can load the main checkout's
+settings in a Git worktree. The hook looks in the current worktree and stays silent there
+when the memory note is absent.
+
+Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, offers **Trust and
+continue**. Then **Hooks need review** offers **Trust all and continue** or **Continue without
+trusting (hooks won't run)**; trust it to get the hook. Codex asks the hook question again at every
+start until you trust it. Once trusted, Codex does not review later edits to `hooks/session-start`,
+so whoever can change that script changes what runs at each session start. Start Codex from the
+project root. Without the hook, the orchestrator still re-reads the note and its card at each story
+and stop, and after a summary.
+
 ## What is in the kit
 
 | Path | What it is |
@@ -34,14 +53,14 @@ cannot start roles.
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
 | `guides/defects.md` | How to rate defects and write bug stories |
-| `guides/founder.md` | How the orchestrator asks, recommends and offers |
+| `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `ci/severity-check.sh` | Checks bug stories before batch review |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
-| `hooks/` | Plain git hooks: no secrets or env files, no direct push to `main` or `release` |
+| `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the session-start memory hook for Claude Code and Codex. |
 | `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
 | `checks/test`, `checks/lint`, `checks/types` | Project-owned scripts filled in by Story 0 |
 | `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
@@ -68,7 +87,8 @@ The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. La
 the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an
 external directory for the pinned checkout. Update by deliberately changing `design.skill_commit`
 to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed
-without the brief when Python 3 or the download is unavailable.
+when the founder skips guidance or Python 3 or the download is unavailable. When the founder
+gives no look, the first mockup shows three directions for the core screen.
 
 For an installed project using the kit lock from before this feature, first merge a kit-only
 pull request that updates `ci/test-lock.sh` to recognize `design-brief`. Then install the
@@ -153,6 +173,16 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
 - Ask for founder-only values at the spec choice. Accept "later" and ask again before release. The deploy config passes them through. Production refuses to start when a required value is missing.
 - `init` prints when to commit the kit, how to start a session and where to find this README. A session without an assigned role acts as the orchestrator and opens a new project with the welcome.
 - The kit uses the MIT licence.
+
+## v1.4
+
+- The orchestrator follows flow cards and resumes from a short local memory note. If the new note is absent, it also reads an old `.pod/handoff.md` for standing answers, pace and pending settings.
+- At either per-story pace, the orchestrator offers a demo after story QA and merge into the batch,
+  and again before the batch merge. Straight-through builds offer one demo before the final merge.
+  Recordings stay in `.pod/demo/`.
+- To install the flow cards and session-start hooks in an existing project, use the kit upgrade
+  process between batches. `init` preserves any existing `.claude/settings.local.json` and
+  `.codex/hooks.json`.
 
 ## Licence
 

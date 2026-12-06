@@ -1,0 +1,11 @@
+# Story loop
+
+Start after "build", after a story merge, or with a fix from `mid-batch`.
+
+1. Start each `batch/<name>` from committed plans for four to six stories, or all remaining if fewer.
+2. Before Story 0, offer to create a private GitHub repository if absent. On a yes, create it and push the initial `main`, batch and `release` branches. Offer pull-request-only protection for those branches and `batch/*`, with all jobs in `pod.yml` and `pod-lock.yml` required, no force-push or deletion, and checks not required when a branch is created. Story 0 is blocked without proof CI can refuse a bad merge.
+3. Create each `story/S-<n>` worktree from the batch. From it, use the batch launcher's absolute path for `build`, `review` and `qa`. For a bug use `fix`; use the trusted base from `mid-batch` when applicable.
+4. When both pass, run `git fetch origin +refs/heads/main:refs/remotes/origin/main`. Run `BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/S-<n>` from the story worktree. Open the story pull request into the batch and check it can merge before waiting on CI. Sync first if it conflicts. Merge with a merge commit after CI passes.
+5. After QA and merge, offer `demo` at either per-story pace. At show-each pace keep building. At pause pace show the result and wait for "go on". At straight-through pace, update on `Product: yes` merges.
+
+Next: repeat for the next story, read `mid-batch` for a decision or fix, or `batch-stop` when the batch is done.

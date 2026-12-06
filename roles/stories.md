@@ -27,7 +27,9 @@ What this story deliberately leaves out.
 
 `stories/S-0.md` is always the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; release-only deploy settings for the host; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
 
-`S-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
+Local only, refused in production: a sample-data command, which each later story extends for its journey, and a way to read sent messages.
+
+`S-0` also asks for `README.md`: what the app is and who it is for, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, sample data, start); running the tests, the lint and the type check; and how it deploys (host, environment, release steps, rollback). It links any runbook rather than repeating it.
 
 Then `stories/S-<n>.md`: thin slices. Split work into one screen or flow, or one data change per story. Each one works from end to end and leaves the app running. Order them so no story needs a later one.
 

@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
-      - run: shellcheck init run-role design-brief release hooks/pre-commit hooks/pre-push ci/*.sh tests/*.sh
+      - run: shellcheck init run-role design-brief release hooks/pre-commit hooks/pre-push hooks/session-start ci/*.sh tests/*.sh
 
   tests:
     needs: shellcheck

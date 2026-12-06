@@ -56,10 +56,30 @@ fi
 exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
 ensure_dir "$(dirname -- "$exclude")"
 [[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
-if [[ ! -f $exclude ]] || ! grep -Fxq -- /.pod/fallback "$exclude"; then
-    printf "\n/.pod/fallback\n" >>"$exclude"
-fi
+for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.claude/settings.local.json /.codex/hooks.json; do
+    if [[ ! -f $exclude ]] || ! grep -Fxq -- "$local_path" "$exclude"; then
+        printf "\n%s\n" "$local_path" >>"$exclude"
+    fi
+done
 git -C "$target" config --local core.hooksPath hooks
+
+register_hook() {
+    local name=$1 dir=$target/$2 rel=$2/$3 hook=$4
+    if [[ -L $dir || ( -e $dir && ! -d $dir ) ]]; then
+        printf 'init: skipping %s SessionStart because %s is a symlink or is not a directory.\n' "$name" "$2"
+    elif [[ -e $target/$rel || -L $target/$rel ]] ||
+        git -C "$target" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+        printf 'init: preserved %s. To enable %s SessionStart if needed, add this hook to it: %s\n' "$rel" "$name" "$hook"
+    elif ! (mkdir -p -- "$dir" && set -C && printf '%s\n' "$hook" >"$target/$rel") 2>/dev/null; then
+        printf 'init: skipping %s SessionStart because %s could not be created.\n' "$name" "$rel"
+    fi
+}
+# shellcheck disable=SC2016 # Each provider expands its command when the hook runs.
+register_hook Claude .claude settings.local.json \
+    '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hooks/session-start"}]}]}}'
+# shellcheck disable=SC2016
+register_hook Codex .codex hooks.json \
+    '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$(git rev-parse --show-toplevel)\"/hooks/session-start"}]}]}}'
 printf '%s\n' 'pod-works is installed.' \
     'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \
     'A sandboxed Codex session cannot start roles.' \

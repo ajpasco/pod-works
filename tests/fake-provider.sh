@@ -5,6 +5,7 @@ set -eu
 printf "%s\n" "${0##*/}" "$@" >"$CALL_LOG"
 printf "%s\n" "$PWD" >"$CALL_LOG.cwd"
 printf "CLAUDE_CODE_DISABLE_CLAUDE_MDS=%s\n" "${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >"$CALL_LOG.env"
+printf "POD_ROLE=%s\n" "${POD_ROLE:-}" >>"$CALL_LOG.env"
 cat >"$CALL_LOG.stdin"
 [[ /dev/fd/0 -ef /dev/null ]] || exit 3
 : >"$CALL_LOG.devnull"

@@ -1,1 +1,1 @@
-Read AGENTS.md. If you were given no role, read roles/orchestrator.md and act as the orchestrator.
+Read AGENTS.md. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop and whenever a conversation opens with a summary, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`.

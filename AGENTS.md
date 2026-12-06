@@ -1,6 +1,6 @@
 # Rules for this repository
 
-Read this file, then your role file in `roles/`. A session given no role is the orchestrator.
+Read this file, then your role in `roles/`. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop and whenever a conversation opens with a summary, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`.
 
 ## Who decides
 
@@ -44,7 +44,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>]
 ```
 
-It starts one fresh agent, waits, and prints the report path last. Exit 0 means `done` or `pass`; 1, any other verdict; 2, a usage or config error. Use the launcher at the root of a trusted `main` or `batch/*` checkout of the same repository. The batch supplies policy by default. An explicit `--base` must have identical kit paths. Story roles use the trusted story, rules, PRD and mockup. Run batch review in the batch worktree. It compares against `main` by default and reads the batch's stories, rules, PRD and mockup. Planning roles read the working PRD and mockup.
+Use a trusted `main` or `batch/*` launcher from this repository. The batch supplies policy unless `--base` names a base with identical kit paths. Story roles use trusted stories, rules, PRD and mockup. Batch review runs in the batch worktree, reads its files and compares against `main` by default. Planning roles read working documents. Exit 0 means `done` or `pass`, 1 another verdict, 2 a usage or config error. The report path prints last.
 
 ## Report file
 
@@ -74,16 +74,12 @@ set aside each with its reason. For blocked: each question for the founder, with
 recommendation (prd may list several).
 ```
 
-Write the whole file. `run-role` supplies the fields from `role` through `cost_usd`. Usage or cost can be `unknown` when provider data or pricing is unavailable. Without Python 3, `tokens` is `not recorded`. `commits`, `tests` and `screenshots` may be empty (`commits:`).
-
-The read-only roles (`prd-check`, `spec-check`, `review`, `batch-review`) cannot write files. They give the whole report, in this format, as their final answer, and `run-role` saves it.
+Write the whole report. `run-role` fills `role` through `cost_usd`, using `unknown` for missing usage or pricing and `not recorded` for tokens without Python 3. Leave unused `commits:`, `tests:` and `screenshots:` empty. Read-only roles return the report as their final answer for the launcher to save.
 
 ## Where files live
 
 - `docs/prd.md`, `docs/mockup.html`, `docs/spec.md`: the product and its architecture.
 - `docs/design-brief.md`: optional design guidance for the mockup.
 - `stories/S-<n>.md`: stories. `S-0` is the production baseline.
-- `roles/<role>.md`, `guides/`: instructions for agents.
-- `.pod/reports/`: reports, committed.
-- `.pod/screenshots/S-<n>/`: screenshots, never committed.
-- `hooks/`, `ci/test-lock.sh`, `.github/workflows/pod.yml`, `release`: the enforced checks and the release script.
+- `.pod/reports/`: committed reports.
+- `.pod/screenshots/`, `.pod/demo/`, `.pod/memory/`: local files.

@@ -675,6 +675,15 @@ expect 1 "$kit/hooks/pre-commit"
 contains "$temp/output" "fallback"
 git reset -q -- .pod/fallback
 ok "pre-commit rejects env files, screenshots and the local fallback switch"
+for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4; do
+    mkdir -p "${private_file%/*}"
+    printf 'local only\n' >"$private_file"
+    git add -f -- "$private_file"
+    expect 1 "$kit/hooks/pre-commit"
+    contains "$temp/output" "$private_file"
+    git reset -q -- "$private_file"
+done
+ok "pre-commit refuses to commit memory and demo files"
 for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_ github_pat_; do
     case $prefix in
         -----*) suffix=KEY----- ;;
@@ -769,6 +778,7 @@ run_role() {
     fi
 }
 run_role 0 build
+exact "$CALL_LOG.env" POD_ROLE=build
 equal "$(head -n 1 "$CALL_LOG")" claude
 exact "$CALL_LOG" claude-opus-5-5
 exact "$CALL_LOG" -p
@@ -815,6 +825,8 @@ for role in spec spec-check; do
     run_role 0 "$role" --provider claude
     exact "$CALL_LOG" --tools
     exact "$CALL_LOG" "$claude_tools"
+    exact "$CALL_LOG" --allowed-tools
+    exact "$CALL_LOG" WebSearch,WebFetch
     exact "$CALL_LOG" "$claude_mode"
     exact "$CALL_LOG" --restricted
     exact "$CALL_LOG" --strict-mcp-config
@@ -1502,6 +1514,33 @@ else
     skip_python "cost runs with a minimal env and counts explicitly unrecorded tokens"
 fi
 
+new_repo "$temp/round project"
+cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+cp -pR "$kit/roles" "$kit/guides" .
+git add .
+git commit -qm "Install role policies"
+mkdir -p .pod/reports
+export FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXIT=0
+for entry in build:S-1 fix:B-1; do
+    role_name=${entry%:*}
+    story_id=${entry#*:}
+    printf 'verdict: failed\n---\nverdict: done\n' >".pod/reports/$story_id-$role_name-20000101T000000Z.md"
+    printf 'verdict: done\n---\n' >".pod/reports/$story_id-$role_name-20000102T000000Z.md"
+    expect 0 ./run-role "$role_name" "$story_id" --base main
+    lacks "$temp/output" "starting round"
+    FAKE_VERDICT=failed expect 1 ./run-role "$role_name" "$story_id" --base main
+    exact "$temp/output" "run-role: $story_id is starting round 3. The cap is two rounds unless the founder said continue."
+    [[ -f $(tail -n 1 "$temp/output") ]] || fail "the report path is not last"
+    expect 0 ./run-role "$role_name" "$story_id" --base main
+    lacks "$temp/output" "starting round"
+    for round in 4 5; do
+        expect 0 ./run-role "$role_name" "$story_id" --base main
+        exact "$temp/output" "run-role: $story_id is starting round $round. The cap is two rounds unless the founder said continue."
+        equal "$(grep -Fc "starting round" "$temp/output")" 1
+    done
+done
+ok "run-role explains the cap once per author round from round three onward, without counting failed attempts"
+
 new_repo "$temp/target repo"
 target=$PWD
 fixture=$temp/kit
@@ -1557,6 +1596,122 @@ expect 0 "$kit/init" "$PWD"
 expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the three failing check starters and force leaves project scripts alone"
+
+for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json; do
+    git check-ignore -q -- "$local_path" || fail "init did not exclude $local_path"
+done
+equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
+[[ -z $(git status --porcelain --untracked-files=all -- .claude .codex) ]] || fail "hook files show in git status"
+cat >"$temp/expected-claude-hook" <<'JSON'
+{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hooks/session-start"}]}]}}
+JSON
+cat >"$temp/expected-codex-hook" <<'JSON'
+{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$(git rev-parse --show-toplevel)\"/hooks/session-start"}]}]}}
+JSON
+cmp "$temp/expected-claude-hook" .claude/settings.local.json || fail "wrong SessionStart registration"
+cmp "$temp/expected-codex-hook" .codex/hooks.json || fail "wrong Codex SessionStart registration"
+if command -v python3 >/dev/null; then
+    for hook_file in .claude/settings.local.json .codex/hooks.json; do
+        python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$hook_file" || fail "$hook_file is not valid JSON"
+    done
+fi
+printf '{"preserve":true}\n' >.claude/settings.local.json
+printf '{"codex":"mine"}\n' >.codex/hooks.json
+for init_mode in '' --force; do
+    init_args=("$PWD")
+    if [[ -n $init_mode ]]; then init_args+=("$init_mode"); fi
+    expect 0 "$kit/init" "${init_args[@]}"
+    exact .claude/settings.local.json '{"preserve":true}'
+    exact .codex/hooks.json '{"codex":"mine"}'
+    contains "$temp/output" "$(cat "$temp/expected-claude-hook")"
+    contains "$temp/output" "$(cat "$temp/expected-codex-hook")"
+    contains "$temp/output" 'preserved .codex/hooks.json'
+    equal "$(grep -Fc 'SessionStart' "$temp/output")" 2
+    exact "$temp/output" 'pod-works is installed.'
+done
+equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
+ok "init writes Claude and Codex SessionStart once, excluded from Git, and preserves both, including under --force"
+
+new_repo "$temp/obstructed claude install"
+mkdir "$temp/untouched claude directory"
+ln -s "$temp/untouched claude directory" .claude
+expect 0 "$kit/init" "$PWD"
+contains "$temp/output" 'skipping Claude SessionStart'
+exact "$temp/output" 'pod-works is installed.'
+equal "$(git config --local core.hooksPath)" hooks
+[[ -L .claude && ! -e .claude/settings.local.json ]] || fail "init wrote through the .claude symlink"
+rm .claude
+printf 'keep me\n' >.claude
+git config --local --unset core.hooksPath
+expect 0 "$kit/init" "$PWD" --force
+contains "$temp/output" 'skipping Claude SessionStart'
+exact "$temp/output" 'pod-works is installed.'
+exact .claude 'keep me'
+equal "$(git config --local core.hooksPath)" hooks
+ok "init installs the Git hooks when .claude is a symlink or a plain file"
+
+new_repo "$temp/obstructed codex install"
+mkdir "$temp/untouched codex directory"
+ln -s "$temp/untouched codex directory" .codex
+expect 0 "$kit/init" "$PWD"
+contains "$temp/output" 'skipping Codex SessionStart'
+exact "$temp/output" 'pod-works is installed.'
+equal "$(git config --local core.hooksPath)" hooks
+[[ -L .codex && ! -e .codex/hooks.json ]] || fail "init wrote through the .codex symlink"
+rm .codex
+mkdir .codex
+ln -s "$temp/untouched codex directory/hooks.json" .codex/hooks.json
+git config --local --unset core.hooksPath
+expect 0 "$kit/init" "$PWD"
+contains "$temp/output" 'preserved .codex/hooks.json'
+equal "$(git config --local core.hooksPath)" hooks
+[[ ! -e "$temp/untouched codex directory/hooks.json" ]] || fail "init wrote through a symlinked hooks.json"
+ok "init installs the Git hooks when .codex or its hooks.json is a symlink"
+
+cd "$temp/real-kit-install"
+[[ -x hooks/session-start ]] || fail "init missed the executable session-start hook"
+mkdir -p .pod/memory
+{
+    printf 'Flow: story-loop\nNext: resume this exact step\n'
+    for ((line=3; line<=25; line++)); do printf 'memory line %s\n' "$line"; done
+    printf 'OUTSIDE FIRST 25 LINES\n'
+} >.pod/memory/now.md
+expect 0 env -u POD_ROLE -u CLAUDE_PROJECT_DIR hooks/session-start
+exact "$temp/output" 'Next: resume this exact step'
+exact "$temp/output" 'memory line 25'
+lacks "$temp/output" 'OUTSIDE FIRST 25 LINES'
+grep -Eq 'age [0-9]+s' "$temp/output" || fail "session-start did not give the age"
+contains "$temp/output" 'guides/flows/story-loop.md'
+contains "$temp/output" "$(head -n 1 guides/flows/story-loop.md)"
+for role_env in build ''; do
+    expect 0 env POD_ROLE="$role_env" hooks/session-start
+    [[ ! -s $temp/output ]] || fail "session-start printed with POD_ROLE set"
+done
+printf 'FILTERED CARD CONTENT\n' >guides/flows/Bad.md
+printf 'FILTERED CARD CONTENT\n' >guides/flows/story1.md
+printf 'FILTERED CARD CONTENT\n' >guides/prd-test.md
+for invalid_flow in 'Flow: ../prd-test' 'Flow: Bad' 'Flow: story1' 'Flow: story-loop;' \
+    'Flow: `story-loop`' '**Flow:** story-loop' 'Flow: story-loop (S-3 build)' \
+    '- Flow: story-loop' '1. Flow: story-loop' 'flow: story-loop' 'Next: build S-3'; do
+    printf '%s\n' "$invalid_flow" >.pod/memory/now.md
+    expect 0 env -u POD_ROLE -u CLAUDE_PROJECT_DIR hooks/session-start
+    exact "$temp/output" "$invalid_flow"
+    exact "$temp/output" '== no card: write "Flow: <card>" alone on its line =='
+    equal "$(grep -Fc '== no card:' "$temp/output")" 1
+    lacks "$temp/output" '== card:'
+    lacks "$temp/output" 'FILTERED CARD CONTENT'
+done
+rm guides/flows/Bad.md guides/flows/story1.md guides/prd-test.md
+git add .
+git commit -qm "Install kit for the worktree hook check"
+git worktree add -q --detach "$temp/no memory worktree" HEAD
+expect 0 env -u POD_ROLE CLAUDE_PROJECT_DIR="$temp/no memory worktree" "$temp/no memory worktree/hooks/session-start"
+[[ ! -s $temp/output ]] || fail "hook in a worktree printed the main checkout's note"
+rm .pod/memory/now.md
+expect 0 env -u POD_ROLE -u CLAUDE_PROJECT_DIR hooks/session-start
+[[ ! -s $temp/output ]] || fail "session-start printed without a note"
+ok "session-start prints bounded memory and a valid card, explains invalid Flow lines, and stays silent for roles or missing notes"
+
 [[ -x cost ]] || fail "init missed the executable cost command"
 expect 0 "$kit/ci/test-lock.sh" --kit-paths
 exact "$temp/output" cost
@@ -1663,6 +1818,125 @@ for role in "$kit"/roles/*.md; do
 done
 ok "every role file is 400 words or fewer"
 
+cards=("$kit"/guides/flows/*.md)
+(( ${#cards[@]} <= 10 )) || fail "more than ten flow cards"
+for card in "${cards[@]}"; do
+    [[ -f $card ]] || fail "no flow cards"
+    (( $(wc -w <"$card") <= 300 )) || fail "$card exceeds 300 words"
+done
+standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
+(( standing_words <= 1650 )) || fail "orchestrator has $standing_words standing words, over 1650"
+kit_words=$(
+    {
+        cat "$kit/AGENTS.md" "$kit/CLAUDE.md"
+        find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
+    } | wc -w
+)
+(( kit_words <= 9610 )) || fail "kit has $kit_words words, over 9610"
+ok "flow cards, standing instructions and the complete kit stay within their word budgets"
+
+# The approved welcome wraps some phrases across lines.
+paste -sd ' ' "$kit/guides/flows/welcome.md" >"$temp/welcome-on-one-line"
+while IFS= read -r phrase; do
+    grep -rFq -- "$phrase" "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles" "$kit/guides" \
+        "$kit/init" "$kit/README.md" "$temp/welcome-on-one-line" || fail "keep-list phrase missing: $phrase"
+done <<'KEEP_LIST'
+Commit a story's tests
+To pass as written
+the test is right: write that code
+an invalid one is put back
+is never a backlog bug
+contradicts the PRD or another story
+Pure additions to a registry
+The author never reviews its own work
+After two rounds, stop
+retry once, then tell the founder
+File medium and low defects in the backlog
+Record both lines for every defect
+a test that will fail on a fixed date
+Name each open mockup difference
+Run the full regression once
+Default to Chromium only
+Do a short web search
+with no placeholder value
+Show every screen for every role
+Do you approve the PRD and the mockup?
+with your image tool
+Change any by saying so
+override the design guidance
+Repeat any open question until
+Use plain words alongside every ID
+Shall I do that every time?
+A fresh session reads it first
+give ranges for cost and time
+Want me to do it?
+not required when a branch is created
+A sandboxed Codex session cannot start roles
+Not checked: [one line each
+in an optional second phase
+planning branch off updated
+when an automated check can tell
+check it can merge before
+Those quality checks always stay on
+like a security or data problem
+only if that is true
+unasked
+ci/test-lock.sh
+KEEP_LIST
+ok "all run 2 keep-list phrases, both missing rules and the restored phrases are present"
+
+cat >"$temp/approved-welcome" <<'WELCOME'
+Need from you: tell me what you’d like to build and who it’s for.
+
+Welcome to pod-works! Let's turn your idea into a working, tested app.
+
+You're in charge. There are five decisions along the way, and every one
+is yours:
+
+1. What the app does and how it looks (the PRD and mockup)
+2. How it's built: the architecture, stack and hosting
+3. The list of features to build, in your order, and when to start
+4. When the finished work joins your main code
+5. Whether and when it goes live, in an optional second phase
+
+For each one I'll share a recommendation and why, and flag anything
+worth knowing. If you'd rather go another way, just say so. I'll mention
+the trade-off once, then build it your way.
+
+Between your decisions, agents write the tests first, build each piece,
+review it and test it the way your users will use it. Those quality
+checks always stay on. I'll only interrupt you for something important,
+like a security or data problem or a question only you can answer.
+Smaller issues go on a bug list you can check any time.
+
+Every stop shows what the work has cost so far.
+WELCOME
+sed -n '/^```$/,/^```$/p' "$kit/guides/flows/welcome.md" | sed '1d;$d' >"$temp/actual-welcome"
+cmp "$temp/approved-welcome" "$temp/actual-welcome" || fail "welcome differs from founder-approved v1.3 text"
+ok "the welcome is exactly the founder-approved v1.3 message"
+
+contains "$kit/guides/founder.md" 'Never do these unasked.'
+contains "$kit/guides/founder.md" 'For founder-authorized setup (repository'
+contains "$kit/roles/orchestrator.md" 'Before a flow, read its card in `guides/flows/`; never work a flow from memory.'
+contains "$kit/guides/flows/complete.md" 'Say no serious issues are open only if that is true.'
+contains "$kit/README.md" 'no secrets or env files, no direct push to `main` or `release`'
+contains "$kit/guides/flows/story-loop.md" '`BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/S-<n>` from the story worktree'
+ok "the founder guide, completion card, README and story card retain the safeguards where they apply"
+
+contains "$kit/guides/flows/demo.md" 'It takes about [time] to prepare and [time] to watch.'
+contains "$kit/guides/flows/demo.md" '`./cost` does not count it.'
+contains "$kit/guides/flows/demo.md" 'use the end list as text'
+contains "$kit/guides/flows/demo.md" 'Never mark what you did not see.'
+contains "$kit/guides/flows/demo.md" 'follow `mid-batch`'
+contains "$kit/roles/orchestrator.md" 'the card name and nothing else'
+contains "$kit/roles/orchestrator.md" 'an old `.pod/handoff.md`'
+contains "$kit/README.md" 'an old `.pod/handoff.md`'
+contains "$kit/guides/flows/batch-stop.md" 'deploy workflow in its own project PR'
+lacks "$kit/guides/flows/stories-stop.md" 'deploy workflow'
+contains "$kit/roles/prd.md" "meets the guide's mockup rules"
+contains "$kit/roles/prd.md" 'For a first mockup without an agreed look, draw only the core flow'
+ok "the demo, memory, deploy and mockup instructions appear in the flows that use them"
+
 contains "$kit/AGENTS.md" "sign-in, one account reaching another's data, payments, migrations or secrets is \`fix\` when more than 30% likely"
 contains "$kit/AGENTS.md" "never \`set aside\`"
 for role in review batch-review; do
@@ -1700,18 +1974,18 @@ contains "$kit/roles/prd-check.md" "the guide's mockup rules from the source"
 contains "$kit/roles/prd-check.md" "each rule you could not check"
 lacks "$kit/roles/prd-check.md" '`fix`'
 ok "the mockup guide sets a consumer bar with checkable rules"
-contains "$kit/guides/founder.md" "headless Chromium through Playwright"
-contains "$kit/guides/founder.md" "1280 and 390 pixels wide"
-contains "$kit/guides/founder.md" "Inspect screenshots of new or changed screens"
-contains "$kit/guides/founder.md" 'record the findings in `.pod/handoff.md`'
-contains "$kit/roles/prd.md" 'mockup findings in `.pod/handoff.md`'
+contains "$kit/guides/flows/mockup-check.md" "headless Chromium through Playwright"
+contains "$kit/guides/flows/mockup-check.md" "1280 and 390 pixels wide"
+contains "$kit/guides/flows/mockup-check.md" "Inspect screenshots of new or changed screens"
+contains "$kit/guides/flows/mockup-check.md" '`docs/mockup-findings.md`'
+contains "$kit/roles/prd.md" '`docs/mockup-findings.md`'
 ok "the orchestrator captures each screen and checks new or changed screens before approval"
-contains "$kit/guides/founder.md" "Do you approve the PRD and the mockup?"
-contains "$kit/guides/founder.md" "Do you approve the PRD?"
-contains "$kit/guides/founder.md" "when there is a mockup"
-contains "$kit/guides/founder.md" "Record the requested changes under \`## Founder's words\`"
-contains "$kit/guides/founder.md" "Never start \`spec\` before that approval."
-contains "$kit/roles/orchestrator.md" "when there is a mockup"
+contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
+contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
+contains "$kit/guides/flows/prd-stop.md" "when there is a mockup"
+contains "$kit/guides/flows/prd-stop.md" "Record the requested changes under \`## Founder's words\`"
+contains "$kit/guides/flows/prd-stop.md" "Never start \`spec\` before that approval."
+contains "$kit/roles/orchestrator.md" "prd-stop"
 lacks "$kit/roles/orchestrator.md" '`prd` once'
 lacks "$kit/roles/prd-check.md" "You do not run again"
 contains "$kit/AGENTS.md" "Approve the PRD and mockup"
@@ -1723,11 +1997,11 @@ lacks "$kit/roles/prd.md" "You run once"
 ok "PRD reruns read the current mockup and limit changes to the requested revisions"
 exact "$kit/pod.config" 'design.skill_repo=https://github.com/nextlevelbuilder/ui-ux-pro-max-skill'
 exact "$kit/pod.config" 'design.skill_commit=eceaaca451febd5d6928f7edde90809ad20d7831'
-contains "$kit/roles/orchestrator.md" "PRD loop"
-contains "$kit/guides/founder.md" '`./design-brief`'
-contains "$kit/guides/founder.md" '`docs/design-brief.md`'
-contains "$kit/guides/founder.md" 'product type and platform'
-contains "$kit/guides/founder.md" './design-brief "volunteer shift scheduling web app"'
+contains "$kit/roles/orchestrator.md" "prd-stop"
+contains "$kit/guides/flows/prd-stop.md" '`./design-brief`'
+contains "$kit/guides/flows/prd-stop.md" '`docs/design-brief.md`'
+contains "$kit/guides/flows/prd-stop.md" 'product type and platform'
+contains "$kit/README.md" './design-brief "volunteer shift scheduling web app"'
 contains "$kit/guides/prd.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd.md" 'style, palette and fonts'
@@ -1742,15 +2016,15 @@ contains "$kit/guides/prd.md" "Colours are named once and reused on every screen
 ok "the mockup guide leaves the palette to the designer"
 
 contains "$kit/roles/orchestrator.md" "After two rounds, stop"
-contains "$kit/guides/founder.md" "When both pass"
+contains "$kit/guides/flows/story-loop.md" "When both pass"
 contains "$kit/roles/qa.md" "A difference is a defect."
 contains "$kit/roles/qa.md" "Run the full regression once"
 contains "$kit/roles/review.md" 'A change under `ci/`, `hooks/` or `.github/` is a `founder` finding.'
 lacks "$kit/roles/review.md" 'path in `AGENTS.md`'
-contains "$kit/guides/founder.md" 'git switch -c planning/'
-contains "$kit/guides/founder.md" 'git merge --no-edit planning/'
-contains "$kit/guides/founder.md" '--base planning/'
-contains "$kit/guides/founder.md" 'database or toolchain'
+contains "$kit/guides/flows/mid-batch.md" 'planning/<id>'
+contains "$kit/guides/flows/mid-batch.md" 'merge the planning branch'
+contains "$kit/guides/flows/mid-batch.md" '--base planning/'
+contains "$kit/guides/flows/stories-stop.md" 'database or toolchain'
 contains "$kit/guides/spec.md" 'preview needs a workflow'
 contains "$kit/roles/stories.md" '`checks/test`, `checks/lint`, `checks/types`'
 contains "$kit/README.md" "upgrade between batches"

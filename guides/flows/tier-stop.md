@@ -1,0 +1,9 @@
+# Tier stop
+
+Start after the founder approves the PRD and any mockup in words.
+
+1. Run `spec`, then `spec-check`. Show the choices, recommendation and assumptions. Ask "Which architecture tier, stack and host do you choose?"
+2. Put `Chosen tier:`, `Chosen stack:` and `Chosen host:` at the top of `docs/spec.md`. Ask one at a time for settings only the founder can supply. Accept "later", record pending settings in memory and ask again before release. Put supplied values in the required settings and secrets in the host's secret settings. Production refuses to start without required values.
+3. Rerun `spec` and `spec-check` for the chosen tier. Show the engineering section and any changes. Ask "Does this look right, and are you ready for the next step?" Wait for the answer.
+
+Next: `stories-stop`.
