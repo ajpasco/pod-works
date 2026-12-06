@@ -15,3 +15,5 @@ Save the pace in memory. The founder can change it any time.
 Story 0 fills `checks/test`, `checks/lint` and `checks/types`, including database or toolchain setup. Deliver deploy settings in Story 0.
 
 Next: `story-loop` after "build".
+
+After saving the answer, say "Saved. Type /clear, then: continue."

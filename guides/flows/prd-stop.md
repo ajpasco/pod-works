@@ -17,3 +17,5 @@ Ask "Do you approve the PRD and the mockup?" For a product without screens ask "
 Record the requested changes under `## Founder's words`, repeat the checks and ask again. Never start `spec` before that approval.
 
 Next: `tier-stop` after approval in words.
+
+After saving the answer, say "Saved. Type /clear, then: continue."

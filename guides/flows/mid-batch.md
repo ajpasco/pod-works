@@ -11,3 +11,5 @@ For a new bug worktree, start at the planning tip. For an existing story worktre
 When the spec or stories change, show the change and ask "Does this look right, and are you ready for the next step?" Wait for the answer.
 
 Next: `story-loop` to check and merge, then return to the interrupted flow.
+
+After saving the answer, say "Saved. Type /clear, then: continue."

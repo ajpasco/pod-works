@@ -7,3 +7,5 @@ Start after the founder approves the PRD and any mockup in words.
 3. Rerun `spec` and `spec-check` for the chosen tier. Show the engineering section and any changes. Ask "Does this look right, and are you ready for the next step?" Wait for the answer.
 
 Next: `stories-stop`.
+
+After saving the answer, say "Saved. Type /clear, then: continue."

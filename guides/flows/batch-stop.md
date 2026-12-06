@@ -10,3 +10,5 @@ Start after all stories merge into the batch.
 Confirm the founder merged. For the Story 0 batch, with a host, deliver the deploy workflow in its own project PR to `main`.
 
 Next: `story-loop` for another batch or `complete`.
+
+After saving the answer, say "Saved. Type /clear, then: continue."

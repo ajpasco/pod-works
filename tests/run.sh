@@ -867,6 +867,9 @@ trust_config
 run_role 0 build --provider claude
 equal "$(head -n 1 "$CALL_LOG")" claude
 contains "$kit/roles/orchestrator.md" "Never change how roles launch or add to their prompts"
+for card in prd-stop tier-stop stories-stop batch-stop mid-batch complete; do
+    equal "$(tail -n 1 "$kit/guides/flows/$card.md")" 'After saving the answer, say "Saved. Type /clear, then: continue."'
+done
 ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
 for role in spec spec-check; do
