@@ -347,6 +347,25 @@ prompt="$prompt Write your report to \"$project/$report\" in the format \"$polic
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
+verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
+if [[ $story =~ ^[SB]-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
+    completed_rounds=0
+    attempted_next_round=0
+    for past in .pod/reports/"$story-$role"-*.md; do
+        [[ -f $past ]] || continue
+        if [[ $(verdict_of "$past") == "done" ]]; then
+            completed_rounds=$((completed_rounds + 1))
+            attempted_next_round=0
+        else
+            attempted_next_round=1
+        fi
+    done
+    if ((completed_rounds >= 2 && ! attempted_next_round)); then
+        printf 'run-role: %s is starting round %s. The cap is two rounds unless the founder said continue.\n' \
+            "$story" "$((completed_rounds + 1))" >&2
+    fi
+fi
+export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Bash job control gives each background job a separate process group on macOS and Linux.
 cd -- "$run_dir"
@@ -507,7 +526,6 @@ elif ! read_metering >"$scratch/usage" || ! grep -q '^cost_usd:' "$scratch/usage
     printf 'tokens: unknown (could not read provider telemetry)\nturns: unknown\ncost_usd: unknown (could not read provider telemetry)\n' >"$scratch/usage"
 fi
 
-verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
 if [[ -s $scratch/final ]]; then
     if [[ $sandbox == read ]]; then
         if [[ $code == 0 ]]; then cp "$scratch/final" "$report"; fi

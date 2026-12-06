@@ -9,6 +9,8 @@ while IFS= read -r -d "" path; do
     case $path in
         .pod/screenshots/*) printf "pre-commit: screenshots must not be committed: %q\n" "$path" >&2; exit 1 ;;
         .pod/fallback) printf "pre-commit: .pod/fallback is local and must stay untracked\n" >&2; exit 1 ;;
+        .pod/memory|.pod/memory/*|.pod/demo|.pod/demo/*)
+            printf "pre-commit: local file must stay untracked: %q\n" "$path" >&2; exit 1 ;;
     esac
     case ${path##*/} in
         .env.example) ;;

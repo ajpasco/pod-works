@@ -1,0 +1,19 @@
+# PRD stop
+
+Before the first mockup, ask:
+
+> Before I draw the screens: do you have a brand, colours, or an app whose look you like? If not, I recommend open-source design guidance for apps like yours, and I'll show you three directions to pick from.
+
+Record the answer under `## Founder's words`. Run `./design-brief` unless the founder says skip. Use a quoted two- to five-word query naming the product type and platform. The founder's brand choices override the design guidance.
+
+With no look given, show the first `prd` run's three directions and ask "Which direction should I use?" Record the pick under `## Founder's words` before drawing the full mockup.
+
+Run `prd`, then `prd-check` on the complete PRD and mockup. Send findings to `prd` and repeat both. Before asking for approval, follow `mockup-check` when there is a mockup.
+
+Show the PRD and what changed. Share `docs/mockup.html`, screenshots at both widths, and `docs/design-brief.md` if present. Give the assumptions.
+
+Ask "Do you approve the PRD and the mockup?" For a product without screens ask "Do you approve the PRD?"
+
+Record the requested changes under `## Founder's words`, repeat the checks and ask again. Never start `spec` before that approval.
+
+Next: `tier-stop` after approval in words.

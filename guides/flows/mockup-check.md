@@ -1,0 +1,11 @@
+# Mockup check
+
+Use after `prd-check` passes or after rendering fixes.
+
+1. Use headless Chromium through Playwright, or the project's shared engines if widened by the founder. Install Playwright and selected engines in a temporary directory if needed.
+2. Open the absolute file URL of `docs/mockup.html` in separate pages 1280 and 390 pixels wide, with JavaScript disabled. Verify that opening links reach every visible screen, state and email section.
+3. Capture each `section[id]` at both widths in `.pod/screenshots/prd/`. Include ID and width in the PNG name.
+4. Inspect screenshots of new or changed screens with your image tool. Contact sheets count. At the stop, say if no image tool is available. Check `guides/prd.md` rules on the render, including touch targets and horizontal overflow. With script enabled, try any role switch.
+5. Log failures in `docs/mockup-findings.md` by section ID, width and rule. Rerun `prd` and `prd-check`, capture and inspect again, and remove resolved entries.
+
+Next: return to `prd-stop` for "Do you approve the PRD and the mockup?"

@@ -56,10 +56,25 @@ fi
 exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
 ensure_dir "$(dirname -- "$exclude")"
 [[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
-if [[ ! -f $exclude ]] || ! grep -Fxq -- /.pod/fallback "$exclude"; then
-    printf "\n/.pod/fallback\n" >>"$exclude"
-fi
+for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.claude/settings.local.json; do
+    if [[ ! -f $exclude ]] || ! grep -Fxq -- "$local_path" "$exclude"; then
+        printf "\n%s\n" "$local_path" >>"$exclude"
+    fi
+done
 git -C "$target" config --local core.hooksPath hooks
+
+claude_dir=$target/.claude
+claude_settings=$target/.claude/settings.local.json
+# shellcheck disable=SC2016 # Claude expands CLAUDE_PROJECT_DIR when the hook runs.
+claude_hook='{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hooks/session-start"}]}]}}'
+if [[ -L $claude_dir || ( -e $claude_dir && ! -d $claude_dir ) ]]; then
+    printf 'init: skipping Claude SessionStart because .claude is a symlink or is not a directory.\n'
+elif [[ -e $claude_settings || -L $claude_settings ]] ||
+    git -C "$target" ls-files --error-unmatch -- .claude/settings.local.json >/dev/null 2>&1; then
+    printf 'init: preserved .claude/settings.local.json. To enable Claude SessionStart if needed, add this hook to the settings: %s\n' "$claude_hook"
+elif ! (mkdir -p -- "$claude_dir" && set -C && printf '%s\n' "$claude_hook" >"$claude_settings") 2>/dev/null; then
+    printf 'init: skipping Claude SessionStart because .claude/settings.local.json could not be created.\n'
+fi
 printf '%s\n' 'pod-works is installed.' \
     'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \
     'A sandboxed Codex session cannot start roles.' \

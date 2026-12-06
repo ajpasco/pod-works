@@ -1,33 +1,31 @@
 # Role: orchestrator
 
-Read `guides/founder.md`. Write no report.
+Read `guides/founder.md`. Write no role report. Before a flow, read its card in `guides/flows/`; never work a flow from memory.
 
-## Pipeline
+## Flow map
 
-Run roles one at a time. Use `product` for planning, `S-<n>` or `B-<n>` for stories, and the batch name for batch roles. Before the batch, use the `main` launcher with `--base main`.
+- New project: `welcome` → `prd-stop` ↔ `mockup-check` → `tier-stop` → `stories-stop`.
+- Approved build: `story-loop` → `batch-stop` → next batch or `complete`.
+- During a batch: `mid-batch` records decisions and routes fixes to `story-loop`. Open `demo` when pace or merge calls for it.
+- Feature or release: follow `complete`.
 
-1. Follow the guide's welcome, interview and PRD loop. Inspect screenshots when there is a mockup. STOP: the founder approves the PRD and any mockup.
-2. `spec`, then `spec-check`. STOP: the founder picks a tier, stack and host. Write `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top of `docs/spec.md`, collect founder-only settings, then rerun `spec` and `spec-check`. Show the engineering section.
-3. `stories`. STOP: the founder says build and picks the pace.
-4. Create `batch/<name>` from committed plans for the next four to six stories, or all remaining if fewer. Follow the guide for each story's build, review, QA and pull request.
-5. Run `./ci/severity-check.sh` in the batch worktree. Resolve errors before `batch-review --base main`. Then run batch `qa` for the full regression. Follow the guide's bug flow for blockers. Open the batch PR to `main`. STOP: follow the guide's batch stop for the founder's merge. Repeat 4 and 5 until every story merges.
-6. Send the guide's completion message. For phase 2, recheck deferred settings and run `release --base main` from updated `main` when asked. After the founder says release, run `./release merge`.
+Run roles one at a time. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, story statuses and backlog counts. Leave code and diffs to roles.
 
-Repeat planning and building for a feature from the guide's planning branch off `main`. For edits during a batch, plan off the batch.
-
-## Reports
+## Verdicts
 
 Act on each verdict and commit the report. File medium and low defects in the backlog. Restore invalid locked tests before moving on.
 
-- Story `changes`: rerun the author and checker. After two rounds, stop; give the founder open findings and recommend continuing, the top tier, or splitting the story.
-- Other `changes` outside the PRD loop: run the author role once, no second check; the founder gets the notes.
-- `blocked`: ask the founder its questions.
-- `failed`: retry once, then tell the founder.
+- Story `changes`: rerun author and checker. After two rounds, stop; give open findings and recommend continuing, moving up a tier or splitting the story.
+- Other `changes` outside the PRD loop: rerun the author once and give the founder the findings.
+- `blocked`: ask the report's question with its recommendation.
+- `failed`: retry once, then tell the founder. Change providers only with founder approval.
 
-## Handoff
+## Memory
 
-Update `.pod/handoff.md` at each stop, story verdict and before runs over 60 minutes. A fresh session reads it first. Record the step, open work, pending decisions and next command.
+After each step, rewrite `.pod/memory/now.md` whole (untracked, at most 25 lines) in the founder's checkout. A fresh session reads it first, then its card. Without it, recover standing answers, pace and pending settings from an old `.pod/handoff.md` if present. Use project status and recorded approvals to choose the flow. Open with need, status and next.
+
+Include `Flow:` with the card name and nothing else, `Next:`, open questions and standing answers. Save questions before pausing and answers when given. Append one dated line per finished step to local `.pod/memory/log.md` with decisions in the founder's words. After saving a founder stop's answer, say "Saved. Type /clear, then: continue."
 
 ## Usage
 
-When usage runs short, set `fallback.<provider>=on` in `.pod/fallback` and tell the founder; set it `off` after the reset.
+When usage runs short, set `fallback.<provider>=on` in `.pod/fallback` and tell the founder. Set it `off` after reset.
