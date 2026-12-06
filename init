@@ -10,8 +10,10 @@ target_key=$target root_key=$git_root source_key=$source_dir
 if [[ $OSTYPE == msys ]]; then
     # On Git for Windows one folder can be spelled C:/x or /c/x, in any letter case,
     # so compare Windows forms in lower case.
-    target_key=$(cd -P -- "$target" && pwd -W) && root_key=$(cd -P -- "$git_root" && pwd -W) &&
-        source_key=$(cd -P -- "$source_dir" && pwd -W) || die "cannot resolve the target path"
+    if ! { target_key=$(cd -P -- "$target" && pwd -W) && root_key=$(cd -P -- "$git_root" && pwd -W) &&
+        source_key=$(cd -P -- "$source_dir" && pwd -W); }; then
+        die "cannot resolve the target path"
+    fi
     target_key=${target_key,,} root_key=${root_key,,} source_key=${source_key,,}
 fi
 [[ $target_key == "$root_key" && $target_key != "$source_key" ]] || die "target must be the root of a different Git worktree"

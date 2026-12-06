@@ -1,7 +1,7 @@
 #!/bin/sh
 # The next line is shell for sh and a plain string for Python. It runs this file with the first of
 # python3, python or py that is Python 3, since Windows often lacks python3 or has only a placeholder.
-"exec" "$(for p in python3 python py; do $p -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1 && echo $p && break; done)" "$0" "$@"
+"exec" "$(for p in python3 python py; do $p -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1 && echo $p && exit; done; echo 'cost: Python 3 is required (python3, python or py)' >&2; echo false)" "$0" "$@"
 import os
 import sys
 

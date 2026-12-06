@@ -42,13 +42,16 @@ launcher=$(cd -P -- "$(dirname -- "$0")" && pwd)
 project=$(from_git "$(git rev-parse --show-toplevel)") || die "run from a project worktree"
 cd -- "$project"
 launcher_root=$(from_git "$(git -C "$launcher" rev-parse --show-toplevel)") || die "launcher is not in a Git worktree"
-launcher_key=$(path_key "$launcher") && project_key=$(path_key "$project") &&
-    launcher_root_key=$(path_key "$launcher_root") || die "cannot resolve the launcher and project paths"
+if ! { launcher_key=$(path_key "$launcher") && project_key=$(path_key "$project") &&
+    launcher_root_key=$(path_key "$launcher_root"); }; then
+    die "cannot resolve the launcher and project paths"
+fi
 [[ $launcher_root_key == "$launcher_key" ]] || die "launcher is not at the root of its worktree"
 launcher_git=$(from_git "$(git -C "$launcher" rev-parse --path-format=absolute --git-common-dir)")
 project_git=$(from_git "$(git rev-parse --path-format=absolute --git-common-dir)")
-launcher_git_key=$(path_key "$launcher_git") && project_git_key=$(path_key "$project_git") ||
+if ! { launcher_git_key=$(path_key "$launcher_git") && project_git_key=$(path_key "$project_git"); }; then
     die "cannot resolve the Git repository paths"
+fi
 [[ $launcher_git_key == "$project_git_key" ]] || die "launcher and project must share a Git repository"
 launcher_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || launcher_ref=""
 case $launcher_ref in
@@ -203,9 +206,11 @@ fi
 # changes role prompts, so refuse it. An absolute bin.<provider> in trusted pod.config wins.
 inside() {
     local path root
-    path=$(cd -P -- "$1" 2>/dev/null && pwd) && path=$(path_key "$path") || return 1
+    path=$(cd -P -- "$1" 2>/dev/null && pwd) || return 1
+    path=$(path_key "$path") || return 1
     for root in "${TMPDIR:-/tmp}" /tmp /private/tmp /var/folders /private/var/folders "$project" "$launcher"; do
-        root=$(cd -P -- "$root" 2>/dev/null && pwd) && root=$(path_key "$root") || continue
+        root=$(cd -P -- "$root" 2>/dev/null && pwd) || continue
+        root=$(path_key "$root") || continue
         [[ $path != "$root" && $path != "$root"/* ]] || return 0
     done
     return 1
@@ -251,8 +256,8 @@ provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
     prd-check|spec-check|review|batch-review|qa|fix)
-        scratch_key=$(cd -P -- "$scratch" && pwd) && scratch_key=$(path_key "$scratch_key") ||
-            die "cannot resolve the scratch directory"
+        scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
+        scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
         run_dir=$scratch/session
         mkdir "$run_dir"
