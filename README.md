@@ -23,6 +23,14 @@ git init -b main my-app && cd my-app
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
+On Windows, install Git for Windows and run the same steps from Command Prompt or PowerShell,
+calling `\path\to\pod-works\init.cmd .` in place of `init`. Each kit command has a `.cmd` wrapper
+that finds Git for Windows' bash and runs the script with it. `init` copies the wrappers and adds
+`.gitattributes` rules that keep the scripts in LF line endings, so new worktrees keep working.
+[The guide](GUIDE.md) has the step-by-step version. For a project installed before the wrappers,
+first merge a kit-only pull request that updates `ci/test-lock.sh` to list them, then add the
+wrappers in a second kit-only pull request, as with `design-brief` below.
+
 Open Claude Code or Codex in the project and type `start pod-works`. A sandboxed Codex session
 cannot start roles.
 
@@ -67,6 +75,7 @@ and stop, and after a summary.
 | `checks/test`, `checks/lint`, `checks/types` | Project-owned scripts filled in by Story 0 |
 | `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
 | `init` | Copies the kit into a project |
+| `*.cmd` | Windows wrappers: run each script from Command Prompt or PowerShell through Git for Windows |
 
 ## Web access for spec roles
 

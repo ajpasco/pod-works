@@ -6,9 +6,19 @@ die() { printf "init: %s\n" "$*" >&2; exit 1; }
 source_dir=$(cd -P -- "$(dirname -- "$0")" && pwd)
 target=$(cd -P -- "$1" && pwd) || die "target directory does not exist"
 git_root=$(git -C "$target" rev-parse --show-toplevel) || die "target is not a Git worktree"
-[[ $target == "$git_root" && $target != "$source_dir" ]] || die "target must be the root of a different Git worktree"
+target_key=$target root_key=$git_root source_key=$source_dir
+if [[ $OSTYPE == msys ]]; then
+    # On Git for Windows one folder can be spelled C:/x or /c/x, in any letter case,
+    # so compare Windows forms in lower case.
+    target_key=$(cd -P -- "$target" && pwd -W) && root_key=$(cd -P -- "$git_root" && pwd -W) &&
+        source_key=$(cd -P -- "$source_dir" && pwd -W) || die "cannot resolve the target path"
+    target_key=${target_key,,} root_key=${root_key,,} source_key=${source_key,,}
+fi
+[[ $target_key == "$root_key" && $target_key != "$source_key" ]] || die "target must be the root of a different Git worktree"
 force=${2:-}
-for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release templates/pod.yml templates/pod-lock.yml; do
+windows_wrappers=(run-role.cmd design-brief.cmd cost.cmd release.cmd)
+created_checks=()
+for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release templates/pod.yml templates/pod-lock.yml "${windows_wrappers[@]}"; do
     [[ -e $source_dir/$entry ]] || die "kit is missing $entry"
 done
 
@@ -33,7 +43,7 @@ copy_entry() {
 shopt -s dotglob nullglob
 for entry in docs rules stories .pod .pod/reports .github .github/workflows; do ensure_dir "$target/$entry"; done
 [[ ! -L $target/.gitignore ]] || die "refusing a symlinked .gitignore"
-for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release; do
+for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release "${windows_wrappers[@]}"; do
     copy_entry "$source_dir/$entry" "$target/$entry"
 done
 copy_entry "$source_dir/templates/pod.yml" "$target/.github/workflows/pod.yml"
@@ -44,6 +54,7 @@ if [[ $force != --force ]]; then
         script=$target/checks/$check
         if [[ ! -e $script && ! -L $script ]]; then
             (set -C; printf '#!/usr/bin/env bash\nprintf "fill in checks/%s\\n" >&2\nexit 1\n' "$check" >"$script")
+            created_checks+=("checks/$check")
         fi
     done
 fi
@@ -52,6 +63,19 @@ if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- .pod/screenshots/ "$target/.g
         if [[ -s $target/.gitignore ]]; then printf "\n"; fi
         printf ".pod/screenshots/\n"
     } >>"$target/.gitignore"
+fi
+# Windows checkouts convert line endings by default, which breaks the bash scripts.
+[[ ! -L $target/.gitattributes ]] || die "refusing a symlinked .gitattributes"
+attributes_marker="# pod-works: kit scripts keep LF endings; Windows wrappers keep CRLF."
+if [[ ! -f $target/.gitattributes ]] || ! grep -Fxq -- "$attributes_marker" "$target/.gitattributes"; then
+    {
+        if [[ -s $target/.gitattributes ]]; then printf "\n"; fi
+        printf "%s\n" "$attributes_marker"
+        for entry in run-role design-brief cost release 'hooks/**' 'ci/**' 'checks/**' pod.config; do
+            printf "/%s text eol=lf\n" "$entry"
+        done
+        for entry in "${windows_wrappers[@]}"; do printf "/%s text eol=crlf\n" "$entry"; done
+    } >>"$target/.gitattributes"
 fi
 exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
 ensure_dir "$(dirname -- "$exclude")"
@@ -62,6 +86,22 @@ for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.claude/settings.loc
     fi
 done
 git -C "$target" config --local core.hooksPath hooks
+case $OSTYPE in
+    msys|cygwin)
+        # Windows has no executable bit, so record it in the index for the first commit. Only kit
+        # scripts and the check starters made just now: project check scripts are left alone.
+        executables=()
+        for entry in "$target"/run-role "$target"/design-brief "$target"/cost "$target"/release \
+            "$target"/hooks/* "$target"/ci/*.sh; do
+            if [[ -f $entry && ! -L $entry ]]; then executables+=("${entry#"$target"/}"); fi
+        done
+        executables+=(${created_checks[@]+"${created_checks[@]}"})
+        for entry in ${executables[@]+"${executables[@]}"}; do
+            git -C "$target" add --chmod=+x -- "$entry" ||
+                printf 'init: could not mark %s executable; run: git add --chmod=+x %s\n' "$entry" "$entry" >&2
+        done
+        ;;
+esac
 
 register_hook() {
     local name=$1 dir=$target/$2 rel=$2/$3 hook=$4

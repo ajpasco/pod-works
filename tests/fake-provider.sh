@@ -7,7 +7,8 @@ printf "%s\n" "$PWD" >"$CALL_LOG.cwd"
 printf "CLAUDE_CODE_DISABLE_CLAUDE_MDS=%s\n" "${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >"$CALL_LOG.env"
 printf "POD_ROLE=%s\n" "${POD_ROLE:-}" >>"$CALL_LOG.env"
 cat >"$CALL_LOG.stdin"
-[[ /dev/fd/0 -ef /dev/null ]] || exit 3
+# Git Bash gives /dev/null a different identity through /dev/fd, so also accept the link.
+[[ /dev/fd/0 -ef /dev/null || $(readlink /dev/fd/0 2>/dev/null) == /dev/null ]] || exit 3
 : >"$CALL_LOG.devnull"
 final=
 format=text

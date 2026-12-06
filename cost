@@ -1,10 +1,21 @@
-#!/usr/bin/env python3
+#!/bin/sh
+# The next line is shell for sh and a plain string for Python. It runs this file with the first of
+# python3, python or py that is Python 3, since Windows often lacks python3 or has only a placeholder.
+"exec" "$(for p in python3 python py; do $p -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1 && echo $p && break; done)" "$0" "$@"
 import os
 import sys
 
-# Keep the shebang compatible with env implementations that lack -S.
+# Re-run isolated, so the project's modules cannot shadow the standard library.
 if not sys.flags.isolated:
+    if os.name == "nt":
+        # Windows execv starts a new process and returns at once, losing its output and exit code.
+        import subprocess
+        sys.exit(subprocess.call([sys.executable, "-I", __file__, *sys.argv[1:]]))
     os.execv(sys.executable, [sys.executable, "-I", __file__, *sys.argv[1:]])
+if os.name == "nt":
+    # Windows Python would otherwise end each printed line with CRLF.
+    sys.stdout.reconfigure(newline="\n")
+    sys.stderr.reconfigure(newline="\n")
 
 import argparse
 import re

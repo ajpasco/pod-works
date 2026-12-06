@@ -6,6 +6,8 @@ kit=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+# Git Bash copies on ln -s by default; ask for real links (native, or its own kind without Developer Mode).
+case $OSTYPE in msys|cygwin) export MSYS="${MSYS:+$MSYS }winsymlinks:native" ;; esac
 export GIT_AUTHOR_NAME="Kit test" GIT_AUTHOR_EMAIL=kit@example.test
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 
@@ -23,6 +25,26 @@ expect() {
 new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
 ok() { printf "ok - %s\n" "$*"; }
 skip_python() { ok "$1 (skipped: python3 not found)"; }
+# Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
+# and its programs need DLLs from their own folder, so there bash gets those DLLs and other
+# programs become wrappers that call the real binary.
+link_tool() {
+    local path
+    path=$(command -v "$2")
+    if [[ $OSTYPE == msys || $OSTYPE == cygwin ]]; then
+        if [[ $2 == bash ]]; then
+            cp "$path" "$1/bash"
+            cp /usr/bin/msys-*.dll "$1/"
+        else
+            printf '#!/usr/bin/bash
+exec %q "$@"
+' "$path" >"$1/$2"
+            chmod +x "$1/$2"
+        fi
+    else
+        ln -s "$path" "$1/$2"
+    fi
+}
 
 new_repo "$temp/fake design origin"
 design_origin=$PWD
@@ -43,8 +65,8 @@ git commit -qam "Advance the default branch"
 
 new_repo "$temp/design project"
 mkdir docs "$temp/design home" "$temp/no python"
-ln -s "$(command -v bash)" "$temp/no python/bash"
-ln -s "$(command -v dirname)" "$temp/no python/dirname"
+link_tool "$temp/no python" bash
+link_tool "$temp/no python" dirname
 printf 'An unrelated product description that must never reach the search tool.\n' >docs/prd.md
 {
     printf 'design.skill_repo=%s\n' "$design_origin"
@@ -435,6 +457,7 @@ new_repo "$temp/mode"
 printf "test\n" >t
 chmod +x t
 git add t
+git update-index --chmod=+x t # Windows keeps no executable bit
 git commit -qm "Lock" -m "Tests: S-1"
 base=$(git rev-parse HEAD)
 git switch -qc side
@@ -445,6 +468,7 @@ git switch -q main
 git merge -q --no-ff --no-commit side
 chmod -x t
 git add t
+git update-index --chmod=-x t
 git commit -qm "Merge and drop the executable bit"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "modified t locked by S-1"
@@ -646,6 +670,7 @@ check_kit 1 batch/active stale-commit "$sync"
 git switch -qc mode-change "$sync"
 chmod +x roles/review.md
 git add roles/review.md
+git update-index --chmod=+x roles/review.md
 git commit -qm "Alter a kit file mode"
 check_kit 1 batch/active mode-change "$sync"
 ok "net-zero kit edits pass and both stale rollback variants and mode changes are refused"
@@ -1007,8 +1032,8 @@ fi
 
 no_python=$temp/no-python
 mkdir "$no_python"
-for program in awk bash cat cp date dirname find git grep mkdir mktemp mv rm rmdir sed sort tail tr; do
-    ln -s "$(command -v "$program")" "$no_python/$program"
+for program in awk bash cat cp date dirname find git grep mkdir mktemp mv readlink rm rmdir sed sort tail tr; do
+    link_tool "$no_python" "$program"
 done
 (PATH="$PWD/bin:$no_python"; ! command -v python3 >/dev/null) || fail "python3 leaked into the restricted PATH"
 FAKE_MODE=final FAKE_VERDICT=pass
@@ -1575,8 +1600,11 @@ exec "$@"
 EOF
     chmod +x "$temp/minimal-env"
     # An absolute shebang bypasses PATH lookup for env. Pass its single interpreter argument as the kernel does.
+    # cost starts with #!/bin/sh (it then picks python3, python or py), so no env option is involved.
     shebang=$(head -n 1 ./cost)
-    expect 0 "$temp/minimal-env" "${shebang#\#!/usr/bin/env }" ./cost "$temp/cost story"
+    interpreter=${shebang#\#!}
+    interpreter=${interpreter#/usr/bin/env }
+    expect 0 "$temp/minimal-env" "$interpreter" ./cost "$temp/cost story"
     exact "$temp/output" 'Total: cost_usd=1.57 (2 unknown, 1 not recorded); tokens: input=2001200 cached=1480000 cache_write=9000 output=503100 (1 unknown, 2 not recorded)'
     ok "cost runs with a minimal env and counts explicitly unrecorded tokens"
 else
@@ -1617,6 +1645,7 @@ target=$PWD
 fixture=$temp/kit
 mkdir -p "$fixture/roles" "$fixture/guides" "$fixture/templates"
 cp -p "$kit/init" "$kit/run-role" "$kit/design-brief" "$kit/cost" "$kit/release" "$kit/pod.config" "$fixture"
+cp -p "$kit"/*.cmd "$fixture"
 cp -pR "$kit/ci" "$kit/hooks" "$fixture"
 cp "$kit/templates/pod.yml" "$kit/templates/pod-lock.yml" "$fixture/templates"
 printf "process fixture\n" >"$fixture/AGENTS.md"
@@ -1637,7 +1666,7 @@ git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fall
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
-for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role design-brief cost pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml; do
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role design-brief cost pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml run-role.cmd design-brief.cmd cost.cmd release.cmd; do
     [[ -f $file ]] || fail "init missed $file"
 done
 for file in run-role design-brief cost release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
@@ -1646,6 +1675,9 @@ equal "$(git config --local core.hooksPath)" hooks
 expect 0 "$fixture/init" "$target" --force
 exact AGENTS.md "process fixture"
 equal "$(grep -Fxc -- .pod/screenshots/ .gitignore)" 1
+equal "$(grep -Fxc -- '/run-role text eol=lf' .gitattributes)" 1
+equal "$(git check-attr eol -- run-role hooks/pre-commit ci/test-lock.sh checks/test run-role.cmd | sed 's/.*: //' | tr '\n' ' ')" "lf lf lf lf crlf "
+[[ ! -e init.cmd ]] || fail "init copied its own Windows wrapper into the project"
 ok "init copies a partial set of roles, preserves files by default, and installs hooks"
 
 new_repo "$temp/real-kit-install"
@@ -1795,7 +1827,7 @@ while IFS= read -r installed; do
     fi
 done <"$temp/output" | LC_ALL=C sort >"$temp/locked-kit"
 git add -A
-git ls-files -- . ':(exclude).gitignore' ':(exclude)checks' | LC_ALL=C sort >"$temp/installed-kit"
+git ls-files -- . ':(exclude).gitignore' ':(exclude).gitattributes' ':(exclude)checks' | LC_ALL=C sort >"$temp/installed-kit"
 cmp "$temp/installed-kit" "$temp/locked-kit" || fail "kit lock and init disagree on installed paths"
 ok "the lock covers exactly the kit files installed by init"
 
