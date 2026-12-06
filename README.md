@@ -28,12 +28,20 @@ The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the chec
 They stay local. After saving your answer at a stop, the orchestrator will ask you to type
 `/clear`, then `continue`. A fresh session reads the note and its named flow card.
 
-`init` registers a Claude Code SessionStart hook in the untracked
-`.claude/settings.local.json` when the file is new. If settings already exist, `init` prints the
-hook JSON to add. Claude Code's folder-trust prompt names
+`init` registers `hooks/session-start` as a SessionStart hook for both agents, in the untracked
+`.claude/settings.local.json` and `.codex/hooks.json`, when each file is new. If a file already
+exists, `init` keeps it and prints the hook JSON to add. Claude Code's folder-trust prompt names
 this file and offers **Yes, I trust this folder**. Claude Code can load the main checkout's
 settings in a Git worktree. The hook looks in the current worktree and stays silent there
-when the memory note is absent. Codex resumes by reading the note and card.
+when the memory note is absent.
+
+Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, offers **Trust and
+continue**. Then **Hooks need review** offers **Trust all and continue** or **Continue without
+trusting (hooks won't run)**; trust it to get the hook. Codex asks the hook question again at every
+start until you trust it. Once trusted, Codex does not review later edits to `hooks/session-start`,
+so whoever can change that script changes what runs at each session start. Start Codex from the
+project root. Without the hook, the orchestrator still re-reads the note and its card at each story
+and stop, and after a summary.
 
 ## What is in the kit
 
@@ -52,7 +60,7 @@ when the memory note is absent. Codex resumes by reading the note and card.
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `ci/severity-check.sh` | Checks bug stories before batch review |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
-| `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the Claude session-start memory hook. |
+| `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the session-start memory hook for Claude Code and Codex. |
 | `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
 | `checks/test`, `checks/lint`, `checks/types` | Project-owned scripts filled in by Story 0 |
 | `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
@@ -172,8 +180,9 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
 - At either per-story pace, the orchestrator offers a demo after story QA and merge into the batch,
   and again before the batch merge. Straight-through builds offer one demo before the final merge.
   Recordings stay in `.pod/demo/`.
-- To install the flow cards and Claude hook in an existing project, use the kit upgrade process
-  between batches. `init` preserves any existing `.claude/settings.local.json`.
+- To install the flow cards and session-start hooks in an existing project, use the kit upgrade
+  process between batches. `init` preserves any existing `.claude/settings.local.json` and
+  `.codex/hooks.json`.
 
 ## Licence
 

@@ -1595,25 +1595,40 @@ expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the three failing check starters and force leaves project scripts alone"
 
-for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json; do
+for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json; do
     git check-ignore -q -- "$local_path" || fail "init did not exclude $local_path"
 done
-[[ ! -e .codex/hooks.json ]] || fail "init wrote an unproven Codex hook"
+equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
+[[ -z $(git status --porcelain --untracked-files=all -- .claude .codex) ]] || fail "hook files show in git status"
 cat >"$temp/expected-claude-hook" <<'JSON'
 {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hooks/session-start"}]}]}}
 JSON
+cat >"$temp/expected-codex-hook" <<'JSON'
+{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$(git rev-parse --show-toplevel)\"/hooks/session-start"}]}]}}
+JSON
 cmp "$temp/expected-claude-hook" .claude/settings.local.json || fail "wrong SessionStart registration"
+cmp "$temp/expected-codex-hook" .codex/hooks.json || fail "wrong Codex SessionStart registration"
+if command -v python3 >/dev/null; then
+    for hook_file in .claude/settings.local.json .codex/hooks.json; do
+        python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$hook_file" || fail "$hook_file is not valid JSON"
+    done
+fi
 printf '{"preserve":true}\n' >.claude/settings.local.json
+printf '{"codex":"mine"}\n' >.codex/hooks.json
 for init_mode in '' --force; do
     init_args=("$PWD")
     if [[ -n $init_mode ]]; then init_args+=("$init_mode"); fi
     expect 0 "$kit/init" "${init_args[@]}"
     exact .claude/settings.local.json '{"preserve":true}'
+    exact .codex/hooks.json '{"codex":"mine"}'
     contains "$temp/output" "$(cat "$temp/expected-claude-hook")"
-    equal "$(grep -Fc 'SessionStart' "$temp/output")" 1
+    contains "$temp/output" "$(cat "$temp/expected-codex-hook")"
+    contains "$temp/output" 'preserved .codex/hooks.json'
+    equal "$(grep -Fc 'SessionStart' "$temp/output")" 2
     exact "$temp/output" 'pod-works is installed.'
 done
-ok "init preserves Claude settings and prints the SessionStart JSON, including under --force"
+equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
+ok "init writes Claude and Codex SessionStart once, excluded from Git, and preserves both, including under --force"
 
 new_repo "$temp/obstructed claude install"
 mkdir "$temp/untouched claude directory"
@@ -1632,6 +1647,24 @@ exact "$temp/output" 'pod-works is installed.'
 exact .claude 'keep me'
 equal "$(git config --local core.hooksPath)" hooks
 ok "init installs the Git hooks when .claude is a symlink or a plain file"
+
+new_repo "$temp/obstructed codex install"
+mkdir "$temp/untouched codex directory"
+ln -s "$temp/untouched codex directory" .codex
+expect 0 "$kit/init" "$PWD"
+contains "$temp/output" 'skipping Codex SessionStart'
+exact "$temp/output" 'pod-works is installed.'
+equal "$(git config --local core.hooksPath)" hooks
+[[ -L .codex && ! -e .codex/hooks.json ]] || fail "init wrote through the .codex symlink"
+rm .codex
+mkdir .codex
+ln -s "$temp/untouched codex directory/hooks.json" .codex/hooks.json
+git config --local --unset core.hooksPath
+expect 0 "$kit/init" "$PWD"
+contains "$temp/output" 'preserved .codex/hooks.json'
+equal "$(git config --local core.hooksPath)" hooks
+[[ ! -e "$temp/untouched codex directory/hooks.json" ]] || fail "init wrote through a symlinked hooks.json"
+ok "init installs the Git hooks when .codex or its hooks.json is a symlink"
 
 cd "$temp/real-kit-install"
 [[ -x hooks/session-start ]] || fail "init missed the executable session-start hook"
