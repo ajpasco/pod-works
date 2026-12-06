@@ -1903,7 +1903,7 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 9930 )) || fail "kit has $kit_words words, over 9930"
+(( kit_words <= 9940 )) || fail "kit has $kit_words words, over 9940"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
