@@ -123,7 +123,7 @@ done
 trusted_docs=0
 case $role in
     build|fix|review|batch-review) trusted_docs=1 ;;
-    qa) if [[ $story =~ ^[SB]-[0-9]+$ ]]; then trusted_docs=1; fi ;;
+    qa) if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ ]]; then trusted_docs=1; fi ;;
 esac
 if ((trusted_docs)); then
     mkdir "$policy/docs"
@@ -348,7 +348,7 @@ if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
 verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
-if [[ $story =~ ^[SB]-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
+if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
     completed_rounds=0
     attempted_next_round=0
     for past in .pod/reports/"$story-$role"-*.md; do

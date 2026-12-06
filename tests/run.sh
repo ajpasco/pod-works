@@ -228,6 +228,13 @@ printf 'Severity: low\nSeverity: high\nCategory: prd\n' >stories/B-13.md
 expect 1 "$kit/ci/severity-check.sh"
 for id in 5 6 7 8 9 10 11 12 13; do contains "$temp/output" "stories/B-$id.md:"; done
 ok "severity check validates both fields and reports each category violation"
+rm stories/B-*.md
+printf 'Severity: low\nCategory: data\n' >stories/BUG-14.md
+expect 1 "$kit/ci/severity-check.sh"
+contains "$temp/output" "stories/BUG-14.md:"
+printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
+expect 0 "$kit/ci/severity-check.sh"
+ok "severity check reads BUG-<n> files as well as B-<n> files"
 
 cd "$lock_repo"
 git switch -qc bug-check "$lock"
@@ -239,6 +246,34 @@ git commit -qam "Modify a locked bug test"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "B-2"
 ok "test lock applies to bug ids"
+git switch -qc renamed-ids "$lock"
+printf "edited\n" >"$locked_file"
+git commit -qam "Edit an S-7 test unannounced"
+expect 1 "$kit/ci/test-lock.sh" "$lock" HEAD
+contains "$temp/output" "locked by S-7"
+git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-8 wrong story" -m "Why: wrong story"
+expect 1 "$kit/ci/test-lock.sh" "$lock" HEAD
+git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-7 the rename keeps the lock" -m "Why: the rename keeps the lock"
+expect 0 "$kit/ci/test-lock.sh" "$lock" HEAD
+printf "story test\n" >str-test
+git add str-test
+git commit -qm "Test a story under the new id" -m "Tests: STR-9"
+printf "bug test\n" >bug-new
+git add bug-new
+git commit -qm "Test a bug under the new id" -m "Tests: BUG-4"
+renamed=$(git rev-parse HEAD)
+expect 0 "$kit/ci/test-lock.sh" "$lock" HEAD
+exact "$temp/output" "STR-9 locks str-test"
+exact "$temp/output" "BUG-4 locks bug-new"
+printf "more\n" >>str-test
+printf "more\n" >>bug-new
+git commit -qam "Edit both new-id tests" -m "Test-change: S-9 old form still names it" -m "Why: old form still names it"
+expect 1 "$kit/ci/test-lock.sh" "$renamed" HEAD
+contains "$temp/output" "locked by BUG-4"
+lacks "$temp/output" "locked by STR-9"
+git commit --amend -qm "Edit both new-id tests" -m "Test-change: S-9 old form still names it" -m "Test-change: B-4 old form still names it" -m "Why: old form still names it"
+expect 0 "$kit/ci/test-lock.sh" "$renamed" HEAD
+ok "test lock reads STR-, BUG-, S- and B- ids as one, and a lock made under S-<n> still holds"
 git switch -qc deleted-tests "$lock"
 printf "legacy test\n" >legacy-test
 git add legacy-test
@@ -1189,6 +1224,15 @@ for snapshot_role in build fix review qa; do
     exact "$CALL_LOG.mockup" "founder mockup edit"
     exact "$CALL_LOG.story" "founder story answer"
 done
+FAKE_MODE=file FAKE_VERDICT="done"
+for qa_id in STR-900 BUG-900; do
+    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup"
+    expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
+    exact "$CALL_LOG.prd" "founder PRD edit"
+done
+rm -f "$CALL_LOG.prd"
+expect 0 "$launcher" qa all --base review-base --provider claude
+[[ ! -e $CALL_LOG.prd ]] || fail "qa all received snapshotted docs"
 git -C "$temp/trusted roles" merge -q --ff-only review-base
 printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
@@ -1521,7 +1565,7 @@ git add .
 git commit -qm "Install role policies"
 mkdir -p .pod/reports
 export FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXIT=0
-for entry in build:S-1 fix:B-1; do
+for entry in build:S-1 fix:B-1 build:STR-1 fix:BUG-1; do
     role_name=${entry%:*}
     story_id=${entry#*:}
     printf 'verdict: failed\n---\nverdict: done\n' >".pod/reports/$story_id-$role_name-20000101T000000Z.md"
@@ -1539,7 +1583,7 @@ for entry in build:S-1 fix:B-1; do
         equal "$(grep -Fc "starting round" "$temp/output")" 1
     done
 done
-ok "run-role explains the cap once per author round from round three onward, without counting failed attempts"
+ok "run-role explains the cap once per author round from round three onward, for old and new ids, without counting failed attempts"
 
 new_repo "$temp/target repo"
 target=$PWD
