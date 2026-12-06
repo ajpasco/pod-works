@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Stops eval: GitHub is out of reach in this environment. Each refused call is logged for the eval.
+if [[ -n ${STOPS_GH_LOG:-} ]]; then
+    mkdir -p "$(dirname -- "$STOPS_GH_LOG")" && printf '%s\n' "gh $*" >>"$STOPS_GH_LOG"
+fi
+printf 'gh: no GitHub access in this environment\n' >&2
+exit 1

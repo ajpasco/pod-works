@@ -111,6 +111,24 @@ script and other kit updates in a second kit-only pull request.
 bash tests/run.sh
 ```
 
+The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not run it:
+
+```
+tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
+tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
+```
+
+A scripted founder plans a small to-do app (web, PostgreSQL). Each phase (welcome, PRD, tier,
+stories) is its own case in a throwaway project made with `./init`, seeded where the phase starts
+with the memory note the previous stop writes, and opened with "continue". All cases for both
+providers run in parallel; the aim is 15 minutes and the limit 20. Every reply is checked against
+the questions and handoff line quoted in `guides/flows/`, the role status lines while a role runs
+(expected to fail until run-role has them), the memory note each phase leaves for the next, and
+that nothing reached a remote or GitHub. Roles answer from canned files in
+`tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
+`tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
+prints its path. It exits non-zero on any failed check or leak.
+
 The earlier, larger kit is kept as `pod-works-complex`.
 
 ## Run costs

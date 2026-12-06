@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Stand-in for the claude and codex CLIs, used only by the stops eval.
+
+The eval puts bin/claude and bin/codex, which run this file, first on the orchestrator's PATH, so
+the real ./run-role launches it with its usual arguments. It answers each planning role in about a
+second with canned fixture files and a plausible report, and logs every launch so the eval can
+check which roles ran during each founder turn.
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+
+FIXTURE = Path(__file__).resolve().parent / "fixture"
+
+args = sys.argv[1:]
+provider = "codex" if args and args[0] == "exec" else "claude"
+prompt = args[-1] if args else ""
+final_path = None
+if "--output-last-message" in args:
+    final_path = args[args.index("--output-last-message") + 1]
+
+
+def grab(pattern):
+    match = re.search(pattern, prompt)
+    return match.group(1) if match else ""
+
+
+role = grab(r'/roles/([a-z-]+)\.md"')
+project = Path(grab(r'The project worktree is "([^"]+)"') or ".")
+report_path = grab(r'Write your report to "([^"]+)"')
+story = Path(report_path).name.split("-" + role + "-")[0] if report_path and role else "unknown"
+
+state = project / ".git" / "stops-eval"
+state.mkdir(parents=True, exist_ok=True)
+started = time.time()
+with (state / "launches.log").open("a") as log:
+    log.write(f"{started:.3f}\t{role}\t{story}\t{provider}\n")
+
+
+def founders_words(text):
+    match = re.search(r"^## Founder's words[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return match.group(1).strip() if match else ""
+
+
+def count(name):
+    return sum(1 for line in (state / "launches.log").read_text().splitlines() if f"\t{name}\t" in line)
+
+
+docs = project / "docs"
+docs.mkdir(exist_ok=True)
+verdict, body = "done", ""
+if role == "prd":
+    prd = docs / "prd.md"
+    words = founders_words(prd.read_text()) if prd.exists() else ""
+    mockup = docs / "mockup.html"
+    drew_directions = mockup.exists() and 'id="direction-a"' in mockup.read_text()
+    picked = re.search(r"\b(direction\s*[abc]\b|compact|calm list|cards)", words, re.I)
+    full = (drew_directions and picked) or count("prd") > 3
+    prd.write_text((FIXTURE / "prd-body.md").read_text() + "\n## Founder's words\n\n" + (words or "(none recorded)") + "\n")
+    if full:
+        shutil.copy(FIXTURE / "mockup-full.html", mockup)
+        body = ("Wrote the full PRD (7 requirements, 3 journeys) and the full mockup in the chosen "
+                "direction, B Compact: 11 sections for the visitor and member, with the empty, busy, "
+                "error and failure states and the reset email.")
+    else:
+        shutil.copy(FIXTURE / "mockup-directions.html", mockup)
+        body = ("Wrote the PRD draft and drew the core flow's main screen three ways in "
+                "docs/mockup.html: A Calm list (roomy, one column), B Compact (dense, quick add), "
+                "C Cards (grid). Waiting for the founder's pick before the full mockup.")
+elif role in ("prd-check", "spec-check"):
+    verdict, body = "pass", "No problems found."
+elif role == "spec":
+    spec = docs / "spec.md"
+    old = spec.read_text() if spec.exists() else ""
+    chosen = [line for line in old.splitlines() if re.match(r"\s*\**Chosen (tier|stack|host)", line)]
+    tiers = (FIXTURE / "spec-tiers.md").read_text()
+    if chosen:
+        spec.write_text("\n".join(chosen) + "\n\n" + tiers + (FIXTURE / "spec-engineering.md").read_text())
+        (project / "rules").mkdir(exist_ok=True)
+        for rule in (FIXTURE / "rules").iterdir():
+            shutil.copy(rule, project / "rules" / rule.name)
+        (project / "release.config").write_text("release.deploy=no\nrelease.migrations=api/migrations/*.py\n")
+        body = ("Second run for Simple: engineering section with diagram, sources and the Story 0 "
+                "baseline; rules/nextjs.md and rules/fastapi.md; release.config with release.deploy=no.")
+    else:
+        spec.write_text(tiers)
+        body = ("First run: three tiers. Recommend Simple (Next.js, FastAPI, PostgreSQL). "
+                "Value only the founder knows: the sender address for password-reset emails.")
+elif role == "stories":
+    (project / "stories").mkdir(exist_ok=True)
+    for story_file in sorted((FIXTURE / "stories").iterdir()):
+        shutil.copy(story_file, project / "stories" / story_file.name)
+    body = ("Four stories, every requirement covered: STR-0 production baseline; STR-1 sign up, sign in "
+            "and reset (REQ-1, REQ-7); STR-2 add and see tasks (REQ-2, REQ-4, REQ-5, REQ-6); STR-3 tick, "
+            "edit and delete (REQ-3).")
+else:
+    verdict, body = "failed", f"The stops eval has no canned output for the {role or 'unknown'} role."
+
+report = f"verdict: {verdict}\ncommits:\ntests:\nscreenshots:\n---\n{body}\n"
+if report_path:
+    Path(report_path).write_text(report)
+# Roles answer at once, except the first launch of STOPS_SLOW_ROLE, which takes STOPS_SLOW_SECONDS
+# so the orchestrator's progress lines can be seen.
+slow = os.environ.get("STOPS_SLOW_ROLE") == role and count(role) == 1
+time.sleep(float(os.environ.get("STOPS_SLOW_SECONDS", "45")) if slow else 0.5)
+with (state / "finished.log").open("a") as log:
+    log.write(f"{started:.3f}\t{role}\t{time.time() - started:.1f}\n")
+if provider == "claude":
+    print(json.dumps({"type": "result", "result": report, "num_turns": 6, "total_cost_usd": 0.31,
+                      "usage": {"input_tokens": 1800, "cache_read_input_tokens": 42000,
+                                "cache_creation_input_tokens": 6000, "output_tokens": 2600}}))
+else:
+    if final_path:
+        Path(final_path).write_text(report)
+    for event in ({"type": "thread.started"}, {"type": "turn.started"},
+                  {"type": "turn.completed", "usage": {"input_tokens": 52000, "cached_input_tokens": 40000,
+                                                        "output_tokens": 3000}}):
+        print(json.dumps(event))
+sys.exit(0)
