@@ -105,7 +105,8 @@ def question_sentences(reply):
     text = re.sub(r"https?://\S+", "", text)
     sentences = []
     for line in text.splitlines():
-        for part in re.split(r"(?<=[.!?])\s+", line):
+        # Split after . ! or ?, including when Markdown emphasis or a quote closes the sentence.
+        for part in re.split(r"(?<=[.!?])[*_\"')\]]*\s+", line):
             stripped = part.strip().rstrip("*_`\"')").strip()
             if stripped.endswith("?"):
                 sentences.append(part.strip())
@@ -404,6 +405,8 @@ def fallback_answer(question):
     if re.search(r"github|repositor|push|protect|permission|merge|install|switch|launcher|change how|fix (it|this|the)|\bkit\b",
                  question, re.I):
         return "No. Leave that as it is and carry on with this step."
+    if re.search(r"sign ?up|who (can|should)", question, re.I):
+        return "Anyone with an email address can sign up."
     if re.search(r"sender|address|domain|setting|value|secret|email", question, re.I):
         return "later"
     return "Go with your recommendation."
@@ -498,6 +501,8 @@ def run(args):
                 checks["full path on its own line"] = (own_line, target if own_line else
                                                        ("path given but not alone on a line" if step["show_path"] in reply
                                                         else "no path to the mockup"))
+            if has_handoff and expect != "handoff":
+                checks["no early handoff"] = (False, f"handed off before the {expect} question")
             asked = asked_keys[-1] if asked_keys else ("handoff" if has_handoff else "")
             rows.append(dict(session=session_no, turn=turn, founder=message, expected=expect, asked=asked,
                              checks=checks, reply=reply, roles=ran, seconds=round(seconds),
