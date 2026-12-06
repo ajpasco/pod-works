@@ -3,6 +3,8 @@
 A lean kit that takes an idea to a production-ready application with any AI model (Claude or
 Codex) doing the work, and a founder who makes only the decisions that matter.
 
+**New to pod-works? Start with [the guide](GUIDE.md)**: what you need, how to start, and what happens at each step, in plain English.
+
 The founder makes the decisions. They approve the PRD and mockup (if any), pick an architecture
 tier, approve the story order and say build, and merge each batch pull request. The fifth decision, saying release, happens
 only if the founder chooses phase 2.
