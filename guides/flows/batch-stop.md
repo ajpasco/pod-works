@@ -7,6 +7,6 @@ Start after all stories merge into the batch.
 3. Offer `demo` before requesting the merge at either per-story pace, or at the last batch at straight-through pace. Show final QA screenshots. Name each open mockup difference in plain words and ask "Which should I fix now?" Use `mid-batch` for chosen bugs, refresh batch checks and show results. Keep the rest in the backlog.
 4. Ask "Will you merge the pull request into your main code?" End the merge request with "After you merge, open a new session here and type: start pod-works."
 
-Confirm the founder merged. For the Story 0 batch, deliver the deploy workflow in its own project PR to `main`.
+Confirm the founder merged. For the Story 0 batch, with a host, deliver the deploy workflow in its own project PR to `main`.
 
 Next: `story-loop` for another batch or `complete`.

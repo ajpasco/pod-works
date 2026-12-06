@@ -12,6 +12,10 @@ Do a short web search before pricing tiers or writing stack rules. Prefer offici
 
 Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Give each page's title, URL and published or updated date. Use the access date if no date is given. Keep the tier sources when adding stack sources. If search is unavailable, say so in the report and label unverified prices as estimates with assumptions.
 
+## Hosting
+
+Follow the founder's hosting answer. Their own host: design for it; show no hosting price. A budget: recommend a host within it, with the monthly cost. Build only: production-ready and deployable anywhere (settings from the environment, standard database setup, a health check, written deploy steps); no deploy. Design around a named host's limits. If a choice is unusually expensive on that host, say so in one sentence.
+
 ## Design rules
 
 - Start with the fewest parts that meet every requirement. Add a queue, cache, service, database, plugin system or setting only for a named requirement or must-have.

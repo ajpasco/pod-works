@@ -2096,3 +2096,17 @@ contains "$kit/README.md" 'on the merge commit'
 contains "$kit/README.md" "before the first batch lands"
 contains "$kit/README.md" "deploy workflows go"
 ok "the founder guide, role prompts and upgrade notes preserve the approval and deployment rules"
+
+contains "$kit/guides/flows/tier-stop.md" '"Do you already have a hosting provider for this app?"'
+contains "$kit/guides/flows/tier-stop.md" '"Would you like us to recommend one based on your monthly budget?"'
+contains "$kit/guides/flows/tier-stop.md" 'ask the budget'
+contains "$kit/guides/flows/tier-stop.md" '"Shall we just build the app and you handle deployment?"'
+contains "$kit/guides/spec.md" 'Their own host: design for it; show no hosting price.'
+contains "$kit/guides/spec.md" 'recommend a host within it, with the monthly cost'
+contains "$kit/guides/spec.md" 'Build only: production-ready and deployable anywhere'
+contains "$kit/guides/spec.md" 'no deploy'
+contains "$kit/guides/spec.md" "Design around a named host's limits."
+contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one sentence'
+contains "$kit/roles/spec.md" "none for the founder's own host"
+contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy workflow'
+ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"

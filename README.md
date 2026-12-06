@@ -194,6 +194,11 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   the founder picks, the orchestrator screenshots them at 1280 and 390 wide (390 through an iframe
   when the browser will not lay out that narrow), logs shared layouts, weak points and a main action
   that needs scrolling on the phone, and reruns `prd` once to fix them.
+- Before the first spec run the orchestrator asks whether the founder already has a hosting
+  provider. With one, the spec designs for it and shows no hosting price. Without one, it offers a
+  recommendation within a monthly budget, with the monthly cost. If the founder declines, the app is
+  built production-ready and deployable on any host, with written deploy steps and no deploy. The
+  spec designs around a named host's limits and says when a choice is unusually expensive there.
 
 ## Licence
 
