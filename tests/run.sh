@@ -825,6 +825,8 @@ for role in spec spec-check; do
     run_role 0 "$role" --provider claude
     exact "$CALL_LOG" --tools
     exact "$CALL_LOG" "$claude_tools"
+    exact "$CALL_LOG" --allowed-tools
+    exact "$CALL_LOG" WebSearch,WebFetch
     exact "$CALL_LOG" "$claude_mode"
     exact "$CALL_LOG" --restricted
     exact "$CALL_LOG" --strict-mcp-config

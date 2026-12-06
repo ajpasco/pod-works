@@ -231,7 +231,7 @@ case $provider in
             read|write)
                 tools=Read,Glob,Grep mode=plan
                 [[ $sandbox == read ]] || { tools+=,Edit,Write; mode=acceptEdits; }
-                [[ -z $web ]] || tools+=,WebSearch,WebFetch
+                [[ -z $web ]] || { tools+=,WebSearch,WebFetch; args+=(--allowed-tools WebSearch,WebFetch); }
                 args+=(--restricted --strict-mcp-config --no-chrome --disallowed-tools 'mcp__*'
                     --settings '{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false}'
                     --permission-mode "$mode" --tools "$tools")
