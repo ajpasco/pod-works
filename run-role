@@ -170,7 +170,27 @@ if [[ -n $tier_effort ]]; then
     case $tier_effort in low|medium|high|xhigh|max) effort=$tier_effort ;; *) die "invalid effort.$provider.$tier" ;; esac
 fi
 [[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
-command -v "$provider" >/dev/null || die "$provider is not on PATH"
+# A provider found first on PATH in a temporary or project directory could be a wrapper that
+# changes role prompts, so refuse it. An absolute bin.<provider> in trusted pod.config wins.
+inside() {
+    local path root
+    path=$(cd -P -- "$1" 2>/dev/null && pwd) || return 1
+    for root in "${TMPDIR:-/tmp}" /tmp /private/tmp /var/folders /private/var/folders "$project" "$launcher"; do
+        root=$(cd -P -- "$root" 2>/dev/null && pwd) || continue
+        [[ $path != "$root" && $path != "$root"/* ]] || return 0
+    done
+    return 1
+}
+provider_bin=$(config "bin.$provider")
+if [[ -n $provider_bin ]]; then
+    [[ $provider_bin == /* && -f $provider_bin && -x $provider_bin ]] || die "bin.$provider must be an absolute path to an executable"
+else
+    provider_bin=$(type -P -- "$provider") || die "$provider is not on PATH"
+    [[ $provider_bin == /* ]] || die "refusing $provider from a relative PATH entry"
+    if inside "${provider_bin%/*}"; then
+        die "refusing $provider_bin: role launches use the installed $provider, not one in a temporary or project directory. Remove that directory from PATH, or set bin.$provider in pod.config."
+    fi
+fi
 telemetry_unavailable=""
 if ! command -v python3 >/dev/null; then
     telemetry_unavailable="python3 not found"
@@ -200,7 +220,7 @@ case $provider in
         # The interactive --search flag does not set the mode for codex exec.
         web_search=disabled
         [[ -z $web ]] || web_search=live
-        args=(codex exec --json --output-last-message "$scratch/final"
+        args=("$provider_bin" exec --json --output-last-message "$scratch/final"
             --ignore-user-config --model "$model" -c project_doc_max_bytes=0
             -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\"")
         [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
@@ -218,7 +238,7 @@ case $provider in
     claude)
         unset CLAUDECODE
         export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1
-        args=(claude -p --add-dir "$policy")
+        args=("$provider_bin" -p --add-dir "$policy")
         [[ $run_dir == "$project" ]] || args+=("$project" --setting-sources user)
         output_format=json
         if [[ -n $telemetry_unavailable ]]; then

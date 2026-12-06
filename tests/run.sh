@@ -765,6 +765,8 @@ export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
 export CLAUDECODE=1
 grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
+# The fakes live in a temporary directory, which run-role refuses unless pod.config names them.
+printf "bin.claude=%s/bin/claude\nbin.codex=%s/bin/codex\n" "$PWD" "$PWD" >>pod.config
 printf "trusted story\n" >stories/S-900.md
 printf "trusted stack rule\n" >rules/stack.md
 printf 'initial PRD\n' >docs/prd.md
@@ -847,6 +849,25 @@ run_role 0 spec --provider codex
 exact "$CALL_LOG" codex-top
 exact "$CALL_LOG" workspace-write
 ok "run-role respects explicit provider, role override, default, model tier, and empty models"
+cp pod.config "$temp/config-with-bin"
+grep -v '^bin\.' "$temp/config-with-bin" >pod.config
+trust_config
+for provider in claude codex; do
+    rm -f "$CALL_LOG"
+    run_role 2 build --provider "$provider"
+    contains "$temp/output" "refusing $PWD/bin/$provider: role launches use the installed $provider"
+    [[ ! -e $CALL_LOG ]] || fail "run-role launched a $provider found in a temporary directory"
+done
+printf 'bin.claude=bin/claude\n' >>pod.config
+trust_config
+run_role 2 build --provider claude
+contains "$temp/output" "bin.claude must be an absolute path to an executable"
+cp "$temp/config-with-bin" pod.config
+trust_config
+run_role 0 build --provider claude
+equal "$(head -n 1 "$CALL_LOG")" claude
+contains "$kit/roles/orchestrator.md" "Never change how roles launch or add to their prompts"
+ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
 for role in spec spec-check; do
     FAKE_MODE=file FAKE_VERDICT="done"
@@ -1560,6 +1581,7 @@ fi
 
 new_repo "$temp/round project"
 cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
 cp -pR "$kit/roles" "$kit/guides" .
 git add .
 git commit -qm "Install role policies"

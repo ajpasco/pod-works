@@ -199,6 +199,9 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   recommendation within a monthly budget, with the monthly cost. If the founder declines, the app is
   built production-ready and deployable on any host, with written deploy steps and no deploy. The
   spec designs around a named host's limits and says when a choice is unusually expensive there.
+- `run-role` refuses a provider CLI found first on `PATH` in a temporary, project or launcher
+  directory, so a wrapper cannot add to role prompts. Set an absolute `bin.claude=` or `bin.codex=`
+  in `pod.config` to name the CLI. The orchestrator never changes how roles launch.
 
 ## Licence
 

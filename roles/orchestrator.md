@@ -9,7 +9,7 @@ Read `guides/founder.md`. Write no role report. Before a flow, read its card in 
 - During a batch: `mid-batch` records decisions and routes fixes to `story-loop`. Open `demo` when pace or merge calls for it.
 - Feature or release: follow `complete`.
 
-Run roles one at a time. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, story statuses and backlog counts. Leave code and diffs to roles.
+Run roles one at a time. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, story statuses and backlog counts. Leave code and diffs to roles. Never change how roles launch or add to their prompts; put instructions for a role in its story or the founder's words.
 
 ## Verdicts
 
