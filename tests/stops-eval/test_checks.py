@@ -44,6 +44,11 @@ check("quoted label", c["one question"][0], True)
 # The PRD stop's "Which should I fix now?" may come before the approval question.
 c = verdict("Need from you: Which should I fix now?", "approve_prd", also=["fix_now"])
 check("fix-now before approval", c["card wording"][0], True)
+# A role named in plain words still counts for the status lines.
+ok, detail = ev.status_check(kit, ["The product drafting role started on Codex at 17:25 UTC, with a 120-minute limit.",
+                                   "The product drafting role finished at 17:25 UTC.", "Need from you: Which direction should I use?"],
+                             [("prd", 0.5)], False)
+check("plain-words role name", ok, True)
 # Two different questions are still two.
 c = verdict("Do you approve this story order?\n\nHow would you like to follow the build?", "story_order")
 check("two questions", c["one question"][0], False)

@@ -290,7 +290,8 @@ class Driver:
 # check is an expected failure ("pending v1.6 item 3") and does not fail the run.
 STATUS_INTERVAL = int(os.environ.get("STOPS_STATUS_INTERVAL", "30"))
 ROLE_WORDS = {
-    "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer",
+    # Founder messages name roles in plain words, e.g. "the product drafting role".
+    "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer|product drafting|drafting role",
     "prd-check": r"prd[- ]?check|\bcheck(er|ing)?\b",
     "spec": r"\bspec\b(?![- ]?check)|architect",
     "spec-check": r"spec[- ]?check|\bcheck(er|ing)?\b",
