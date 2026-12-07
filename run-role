@@ -445,6 +445,24 @@ if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]];
             "$story" "$((completed_rounds + 1))" >&2
     fi
 fi
+# The planning loops stop after a few rounds of findings: three prd-check rounds for the PRD, two
+# spec-check rounds for the spec. A change the founder asked for restarts the count.
+case $story:$role in
+    product:prd) checker=prd-check limit=3 ;;
+    product:spec-check) checker=spec-check limit=2 ;;
+    *) checker="" limit=0 ;;
+esac
+if [[ -n $checker ]]; then
+    in_a_row=0
+    for past in .pod/reports/"$story-$checker"-*.md; do
+        [[ -f $past ]] || continue
+        if [[ $(verdict_of "$past") == changes ]]; then in_a_row=$((in_a_row + 1)); else in_a_row=0; fi
+    done
+    if ((in_a_row >= limit)); then
+        printf 'run-role: %s follows %s %s reports with changes in a row. The loop stops there unless the founder asked for a change.\n' \
+            "$role" "$in_a_row" "$checker" >&2
+    fi
+fi
 export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Bash job control gives each background job a separate process group on macOS and Linux.

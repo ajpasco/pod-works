@@ -134,10 +134,16 @@ def soft(ok, detail, item, pending):
 
 
 def counted_questions(qs):
-    """founder.md has each message open with "Need from you: <the question>"; when the same question
-    follows in full, the opening line is a summary of it, not a second question."""
-    if len(qs) > 1 and norm(qs[0]).startswith("need from you"):
-        return qs[1:]
+    """A "Need from you:" line that restates another question in the reply (the same card question,
+    before it in v1.5 or after it in v1.6) is that question again, not a second one."""
+    if len(qs) > 1:
+        need = [q for q in qs if norm(q).startswith("need from you")]
+        others = [q for q in qs if q not in need]
+        if need and others and all(classify(q) in {classify(o) for o in others} and classify(q) != "unknown"
+                                   for q in need):
+            return others
+        if norm(qs[0]).startswith("need from you"):
+            return qs[1:]
     return qs
 
 
@@ -565,8 +571,10 @@ def run(args):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
             if step.get("show_path"):
+                # macOS shows a temporary folder as /var/... or as its real path /private/var/...
+                targets = {norm(str(project / step["show_path"])), norm(str((project / step["show_path"]).resolve()))}
                 target = str(project / step["show_path"])
-                own_line = any(norm(line).strip("-• ").strip() == norm(target) for line in reply.splitlines())
+                own_line = any(norm(line).strip("-• ").strip() in targets for line in reply.splitlines())
                 checks["full path on its own line"] = (own_line, target if own_line else
                                                        ("path given but not alone on a line" if step["show_path"] in reply
                                                         else "no path to the mockup"))

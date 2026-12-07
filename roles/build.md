@@ -6,7 +6,7 @@ You build one story, in its own worktree on branch `story/STR-<n>`.
 
 - Your story file, trusted PRD, mockup and stack rules from your prompt, plus `docs/spec.md`.
 - The worked example that Story 0 added. Copy its shape.
-- The latest `review` and `qa` reports for your story, if any.
+- The latest `review`, `qa` and `ci` reports for your story, if any.
 
 ## Do
 

@@ -910,7 +910,7 @@ contains "$kit/guides/flows/mid-batch.md" 'Handoff: after a yes to that question
 contains "$kit/guides/flows/complete.md" 'not when they say "start it"'
 lacks "$kit/guides/flows/batch-stop.md" 'Saved. Type /clear'
 contains "$kit/guides/flows/batch-stop.md" 'After you merge, open a new session here and type: start pod-works.'
-contains "$kit/guides/flows/prd-stop.md" 'go straight on to the full mockup: the pick does not end the stop.'
+contains "$kit/guides/flows/prd-stop.md" 'then draw the full mockup: the pick does not end the stop.'
 contains "$kit/AGENTS.md" 'A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.'
 ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
@@ -1660,6 +1660,26 @@ for entry in build:S-1 fix:B-1 build:STR-1 fix:BUG-1; do
     done
 done
 ok "run-role explains the cap once per author round from round three onward, for old and new ids, without counting failed attempts"
+rm -f .pod/reports/*
+for round in 1 2; do
+    printf 'verdict: changes\n---\n' >".pod/reports/product-prd-check-2000010${round}T000000Z.md"
+done
+expect 0 ./run-role prd product --base main
+lacks "$temp/output" "in a row"
+printf 'verdict: changes\n---\n' >".pod/reports/product-prd-check-20000103T000000Z.md"
+expect 0 ./run-role prd product --base main
+exact "$temp/output" "run-role: prd follows 3 prd-check reports with changes in a row. The loop stops there unless the founder asked for a change."
+printf 'verdict: pass\n---\n' >".pod/reports/product-prd-check-20000104T000000Z.md"
+expect 0 ./run-role prd product --base main
+lacks "$temp/output" "in a row"
+printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000101T000000Z.md"
+FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
+lacks "$temp/output" "in a row"
+find .pod/reports -name 'product-spec-check-*' ! -name 'product-spec-check-2000*' -delete
+printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000102T000000Z.md"
+FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
+contains "$temp/output" "run-role: spec-check follows 2 spec-check reports with changes in a row."
+ok "run-role warns when the PRD or spec loop goes past its rounds of findings"
 
 new_repo "$temp/target repo"
 target=$PWD
@@ -2192,6 +2212,17 @@ contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy work
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # v1.6
+contains "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once. Rerun a second time only for a critical or high finding.'
+contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
+lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
+contains "$kit/roles/prd-check.md" '`Severity:` from `guides/defects.md`'
+contains "$kit/guides/flows/mockup-check.md" 'at most twice'
+contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
+contains "$kit/guides/flows/story-loop.md" 'If CI fails, save the failing job'"'"'s log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
+contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'
+contains "$kit/roles/fix.md" 'its latest `ci` report'
+ok "the PRD, mockup and spec loops stop after their rounds, and a CI failure reaches the builder"
+
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
 contains "$kit/guides/founder.md" 'Answer what the founder asked first. Put a question for them last, on its own line: "Need from you: <question>". Otherwise end with what runs next.'
 contains "$kit/guides/founder.md" 'End that list with "Change any by saying so."'

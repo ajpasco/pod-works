@@ -256,6 +256,14 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   how to try each story the founder can try and waits for "go on".
 - Before Story 0, the founder chooses a private or public GitHub repository: private needs a paid
   plan for branch protection, public works on every plan.
+- The planning loops stop. With `prd-check` findings, `prd` and `prd-check` rerun once, and a second
+  time only for a critical or high finding (`prd-check` now rates each finding with `Severity:`).
+  Then the founder sees what is left, most serious first, and is asked "Which should I fix now?"; a
+  change the founder asks for restarts the count. The mockup check reruns at most twice. A
+  `spec-check` with findings gets one `spec` rerun and no second check. `run-role` warns when `prd`
+  follows three `prd-check` reports with changes in a row, or `spec-check` follows two.
+- When a story's CI fails, the orchestrator saves the failing job's log as
+  `.pod/reports/STR-<n>-ci-<UTC time>.md`; `build` and `fix` read the latest one.
 
 ## Licence
 

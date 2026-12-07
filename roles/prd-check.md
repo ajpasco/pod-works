@@ -24,7 +24,7 @@ You check the PRD as a fresh agent that did not write it.
 
 ## Report
 
-Your final answer is the report. Give each problem's section or `REQ-<n>`, cause and fix.
+Your final answer is the report. Give each problem's section or `REQ-<n>`, `Severity:` from `guides/defects.md`, cause and fix.
 
 ## Hand back
 

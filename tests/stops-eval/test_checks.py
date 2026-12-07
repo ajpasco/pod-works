@@ -32,6 +32,12 @@ looks = questions["looks_right"]
 # A "Need from you:" line that restates the question is not a second question.
 c = verdict(f"Need from you: is the plan right, and are you ready for the next step?\n\n**{looks}**", "looks_right")
 check("header restates the question", c["one question"][0], True)
+# So does a "Need from you:" line after the question, as v1.6 founder.md asks.
+pace = questions["pace"]
+c = verdict(f"{pace}\n\n- **Build straight through**\n\nNeed from you: {pace}", "pace")
+check("Need line restates the question", c["one question"][0], True)
+c = verdict(f"{pace}\n\nNeed from you: do you approve this story order?", "pace")
+check("Need line asks a different question", c["one question"][0], False)
 # Two different questions are still two.
 c = verdict("Do you approve this story order?\n\nHow would you like to follow the build?", "story_order")
 check("two questions", c["one question"][0], False)
