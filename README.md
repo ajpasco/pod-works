@@ -264,6 +264,18 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   follows three `prd-check` reports with changes in a row, or `spec-check` follows two.
 - When a story's CI fails, the orchestrator saves the failing job's log as
   `.pod/reports/STR-<n>-ci-<UTC time>.md`; `build` and `fix` read the latest one.
+- The tier stop asks whether the founder has a tech stack in mind. The spec writes each tier in a
+  fixed shape (Simple: one app; Medium: a front end and a separate back-end API; Complex: services
+  split by product area, each owning its data) and starts with a table whose required
+  **Architecture** column names the style: monolith, layered; layered or feature folders;
+  domain-driven. A named stack is used in every tier; if it cannot be one app, Simple is not offered.
+  Capacity is realistic, and Complex names each service. If the founder picks other than the
+  recommendation, the orchestrator says what that adds and asks "Would you like to continue with
+  your preferred solution?"
+- The engineering section uses the framework's official or starter-template layout in the tier's
+  style, cites it and keeps entry points thin; `spec-check` flags an undefended departure.
+- Build estimates share one basis: 30 minutes to 2 AI hours per story, in the spec's tiers and at
+  the stories stop.
 
 ## Licence
 

@@ -84,11 +84,11 @@ elif role == "spec":
         for rule in (FIXTURE / "rules").iterdir():
             shutil.copy(rule, project / "rules" / rule.name)
         (project / "release.config").write_text("release.deploy=no\nrelease.migrations=api/migrations/*.py\n")
-        body = ("Second run for Simple: engineering section with diagram, sources and the Story 0 "
+        body = ("Second run for Medium: engineering section with diagram, sources and the Story 0 "
                 "baseline; rules/nextjs.md and rules/fastapi.md; release.config with release.deploy=no.")
     else:
         spec.write_text(tiers)
-        body = ("First run: three tiers. Recommend Simple (Next.js, FastAPI, PostgreSQL). "
+        body = ("First run: three tiers in the guide's shapes, with the Architecture column. Simple is not offered with the founder's stack (separate front end and API); recommend Medium (Next.js, FastAPI, PostgreSQL). "
                 "Value only the founder knows: the sender address for password-reset emails.")
 elif role == "stories":
     (project / "stories").mkdir(exist_ok=True)

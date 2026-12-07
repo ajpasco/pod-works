@@ -2212,6 +2212,29 @@ contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy work
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # v1.6
+contains "$kit/guides/flows/tier-stop.md" '"Do you have a tech stack in mind — languages, frameworks, database? If not, I'"'"'ll recommend one."'
+contains "$kit/guides/flows/tier-stop.md" '"Would you like to continue with your preferred solution?" If yes, go.'
+contains "$kit/guides/spec.md" '**Simple: one app.** A single deployable application (a monolith) and one database.'
+contains "$kit/guides/spec.md" '**Medium: front end and back end.** A front-end app and a separate back-end API service'
+contains "$kit/guides/spec.md" '**Complex: built for scale and several teams.** Back-end services split by area of the product, each owning its data'
+contains "$kit/guides/spec.md" 'required **Architecture** column'
+contains "$kit/guides/spec.md" 'Simple "monolith, layered (one app, folders by job)"'
+contains "$kit/guides/spec.md" 'Medium "front end + back-end API, layered or feature folders"'
+contains "$kit/guides/spec.md" 'Complex "services split by product area, domain-driven (each service owns its data, a bounded context)"'
+contains "$kit/guides/spec.md" 'never drop or swap part of it to offer a tier'
+contains "$kit/guides/spec.md" 'say so in one sentence in place of Simple and start at Medium'
+contains "$kit/guides/spec.md" 'not cautious test targets'
+contains "$kit/guides/spec.md" 'Recommend Simple unless the PRD or the founder'"'"'s words call for more.'
+contains "$kit/guides/spec.md" 'at 30 minutes to 2 AI hours per expected story'
+contains "$kit/guides/flows/stories-stop.md" 'use 30 minutes to 2 AI hours per story, as the spec does'
+lacks "$kit/guides/spec.md" 'Medium adds parts for a named kind of growth.'
+contains "$kit/guides/architecture.md" 'Use the layout of the framework'"'"'s official docs or starter template, in the tier'"'"'s architecture style, and cite it.'
+contains "$kit/guides/architecture.md" 'Keep entry points (routes, controllers, views) thin; say where business rules live.'
+contains "$kit/roles/spec-check.md" 'Flag an undefended departure from the cited folder layout or the tier'"'"'s style.'
+contains "$kit/roles/spec-check.md" 'must-have or tier shape each serves'
+contains "$kit/roles/spec.md" 'the PRD line or founder'"'"'s words that call for it'
+ok "tiers come in fixed shapes with a named architecture style, keep the founder's stack, and the layout is checked"
+
 contains "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once. Rerun a second time only for a critical or high finding.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'

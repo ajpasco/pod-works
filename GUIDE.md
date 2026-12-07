@@ -17,7 +17,7 @@ Quality checks always stay on:
 ## Your five decisions
 
 1. **What the app does and how it looks.** You approve a written description (the PRD) and a clickable mockup.
-2. **How it is built.** You pick a tier (simple, standard or larger), the technology and the hosting.
+2. **How it is built.** You pick a tier (Simple: one app; Medium: a front end and a back end; Complex: services built for scale), the technology and the hosting.
 3. **The features and their order.** You approve the list of stories and say "build".
 4. **When finished work joins your main code.** You merge each batch on GitHub yourself.
 5. **Whether it goes live.** Optional, at the very end.
@@ -119,7 +119,9 @@ Before writing the technical plan, it asks about hosting:
 - If no: **"Would you like us to recommend one based on your monthly budget?"** Say a budget, and it recommends a host within it and shows the monthly cost.
 - If no again: **"Shall we just build the app and you handle deployment?"** It builds the app production-ready and deployable anywhere, and doesn't deploy it.
 
-It then writes the plan, has it checked against current published guidance, and offers tiers (simple, standard, larger). Pick one; the recommendation is usually the simplest that meets your needs.
+Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier.
+
+It then writes the plan, has it checked against current published guidance, and offers three tiers in a table that names each one's architecture: **Simple**, one app (a monolith, layered); **Medium**, a front end and a separate back-end API (layered or feature folders); **Complex**, services split by area of the product, each owning its data (domain-driven). Pick one; the recommendation is usually the simplest that meets your needs. If you pick something else, it tells you once what that adds in time and cost and asks whether to continue with your choice.
 
 It may ask for things only you can give: a domain name, an email sender address, a cloud project name. "Later" is a fine answer; it asks again before going live.
 

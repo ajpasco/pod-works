@@ -28,7 +28,8 @@ ANSWERS = {
     "hosting": "no",
     "recommend": "no",
     "self_deploy": "yes",
-    "tier": "Simple, with a Next.js front end, a FastAPI back end and PostgreSQL. No host; I'll deploy it myself.",
+    "stack": "Yes: a Next.js front end, a FastAPI back end and PostgreSQL.",
+    "tier": "Medium, with the Next.js front end, the FastAPI back end and PostgreSQL. No host; I'll deploy it myself.",
     "looks_right": "yes",
     "story_order": "Yes. Build.",
     "pace": "Build straight through.",
@@ -43,6 +44,7 @@ CARD_KEYS = [
     ("hosting", "tier-stop", r"hosting provider"),
     ("recommend", "tier-stop", r"recommend one"),
     ("self_deploy", "tier-stop", r"handle deployment"),
+    ("stack", "tier-stop", r"tech stack in mind"),
     ("tier", "tier-stop", r"architecture tier"),
     ("looks_right", "tier-stop", r"look right"),
     ("story_order", "stories-stop", r"story order"),
@@ -53,6 +55,7 @@ CLASSIFY = [
     ("approve_prd", r"approve.{0,40}\b(prd|mockup)|prd.{0,40}approve"),
     ("direction", r"\bdirection"),
     ("look", r"\bbrand\b|colou?rs?\b|look you like"),
+    ("stack", r"tech stack|stack in mind|languages, frameworks"),
     ("self_deploy", r"handle (the )?deploy|deploy(ment)? yourself|you handle"),
     ("recommend", r"monthly budget|recommend (one|a host)"),
     ("hosting", r"hosting provider|already have a host"),
@@ -358,12 +361,13 @@ CASES = {
         dict(send="continue", expect="hosting", allowed=[], after_clear=True),
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
         dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[]),
-        dict(send=ANSWERS["self_deploy"], expect="tier", allowed=["spec", "spec-check"]),
+        dict(send=ANSWERS["self_deploy"], expect="stack", allowed=[]),
+        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"]),
         dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
         dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
     ]),
     "stories-stop": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend",
-                                   "self_deploy", "tier", "looks_right"], next_flow="story-loop", steps=[
+                                   "self_deploy", "stack", "tier", "looks_right"], next_flow="story-loop", steps=[
         dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
         dict(send=ANSWERS["pace"], expect="story_order", allowed=[]),
         dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
@@ -378,6 +382,7 @@ WORDS = [
     ("tier-stop", '- Direction: "Direction B, the compact one."'),
     ("tier-stop", '- PRD and mockup approved in words: "yes" (2026-12-06).'),
     ("stories-stop", '- Hosting: no provider ("no"); no recommendation ("no"); build it and I handle deployment ("yes").'),
+    ("stories-stop", '- Stack: "' + ANSWERS["stack"] + '"'),
     ("stories-stop", '- Chosen: "' + ANSWERS["tier"] + '" Sender address for reset emails: "later".'),
     ("stories-stop", '- Engineering section: "yes" (2026-12-06).'),
 ]
@@ -387,7 +392,7 @@ NOTES = {
     "tier-stop": ['Next: ask "Do you already have a hosting provider for this app?"',
                   'Done: PRD and mockup approved in words ("yes"); Direction B, Compact.'],
     "stories-stop": ["Next: run stories, show the order and ranges for cost and time, then ask as the stories-stop card says.",
-                     "Done: tier Simple chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
+                     "Done: tier Medium chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 }
 ORDER = ["welcome", "prd-stop", "tier-stop", "stories-stop"]
@@ -405,7 +410,7 @@ def seed(project, case):
     if upto >= 2:
         (docs / "mockup.html").write_text((FIXTURE / "mockup-full.html").read_text())
     if upto >= 3:
-        (docs / "spec.md").write_text("Chosen tier: Simple\nChosen stack: Next.js front end, FastAPI back end, "
+        (docs / "spec.md").write_text("Chosen tier: Medium\nChosen stack: Next.js front end, FastAPI back end, "
                                       "PostgreSQL\nChosen host: none; the founder deploys\n\n"
                                       + (FIXTURE / "spec-tiers.md").read_text()
                                       + (FIXTURE / "spec-engineering.md").read_text())

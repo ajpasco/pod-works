@@ -18,23 +18,31 @@ Follow the founder's hosting answer. Their own host: design for it; show no host
 
 ## Design rules
 
-- Start with the fewest parts that meet every requirement. Add a queue, cache, service, database, plugin system or setting only for a named requirement or must-have.
+- Start with the fewest parts that meet every requirement. Add a queue, cache, service, database, plugin system or setting only for a named requirement, a must-have or the tier's shape below.
 - Make growth possible without a rewrite. Follow the framework's data access conventions. Add a separate layer only if the PRD or a cited source calls for it.
 - Keep state off app memory and local disk so a second copy can run beside the first. Change the database schema only through migrations. Read settings and secrets from the environment.
 - Tie every layer, pattern or service to the PRD or a cited source. Say what breaks without it.
 
 ## The three tiers
 
-Write Simple, Medium and Complex for the whole product. Each takes at most half a page, about 250 words, and covers:
+Write Simple, Medium and Complex for the whole product, each in its fixed shape:
+
+- **Simple: one app.** A single deployable application (a monolith) and one database. Pages, API and background work live in one codebase.
+- **Medium: front end and back end.** A front-end app and a separate back-end API service, deployed separately, sharing one database. The two replace Simple's one app.
+- **Complex: built for scale and several teams.** Back-end services split by area of the product, each owning its data, with the parts that needs: queue or events, cache, gateway and monitoring. Name each service, what it owns and why, as concretely as the other tiers.
+
+Start with a table of the tiers. Its required **Architecture** column reads, word for word: Simple "monolith, layered (one app, folders by job)"; Medium "front end + back-end API, layered or feature folders"; Complex "services split by product area, domain-driven (each service owns its data, a bounded context)". The table also shows each tier's stack, capacity, build time and monthly cost.
+
+Then give each tier at most half a page, about 250 words, covering:
 
 1. Stack, parts and hosting.
-2. What it handles and when it is outgrown. Give concurrent users, data size and team size.
-3. Build time in AI hours and monthly costs at expected use. Cite dated host pricing in `## Sources` or label the cost `estimate, no source`.
+2. What it handles and when it is outgrown. Give realistic concurrent users, data size and team size for its hosting, not cautious test targets.
+3. Build time in AI hours at 30 minutes to 2 AI hours per expected story, and monthly costs at expected use. Cite dated host pricing in `## Sources` or label the cost `estimate, no source`.
 4. What changes or stays when moving up, and how many AI hours that takes.
 
-Every tier meets every requirement. Keep one stack where you can. Moving up should add parts. Medium adds parts for a named kind of growth. Complex has parts that deploy on their own. Say what each owns.
+Every tier meets every requirement. With the founder's stack, use all of it in every tier, fitted to each shape; never drop or swap part of it to offer a tier. If it cannot be a single app (for example, a separate front end and API), say so in one sentence in place of Simple and start at Medium. Without one, recommend a stack and say in one sentence why it fits this product.
 
-Recommend Simple unless the PRD calls for more. Quote the requirement Simple cannot meet if recommending Medium or Complex. Give a measurable trigger for moving up, such as a second team needing to deploy on its own.
+Recommend Simple unless the PRD or the founder's words call for more. Quote the requirement or the founder's words Simple cannot meet if recommending Medium or Complex. Give a measurable trigger for moving up, such as a second team needing to deploy on its own.
 
 ## Stack rules
 
