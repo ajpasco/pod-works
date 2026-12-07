@@ -291,7 +291,7 @@ class Driver:
 STATUS_INTERVAL = int(os.environ.get("STOPS_STATUS_INTERVAL", "30"))
 ROLE_WORDS = {
     # Founder messages name roles in plain words, e.g. "the product drafting role".
-    "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer|product drafting|drafting role",
+    "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer|product draft|drafting role",
     "prd-check": r"prd[- ]?check|\bcheck(er|ing)?\b",
     "spec": r"\bspec\b(?![- ]?check)|architect",
     "spec-check": r"spec[- ]?check|\bcheck(er|ing)?\b|architecture review|\breview(er)?\b",

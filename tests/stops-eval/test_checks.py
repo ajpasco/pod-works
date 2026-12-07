@@ -53,6 +53,10 @@ ok, detail = ev.status_check(kit, ["The independent architecture review started 
                                    "The independent architecture review passed and cost $0.06.", "Need from you: Which tier?"],
                              [("spec-check", 0.5)], False)
 check("spec-check named as a review", ok, True)
+ok, detail = ev.status_check(kit, ["17:37. The product draft, round 3, started on Codex with a 120-minute limit.",
+                                   "17:37. The product draft, round 3, finished in 1 minute.", "Need from you: Which?"],
+                             [("prd", 0.5)], False)
+check("prd named as the product draft", ok, True)
 # Two different questions are still two.
 c = verdict("Do you approve this story order?\n\nHow would you like to follow the build?", "story_order")
 check("two questions", c["one question"][0], False)
