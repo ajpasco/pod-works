@@ -49,6 +49,10 @@ ok, detail = ev.status_check(kit, ["The product drafting role started on Codex a
                                    "The product drafting role finished at 17:25 UTC.", "Need from you: Which direction should I use?"],
                              [("prd", 0.5)], False)
 check("plain-words role name", ok, True)
+ok, detail = ev.status_check(kit, ["The independent architecture review started on Codex. The time limit is 30 minutes.",
+                                   "The independent architecture review passed and cost $0.06.", "Need from you: Which tier?"],
+                             [("spec-check", 0.5)], False)
+check("spec-check named as a review", ok, True)
 # Two different questions are still two.
 c = verdict("Do you approve this story order?\n\nHow would you like to follow the build?", "story_order")
 check("two questions", c["one question"][0], False)

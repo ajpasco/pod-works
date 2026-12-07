@@ -294,7 +294,7 @@ ROLE_WORDS = {
     "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer|product drafting|drafting role",
     "prd-check": r"prd[- ]?check|\bcheck(er|ing)?\b",
     "spec": r"\bspec\b(?![- ]?check)|architect",
-    "spec-check": r"spec[- ]?check|\bcheck(er|ing)?\b",
+    "spec-check": r"spec[- ]?check|\bcheck(er|ing)?\b|architecture review|\breview(er)?\b",
     "stories": r"\bstor(y|ies)\b",
 }
 START = r"\b(start(ing|ed)?|launch(ing|ed)?|running|kick(ing|ed)? off|now run)\b"
