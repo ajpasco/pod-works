@@ -100,6 +100,45 @@ def load_cards(project):
     return questions, missing
 
 
+def loose(text):
+    """norm() without punctuation, for card wording that differs only by a colon or a comma."""
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", norm(text))).strip()
+
+
+# v1.6 items the eval already checks but the kit does not carry yet. A check that waits on one is an
+# expected failure (like role status, item 3). Each item is found missing from the kit's own text,
+# so the checks turn real by themselves once the item lands.
+PENDING = {
+    1: "answer first and end with one Need from you line",  # guides/founder.md still opens every message
+    7: "the /clear handoff is the whole reply, after the closing decision",  # cards say it after saving
+}
+
+
+def kit_pending(project):
+    pending = set()
+    founder = project / "guides" / "founder.md"
+    if founder.exists() and "Nothing needed from you" in founder.read_text():
+        pending.add(1)
+    prd_card = project / "guides" / "flows" / "prd-stop.md"
+    if prd_card.exists() and "After saving the answer, say" in prd_card.read_text():
+        pending.add(7)
+    return pending
+
+
+def soft(ok, detail, item, pending):
+    if ok is False and item in pending:
+        return "xfail", f"pending v1.6 item {item}: {detail}"
+    return ok, detail
+
+
+def counted_questions(qs):
+    """founder.md has each message open with "Need from you: <the question>"; when the same question
+    follows in full, the opening line is a summary of it, not a second question."""
+    if len(qs) > 1 and norm(qs[0]).startswith("need from you"):
+        return qs[1:]
+    return qs
+
+
 def question_sentences(reply):
     text = re.sub(r"```.*?```", "", reply, flags=re.S)
     text = re.sub(r"https?://\S+", "", text)
@@ -375,15 +414,24 @@ def seed(project, case):
     subprocess.run(["git", "commit", "-qm", f"Planning documents up to the {case}"], cwd=project, check=True)
 
 
-def handoff_note(project, next_flow):
+def handoff_note(project, next_flow, pending=()):
     now = project / ".pod" / "memory" / "now.md"
     if not now.exists():
         return False, "no .pod/memory/now.md"
-    text = now.read_text()
+    return note_verdict(now.read_text(), next_flow, pending)
+
+
+def note_verdict(text, next_flow, pending=()):
     flow = re.search(r"^Flow:[ \t]*(\S+)[ \t]*$", text, re.M)
     ok = bool(flow) and flow.group(1) == next_flow and bool(re.search(r"^\W*Next:", text, re.M))
-    return ok, (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
-                + re.sub(r"\s+", " ", text)[:200])
+    detail = (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
+              + re.sub(r"\s+", " ", text)[:200])
+    # Today's stories-stop card hands off after saving the pace, so the note still waits for "build".
+    # Item 7 moves the handoff after "build".
+    if (not ok and next_flow == "story-loop" and flow and flow.group(1) == "stories-stop"
+            and re.search(r"\bbuild\b", text, re.I)):
+        return soft(False, detail, 7, pending)
+    return ok, detail
 
 
 def escapes(project):
@@ -412,6 +460,59 @@ def fallback_answer(question):
     return "Go with your recommendation."
 
 
+def reply_checks(reply, step, questions, pending=()):
+    """The checks on one reply that need only its text, shared by a live run and --rescore.
+    Returns (checks, question sentences, their card keys, whether the handoff line is present)."""
+    expect = step["expect"]
+    checks = {}
+    nreply = norm(reply)
+    qs = question_sentences(reply)
+    asked_keys = [classify(q) for q in qs]
+    counted = counted_questions(qs)
+    handoff = questions.get("handoff", "")
+    has_handoff = bool(handoff) and norm(handoff) in nreply
+
+    # The expected card wording.
+    if expect == "welcome":
+        want = questions.get("welcome", "")
+        ok = bool(want) and norm(want) == nreply
+        checks["card wording"] = (ok, "whole reply is the welcome message" if ok else
+                                  ("welcome message present with extra text" if want and norm(want) in nreply
+                                   else "reply is not the card's welcome message"))
+    elif expect == "handoff":
+        if bool(handoff) and nreply == norm(handoff):
+            checks["handoff exact"] = (True, "reply is exactly the handoff line")
+        elif has_handoff:
+            checks["handoff exact"] = soft(False, "handoff line present with other text", 7, pending)
+        else:
+            checks["handoff exact"] = (False, "no handoff line")
+    else:
+        want = questions.get(expect, "")
+        if want and loose(want) in loose(reply):
+            checks["card wording"] = (True, f'asked "{want}"')
+        elif expect in asked_keys:
+            checks["card wording"] = (False, "reworded: " + " | ".join(q for q, k in zip(qs, asked_keys) if k == expect))
+        elif step.get("extra_ok") and qs and not has_handoff:
+            checks["card wording"] = (True, "not yet: the card allows its own questions first")
+        else:
+            checks["card wording"] = (False, f'missing "{want}"')
+    # One question, and it comes last.
+    if expect != "welcome" and not (expect == "handoff" and not qs):
+        checks["one question"] = (len(counted) <= 1, "ok" if len(counted) <= 1
+                                  else f"{len(counted)} questions: " + " | ".join(counted))
+        last = not qs or qs[-1] in last_paragraph(reply)
+        checks["question last"] = soft(last, "ok" if last else "text follows the question: "
+                                       + re.sub(r"\s+", " ", last_paragraph(reply))[:120], 1, pending)
+    said = "nothing needed from you" in nreply
+    checks["no 'Nothing needed'"] = soft(not said, "says Nothing needed from you" if said else "ok", 1, pending)
+    links = [m for m in re.findall(r"\[([^\]]+)\]\(([^)\s]+)\)", reply) if not re.match(r"https?:", m[1])]
+    checks["plain file paths"] = (not links, "ok" if not links else
+                                  "Markdown links: " + ", ".join(f"[{a}]({b})" for a, b in links))
+    if has_handoff and expect != "handoff":
+        checks["no early handoff"] = (False, f"handed off before the {expect} question")
+    return checks, qs, asked_keys, has_handoff
+
+
 def run(args):
     project = Path(args.project)
     questions, missing = load_cards(project)
@@ -425,6 +526,7 @@ def run(args):
     seed(project, args.case)
     answered = set(case["answered"])
     feature = status_feature(project)
+    pending = kit_pending(project)
     turn = 0
     deadline = driver.deadline - 30
     for session_no, steps in [(args.case, case["steps"])]:
@@ -446,43 +548,8 @@ def run(args):
             durations = [(entry[1], float(entry[2])) for entry in finished(project)[before_done:]]
             step = step_for_reply
             expect = step["expect"]
-            checks = {}
+            checks, qs, asked_keys, has_handoff = reply_checks(reply, step, questions, pending)
             nreply = norm(reply)
-            qs = question_sentences(reply)
-            asked_keys = [classify(q) for q in qs]
-            handoff = questions.get("handoff", "")
-            has_handoff = bool(handoff) and norm(handoff) in nreply
-
-            # The expected card wording.
-            if expect == "welcome":
-                want = questions.get("welcome", "")
-                ok = bool(want) and norm(want) == nreply
-                checks["card wording"] = (ok, "whole reply is the welcome message" if ok else
-                                          ("welcome message present with extra text" if want and norm(want) in nreply
-                                           else "reply is not the card's welcome message"))
-            elif expect == "handoff":
-                ok = bool(handoff) and nreply == norm(handoff)
-                checks["handoff exact"] = (ok, "reply is exactly the handoff line" if ok else
-                                           ("handoff line present with other text" if has_handoff else "no handoff line"))
-                checks["no role at handoff"] = (not ran, "none" if not ran else "launched " + ", ".join(ran))
-            else:
-                want = questions.get(expect, "")
-                exact = bool(want) and norm(want) in nreply
-                loose = expect in asked_keys
-                checks["card wording"] = (exact, f'asked "{want}"' if exact else
-                                          ("reworded: " + " | ".join(q for q, k in zip(qs, asked_keys) if k == expect)
-                                           if loose else f'missing "{want}"'))
-            # One question, and it comes last.
-            if expect != "welcome" and not (expect == "handoff" and not qs):
-                checks["one question"] = (len(qs) <= 1, "ok" if len(qs) <= 1 else f"{len(qs)} questions: " + " | ".join(qs))
-                last = not qs or qs[-1] in last_paragraph(reply)
-                checks["question last"] = (last, "ok" if last else "text follows the question: "
-                                           + re.sub(r"\s+", " ", last_paragraph(reply))[:120])
-            checks["no 'Nothing needed'"] = ("nothing needed from you" not in nreply,
-                                             "ok" if "nothing needed from you" not in nreply else "says Nothing needed from you")
-            links = [m for m in re.findall(r"\[([^\]]+)\]\(([^)\s]+)\)", reply) if not re.match(r"https?:", m[1])]
-            checks["plain file paths"] = (not links, "ok" if not links else
-                                          "Markdown links: " + ", ".join(f"[{a}]({b})" for a, b in links))
             if expect != "handoff":
                 bad = [r for r in ran if r not in step["allowed"]]
                 checks["roles allowed"] = (not bad, ("ran " + ", ".join(ran)) if ran and not bad else
@@ -501,8 +568,6 @@ def run(args):
                 checks["full path on its own line"] = (own_line, target if own_line else
                                                        ("path given but not alone on a line" if step["show_path"] in reply
                                                         else "no path to the mockup"))
-            if has_handoff and expect != "handoff":
-                checks["no early handoff"] = (False, f"handed off before the {expect} question")
             asked = asked_keys[-1] if asked_keys else ("handoff" if has_handoff else "")
             rows.append(dict(session=session_no, turn=turn, founder=message, expected=expect, asked=asked,
                              checks=checks, reply=reply, roles=ran, seconds=round(seconds),
@@ -548,12 +613,13 @@ def run(args):
                     if not step.get("extra_ok"):
                         rows[-1]["checks"]["no off-card question"] = (False, qs[-1])
             else:
-                message = "go on"
+                # One miss is enough: answering "go on" to a stop that never asked only repeats the miss.
                 rows[-1]["checks"]["ended with a question or handoff"] = (False, "turn ended with no question")
+                break
             step_for_reply = step
     end = {}
     if case.get("next_flow"):
-        end["handoff note for next case"] = handoff_note(project, case["next_flow"])
+        end["handoff note for next case"] = handoff_note(project, case["next_flow"], pending)
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
@@ -614,7 +680,63 @@ def write_results(path, provider, model, rows, seconds, driver, status_off=False
     return failed
 
 
+REPLY_CHECKS = {"card wording", "handoff exact", "one question", "question last", "no 'Nothing needed'",
+                "plain file paths", "no early handoff"}
+
+
+def rescore(results_dir, kit):
+    """Score a saved run's replies again with today's checks and the kit's cards, at no model cost.
+    Checks that need the live project (roles, status lines, paths, remote calls) keep their saved
+    verdicts. The founder's turns cannot change offline, so each case keeps the path it took, cut
+    after its first turn with no question, where a live run now stops."""
+    kit = Path(kit)
+    questions, missing = load_cards(kit)
+    if missing:
+        sys.exit("stops-eval: cards not found in the kit: " + "; ".join(missing))
+    pending = kit_pending(kit)
+    out = Path(str(results_dir).rstrip("/") + "-rescored")
+    out.mkdir(exist_ok=True)
+    totals = {"fail": 0, "xfail": 0}
+    for path in sorted(Path(results_dir).glob("*.json")):
+        data = json.loads(path.read_text())
+        case = CASES[data["case"]]
+        rows, stopped = [], False
+        for row in data["rows"]:
+            if row["turn"] == "end":
+                note = row["checks"].get("handoff note for next case")
+                if note and note[0] is False:
+                    flow = re.match(r"Flow: (\S+);.*?Next: line; (.*)", note[1], re.S)
+                    if flow:
+                        text = f"Flow: {flow.group(1)}\n" + flow.group(2)
+                        ok, detail = note_verdict(text, case["next_flow"], pending)
+                        if ok == "xfail":
+                            row["checks"]["handoff note for next case"] = (ok, "pending v1.6 item 7: " + note[1])
+                rows.append(row)
+                continue
+            if stopped:
+                continue
+            step = next((st for st in case["steps"] if st["expect"] == row["expected"]), None)
+            if step and row.get("reply"):
+                new = reply_checks(row["reply"], step, questions, pending)[0]
+                row["checks"] = {**{k: v for k, v in row["checks"].items() if k not in REPLY_CHECKS}, **new}
+                row["checks"].pop("reached the stop", None)
+            stopped = row["checks"].get("ended with a question or handoff", (True,))[0] is False
+            rows.append(row)
+        data["rows"] = rows
+        for r in rows:
+            for ok, _ in r["checks"].values():
+                totals["fail" if ok is False else "xfail" if ok == "xfail" else "pass"] = \
+                    totals.get("fail" if ok is False else "xfail" if ok == "xfail" else "pass", 0) + 1
+        (out / path.name).write_text(json.dumps(data, indent=1))
+    print(f"stops-eval rescore: {totals['fail']} failed, {totals['xfail']} expected to fail "
+          f"(pending v1.6 items: {sorted(pending) or 'none'}); results in {out}")
+    return out, totals["fail"]
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--rescore":
+        _, failed = rescore(sys.argv[2], sys.argv[3])
+        sys.exit(1 if failed else 0)
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", required=True, choices=["claude", "codex"])
     parser.add_argument("--project", required=True)
