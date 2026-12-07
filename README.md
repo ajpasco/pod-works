@@ -280,8 +280,8 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
 - Role status is on by default. `run-role` writes a start line, a line about every
   `status.interval` seconds (default 300) while the role runs, and a finish line with the verdict,
   cost and report to the untracked `.pod/status/log`. The orchestrator starts each role in the
-  background and repeats `./run-role --wait`, which prints the lines written since its last call
-  (waiting up to 100 seconds for one) or says no role is running, and relays each line. Set
+  background and repeats `./run-role --wait`, which prints the next line not yet shown (waiting up to
+  100 seconds for one) or says no role is running, and relays each line. Set
   `status.updates=off` in `pod.config` to turn the lines off. `init` adds `/.pod/status/` to Git's
   exclude file; in an existing clone, add it yourself.
 

@@ -4,8 +4,8 @@ export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
 usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds]"; }
-# ./run-role --wait [seconds]: print the role status lines written since the last call, waiting up
-# to the given seconds (default 100, at most 600) for one. With no role running and nothing new, say
+# ./run-role --wait [seconds]: print the next role status line not yet shown, waiting up to the
+# given seconds (default 100, at most 600) for one. With no role running and nothing new, say
 # so. The orchestrator starts each role in the background and relays these lines.
 if [[ ${1:-} == --wait ]]; then
     limit=${2:-100}
@@ -20,8 +20,10 @@ if [[ ${1:-} == --wait ]]; then
         if [[ -f $seen ]]; then offset=$(<"$seen"); fi
         if ! [[ $offset =~ ^[0-9]+$ ]] || ((offset > size)); then offset=0; fi
         if ((size > offset)); then
-            tail -c "+$((offset + 1))" "$log"
-            printf "%s\n" "$size" >"$seen"
+            # One line per call, so each one is relayed on its own.
+            line=$(tail -c "+$((offset + 1))" "$log" | head -n 1)
+            printf "%s\n" "$line"
+            printf "%s\n" "$((offset + $(LC_ALL=C; printf "%s\n" "$line" | wc -c)))" >"$seen"
             exit 0
         fi
         running=0

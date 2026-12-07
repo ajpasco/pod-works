@@ -1693,6 +1693,12 @@ contains .pod/status/log "build for STR-7 (round 1) finished in 1 min: done,"
 contains .pod/status/log "Report: .pod/reports/STR-7-build-"
 expect 0 ./run-role --wait 5
 contains "$temp/output" "build for STR-7 (round 1) started on claude"
+equal "$(wc -l <"$temp/output" | tr -d " ")" 1
+for ((tries = 0; tries < 200; tries++)); do
+    expect 0 ./run-role --wait 5
+    if grep -Fq "finished in" "$temp/output"; then break; fi
+    contains "$temp/output" "build for STR-7 (round 1) is still running, 0 min so far."
+done
 contains "$temp/output" "build for STR-7 (round 1) finished in 1 min: done,"
 expect 0 ./run-role --wait 5
 exact "$temp/output" "run-role: no role is running."
@@ -1703,7 +1709,10 @@ expect 0 ./run-role --wait 30
 contains "$temp/output" "build for STR-7 (round 2) started on claude"
 lacks "$temp/output" "no role is running"
 wait "$background_run"
-expect 0 ./run-role --wait 30
+for ((tries = 0; tries < 200; tries++)); do
+    expect 0 ./run-role --wait 30
+    if grep -Fq "finished in" "$temp/output"; then break; fi
+done
 contains "$temp/output" "build for STR-7 (round 2) finished in 1 min: done,"
 expect 2 ./run-role --wait 601
 prd_rounds=$(find .pod/reports -name 'product-prd-2*.md' | wc -l | tr -d " ")
