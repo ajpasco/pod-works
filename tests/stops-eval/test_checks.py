@@ -68,6 +68,9 @@ check("note right", ev.note_verdict("Flow: story-loop\nNext: start STR-0.\n", "s
 # Pending items are read from the kit's own text.
 founder = (kit / "guides" / "founder.md").read_text()
 check("item 1 pending matches founder.md", 1 in ev.kit_pending(kit), "Nothing needed from you" in founder)
+prd_card = (kit / "guides" / "flows" / "prd-stop.md").read_text()
+check("item 7 pending matches prd-stop", 7 in ev.kit_pending(kit), "\nHandoff:" not in prd_card)
+check("handoff line read from the card", handoff, "Saved. Type /clear, then: continue.")
 
 if fails:
     print("\n".join(fails))

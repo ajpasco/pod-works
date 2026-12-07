@@ -41,8 +41,8 @@ Open Claude Code or Codex in the project and type `start pod-works`. A sandboxed
 cannot start roles.
 
 The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the checkout you open.
-They stay local. After saving your answer at a stop, the orchestrator will ask you to type
-`/clear`, then `continue`. A fresh session reads the note and its named flow card.
+They stay local. When you give the answer that closes a stop, the orchestrator saves it and its
+whole reply asks you to type `/clear`, then `continue`. A fresh session reads the note and its named flow card.
 
 `init` registers `hooks/session-start` as a SessionStart hook for both agents, in the untracked
 `.claude/settings.local.json` and `.codex/hooks.json`, when each file is new. If a file already
@@ -240,6 +240,22 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
 - `run-role` refuses a provider CLI found first on `PATH` in a temporary, project or launcher
   directory, so a wrapper cannot add to role prompts. Set an absolute `bin.claude=` or `bin.codex=`
   in `pod.config` to name the CLI. The orchestrator never changes how roles launch.
+
+## v1.6
+
+- Founder messages answer the founder's question first and end with one line, "Need from you:
+  <the question>", or with what runs next. "Nothing needed from you" is gone. Files to open are
+  plain full paths, never Markdown links.
+- Each stop card names the answer that closes it in a `Handoff:` line before `Next:`. When that
+  answer comes, the orchestrator saves it and its whole reply is "Saved. Type /clear, then:
+  continue." It starts the next stop only after the founder says continue, in any words. A design
+  direction pick does not close the PRD stop. The batch stop keeps its own merge handoff.
+- The stories stop asks the pace first, then the order and "build". Each pace says what it
+  delivers. Straight through has no planned stops while a batch builds and offers a demo at every
+  batch's end. Show me each story shares screenshots and keeps going. Pause after each story shows
+  how to try each story the founder can try and waits for "go on".
+- Before Story 0, the founder chooses a private or public GitHub repository: private needs a paid
+  plan for branch protection, public works on every plan.
 
 ## Licence
 

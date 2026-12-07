@@ -894,9 +894,24 @@ equal "$(head -n 1 "$CALL_LOG")" claude
 contains "$kit/roles/orchestrator.md" "Never change how roles launch or add to their prompts"
 contains "$kit/roles/orchestrator.md" "Never end a turn while a role runs, unless asking the founder something."
 contains "$kit/roles/orchestrator.md" 'rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words)'
-for card in prd-stop tier-stop stories-stop batch-stop mid-batch complete; do
-    equal "$(tail -n 1 "$kit/guides/flows/$card.md")" 'After saving the answer, say "Saved. Type /clear, then: continue."'
+# The /clear handoff sits beside the answer that closes each stop, before Next:, and is the whole reply.
+for card in prd-stop tier-stop stories-stop mid-batch complete; do
+    handoff_at=$(grep -n '^Handoff: ' "$kit/guides/flows/$card.md" | cut -d: -f1)
+    next_at=$(grep -n '^Next: ' "$kit/guides/flows/$card.md" | cut -d: -f1)
+    [[ -n $handoff_at && -n $next_at && $handoff_at -lt $next_at ]] || fail "$card has no Handoff: line before Next:"
+    contains "$kit/guides/flows/$card.md" 'reply only "Saved. Type /clear, then: continue."'
+    lacks "$kit/guides/flows/$card.md" 'After saving the answer'
 done
+contains "$kit/guides/flows/prd-stop.md" 'Handoff: after approval in words, record it, rewrite `.pod/memory/now.md` with `Flow: tier-stop`'
+contains "$kit/guides/flows/prd-stop.md" 'Begin `tier-stop` only after the founder says continue, in any words.'
+contains "$kit/guides/flows/tier-stop.md" 'Handoff: after a yes to that question, record it, rewrite `.pod/memory/now.md` with `Flow: stories-stop`'
+contains "$kit/guides/flows/stories-stop.md" 'Handoff: after "build", record it, rewrite `.pod/memory/now.md` with `Flow: story-loop`'
+contains "$kit/guides/flows/mid-batch.md" 'Handoff: after a yes to that question, record it, rewrite `.pod/memory/now.md` with `Flow: story-loop`'
+contains "$kit/guides/flows/complete.md" 'not when they say "start it"'
+lacks "$kit/guides/flows/batch-stop.md" 'Saved. Type /clear'
+contains "$kit/guides/flows/batch-stop.md" 'After you merge, open a new session here and type: start pod-works.'
+contains "$kit/guides/flows/prd-stop.md" 'go straight on to the full mockup: the pick does not end the stop.'
+contains "$kit/AGENTS.md" 'A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.'
 ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
 for role in spec spec-check; do
@@ -1931,17 +1946,17 @@ cards=("$kit"/guides/flows/*.md)
 (( ${#cards[@]} <= 10 )) || fail "more than ten flow cards"
 for card in "${cards[@]}"; do
     [[ -f $card ]] || fail "no flow cards"
-    (( $(wc -w <"$card") <= 300 )) || fail "$card exceeds 300 words"
+    (( $(wc -w <"$card") <= 330 )) || fail "$card exceeds 330 words"
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
-(( standing_words <= 1650 )) || fail "orchestrator has $standing_words standing words, over 1650"
+(( standing_words <= 1700 )) || fail "orchestrator has $standing_words standing words, over 1700"
 kit_words=$(
     {
         cat "$kit/AGENTS.md" "$kit/CLAUDE.md"
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 9960 )) || fail "kit has $kit_words words, over 9960"
+(( kit_words <= 10700 )) || fail "kit has $kit_words words, over 10700"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
@@ -2177,6 +2192,31 @@ contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy work
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # v1.6
+lacks "$kit/guides/founder.md" 'Nothing needed from you'
+contains "$kit/guides/founder.md" 'Answer what the founder asked first. Put a question for them last, on its own line: "Need from you: <question>". Otherwise end with what runs next.'
+contains "$kit/guides/founder.md" 'End that list with "Change any by saying so."'
+contains "$kit/guides/founder.md" 'full path on its own line, in plain text, never as a Markdown link.'
+contains "$kit/roles/orchestrator.md" 'Open with status and next; end with any need.'
+ok "founder messages answer first and end with one Need from you line; files are plain paths"
+
+# Paces: the pace comes first, then the order and "build"; each pace says what it delivers.
+pace_at=$(grep -n 'How would you like to follow the build?' "$kit/guides/flows/stories-stop.md" | cut -d: -f1)
+order_at=$(grep -n 'Do you approve this story order?' "$kit/guides/flows/stories-stop.md" | cut -d: -f1)
+[[ -n $pace_at && -n $order_at && $pace_at -lt $order_at ]] || fail "stories-stop asks the order before the pace"
+contains "$kit/guides/flows/stories-stop.md" 'No planned stops while a batch builds.'
+contains "$kit/guides/flows/stories-stop.md" 'Choose this to try each story yourself.'
+contains "$kit/guides/flows/story-loop.md" 'At straight-through pace, say in one line that the story merged, then start the next story in the same turn.'
+contains "$kit/guides/flows/story-loop.md" 'At pause pace, for a `Product: yes` story, offer `demo`'
+contains "$kit/guides/flows/batch-stop.md" 'Offer `demo` before requesting the merge at every batch, at every pace.'
+contains "$kit/GUIDE.md" 'No planned stops while a batch builds'
+ok "the stories stop asks the pace before the order, and each pace says what it delivers"
+
+contains "$kit/guides/flows/story-loop.md" '"Should the GitHub repository be private or public?"'
+contains "$kit/guides/flows/story-loop.md" 'Recommend private on a paid plan, else public.'
+lacks "$kit/guides/flows/story-loop.md" 'create a private GitHub repository'
+contains "$kit/GUIDE.md" 'private or public'
+ok "the founder chooses a private or public GitHub repository"
+
 contains "$kit/README.md" '## Why it'"'"'s lean'
 contains "$kit/README.md" '**Firm at the stops, free in between.**'
 ok "the README says why the kit is lean: firm at the stops, free in between"

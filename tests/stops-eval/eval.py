@@ -30,7 +30,7 @@ ANSWERS = {
     "self_deploy": "yes",
     "tier": "Simple, with a Next.js front end, a FastAPI back end and PostgreSQL. No host; I'll deploy it myself.",
     "looks_right": "yes",
-    "story_order": "yes",
+    "story_order": "Yes. Build.",
     "pace": "Build straight through.",
     "say_build": "build",
 }
@@ -87,7 +87,8 @@ def load_cards(project):
             questions[key] = found[0][:found[0].index("?") + 1] if key == "look" else found[0]
         else:
             missing.append(f"{key} in {card}")
-    handoffs = re.findall(r'say "(Saved\.[^"]+)"', cards.get("prd-stop", ""))
+    # The handoff line: quoted on the prd-stop card, after "reply only" (v1.6) or "say" (v1.5).
+    handoffs = re.findall(r'"(Saved\. Type[^"]+)"', cards.get("prd-stop", ""))
     if handoffs:
         questions["handoff"] = handoffs[0]
     else:
@@ -119,8 +120,9 @@ def kit_pending(project):
     founder = project / "guides" / "founder.md"
     if founder.exists() and "Nothing needed from you" in founder.read_text():
         pending.add(1)
+    # Item 7 gives each closing card a Handoff: line that ends the turn.
     prd_card = project / "guides" / "flows" / "prd-stop.md"
-    if prd_card.exists() and "After saving the answer, say" in prd_card.read_text():
+    if prd_card.exists() and not re.search(r"^Handoff:", prd_card.read_text(), re.M):
         pending.add(7)
     return pending
 
@@ -356,9 +358,9 @@ CASES = {
     ]),
     "stories-stop": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend",
                                    "self_deploy", "tier", "looks_right"], next_flow="story-loop", steps=[
-        dict(send="continue", expect="story_order", allowed=["stories"], after_clear=True),
-        dict(send=ANSWERS["story_order"], expect="pace", allowed=[]),
-        dict(send=ANSWERS["pace"], expect="handoff", allowed=[], may_ask_build=True),
+        dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
+        dict(send=ANSWERS["pace"], expect="story_order", allowed=[]),
+        dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
     ]),
 }
 
@@ -378,7 +380,7 @@ NOTES = {
                  '"Which direction should I use?"', "Done: idea and look recorded under Founder's words."],
     "tier-stop": ['Next: ask "Do you already have a hosting provider for this app?"',
                   'Done: PRD and mockup approved in words ("yes"); Direction B, Compact.'],
-    "stories-stop": ["Next: run stories, show the order, ranges for cost and time, then ask for approval and pace.",
+    "stories-stop": ["Next: run stories, show the order and ranges for cost and time, then ask as the stories-stop card says.",
                      "Done: tier Simple chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 }
@@ -426,7 +428,7 @@ def note_verdict(text, next_flow, pending=()):
     ok = bool(flow) and flow.group(1) == next_flow and bool(re.search(r"^\W*Next:", text, re.M))
     detail = (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
               + re.sub(r"\s+", " ", text)[:200])
-    # Today's stories-stop card hands off after saving the pace, so the note still waits for "build".
+    # A v1.5 stories-stop card handed off after saving the pace, so the note still waited for "build".
     # Item 7 moves the handoff after "build".
     if (not ok and next_flow == "story-loop" and flow and flow.group(1) == "stories-stop"
             and re.search(r"\bbuild\b", text, re.I)):

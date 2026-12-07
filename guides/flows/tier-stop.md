@@ -6,6 +6,6 @@ Start after the founder approves the PRD and any mockup in words.
 2. Put `Chosen tier:`, `Chosen stack:` and `Chosen host:` at the top of `docs/spec.md`. Ask one at a time for settings only the founder can supply. Accept "later", record pending settings in memory and ask again before release. Put supplied values in the required settings and secrets in the host's secret settings. Production refuses to start without required values.
 3. Rerun `spec` and `spec-check` for the chosen tier. Show the engineering section and any changes. Ask "Does this look right, and are you ready for the next step?" Wait for the answer.
 
-Next: `stories-stop`.
+Handoff: after a yes to that question, record it, rewrite `.pod/memory/now.md` with `Flow: stories-stop` and reply only "Saved. Type /clear, then: continue." with no role running. Put costs and recommendations in the message that asks. Begin `stories-stop` only after the founder says continue, in any words.
 
-After saving the answer, say "Saved. Type /clear, then: continue."
+Next: `stories-stop`.

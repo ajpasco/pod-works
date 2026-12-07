@@ -125,19 +125,19 @@ It may ask for things only you can give: a domain name, an email sender address,
 
 ## Step 5: approve the stories and say build (decision 3)
 
-It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range. If you agree:
+It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range. First it asks how you'd like to follow the build:
+
+- **Build straight through** (recommended for speed): No planned stops while a batch builds. At the end of each batch it offers a demo of everything in it, and you choose what to fix before you merge.
+- **Show me each story**: it shares screenshots after each story merges and keeps going.
+- **Pause after each story**: after each story you can try, it shows you how and waits for "go on". Choose this to try each story yourself.
+
+Then it asks you to approve the order. If you agree:
 
 > I approve this story order. Build.
 
-Then it asks how you'd like to follow along:
-
-- **Build straight through** (recommended): it keeps going and tells you when there's something to try.
-- **Show me each story**: screenshots after each one.
-- **Pause after each story**: it waits for "go on".
-
 ## Step 6: GitHub setup
 
-Before the first story, it offers to create a private GitHub repository named after your folder and to protect its branches, so nothing merges without passing the checks. Say yes.
+Before the first story, it asks whether the GitHub repository (named after your folder) should be private or public. Private hides your code, but protecting its branches needs a paid GitHub plan (Pro or higher); public is visible to anyone and protection works on every plan. It then offers to protect the branches, so nothing merges without passing the checks. Say yes.
 
 It then proves the protection works with a throwaway pull request that must fail. **If it says no checks started**, open your repository on github.com, click the **Actions** tab, and if there's a green button to enable workflows, click it. GitHub sometimes holds a new repository's checks until a person confirms; we lost a night to this once.
 
@@ -177,7 +177,7 @@ Nothing is deployed until you say **release**.
 
 The orchestrator keeps a short memory note (`.pod/memory/now.md`) in your folder, so you can stop and come back any time.
 
-- After you answer a stop, it may say **"Saved. Type /clear, then: continue."** Do that. It keeps the AI fresh and cheap; the note brings it straight back to where it was.
+- When you give the answer that closes a stop (your approval, your yes to the plan, "build"), its whole reply is **"Saved. Type /clear, then: continue."** Do that. It keeps the AI fresh and cheap; the note brings it straight back to where it was. If you type `continue` without clearing, it goes on too.
 - To come back later, open the AI in the folder and type `continue` (or `start pod-works`).
 - Long sessions sometimes compress their own history automatically. That's normal; it picks up from the note.
 
