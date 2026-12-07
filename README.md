@@ -12,6 +12,12 @@ Agents do everything else.
 Production quality is enforced by CI, branch protection and plain git hooks, not by long
 instructions.
 
+## Why it's lean
+
+**Firm at the stops, free in between.**
+
+pod-works doesn't script your conversation with the agents. It gives each stop a short prompt and a few rules: what to show you, what to ask, and what to record. Between stops you talk to the orchestrator as you would to a colleague. Ask questions, change your mind, ask it to step back or to slow down. The rules hold the decisions and the quality checks steady; everything else stays flexible.
+
 ## Start a project
 
 Python 3 is optional for running roles. It enables usage recording and the `./cost` summary.
