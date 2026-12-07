@@ -1706,6 +1706,10 @@ wait "$background_run"
 expect 0 ./run-role --wait 30
 contains "$temp/output" "build for STR-7 (round 2) finished in 1 min: done,"
 expect 2 ./run-role --wait 601
+prd_rounds=$(find .pod/reports -name 'product-prd-2*.md' | wc -l | tr -d " ")
+[[ -n $(find .pod/reports -name 'product-prd-check-*.md') ]] || fail "no prd-check reports to tell apart"
+expect 0 ./run-role prd product --base main
+contains .pod/status/log "prd for product (round $((prd_rounds + 1))) started"
 printf 'status.updates=off\n' >>pod.config
 git commit -qam "Status off"
 rm -rf .pod/status
@@ -2246,7 +2250,7 @@ contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy work
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # v1.6
-contains "$kit/guides/founder.md" 'Start each role in the background and repeat `./run-role --wait`, relaying each status line as its own message, until it says no role is running; a status line never ends the turn.'
+contains "$kit/roles/orchestrator.md" 'Start each role in the background and repeat `./run-role --wait`, relaying each status line as its own message, until it says no role is running; a status line never ends the turn.'
 contains "$kit/pod.config" 'status.updates=on'
 contains "$kit/GUIDE.md" 'status.updates=off'
 ok "the orchestrator relays role status lines while a role runs, on by default"

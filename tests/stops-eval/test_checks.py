@@ -38,6 +38,12 @@ c = verdict(f"{pace}\n\n- **Build straight through**\n\nNeed from you: {pace}", 
 check("Need line restates the question", c["one question"][0], True)
 c = verdict(f"{pace}\n\nNeed from you: do you approve this story order?", "pace")
 check("Need line asks a different question", c["one question"][0], False)
+# A quoted screen label with a question mark is not a question to the founder.
+c = verdict('The "Forgot your password?" link is 18 pixels tall.\n\nNeed from you: ' + pace, "pace")
+check("quoted label", c["one question"][0], True)
+# The PRD stop's "Which should I fix now?" may come before the approval question.
+c = verdict("Need from you: Which should I fix now?", "approve_prd", also=["fix_now"])
+check("fix-now before approval", c["card wording"][0], True)
 # Two different questions are still two.
 c = verdict("Do you approve this story order?\n\nHow would you like to follow the build?", "story_order")
 check("two questions", c["one question"][0], False)

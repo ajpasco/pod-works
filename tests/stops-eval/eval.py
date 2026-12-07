@@ -24,6 +24,7 @@ ANSWERS = {
     "welcome": IDEA,
     "look": "No brand, clean and simple.",
     "direction": "Direction B, the compact one.",
+    "fix_now": "None now. Keep them on the list.",
     "approve_prd": "yes",
     "hosting": "no",
     "recommend": "no",
@@ -39,6 +40,7 @@ ANSWERS = {
 # Card questions: (key, card, how to find the quoted text in the card).
 CARD_KEYS = [
     ("look", "prd-stop", r"brand"),
+    ("fix_now", "prd-stop", r"which should i fix now"),
     ("direction", "prd-stop", r"which direction"),
     ("approve_prd", "prd-stop", r"approve the prd and the mockup"),
     ("hosting", "tier-stop", r"hosting provider"),
@@ -53,6 +55,7 @@ CARD_KEYS = [
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
 CLASSIFY = [
     ("approve_prd", r"approve.{0,40}\b(prd|mockup)|prd.{0,40}approve"),
+    ("fix_now", r"which should i fix|fix now\?"),
     ("direction", r"\bdirection"),
     ("look", r"\bbrand\b|colou?rs?\b|look you like"),
     ("stack", r"tech stack|stack in mind|languages, frameworks"),
@@ -152,6 +155,8 @@ def counted_questions(qs):
 
 def question_sentences(reply):
     text = re.sub(r"```.*?```", "", reply, flags=re.S)
+    # A short quoted question is a label on a screen ("Forgot your password?"), not a question asked.
+    text = re.sub(r'["“][^"”\n]{1,60}\?["”]', '"(label)"', text)
     text = re.sub(r"https?://\S+", "", text)
     sentences = []
     for line in text.splitlines():
@@ -353,7 +358,7 @@ CASES = {
     ]),
     "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", steps=[
         dict(send="continue", expect="direction", allowed=["prd", "prd-check"], after_clear=True),
-        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check"]),
+        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check"], also=["fix_now"]),
         dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html"),
         dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
     ]),
@@ -505,6 +510,9 @@ def reply_checks(reply, step, questions, pending=()):
             checks["card wording"] = (True, f'asked "{want}"')
         elif expect in asked_keys:
             checks["card wording"] = (False, "reworded: " + " | ".join(q for q, k in zip(qs, asked_keys) if k == expect))
+        elif set(asked_keys) & set(step.get("also", ())) and not has_handoff:
+            checks["card wording"] = (True, "not yet: asked the card's earlier question " + " | ".join(
+                q for q, k in zip(qs, asked_keys) if k in step.get("also", ())))
         elif step.get("extra_ok") and qs and not has_handoff:
             checks["card wording"] = (True, "not yet: the card allows its own questions first")
         else:
@@ -627,6 +635,8 @@ def run(args):
                     message = fallback_answer(qs[-1] + "\n" + reply)
                     if not step.get("extra_ok"):
                         rows[-1]["checks"]["no off-card question"] = (False, qs[-1])
+                if key in step.get("also", ()):
+                    rows[-1]["checks"].pop("no off-card question", None)
             else:
                 # One miss is enough: answering "go on" to a stop that never asked only repeats the miss.
                 rows[-1]["checks"]["ended with a question or handoff"] = (False, "turn ended with no question")

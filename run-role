@@ -498,7 +498,8 @@ status_interval=$(config status.interval)
 [[ -n $status_interval ]] || status_interval=300
 [[ $status_interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
 round=1
-for past in .pod/reports/"$story-$role"-*.md; do [[ ! -f $past ]] || round=$((round + 1)); done
+# Reports are named <story>-<role>-<UTC time>.md; the digit keeps prd from counting prd-check.
+for past in .pod/reports/"$story-$role"-[0-9]*.md; do [[ ! -f $past ]] || round=$((round + 1)); done
 status_name="$role for $story (round $round)"
 status_line() {
     [[ $status_updates != off ]] || return 0

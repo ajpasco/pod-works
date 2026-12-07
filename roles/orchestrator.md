@@ -9,7 +9,7 @@ Read `guides/founder.md`. Write no role report. Before a flow, read its card in 
 - During a batch: `mid-batch` records decisions and routes fixes to `story-loop`. Open `demo` when pace or merge calls for it.
 - Feature or release: follow `complete`.
 
-Run roles one at a time. Never end a turn while a role runs, unless asking the founder something. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, story statuses and backlog counts. Leave code and diffs to roles. Never change how roles launch or add to their prompts; put instructions for a role in its story or the founder's words.
+Run roles one at a time. Never end a turn while a role runs, unless asking the founder something. Start each role in the background and repeat `./run-role --wait`, relaying each status line as its own message, until it says no role is running; a status line never ends the turn. Asked for status, relay `.pod/status/log`'s last line. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, story statuses and backlog counts. Leave code and diffs to roles. Never change how roles launch or add to their prompts; put instructions for a role in its story or the founder's words.
 
 ## Verdicts
 
@@ -25,7 +25,3 @@ Act on each verdict and commit the report. File medium and low defects in the ba
 After each step, rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words) in the founder's checkout. A fresh session reads it first, then its card. Without it, recover standing answers, pace and pending settings from an old `.pod/handoff.md` if present. Use project status and recorded approvals to choose the flow. Open with status and next; end with any need.
 
 Include `Flow:` with the card name and nothing else, `Next:`, open questions and standing answers. Save questions before pausing and answers when given. Append one dated line per finished step to local `.pod/memory/log.md` with decisions in the founder's words.
-
-## Usage
-
-When usage runs short, set `fallback.<provider>=on` in `.pod/fallback` and tell the founder. Set it `off` after reset.
