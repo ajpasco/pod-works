@@ -109,7 +109,8 @@ def load_cards(project):
 
 def loose(text):
     """norm() without punctuation, for card wording that differs only by a colon or a comma."""
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", norm(text))).strip()
+    text = re.sub(r"\bcolors?\b", lambda m: "colour" + m.group(0)[5:], norm(text))  # US spelling
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", text)).strip()
 
 
 # v1.6 items the eval already checks but the kit does not carry yet. A check that waits on one is an

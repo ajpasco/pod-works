@@ -2259,7 +2259,7 @@ contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy work
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # v1.6
-contains "$kit/roles/orchestrator.md" 'Start each role in the background and repeat `./run-role --wait`, relaying each status line as its own message, until it says no role is running; a status line never ends the turn.'
+contains "$kit/roles/orchestrator.md" 'Start each role in the background and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn.'
 contains "$kit/pod.config" 'status.updates=on'
 contains "$kit/GUIDE.md" 'status.updates=off'
 ok "the orchestrator relays role status lines while a role runs, on by default"
@@ -2292,6 +2292,8 @@ contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founde
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
 contains "$kit/roles/prd-check.md" '`Severity:` from `guides/defects.md`'
 contains "$kit/guides/flows/mockup-check.md" 'at most twice'
+contains "$kit/guides/flows/mockup-check.md" 'most serious first, and ask "Which should I fix now?"'
+contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
 contains "$kit/guides/flows/story-loop.md" 'If CI fails, save the failing job'"'"'s log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
 contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'

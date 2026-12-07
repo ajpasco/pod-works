@@ -64,6 +64,9 @@ check("two questions", c["one question"][0], False)
 look = questions["look"]
 c = verdict("Need from you: " + look[0].lower() + look[1:].replace(":", ","), "look")
 check("punctuation-only difference", c["card wording"][0], True)
+# US spelling of the look question is the card's wording.
+c = verdict("Need from you: " + look.replace("colours", "colors"), "look")
+check("colors for colours", c["card wording"][0], True)
 # A card that allows its own questions first does not fail a turn that asks one of them.
 c = verdict("Can anyone who finds the site sign up, or only people you invite?", "look", extra_ok=True)
 check("extra_ok question first", c["card wording"][0], True)
