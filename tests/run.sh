@@ -2175,3 +2175,10 @@ contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one 
 contains "$kit/roles/spec.md" "none for the founder's own host"
 contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy workflow'
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
+
+if command -v python3 >/dev/null; then
+    expect 0 python3 -I "$kit/tests/stops-eval/test_checks.py" "$kit"
+    ok "the stops eval scores replies as its cards say, and checks waiting on v1.6 are expected failures"
+else
+    skip_python "the stops eval scores replies as its cards say"
+fi

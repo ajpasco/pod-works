@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stops eval: role launches reach the canned role provider instead of the real CLI.
+exec python3 -I "$(cd -P -- "$(dirname -- "$0")/.." && pwd)/role-provider" "$@"

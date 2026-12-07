@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo: three directions</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6478;--line:#d9dde6;--accent:#2f6fed;--paper:#ffffff;--wash:#f5f7fb}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--wash)}
+nav,section{max-width:960px;margin:0 auto;padding:24px 16px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-bottom:24px}
+h1{font-size:24px}h2{font-size:20px}
+ul.tasks{list-style:none;padding:0}ul.tasks li{display:flex;gap:8px;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}
+.dense li{min-height:44px;font-size:14px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:8px;padding:16px}
+button{min-height:44px;min-width:44px;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 16px}
+</style></head><body>
+<nav><h1>Todo: pick a direction</h1>
+<p>Style: clean and simple. Palette: ink #1d2433, accent blue #2f6fed, white paper. Font: Inter. Apps we learn from: Things (calm list), Todoist (quick add), Google Keep (cards). Landing sections, heroes and calls to action are left out on purpose.</p>
+<ul><li><a href="#direction-a">Direction A: Calm list</a></li><li><a href="#direction-b">Direction B: Compact</a></li><li><a href="#direction-c">Direction C: Cards</a></li></ul></nav>
+<section id="direction-a"><h2>Direction A: Calm list</h2><p>3 left</p>
+<form><label for="a-add">New task</label> <input id="a-add" maxlength="200"> <button>Add</button></form>
+<ul class="tasks"><li><input type="checkbox" aria-label="Done"> Buy oat milk</li><li><input type="checkbox" aria-label="Done"> Call Dr. Okonkwo about the appointment on Thursday at 3:30 PM</li><li><input type="checkbox" aria-label="Done"> Send the invoice</li></ul></section>
+<section id="direction-b"><h2>Direction B: Compact</h2><p>3 left · 2 done</p>
+<form><input aria-label="New task" placeholder="Add a task and press Enter" maxlength="200"></form>
+<ul class="tasks dense"><li><input type="checkbox" aria-label="Done"> Buy oat milk</li><li><input type="checkbox" aria-label="Done"> Call Dr. Okonkwo about the appointment on Thursday at 3:30 PM</li><li><input type="checkbox" aria-label="Done"> Send the invoice</li><li><input type="checkbox" checked aria-label="Done"> <s>Water the plants</s></li></ul></section>
+<section id="direction-c"><h2>Direction C: Cards</h2><p>3 left</p>
+<div class="cards"><div class="card">Buy oat milk <button aria-label="Mark done">✓</button></div><div class="card">Call Dr. Okonkwo about the appointment on Thursday at 3:30 PM <button aria-label="Mark done">✓</button></div><div class="card">Send the invoice <button aria-label="Mark done">✓</button></div></div></section>
+</body></html>
