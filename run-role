@@ -3,7 +3,34 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>]"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds]"; }
+# ./run-role --wait [seconds]: print the role status lines written since the last call, waiting up
+# to the given seconds (default 100, at most 600) for one. With no role running and nothing new, say
+# so. The orchestrator starts each role in the background and relays these lines.
+if [[ ${1:-} == --wait ]]; then
+    limit=${2:-100}
+    if ! [[ $# -le 2 && $limit =~ ^[0-9]{1,3}$ ]] || ((limit > 600)); then usage; fi
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    cd -- "$root"
+    log=.pod/status/log seen=.pod/status/seen
+    end=$((SECONDS + limit))
+    while :; do
+        size=0 offset=0
+        if [[ -f $log ]]; then size=$(wc -c <"$log" | tr -d " "); fi
+        if [[ -f $seen ]]; then offset=$(<"$seen"); fi
+        if ! [[ $offset =~ ^[0-9]+$ ]] || ((offset > size)); then offset=0; fi
+        if ((size > offset)); then
+            tail -c "+$((offset + 1))" "$log"
+            printf "%s\n" "$size" >"$seen"
+            exit 0
+        fi
+        running=0
+        for lock in .pod/locks/*.lock; do [[ ! -d $lock ]] || running=1; done
+        if ((!running)); then printf "run-role: no role is running.\n"; exit 0; fi
+        ((SECONDS < end)) || exit 0
+        sleep 1
+    done
+fi
 [[ $# -ge 2 ]] || usage
 role=$1 story=$2 provider="" base=""
 shift 2
@@ -97,7 +124,7 @@ case $role in
         ;;
 esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
-report_lock="" agent_pid="" watchdog_pid=""
+report_lock="" agent_pid="" watchdog_pid="" heartbeat_pid=""
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
 group_running() {
     kill -0 -- "-$1" 2>/dev/null || return 1
@@ -112,7 +139,7 @@ group_running() {
     done
     return 1
 }
-trap 'stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock" 2>/dev/null || :; fi' EXIT
+trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -463,8 +490,27 @@ if [[ -n $checker ]]; then
             "$role" "$in_a_row" "$checker" >&2
     fi
 fi
+# Role status lines for the orchestrator to relay (./run-role --wait): a start line, one about
+# every status.interval seconds while the role runs, and a finish line. status.updates=off stops them.
+status_updates=$(config status.updates)
+case $status_updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
+status_interval=$(config status.interval)
+[[ -n $status_interval ]] || status_interval=300
+[[ $status_interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
+round=1
+for past in .pod/reports/"$story-$role"-*.md; do [[ ! -f $past ]] || round=$((round + 1)); done
+status_name="$role for $story (round $round)"
+status_line() {
+    [[ $status_updates != off ]] || return 0
+    # A status line is best effort: failing to write one never fails the role run.
+    if mkdir -p "$project/.pod/status"; then
+        printf "%s %s\n" "$(date -u +%H:%M)" "$*" >>"$project/.pod/status/log" || :
+    fi
+}
+status_line "$status_name started on $provider; time limit $minutes min."
 export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+start_seconds=$SECONDS
 # Bash job control gives each background job a separate process group on macOS and Linux.
 cd -- "$run_dir"
 set -m
@@ -479,6 +525,15 @@ cd -- "$project"
     stop_group "$agent_pid"
 ) &
 watchdog_pid=$!
+if [[ $status_updates != off ]]; then
+    (
+        set +m
+        while sleep "$status_interval"; do
+            status_line "$status_name is still running, $(((SECONDS - start_seconds) / 60)) min so far."
+        done
+    ) &
+    heartbeat_pid=$!
+fi
 code=0
 wait "$agent_pid" 2>/dev/null || code=$?
 # Join the watchdog before reading the timeout marker so it cannot race the check.
@@ -495,6 +550,9 @@ if [[ -f $scratch/timeout ]]; then
     done
 fi
 agent_pid=""
+stop_group "$heartbeat_pid"
+wait "$heartbeat_pid" 2>/dev/null || :
+heartbeat_pid=""
 finished=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 # Extract Claude's final response independently of optional metering.
@@ -682,6 +740,7 @@ if [[ $role == review ]] && ((${#changes[@]})); then
     mv -f "$scratch/ruled" "$scratch/report"
 fi
 mv -f "$scratch/report" "$report"
+status_line "$status_name finished in $(((SECONDS - start_seconds + 59) / 60)) min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
 grep '^cost_usd:' "$scratch/usage"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

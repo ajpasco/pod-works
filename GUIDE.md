@@ -153,6 +153,8 @@ For each story, separate AI sessions:
 4. test it the way a user would, in a real browser at phone and desktop widths,
 5. merge it into the current batch once GitHub's checks pass.
 
+While a role runs, it passes on a short status line when the role starts, about every five minutes while it works, and when it finishes. Type `status` between turns to see the latest. To turn these lines off, add `status.updates=off` to `pod.config` (and `status.interval=<seconds>` changes how often they come).
+
 You'll mostly hear from it when there's something only you can decide, a security or data question, or something to try. Smaller problems go on a bug list (one file per bug in the `stories/` folder); ask "show me the bug list" any time.
 
 **Changing your mind mid-build** is fine. Just say it in plain words, for example "Can the progress page also show how many days are left?" It records the change, updates the plan, and builds it in.

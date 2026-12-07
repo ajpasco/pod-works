@@ -55,6 +55,7 @@ write_report() {
     printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$FAKE_VERDICT"
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
+[[ -z ${FAKE_DELAY:-} ]] || /bin/sleep "$FAKE_DELAY"
 # A role that tidies up and deletes the launcher's report lock.
 if [[ -n ${FAKE_DELETE_LOCKS:-} ]]; then rm -rf -- "$FAKE_DELETE_LOCKS"/.pod/locks/* "$FAKE_DELETE_LOCKS"/.pod/reports/*.lock; fi
 case $FAKE_MODE in

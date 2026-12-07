@@ -82,7 +82,7 @@ fi
 exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
 ensure_dir "$(dirname -- "$exclude")"
 [[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
-for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.claude/settings.local.json /.codex/hooks.json; do
+for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.pod/status/ /.claude/settings.local.json /.codex/hooks.json; do
     if [[ ! -f $exclude ]] || ! grep -Fxq -- "$local_path" "$exclude"; then
         printf "\n%s\n" "$local_path" >>"$exclude"
     fi

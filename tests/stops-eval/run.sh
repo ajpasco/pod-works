@@ -52,7 +52,9 @@ new_project() {
         done
         "$kit/init" . >/dev/null
         sed -i.bak "s/^provider.default=.*/provider.default=$provider/" pod.config && rm pod.config.bak
-        if [[ -n $status_off ]]; then printf '\nstatus.updates=off\n' >>pod.config; fi
+        # Status lines about every STOPS_STATUS_INTERVAL seconds (eval.py checks for them).
+        sed -i.bak "s/^status.interval=.*/status.interval=${STOPS_STATUS_INTERVAL:-30}/" pod.config && rm pod.config.bak
+        if [[ -n $status_off ]]; then sed -i.bak "s/^status.updates=.*/status.updates=off/" pod.config && rm pod.config.bak; fi
         git add -A
         git commit -qm "Add the pod-works kit"
     )

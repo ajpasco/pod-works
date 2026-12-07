@@ -130,12 +130,13 @@ stories) is its own case in a throwaway project made with `./init`, seeded where
 with the memory note the previous stop writes, and opened with "continue". All cases for both
 providers run in parallel; the aim is 15 minutes and the limit 20. Every reply is checked against
 the questions and handoff line quoted in `guides/flows/`, the role status lines while a role runs
-(expected to fail until run-role has them), the memory note each phase leaves for the next, and
+(every 30 seconds in the eval), the memory note each phase leaves for the next, and
 that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
-prints its path. It exits non-zero on any failed check or leak. Checks for v1.6 wording the kit does not carry yet (items 1, 3 and 7) are expected
-failures, found from the kit's own text, and become real checks once the item lands.
+prints its path. It exits non-zero on any failed check or leak. A check for v1.6 wording the kit
+does not carry (items 1, 3 and 7, found from the kit's own text) is an expected failure; with v1.6
+built, all are real checks.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls.
 
 The earlier, larger kit is kept as `pod-works-complex`.
@@ -276,6 +277,13 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
   style, cites it and keeps entry points thin; `spec-check` flags an undefended departure.
 - Build estimates share one basis: 30 minutes to 2 AI hours per story, in the spec's tiers and at
   the stories stop.
+- Role status is on by default. `run-role` writes a start line, a line about every
+  `status.interval` seconds (default 300) while the role runs, and a finish line with the verdict,
+  cost and report to the untracked `.pod/status/log`. The orchestrator starts each role in the
+  background and repeats `./run-role --wait`, which prints the lines written since its last call
+  (waiting up to 100 seconds for one) or says no role is running, and relays each line. Set
+  `status.updates=off` in `pod.config` to turn the lines off. `init` adds `/.pod/status/` to Git's
+  exclude file; in an existing clone, add it yourself.
 
 ## Licence
 

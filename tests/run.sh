@@ -1680,6 +1680,40 @@ printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000102T0000
 FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
 contains "$temp/output" "run-role: spec-check follows 2 spec-check reports with changes in a row."
 ok "run-role warns when the PRD or spec loop goes past its rounds of findings"
+# Role status lines: start, a line about every status.interval seconds, finish; --wait relays them.
+rm -rf .pod/status
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: no role is running."
+printf 'status.interval=1\n' >>pod.config
+git commit -qam "Status every second"
+FAKE_DELAY=1 expect 0 ./run-role build STR-7 --base main
+contains .pod/status/log "build for STR-7 (round 1) started on claude; time limit 240 min."
+contains .pod/status/log "build for STR-7 (round 1) is still running, 0 min so far."
+contains .pod/status/log "build for STR-7 (round 1) finished in 1 min: done,"
+contains .pod/status/log "Report: .pod/reports/STR-7-build-"
+expect 0 ./run-role --wait 5
+contains "$temp/output" "build for STR-7 (round 1) started on claude"
+contains "$temp/output" "build for STR-7 (round 1) finished in 1 min: done,"
+expect 0 ./run-role --wait 5
+exact "$temp/output" "run-role: no role is running."
+FAKE_DELAY=1 ./run-role build STR-7 --base main >"$temp/background-run" 2>&1 &
+background_run=$!
+for ((tries = 0; tries < 200; tries++)); do [[ ! -s .pod/status/log || $(tail -n 1 .pod/status/log) == *finished* ]] || break; /bin/sleep .05; done
+expect 0 ./run-role --wait 30
+contains "$temp/output" "build for STR-7 (round 2) started on claude"
+lacks "$temp/output" "no role is running"
+wait "$background_run"
+expect 0 ./run-role --wait 30
+contains "$temp/output" "build for STR-7 (round 2) finished in 1 min: done,"
+expect 2 ./run-role --wait 601
+printf 'status.updates=off\n' >>pod.config
+git commit -qam "Status off"
+rm -rf .pod/status
+FAKE_DELAY=1 expect 0 ./run-role build STR-7 --base main
+[[ ! -e .pod/status/log ]] || fail "run-role wrote status lines with status.updates=off"
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: no role is running."
+ok "run-role writes start, progress and finish lines that --wait relays, and none with status.updates=off"
 
 new_repo "$temp/target repo"
 target=$PWD
@@ -2212,6 +2246,11 @@ contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy work
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # v1.6
+contains "$kit/guides/founder.md" 'Start each role in the background and repeat `./run-role --wait`, relaying each status line as its own message, until it says no role is running; a status line never ends the turn.'
+contains "$kit/pod.config" 'status.updates=on'
+contains "$kit/GUIDE.md" 'status.updates=off'
+ok "the orchestrator relays role status lines while a role runs, on by default"
+
 contains "$kit/guides/flows/tier-stop.md" '"Do you have a tech stack in mind — languages, frameworks, database? If not, I'"'"'ll recommend one."'
 contains "$kit/guides/flows/tier-stop.md" '"Would you like to continue with your preferred solution?" If yes, go.'
 contains "$kit/guides/spec.md" '**Simple: one app.** A single deployable application (a monolith) and one database.'
