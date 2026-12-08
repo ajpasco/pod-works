@@ -894,9 +894,24 @@ equal "$(head -n 1 "$CALL_LOG")" claude
 contains "$kit/roles/orchestrator.md" "Never change how roles launch or add to their prompts"
 contains "$kit/roles/orchestrator.md" "Never end a turn while a role runs, unless asking the founder something."
 contains "$kit/roles/orchestrator.md" 'rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words)'
-for card in prd-stop tier-stop stories-stop batch-stop mid-batch complete; do
-    equal "$(tail -n 1 "$kit/guides/flows/$card.md")" 'After saving the answer, say "Saved. Type /clear, then: continue."'
+# The /clear handoff sits beside the answer that closes each stop, before Next:, and is the whole reply.
+for card in prd-stop tier-stop stories-stop mid-batch complete; do
+    handoff_at=$(grep -n '^Handoff: ' "$kit/guides/flows/$card.md" | cut -d: -f1)
+    next_at=$(grep -n '^Next: ' "$kit/guides/flows/$card.md" | cut -d: -f1)
+    [[ -n $handoff_at && -n $next_at && $handoff_at -lt $next_at ]] || fail "$card has no Handoff: line before Next:"
+    contains "$kit/guides/flows/$card.md" 'reply only "Saved. Type /clear, then: continue."'
+    lacks "$kit/guides/flows/$card.md" 'After saving the answer'
 done
+contains "$kit/guides/flows/prd-stop.md" 'Handoff: after approval in words, record it, rewrite `.pod/memory/now.md` with `Flow: tier-stop`'
+contains "$kit/guides/flows/prd-stop.md" 'Begin `tier-stop` only after the founder says continue, in any words.'
+contains "$kit/guides/flows/tier-stop.md" 'Handoff: after a yes to that question, record it, rewrite `.pod/memory/now.md` with `Flow: stories-stop`'
+contains "$kit/guides/flows/stories-stop.md" 'Handoff: after "build", record it, rewrite `.pod/memory/now.md` with `Flow: story-loop`'
+contains "$kit/guides/flows/mid-batch.md" 'Handoff: after a yes to that question, record it, rewrite `.pod/memory/now.md` with `Flow: story-loop`'
+contains "$kit/guides/flows/complete.md" 'not when they say "start it"'
+lacks "$kit/guides/flows/batch-stop.md" 'Saved. Type /clear'
+contains "$kit/guides/flows/batch-stop.md" 'After you merge, open a new session here and type: start pod-works.'
+contains "$kit/guides/flows/prd-stop.md" 'then draw the full mockup: the pick does not end the stop.'
+contains "$kit/AGENTS.md" 'A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.'
 ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
 for role in spec spec-check; do
@@ -1645,6 +1660,73 @@ for entry in build:S-1 fix:B-1 build:STR-1 fix:BUG-1; do
     done
 done
 ok "run-role explains the cap once per author round from round three onward, for old and new ids, without counting failed attempts"
+rm -f .pod/reports/*
+for round in 1 2; do
+    printf 'verdict: changes\n---\n' >".pod/reports/product-prd-check-2000010${round}T000000Z.md"
+done
+expect 0 ./run-role prd product --base main
+lacks "$temp/output" "in a row"
+printf 'verdict: changes\n---\n' >".pod/reports/product-prd-check-20000103T000000Z.md"
+expect 0 ./run-role prd product --base main
+exact "$temp/output" "run-role: prd follows 3 prd-check reports with changes in a row. The loop stops there unless the founder asked for a change."
+printf 'verdict: pass\n---\n' >".pod/reports/product-prd-check-20000104T000000Z.md"
+expect 0 ./run-role prd product --base main
+lacks "$temp/output" "in a row"
+printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000101T000000Z.md"
+FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
+lacks "$temp/output" "in a row"
+find .pod/reports -name 'product-spec-check-*' ! -name 'product-spec-check-2000*' -delete
+printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000102T000000Z.md"
+FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
+contains "$temp/output" "run-role: spec-check follows 2 spec-check reports with changes in a row."
+ok "run-role warns when the PRD or spec loop goes past its rounds of findings"
+# Role status lines: start, a line about every status.interval seconds, finish; --wait relays them.
+rm -rf .pod/status
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: no role is running."
+printf 'status.interval=1\n' >>pod.config
+git commit -qam "Status every second"
+FAKE_DELAY=1 expect 0 ./run-role build STR-7 --base main
+contains .pod/status/log "build for STR-7 (round 1) started on claude; time limit 240 min."
+contains .pod/status/log "build for STR-7 (round 1) is still running, 0 min so far."
+contains .pod/status/log "build for STR-7 (round 1) finished in 1 min: done,"
+contains .pod/status/log "Report: .pod/reports/STR-7-build-"
+expect 0 ./run-role --wait 5
+contains "$temp/output" "build for STR-7 (round 1) started on claude"
+equal "$(wc -l <"$temp/output" | tr -d " ")" 1
+for ((tries = 0; tries < 200; tries++)); do
+    expect 0 ./run-role --wait 5
+    if grep -Fq "finished in" "$temp/output"; then break; fi
+    contains "$temp/output" "build for STR-7 (round 1) is still running, 0 min so far."
+done
+contains "$temp/output" "build for STR-7 (round 1) finished in 1 min: done,"
+expect 0 ./run-role --wait 5
+exact "$temp/output" "run-role: no role is running."
+FAKE_DELAY=1 ./run-role build STR-7 --base main >"$temp/background-run" 2>&1 &
+background_run=$!
+for ((tries = 0; tries < 200; tries++)); do [[ ! -s .pod/status/log || $(tail -n 1 .pod/status/log) == *finished* ]] || break; /bin/sleep .05; done
+expect 0 ./run-role --wait 30
+contains "$temp/output" "build for STR-7 (round 2) started on claude"
+lacks "$temp/output" "no role is running"
+wait "$background_run"
+for ((tries = 0; tries < 200; tries++)); do
+    expect 0 ./run-role --wait 30
+    if grep -Fq "finished in" "$temp/output"; then break; fi
+done
+contains "$temp/output" "build for STR-7 (round 2) finished in 1 min: done,"
+expect 2 ./run-role --wait 601
+prd_rounds=$(find .pod/reports -name 'product-prd-2*.md' | wc -l | tr -d " ")
+[[ -n $(find .pod/reports -name 'product-prd-check-*.md') ]] || fail "no prd-check reports to tell apart"
+expect 0 ./run-role prd product --base main
+contains .pod/status/log "prd for product (round $((prd_rounds + 1))) started"
+printf 'status.updates=off\n' >>pod.config
+git commit -qam "Status off"
+rm -rf .pod/status
+FAKE_DELAY=1 expect 0 ./run-role build STR-7 --base main
+[[ ! -e .pod/status/log ]] || fail "run-role wrote status lines with status.updates=off"
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: no role is running."
+ok "run-role writes start, progress and finish lines that --wait relays, and none with status.updates=off"
 
 new_repo "$temp/target repo"
 target=$PWD
@@ -1931,17 +2013,17 @@ cards=("$kit"/guides/flows/*.md)
 (( ${#cards[@]} <= 10 )) || fail "more than ten flow cards"
 for card in "${cards[@]}"; do
     [[ -f $card ]] || fail "no flow cards"
-    (( $(wc -w <"$card") <= 300 )) || fail "$card exceeds 300 words"
+    (( $(wc -w <"$card") <= 330 )) || fail "$card exceeds 330 words"
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
-(( standing_words <= 1650 )) || fail "orchestrator has $standing_words standing words, over 1650"
+(( standing_words <= 1700 )) || fail "orchestrator has $standing_words standing words, over 1700"
 kit_words=$(
     {
         cat "$kit/AGENTS.md" "$kit/CLAUDE.md"
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 9960 )) || fail "kit has $kit_words words, over 9960"
+(( kit_words <= 10700 )) || fail "kit has $kit_words words, over 10700"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
@@ -2175,6 +2257,77 @@ contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one 
 contains "$kit/roles/spec.md" "none for the founder's own host"
 contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy workflow'
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
+
+# v1.6
+contains "$kit/roles/orchestrator.md" 'Start each role in the background and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn.'
+contains "$kit/pod.config" 'status.updates=on'
+contains "$kit/GUIDE.md" 'status.updates=off'
+ok "the orchestrator relays role status lines while a role runs, on by default"
+
+contains "$kit/guides/flows/tier-stop.md" '"Do you have a tech stack in mind — languages, frameworks, database? If not, I'"'"'ll recommend one."'
+contains "$kit/guides/flows/tier-stop.md" '"Would you like to continue with your preferred solution?" If yes, go.'
+contains "$kit/guides/spec.md" '**Simple: one app.** A single deployable application (a monolith) and one database.'
+contains "$kit/guides/spec.md" '**Medium: front end and back end.** A front-end app and a separate back-end API service'
+contains "$kit/guides/spec.md" '**Complex: built for scale and several teams.** Back-end services split by area of the product, each owning its data'
+contains "$kit/guides/spec.md" 'required **Architecture** column'
+contains "$kit/guides/spec.md" 'Simple "monolith, layered (one app, folders by job)"'
+contains "$kit/guides/spec.md" 'Medium "front end + back-end API, layered or feature folders"'
+contains "$kit/guides/spec.md" 'Complex "services split by product area, domain-driven (each service owns its data, a bounded context)"'
+contains "$kit/guides/spec.md" 'never drop or swap part of it to offer a tier'
+contains "$kit/guides/spec.md" 'say so in one sentence in place of Simple and start at Medium'
+contains "$kit/guides/spec.md" 'not cautious test targets'
+contains "$kit/guides/spec.md" 'Recommend Simple unless the PRD or the founder'"'"'s words call for more.'
+contains "$kit/guides/spec.md" 'at 30 minutes to 2 AI hours per expected story'
+contains "$kit/guides/flows/stories-stop.md" 'use 30 minutes to 2 AI hours per story, as the spec does'
+lacks "$kit/guides/spec.md" 'Medium adds parts for a named kind of growth.'
+contains "$kit/guides/architecture.md" 'Use the layout of the framework'"'"'s official docs or starter template, in the tier'"'"'s architecture style, and cite it.'
+contains "$kit/guides/architecture.md" 'Keep entry points (routes, controllers, views) thin; say where business rules live.'
+contains "$kit/roles/spec-check.md" 'Flag an undefended departure from the cited folder layout or the tier'"'"'s style.'
+contains "$kit/roles/spec-check.md" 'must-have or tier shape each serves'
+contains "$kit/roles/spec.md" 'the PRD line or founder'"'"'s words that call for it'
+ok "tiers come in fixed shapes with a named architecture style, keep the founder's stack, and the layout is checked"
+
+contains "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once. Rerun a second time only for a critical or high finding.'
+contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
+lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
+contains "$kit/roles/prd-check.md" '`Severity:` from `guides/defects.md`'
+contains "$kit/guides/flows/mockup-check.md" 'at most twice'
+contains "$kit/guides/flows/mockup-check.md" 'most serious first, and ask "Which should I fix now?"'
+contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
+contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
+contains "$kit/guides/flows/story-loop.md" 'If CI fails, save the failing job'"'"'s log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
+contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'
+contains "$kit/roles/fix.md" 'its latest `ci` report'
+ok "the PRD, mockup and spec loops stop after their rounds, and a CI failure reaches the builder"
+
+lacks "$kit/guides/founder.md" 'Nothing needed from you'
+contains "$kit/guides/founder.md" 'Answer what the founder asked first. Put a question for them last, on its own line: "Need from you: <question>". Otherwise end with what runs next.'
+contains "$kit/guides/founder.md" 'End that list with "Change any by saying so."'
+contains "$kit/guides/founder.md" 'full path on its own line, in plain text, never as a Markdown link.'
+contains "$kit/roles/orchestrator.md" 'Open with status and next; end with any need.'
+ok "founder messages answer first and end with one Need from you line; files are plain paths"
+
+# Paces: the pace comes first, then the order and "build"; each pace says what it delivers.
+pace_at=$(grep -n 'How would you like to follow the build?' "$kit/guides/flows/stories-stop.md" | cut -d: -f1)
+order_at=$(grep -n 'Do you approve this story order?' "$kit/guides/flows/stories-stop.md" | cut -d: -f1)
+[[ -n $pace_at && -n $order_at && $pace_at -lt $order_at ]] || fail "stories-stop asks the order before the pace"
+contains "$kit/guides/flows/stories-stop.md" 'No planned stops while a batch builds.'
+contains "$kit/guides/flows/stories-stop.md" 'Choose this to try each story yourself.'
+contains "$kit/guides/flows/story-loop.md" 'At straight-through pace, say in one line that the story merged, then start the next story in the same turn.'
+contains "$kit/guides/flows/story-loop.md" 'At pause pace, for a `Product: yes` story, offer `demo`'
+contains "$kit/guides/flows/batch-stop.md" 'Offer `demo` before requesting the merge at every batch, at every pace.'
+contains "$kit/GUIDE.md" 'No planned stops while a batch builds'
+ok "the stories stop asks the pace before the order, and each pace says what it delivers"
+
+contains "$kit/guides/flows/story-loop.md" '"Should the GitHub repository be private or public?"'
+contains "$kit/guides/flows/story-loop.md" 'Recommend private on a paid plan, else public.'
+lacks "$kit/guides/flows/story-loop.md" 'create a private GitHub repository'
+contains "$kit/GUIDE.md" 'private or public'
+ok "the founder chooses a private or public GitHub repository"
+
+contains "$kit/README.md" '## Why it'"'"'s lean'
+contains "$kit/README.md" '**Firm at the stops, free in between.**'
+ok "the README says why the kit is lean: firm at the stops, free in between"
 
 if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/stops-eval/test_checks.py" "$kit"

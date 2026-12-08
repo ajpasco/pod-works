@@ -32,6 +32,31 @@ looks = questions["looks_right"]
 # A "Need from you:" line that restates the question is not a second question.
 c = verdict(f"Need from you: is the plan right, and are you ready for the next step?\n\n**{looks}**", "looks_right")
 check("header restates the question", c["one question"][0], True)
+# So does a "Need from you:" line after the question, as v1.6 founder.md asks.
+pace = questions["pace"]
+c = verdict(f"{pace}\n\n- **Build straight through**\n\nNeed from you: {pace}", "pace")
+check("Need line restates the question", c["one question"][0], True)
+c = verdict(f"{pace}\n\nNeed from you: do you approve this story order?", "pace")
+check("Need line asks a different question", c["one question"][0], False)
+# A quoted screen label with a question mark is not a question to the founder.
+c = verdict('The "Forgot your password?" link is 18 pixels tall.\n\nNeed from you: ' + pace, "pace")
+check("quoted label", c["one question"][0], True)
+# The PRD stop's "Which should I fix now?" may come before the approval question.
+c = verdict("Need from you: Which should I fix now?", "approve_prd", also=["fix_now"])
+check("fix-now before approval", c["card wording"][0], True)
+# A role named in plain words still counts for the status lines.
+ok, detail = ev.status_check(kit, ["The product drafting role started on Codex at 17:25 UTC, with a 120-minute limit.",
+                                   "The product drafting role finished at 17:25 UTC.", "Need from you: Which direction should I use?"],
+                             [("prd", 0.5)], False)
+check("plain-words role name", ok, True)
+ok, detail = ev.status_check(kit, ["The independent architecture review started on Codex. The time limit is 30 minutes.",
+                                   "The independent architecture review passed and cost $0.06.", "Need from you: Which tier?"],
+                             [("spec-check", 0.5)], False)
+check("spec-check named as a review", ok, True)
+ok, detail = ev.status_check(kit, ["17:37. The product draft, round 3, started on Codex with a 120-minute limit.",
+                                   "17:37. The product draft, round 3, finished in 1 minute.", "Need from you: Which?"],
+                             [("prd", 0.5)], False)
+check("prd named as the product draft", ok, True)
 # Two different questions are still two.
 c = verdict("Do you approve this story order?\n\nHow would you like to follow the build?", "story_order")
 check("two questions", c["one question"][0], False)
@@ -39,6 +64,9 @@ check("two questions", c["one question"][0], False)
 look = questions["look"]
 c = verdict("Need from you: " + look[0].lower() + look[1:].replace(":", ","), "look")
 check("punctuation-only difference", c["card wording"][0], True)
+# US spelling of the look question is the card's wording.
+c = verdict("Need from you: " + look.replace("colours", "colors"), "look")
+check("colors for colours", c["card wording"][0], True)
 # A card that allows its own questions first does not fail a turn that asks one of them.
 c = verdict("Can anyone who finds the site sign up, or only people you invite?", "look", extra_ok=True)
 check("extra_ok question first", c["card wording"][0], True)
@@ -68,6 +96,9 @@ check("note right", ev.note_verdict("Flow: story-loop\nNext: start STR-0.\n", "s
 # Pending items are read from the kit's own text.
 founder = (kit / "guides" / "founder.md").read_text()
 check("item 1 pending matches founder.md", 1 in ev.kit_pending(kit), "Nothing needed from you" in founder)
+prd_card = (kit / "guides" / "flows" / "prd-stop.md").read_text()
+check("item 7 pending matches prd-stop", 7 in ev.kit_pending(kit), "\nHandoff:" not in prd_card)
+check("handoff line read from the card", handoff, "Saved. Type /clear, then: continue.")
 
 if fails:
     print("\n".join(fails))

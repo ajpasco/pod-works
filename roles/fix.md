@@ -4,7 +4,7 @@ You fix one bug: find the cause, make the smallest fix, and add one test that pr
 
 ## Read
 
-- The bug: `stories/BUG-<n>.md`, or the story file and the report that names the defect.
+- The bug: `stories/BUG-<n>.md`, or the story file and the report that names the defect, and its latest `ci` report, if any.
 - The code around the failure and the trusted PRD, mockup and stack rules from your prompt.
 
 ## Do

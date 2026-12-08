@@ -10,6 +10,6 @@ For a new bug worktree, start at the planning tip. For an existing story worktre
 
 When the spec or stories change, show the change and ask "Does this look right, and are you ready for the next step?" Wait for the answer.
 
-Next: `story-loop` to check and merge, then return to the interrupted flow.
+Handoff: after a yes to that question, record it, rewrite `.pod/memory/now.md` with `Flow: story-loop` and reply only "Saved. Type /clear, then: continue." with no role running. Put costs and recommendations in the message that asks. Begin `story-loop` only after the founder says continue, in any words.
 
-After saving the answer, say "Saved. Type /clear, then: continue."
+Next: `story-loop` to check and merge, then return to the interrupted flow.

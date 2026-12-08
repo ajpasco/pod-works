@@ -1,6 +1,6 @@
 # Rules for this repository
 
-Read this file, then your role in `roles/`. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop and whenever a conversation opens with a summary, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`.
+Read this file, then your role in `roles/`. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop and whenever a conversation opens with a summary, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`. A card's `Handoff:` line ends the orchestrator's turn.
 
 ## Who decides
 

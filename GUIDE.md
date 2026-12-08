@@ -17,7 +17,7 @@ Quality checks always stay on:
 ## Your five decisions
 
 1. **What the app does and how it looks.** You approve a written description (the PRD) and a clickable mockup.
-2. **How it is built.** You pick a tier (simple, standard or larger), the technology and the hosting.
+2. **How it is built.** You pick a tier (Simple: one app; Medium: a front end and a back end; Complex: services built for scale), the technology and the hosting.
 3. **The features and their order.** You approve the list of stories and say "build".
 4. **When finished work joins your main code.** You merge each batch on GitHub yourself.
 5. **Whether it goes live.** Optional, at the very end.
@@ -119,25 +119,27 @@ Before writing the technical plan, it asks about hosting:
 - If no: **"Would you like us to recommend one based on your monthly budget?"** Say a budget, and it recommends a host within it and shows the monthly cost.
 - If no again: **"Shall we just build the app and you handle deployment?"** It builds the app production-ready and deployable anywhere, and doesn't deploy it.
 
-It then writes the plan, has it checked against current published guidance, and offers tiers (simple, standard, larger). Pick one; the recommendation is usually the simplest that meets your needs.
+Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier.
+
+It then writes the plan, has it checked against current published guidance, and offers three tiers in a table that names each one's architecture: **Simple**, one app (a monolith, layered); **Medium**, a front end and a separate back-end API (layered or feature folders); **Complex**, services split by area of the product, each owning its data (domain-driven). Pick one; the recommendation is usually the simplest that meets your needs. If you pick something else, it tells you once what that adds in time and cost and asks whether to continue with your choice.
 
 It may ask for things only you can give: a domain name, an email sender address, a cloud project name. "Later" is a fine answer; it asks again before going live.
 
 ## Step 5: approve the stories and say build (decision 3)
 
-It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range. If you agree:
+It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range. First it asks how you'd like to follow the build:
+
+- **Build straight through** (recommended for speed): No planned stops while a batch builds. At the end of each batch it offers a demo of everything in it, and you choose what to fix before you merge.
+- **Show me each story**: it shares screenshots after each story merges and keeps going.
+- **Pause after each story**: after each story you can try, it shows you how and waits for "go on". Choose this to try each story yourself.
+
+Then it asks you to approve the order. If you agree:
 
 > I approve this story order. Build.
 
-Then it asks how you'd like to follow along:
-
-- **Build straight through** (recommended): it keeps going and tells you when there's something to try.
-- **Show me each story**: screenshots after each one.
-- **Pause after each story**: it waits for "go on".
-
 ## Step 6: GitHub setup
 
-Before the first story, it offers to create a private GitHub repository named after your folder and to protect its branches, so nothing merges without passing the checks. Say yes.
+Before the first story, it asks whether the GitHub repository (named after your folder) should be private or public. Private hides your code, but protecting its branches needs a paid GitHub plan (Pro or higher); public is visible to anyone and protection works on every plan. It then offers to protect the branches, so nothing merges without passing the checks. Say yes.
 
 It then proves the protection works with a throwaway pull request that must fail. **If it says no checks started**, open your repository on github.com, click the **Actions** tab, and if there's a green button to enable workflows, click it. GitHub sometimes holds a new repository's checks until a person confirms; we lost a night to this once.
 
@@ -150,6 +152,8 @@ For each story, separate AI sessions:
 3. review the code,
 4. test it the way a user would, in a real browser at phone and desktop widths,
 5. merge it into the current batch once GitHub's checks pass.
+
+While a role runs, it passes on a short status line when the role starts, about every five minutes while it works, and when it finishes. Type `status` between turns to see the latest. To turn these lines off, add `status.updates=off` to `pod.config` (and `status.interval=<seconds>` changes how often they come).
 
 You'll mostly hear from it when there's something only you can decide, a security or data question, or something to try. Smaller problems go on a bug list (one file per bug in the `stories/` folder); ask "show me the bug list" any time.
 
@@ -177,7 +181,7 @@ Nothing is deployed until you say **release**.
 
 The orchestrator keeps a short memory note (`.pod/memory/now.md`) in your folder, so you can stop and come back any time.
 
-- After you answer a stop, it may say **"Saved. Type /clear, then: continue."** Do that. It keeps the AI fresh and cheap; the note brings it straight back to where it was.
+- When you give the answer that closes a stop (your approval, your yes to the plan, "build"), its whole reply is **"Saved. Type /clear, then: continue."** Do that. It keeps the AI fresh and cheap; the note brings it straight back to where it was. If you type `continue` without clearing, it goes on too.
 - To come back later, open the AI in the folder and type `continue` (or `start pod-works`).
 - Long sessions sometimes compress their own history automatically. That's normal; it picks up from the note.
 

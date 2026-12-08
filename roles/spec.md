@@ -31,7 +31,7 @@ When a `spec-check` report lists problems, fix each one.
 ## Never
 
 - Add a layer, service or tool that neither a requirement nor a source you cite calls for.
-- Recommend Medium or Complex without quoting the PRD line that calls for it.
+- Recommend Medium or Complex without quoting the PRD line or founder's words that call for it.
 - Write a rule a reviewer cannot check.
 - Write product code or tests.
 - Change the PRD.

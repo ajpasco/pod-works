@@ -13,6 +13,6 @@ Offer more work or optional phase 2 in plain words. For a feature, use a plannin
 
 For phase 2, revisit deferred settings. Run `release --base main` from updated `main`. Present the release PR and ask "Ready to go live? Say release to approve." Run `./release merge` only after "release".
 
-Next: wait for the founder, then start the requested flow.
+Handoff: when the founder asks for more work or phase 2, not when they say "start it", record it, rewrite `.pod/memory/now.md` with the next card's `Flow:` and reply only "Saved. Type /clear, then: continue." with no role running. Begin that card only after the founder says continue, in any words.
 
-After saving the answer, say "Saved. Type /clear, then: continue."
+Next: wait for the founder, then start the requested flow.

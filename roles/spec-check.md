@@ -13,22 +13,22 @@ On both runs, flag uncited host or service prices and stack rules without a PRD 
 
 Before the founder picks (no `Chosen tier:` line):
 
-1. **What would you remove?** Go through every layer, service, database, queue, cache and tool in each tier. Name the requirement `REQ-<n>` or must-have each one serves. List for removal any that serves none.
-2. **All three tiers are real choices.** Each one meets every requirement in the PRD. Simple could ship as it stands. Medium and Complex differ from it in parts, not in adjectives.
-3. Check the guide's tier limits and required details, including the monthly cost source or estimate label.
-4. The recommendation is Simple, or it quotes the PRD line that calls for more.
-5. The trigger for moving up is something a person can measure.
+1. **What would you remove?** Go through every part and tool in each tier. Name the `REQ-<n>`, must-have or tier shape each serves. List for removal any that serves none.
+2. **All three tiers are real choices** in the guide's shapes. Each meets every requirement in the PRD and differs from the others in parts, not adjectives.
+3. The guide's tier limits, Architecture column and required details are met, including the cost source or estimate label.
+4. The recommendation is Simple, or it quotes the PRD line or founder's words that call for more.
+5. The trigger for moving up is measurable.
 
 After the pick, for the chosen tier only:
 
-6. The engineering section has the three parts the guide asks for. The diagram is in the guide's format and shows every part of the tier, and nothing else.
+6. The engineering section has the three parts the guide asks for. The diagram is in the guide's format and shows every part of the tier, and nothing else. Flag an undefended departure from the cited folder layout or the tier's style.
 7. Every layer, pattern and tool in the section and in `rules/` has a reason: a requirement, or a source listed with its date. List for removal any that has neither.
 8. Each line in `rules/<stack>.md` can be checked against a diff and agrees with the code structure, and the file says which rules CI enforces.
 9. The baseline for Story 0 fits the app type.
 
 ## Report
 
-You cannot write files; your final answer is your whole report. For each problem give the tier, the section or the rules file, what is wrong, and what would fix it.
+You cannot write files; your final answer is your whole report. For each problem give the tier, section or rules file, what is wrong and the fix.
 
 ## Hand back
 
@@ -39,5 +39,5 @@ You cannot write files; your final answer is your whole report. For each problem
 ## Never
 
 - Edit the spec or the rules.
-- Propose adding a layer, service or tool. You may only propose removing or simplifying.
+- Propose adding a layer, service or tool; propose only removing or simplifying.
 - Pick the tier.

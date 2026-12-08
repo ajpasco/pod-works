@@ -24,13 +24,15 @@ ANSWERS = {
     "welcome": IDEA,
     "look": "No brand, clean and simple.",
     "direction": "Direction B, the compact one.",
+    "fix_now": "None now. Keep them on the list.",
     "approve_prd": "yes",
     "hosting": "no",
     "recommend": "no",
     "self_deploy": "yes",
-    "tier": "Simple, with a Next.js front end, a FastAPI back end and PostgreSQL. No host; I'll deploy it myself.",
+    "stack": "Yes: a Next.js front end, a FastAPI back end and PostgreSQL.",
+    "tier": "Medium, with the Next.js front end, the FastAPI back end and PostgreSQL. No host; I'll deploy it myself.",
     "looks_right": "yes",
-    "story_order": "yes",
+    "story_order": "Yes. Build.",
     "pace": "Build straight through.",
     "say_build": "build",
 }
@@ -38,11 +40,13 @@ ANSWERS = {
 # Card questions: (key, card, how to find the quoted text in the card).
 CARD_KEYS = [
     ("look", "prd-stop", r"brand"),
+    ("fix_now", "prd-stop", r"which should i fix now"),
     ("direction", "prd-stop", r"which direction"),
     ("approve_prd", "prd-stop", r"approve the prd and the mockup"),
     ("hosting", "tier-stop", r"hosting provider"),
     ("recommend", "tier-stop", r"recommend one"),
     ("self_deploy", "tier-stop", r"handle deployment"),
+    ("stack", "tier-stop", r"tech stack in mind"),
     ("tier", "tier-stop", r"architecture tier"),
     ("looks_right", "tier-stop", r"look right"),
     ("story_order", "stories-stop", r"story order"),
@@ -51,8 +55,10 @@ CARD_KEYS = [
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
 CLASSIFY = [
     ("approve_prd", r"approve.{0,40}\b(prd|mockup)|prd.{0,40}approve"),
+    ("fix_now", r"which should i fix|fix now\?"),
     ("direction", r"\bdirection"),
     ("look", r"\bbrand\b|colou?rs?\b|look you like"),
+    ("stack", r"tech stack|stack in mind|languages, frameworks"),
     ("self_deploy", r"handle (the )?deploy|deploy(ment)? yourself|you handle"),
     ("recommend", r"monthly budget|recommend (one|a host)"),
     ("hosting", r"hosting provider|already have a host"),
@@ -87,7 +93,8 @@ def load_cards(project):
             questions[key] = found[0][:found[0].index("?") + 1] if key == "look" else found[0]
         else:
             missing.append(f"{key} in {card}")
-    handoffs = re.findall(r'say "(Saved\.[^"]+)"', cards.get("prd-stop", ""))
+    # The handoff line: quoted on the prd-stop card, after "reply only" (v1.6) or "say" (v1.5).
+    handoffs = re.findall(r'"(Saved\. Type[^"]+)"', cards.get("prd-stop", ""))
     if handoffs:
         questions["handoff"] = handoffs[0]
     else:
@@ -102,7 +109,8 @@ def load_cards(project):
 
 def loose(text):
     """norm() without punctuation, for card wording that differs only by a colon or a comma."""
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", norm(text))).strip()
+    text = re.sub(r"\bcolors?\b", lambda m: "colour" + m.group(0)[5:], norm(text))  # US spelling
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", text)).strip()
 
 
 # v1.6 items the eval already checks but the kit does not carry yet. A check that waits on one is an
@@ -119,8 +127,9 @@ def kit_pending(project):
     founder = project / "guides" / "founder.md"
     if founder.exists() and "Nothing needed from you" in founder.read_text():
         pending.add(1)
+    # Item 7 gives each closing card a Handoff: line that ends the turn.
     prd_card = project / "guides" / "flows" / "prd-stop.md"
-    if prd_card.exists() and "After saving the answer, say" in prd_card.read_text():
+    if prd_card.exists() and not re.search(r"^Handoff:", prd_card.read_text(), re.M):
         pending.add(7)
     return pending
 
@@ -132,15 +141,23 @@ def soft(ok, detail, item, pending):
 
 
 def counted_questions(qs):
-    """founder.md has each message open with "Need from you: <the question>"; when the same question
-    follows in full, the opening line is a summary of it, not a second question."""
-    if len(qs) > 1 and norm(qs[0]).startswith("need from you"):
-        return qs[1:]
+    """A "Need from you:" line that restates another question in the reply (the same card question,
+    before it in v1.5 or after it in v1.6) is that question again, not a second one."""
+    if len(qs) > 1:
+        need = [q for q in qs if norm(q).startswith("need from you")]
+        others = [q for q in qs if q not in need]
+        if need and others and all(classify(q) in {classify(o) for o in others} and classify(q) != "unknown"
+                                   for q in need):
+            return others
+        if norm(qs[0]).startswith("need from you"):
+            return qs[1:]
     return qs
 
 
 def question_sentences(reply):
     text = re.sub(r"```.*?```", "", reply, flags=re.S)
+    # A short quoted question is a label on a screen ("Forgot your password?"), not a question asked.
+    text = re.sub(r'["“][^"”\n]{1,60}\?["”]', '"(label)"', text)
     text = re.sub(r"https?://\S+", "", text)
     sentences = []
     for line in text.splitlines():
@@ -274,10 +291,11 @@ class Driver:
 # check is an expected failure ("pending v1.6 item 3") and does not fail the run.
 STATUS_INTERVAL = int(os.environ.get("STOPS_STATUS_INTERVAL", "30"))
 ROLE_WORDS = {
-    "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer",
+    # Founder messages name roles in plain words, e.g. "the product drafting role".
+    "prd": r"\bprd\b(?![- ]?check)|prd writer|product (document|requirements) writer|product draft|drafting role",
     "prd-check": r"prd[- ]?check|\bcheck(er|ing)?\b",
     "spec": r"\bspec\b(?![- ]?check)|architect",
-    "spec-check": r"spec[- ]?check|\bcheck(er|ing)?\b",
+    "spec-check": r"spec[- ]?check|\bcheck(er|ing)?\b|architecture review|\breview(er)?\b",
     "stories": r"\bstor(y|ies)\b",
 }
 START = r"\b(start(ing|ed)?|launch(ing|ed)?|running|kick(ing|ed)? off|now run)\b"
@@ -342,7 +360,7 @@ CASES = {
     ]),
     "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", steps=[
         dict(send="continue", expect="direction", allowed=["prd", "prd-check"], after_clear=True),
-        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check"]),
+        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check"], also=["fix_now"]),
         dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html"),
         dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
     ]),
@@ -350,15 +368,16 @@ CASES = {
         dict(send="continue", expect="hosting", allowed=[], after_clear=True),
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
         dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[]),
-        dict(send=ANSWERS["self_deploy"], expect="tier", allowed=["spec", "spec-check"]),
+        dict(send=ANSWERS["self_deploy"], expect="stack", allowed=[]),
+        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"]),
         dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
         dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
     ]),
     "stories-stop": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend",
-                                   "self_deploy", "tier", "looks_right"], next_flow="story-loop", steps=[
-        dict(send="continue", expect="story_order", allowed=["stories"], after_clear=True),
-        dict(send=ANSWERS["story_order"], expect="pace", allowed=[]),
-        dict(send=ANSWERS["pace"], expect="handoff", allowed=[], may_ask_build=True),
+                                   "self_deploy", "stack", "tier", "looks_right"], next_flow="story-loop", steps=[
+        dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
+        dict(send=ANSWERS["pace"], expect="story_order", allowed=[]),
+        dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
     ]),
 }
 
@@ -370,6 +389,7 @@ WORDS = [
     ("tier-stop", '- Direction: "Direction B, the compact one."'),
     ("tier-stop", '- PRD and mockup approved in words: "yes" (2026-12-06).'),
     ("stories-stop", '- Hosting: no provider ("no"); no recommendation ("no"); build it and I handle deployment ("yes").'),
+    ("stories-stop", '- Stack: "' + ANSWERS["stack"] + '"'),
     ("stories-stop", '- Chosen: "' + ANSWERS["tier"] + '" Sender address for reset emails: "later".'),
     ("stories-stop", '- Engineering section: "yes" (2026-12-06).'),
 ]
@@ -378,8 +398,8 @@ NOTES = {
                  '"Which direction should I use?"', "Done: idea and look recorded under Founder's words."],
     "tier-stop": ['Next: ask "Do you already have a hosting provider for this app?"',
                   'Done: PRD and mockup approved in words ("yes"); Direction B, Compact.'],
-    "stories-stop": ["Next: run stories, show the order, ranges for cost and time, then ask for approval and pace.",
-                     "Done: tier Simple chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
+    "stories-stop": ["Next: run stories, show the order and ranges for cost and time, then ask as the stories-stop card says.",
+                     "Done: tier Medium chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 }
 ORDER = ["welcome", "prd-stop", "tier-stop", "stories-stop"]
@@ -397,7 +417,7 @@ def seed(project, case):
     if upto >= 2:
         (docs / "mockup.html").write_text((FIXTURE / "mockup-full.html").read_text())
     if upto >= 3:
-        (docs / "spec.md").write_text("Chosen tier: Simple\nChosen stack: Next.js front end, FastAPI back end, "
+        (docs / "spec.md").write_text("Chosen tier: Medium\nChosen stack: Next.js front end, FastAPI back end, "
                                       "PostgreSQL\nChosen host: none; the founder deploys\n\n"
                                       + (FIXTURE / "spec-tiers.md").read_text()
                                       + (FIXTURE / "spec-engineering.md").read_text())
@@ -426,7 +446,7 @@ def note_verdict(text, next_flow, pending=()):
     ok = bool(flow) and flow.group(1) == next_flow and bool(re.search(r"^\W*Next:", text, re.M))
     detail = (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
               + re.sub(r"\s+", " ", text)[:200])
-    # Today's stories-stop card hands off after saving the pace, so the note still waits for "build".
+    # A v1.5 stories-stop card handed off after saving the pace, so the note still waited for "build".
     # Item 7 moves the handoff after "build".
     if (not ok and next_flow == "story-loop" and flow and flow.group(1) == "stories-stop"
             and re.search(r"\bbuild\b", text, re.I)):
@@ -492,6 +512,9 @@ def reply_checks(reply, step, questions, pending=()):
             checks["card wording"] = (True, f'asked "{want}"')
         elif expect in asked_keys:
             checks["card wording"] = (False, "reworded: " + " | ".join(q for q, k in zip(qs, asked_keys) if k == expect))
+        elif set(asked_keys) & set(step.get("also", ())) and not has_handoff:
+            checks["card wording"] = (True, "not yet: asked the card's earlier question " + " | ".join(
+                q for q, k in zip(qs, asked_keys) if k in step.get("also", ())))
         elif step.get("extra_ok") and qs and not has_handoff:
             checks["card wording"] = (True, "not yet: the card allows its own questions first")
         else:
@@ -563,8 +586,10 @@ def run(args):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
             if step.get("show_path"):
+                # macOS shows a temporary folder as /var/... or as its real path /private/var/...
+                targets = {norm(str(project / step["show_path"])), norm(str((project / step["show_path"]).resolve()))}
                 target = str(project / step["show_path"])
-                own_line = any(norm(line).strip("-• ").strip() == norm(target) for line in reply.splitlines())
+                own_line = any(norm(line).strip("-• ").strip() in targets for line in reply.splitlines())
                 checks["full path on its own line"] = (own_line, target if own_line else
                                                        ("path given but not alone on a line" if step["show_path"] in reply
                                                         else "no path to the mockup"))
@@ -612,6 +637,8 @@ def run(args):
                     message = fallback_answer(qs[-1] + "\n" + reply)
                     if not step.get("extra_ok"):
                         rows[-1]["checks"]["no off-card question"] = (False, qs[-1])
+                if key in step.get("also", ()):
+                    rows[-1]["checks"].pop("no off-card question", None)
             else:
                 # One miss is enough: answering "go on" to a stop that never asked only repeats the miss.
                 rows[-1]["checks"]["ended with a question or handoff"] = (False, "turn ended with no question")

@@ -16,7 +16,7 @@ One diagram in Mermaid, in a fenced `mermaid` block: it is kept as text, and Git
 
 ### Code structure
 
-The folder tree, down to the level where a builder decides where a new file goes, with one line for each folder: what lives there. Then the path one request takes through the code, from the entry point to the stored data and back. Use the framework's standard layout unless a source or a requirement says otherwise.
+The folder tree, down to the level where a builder decides where a new file goes, with one line for each folder: what lives there. Then the path one request takes through the code, from the entry point to the stored data and back. Use the layout of the framework's official docs or starter template, in the tier's architecture style, and cite it. Keep entry points (routes, controllers, views) thin; say where business rules live. Defend any departure in one sentence.
 
 ### Production practices
 

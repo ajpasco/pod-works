@@ -12,6 +12,12 @@ Agents do everything else.
 Production quality is enforced by CI, branch protection and plain git hooks, not by long
 instructions.
 
+## Why it's lean
+
+**Firm at the stops, free in between.**
+
+pod-works doesn't script your conversation with the agents. It gives each stop a short prompt and a few rules: what to show you, what to ask, and what to record. Between stops you talk to the orchestrator as you would to a colleague. Ask questions, change your mind, ask it to step back or to slow down. The rules hold the decisions and the quality checks steady; everything else stays flexible.
+
 ## Start a project
 
 Python 3 is optional for running roles. It enables usage recording and the `./cost` summary.
@@ -35,8 +41,8 @@ Open Claude Code or Codex in the project and type `start pod-works`. A sandboxed
 cannot start roles.
 
 The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the checkout you open.
-They stay local. After saving your answer at a stop, the orchestrator will ask you to type
-`/clear`, then `continue`. A fresh session reads the note and its named flow card.
+They stay local. When you give the answer that closes a stop, the orchestrator saves it and its
+whole reply asks you to type `/clear`, then `continue`. A fresh session reads the note and its named flow card.
 
 `init` registers `hooks/session-start` as a SessionStart hook for both agents, in the untracked
 `.claude/settings.local.json` and `.codex/hooks.json`, when each file is new. If a file already
@@ -124,12 +130,13 @@ stories) is its own case in a throwaway project made with `./init`, seeded where
 with the memory note the previous stop writes, and opened with "continue". All cases for both
 providers run in parallel; the aim is 15 minutes and the limit 20. Every reply is checked against
 the questions and handoff line quoted in `guides/flows/`, the role status lines while a role runs
-(expected to fail until run-role has them), the memory note each phase leaves for the next, and
+(every 30 seconds in the eval), the memory note each phase leaves for the next, and
 that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
-prints its path. It exits non-zero on any failed check or leak. Checks for v1.6 wording the kit does not carry yet (items 1, 3 and 7) are expected
-failures, found from the kit's own text, and become real checks once the item lands.
+prints its path. It exits non-zero on any failed check or leak. A check for v1.6 wording the kit
+does not carry (items 1, 3 and 7, found from the kit's own text) is an expected failure; with v1.6
+built, all are real checks.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls.
 
 The earlier, larger kit is kept as `pod-works-complex`.
@@ -234,6 +241,49 @@ exclude file. In other clones, add `/.pod/fallback` to the file named by
 - `run-role` refuses a provider CLI found first on `PATH` in a temporary, project or launcher
   directory, so a wrapper cannot add to role prompts. Set an absolute `bin.claude=` or `bin.codex=`
   in `pod.config` to name the CLI. The orchestrator never changes how roles launch.
+
+## v1.6
+
+- Founder messages answer the founder's question first and end with one line, "Need from you:
+  <the question>", or with what runs next. "Nothing needed from you" is gone. Files to open are
+  plain full paths, never Markdown links.
+- Each stop card names the answer that closes it in a `Handoff:` line before `Next:`. When that
+  answer comes, the orchestrator saves it and its whole reply is "Saved. Type /clear, then:
+  continue." It starts the next stop only after the founder says continue, in any words. A design
+  direction pick does not close the PRD stop. The batch stop keeps its own merge handoff.
+- The stories stop asks the pace first, then the order and "build". Each pace says what it
+  delivers. Straight through has no planned stops while a batch builds and offers a demo at every
+  batch's end. Show me each story shares screenshots and keeps going. Pause after each story shows
+  how to try each story the founder can try and waits for "go on".
+- Before Story 0, the founder chooses a private or public GitHub repository: private needs a paid
+  plan for branch protection, public works on every plan.
+- The planning loops stop. With `prd-check` findings, `prd` and `prd-check` rerun once, and a second
+  time only for a critical or high finding (`prd-check` now rates each finding with `Severity:`).
+  Then the founder sees what is left, most serious first, and is asked "Which should I fix now?"; a
+  change the founder asks for restarts the count. The mockup check reruns at most twice. A
+  `spec-check` with findings gets one `spec` rerun and no second check. `run-role` warns when `prd`
+  follows three `prd-check` reports with changes in a row, or `spec-check` follows two.
+- When a story's CI fails, the orchestrator saves the failing job's log as
+  `.pod/reports/STR-<n>-ci-<UTC time>.md`; `build` and `fix` read the latest one.
+- The tier stop asks whether the founder has a tech stack in mind. The spec writes each tier in a
+  fixed shape (Simple: one app; Medium: a front end and a separate back-end API; Complex: services
+  split by product area, each owning its data) and starts with a table whose required
+  **Architecture** column names the style: monolith, layered; layered or feature folders;
+  domain-driven. A named stack is used in every tier; if it cannot be one app, Simple is not offered.
+  Capacity is realistic, and Complex names each service. If the founder picks other than the
+  recommendation, the orchestrator says what that adds and asks "Would you like to continue with
+  your preferred solution?"
+- The engineering section uses the framework's official or starter-template layout in the tier's
+  style, cites it and keeps entry points thin; `spec-check` flags an undefended departure.
+- Build estimates share one basis: 30 minutes to 2 AI hours per story, in the spec's tiers and at
+  the stories stop.
+- Role status is on by default. `run-role` writes a start line, a line about every
+  `status.interval` seconds (default 300) while the role runs, and a finish line with the verdict,
+  cost and report to the untracked `.pod/status/log`. The orchestrator starts each role in the
+  background and repeats `./run-role --wait`, which prints the next line not yet shown (waiting up to
+  100 seconds for one) or says no role is running, and relays each line. Set
+  `status.updates=off` in `pod.config` to turn the lines off. `init` adds `/.pod/status/` to Git's
+  exclude file; in an existing clone, add it yourself.
 
 ## Licence
 
