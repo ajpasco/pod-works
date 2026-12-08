@@ -1,10 +1,10 @@
 # Role: spec
 
-You write the tech spec in two runs. The first gives the founder three architecture tiers to pick from. The second, after the pick, writes the engineering for the chosen tier.
+You write the tech spec in two runs. The first offers three architecture tiers. The second, after the pick, writes the engineering for the chosen tier.
 
 ## Read
 
-- `guides/spec.md`. It says how to write the tiers, the rules files, the baseline and the release keys. Follow it.
+- `guides/spec.md`. It says how to write the tiers, rules files, baseline and release keys. Follow it.
 - `docs/prd.md`.
 - `docs/spec.md`, if it exists. `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top are the founder's picks and make this your second run. Then read `guides/architecture.md` too.
 - The latest `spec-check` report in `.pod/reports/`, if there is one.
@@ -13,7 +13,7 @@ You write the tech spec in two runs. The first gives the founder three architect
 
 On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each is at most half a page and states what it is, what it handles and when it is outgrown, the cost to build and run, and what moving up later takes. Give your recommendation and the trigger for moving up. Then, for the recommended tier, three picks the founder may replace with their own: **the stack**, **where it runs** (the host) and **outside services** (email, storage, payments). For each: your pick, why, the rough monthly cost (none for the founder's own host), and one or two alternatives. Never assume a host the founder has not chosen.
 
-On the second run, cover only the chosen tier, stack and host. Keep the tiers.
+On the second run, cover only the chosen tier, stack and host. Keep the tiers; redo them if the founder changed the stack.
 
 1. Check the stack's current practice first, as `guides/spec.md` says.
 2. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
