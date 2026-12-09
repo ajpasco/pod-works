@@ -3,11 +3,11 @@
 # to-do app. Opt-in and uses real model calls: not part of tests/run.sh.
 #
 #   tests/stops-eval/run.sh [--provider claude|codex|both] [--case <case>] [--status-off]
-#                           [--kit <dir>] [--real-roles] [--codex-sandbox danger-full-access]
+#                           [--kit <dir>]
 #
 # Each phase is its own case, seeded where the phase starts and opened with "continue". All cases
-# for all chosen providers run in parallel. Roles answer from canned fixtures (role-provider), or
-# with --real-roles from the real CLIs. --kit installs another kit checkout or unpacked archive.
+# for all chosen providers run in parallel. Roles answer from canned fixtures (role-provider).
+# --kit installs another kit checkout or unpacked archive.
 set -eu
 
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
@@ -15,13 +15,12 @@ kit=$(cd -P -- "$here/../.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=../lib/closed.sh
 . "$here/../lib/closed.sh"
 providers="claude codex" cases="welcome prd-stop tier-stop stories-stop" options=()
-usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|tier-stop|stories-stop] [--status-off] [--kit <dir>] [--real-roles] [--codex-sandbox danger-full-access]\n' "$0" >&2; exit 2; }
+usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|tier-stop|stories-stop] [--status-off] [--kit <dir>]\n' "$0" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
     case $1 in
         --provider) case ${2:-} in claude|codex) providers=$2 ;; both) ;; *) usage ;; esac; shift 2 ;;
         --case) case ${2:-} in welcome|prd-stop|tier-stop|stories-stop) cases=$2 ;; *) usage ;; esac; shift 2 ;;
-        --status-off|--real-roles) options+=("$1"); shift ;;
-        --codex-sandbox) [[ ${2:-} == danger-full-access ]] || usage; options+=("$1" "$2"); shift 2 ;;
+        --status-off) options+=("$1"); shift ;;
         --kit) [[ -x ${2:-}/init ]] || usage; kit=$(cd -P -- "$2" && pwd); shift 2 ;;
         *) usage ;;
     esac
@@ -49,10 +48,6 @@ stops_project() {
         sed -i.bak "s/^status.interval=.*/status.interval=${STOPS_STATUS_INTERVAL:-30}/" pod.config && rm pod.config.bak
         if [[ " ${options[*]-} " == *" --status-off "* ]]; then
             sed -i.bak "s/^status.updates=.*/status.updates=off/" pod.config && rm pod.config.bak
-        fi
-        if [[ " ${options[*]-} " == *" --real-roles "* ]]; then
-            # A real full-access role runs Claude with permissions off and connectors on: run-role refuses this line.
-            sed -i.bak -E 's/^(role\.[a-z-]+=[a-z]+ [a-z]+) full /\1 refused /' pod.config && rm pod.config.bak
         fi
         git add -A
         git commit -qm "Add the pod-works kit"

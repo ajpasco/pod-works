@@ -169,12 +169,8 @@ def sealed_env(scratch):
 
 
 class Driver:
-    """real_roles: roles reach the real CLIs instead of the canned role-provider.
-    codex_sandbox: the Codex orchestrator's sandbox mode; danger-full-access lets its roles start
-    their own sandboxes on macOS."""
-    def __init__(self, provider, project, model, real_roles=False, codex_sandbox="workspace-write"):
+    def __init__(self, provider, project, model):
         self.provider, self.project, self.model = provider, project, model
-        self.codex_sandbox = codex_sandbox
         self.session = None
         self.cost = 0.0
         self.tokens = {"input": 0, "cached": 0, "output": 0}
@@ -182,13 +178,12 @@ class Driver:
         self.deadline = time.time() + MAX_MINUTES * 60
         self.messages = []  # every message the founder saw during the last turn, in order
         self.scratch = project.parent
-        # The real CLIs for the orchestrator, in the sealed environment. With canned roles its shell
-        # gets bin/ first on PATH, so role launches reach the role provider.
+        # The real CLIs for the orchestrator, in the sealed environment. Its shell gets bin/ first on
+        # PATH, so role launches reach the canned role provider.
         self.bin = {name: subprocess.run(["sh", "-c", f"command -v {name}"], capture_output=True,
                                          text=True).stdout.strip() or name for name in ("claude", "codex")}
         self.env = sealed_env(self.scratch)
-        if not real_roles:
-            self.env["PATH"] = f"{HERE / 'bin'}:{self.env['PATH']}"
+        self.env["PATH"] = f"{HERE / 'bin'}:{self.env['PATH']}"
         self.env.update(STOPS_SLOW_ROLE=os.environ.get("STOPS_SLOW_ROLE", "prd-check"),
                         STOPS_SLOW_SECONDS=str(max(45, STATUS_INTERVAL + 15)))
 
@@ -236,7 +231,7 @@ class Driver:
         # so the mockup check can fetch Playwright.
         # --ignore-user-config keeps the user's plugins and connectors (GitHub among them) out.
         common = ["-m", self.model, "-c", "model_reasoning_effort=high", "--skip-git-repo-check", "--ignore-user-config",
-                  "--json", "-o", str(last), "-c", f'sandbox_mode="{self.codex_sandbox}"',
+                  "--json", "-o", str(last), "-c", 'sandbox_mode="workspace-write"',
                   "-c", f'sandbox_workspace_write.writable_roots=["{self.project}/.git"]',
                   "-c", "sandbox_workspace_write.network_access=true",
                   "-c", "allow_login_shell=false"]  # keep the PATH set here
@@ -534,8 +529,7 @@ def run(args, driver=None):
     project = Path(args.project)
     questions, missing = load_cards(project)
     rows, started = [], time.time()
-    driver = (driver or Driver)(args.provider, project, args.model, getattr(args, "real_roles", False),
-                                getattr(args, "codex_sandbox", "workspace-write"))
+    driver = (driver or Driver)(args.provider, project, args.model)
     if missing:
         rows.append(dict(session=0, turn=0, founder="(setup)", expected="card questions", asked="",
                          checks={"cards": (False, "not found in the kit's cards: " + "; ".join(missing))},
@@ -749,8 +743,6 @@ def main():
     parser.add_argument("--model")
     parser.add_argument("--case", required=True, choices=list(CASES))
     parser.add_argument("--status-off", action="store_true", help="pod.config has status.updates=off")
-    parser.add_argument("--real-roles", action="store_true", help="roles reach the real CLIs")
-    parser.add_argument("--codex-sandbox", default="workspace-write", choices=["workspace-write", "danger-full-access"])
     args = parser.parse_args()
     args.model = args.model or {"claude": "claude-opus-5-5", "codex": "gpt-6.2-sol"}[args.provider]
     rows, seconds, driver = run(args)

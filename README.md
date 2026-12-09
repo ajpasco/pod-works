@@ -122,7 +122,7 @@ The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not 
 ```
 tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
 tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
-tests/stops-eval/run.sh --kit <dir>          # another kit; --real-roles runs the real roles, not canned ones
+tests/stops-eval/run.sh --kit <dir>          # another kit checkout or unpacked archive
 python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
 ```
 
