@@ -5,7 +5,8 @@
 #   tests/role-eval/run.sh <case>... | --all | --changed <ref>   once each; a fail earns two more runs
 #   tests/role-eval/run.sh --prove <case> --before <ref>        3 runs on the old kit, 3 on this one, a ledger line
 #   tests/role-eval/run.sh --regrade <results dir>              grade saved runs again, no model calls
-#   Options: --provider claude|codex (default claude), --cap <usd> (default 10), --dry-run (estimate only).
+#   Options: --provider claude|codex (default claude), --cap <usd> (default 10), --dry-run (estimate only),
+#   --once (one run per case; a fail is not repeated).
 #   For the free self-test in tests/run.sh: ROLE_EVAL_BIN names a stand-in provider CLI (bin.<provider>),
 #   ROLE_EVAL_RESULTS and ROLE_EVAL_LEDGER move the results and the ledger out of the kit.
 set -eu
@@ -13,8 +14,8 @@ here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 kit=$(cd -P -- "$here/../.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=../lib/closed.sh
 . "$here/../lib/closed.sh"
-provider=claude cap=10 before="" prove="" regrade="" dry="" cases=()
-usage() { printf 'usage: %s <case>... | --all | --changed <ref> | --prove <case> --before <ref> | --regrade <dir> [--provider claude|codex] [--cap <usd>] [--dry-run]\n' "$0" >&2; exit 2; }
+provider=claude cap=10 before="" prove="" regrade="" dry="" once="" cases=()
+usage() { printf 'usage: %s <case>... | --all | --changed <ref> | --prove <case> --before <ref> | --regrade <dir> [--provider claude|codex] [--cap <usd>] [--dry-run] [--once]\n' "$0" >&2; exit 2; }
 grade() { python3 -I "$here/grade.py" "$@"; }
 value() { sed -n "s/^$1=//p" "$here/cases/$2/case.txt" | head -n 1; }
 add() { awk -v a="$1" -v b="$2" 'BEGIN { print a + b }'; }
@@ -39,6 +40,7 @@ while [[ $# -gt 0 ]]; do
             while IFS= read -r name; do [[ -z $name ]] || cases+=("$name"); done < <(grade changed "$kit" "$2" "$here/cases")
             [[ ${#cases[@]} -gt 0 ]] || { printf 'role-eval: no case proves a sentence changed since %s\n' "$2"; exit 0; }; shift 2 ;;
         --dry-run) dry=1; shift ;;
+        --once) once=1; shift ;;
         -*) usage ;;
         *) cases+=("$1"); shift ;;
     esac
@@ -53,7 +55,7 @@ if [[ -n $regrade ]]; then
     done
     exit "$status"
 fi
-[[ ${#cases[@]} -gt 0 && ( -z $prove || ( -n $before && ${#cases[@]} == 1 ) ) ]] || usage
+[[ ${#cases[@]} -gt 0 && ( -z $prove || ( -n $before && ${#cases[@]} == 1 && -z $once ) ) ]] || usage
 estimate=0
 for case in "${cases[@]}"; do
     [[ $case =~ ^[a-z0-9-]+$ && -f $here/cases/$case/case.txt ]] || { printf 'role-eval: no case %s\n' "$case" >&2; exit 2; }
@@ -65,7 +67,7 @@ for case in "${cases[@]}"; do
     estimate=$(add "$estimate" "$(awk -v d="$(value dearest "$case")" -v n="${prove:+6}" 'BEGIN { print d * (n ? n : 1) }')")
 done
 repeats=", and a fail adds two runs"
-[[ -z $prove ]] || repeats=""
+[[ -z $prove && -z $once ]] || repeats=""
 printf 'role-eval: %s on %s; estimate $%s from the dearest recorded runs%s; cap $%s\n' \
     "${cases[*]}" "$provider" "$estimate" "$repeats" "$cap"
 if [[ -n $prove ]] && awk -v e="$estimate" -v c="$cap" 'BEGIN { exit !(e > c) }'; then
@@ -142,8 +144,9 @@ for case in "${cases[@]}"; do
         line="$(date +%F)  $case  $provider $model  cli $cli  old $old  new $new  before $b/3  after $a/3  $verdict  \$$spent"
         printf '%s\n' "$line" | tee -a "${ROLE_EVAL_LEDGER:-$here/proofs.txt}"
     else
-        p=0 f=0
-        for n in 1 2 3; do
+        p=0 f=0 tries="1 2 3"
+        [[ -z $once ]] || tries=1
+        for n in $tries; do
             run_one "$case" "$kit" "run-$n"
             case $rc in 0) p=$((p + 1)) ;; 1) f=$((f + 1)) ;; *) break ;; esac
             ((f == 1 && p < 2)) || break
@@ -152,7 +155,7 @@ for case in "${cases[@]}"; do
             2) printf 'role-eval: %s XFAIL (expected; not counted)\n' "$case" ;;
             3|4|6) printf 'role-eval: %s NO RESULT\n' "$case"; ((status)) || status=3 ;;
             5) printf 'role-eval: %s passed but is marked expected to fail: remove the mark\n' "$case"; status=1 ;;
-            *) if ((f >= 2)); then printf 'role-eval: %s FAIL (%s of %s runs)\n' "$case" "$f" "$((p + f))"; status=1
+            *) if ((f >= 2)) || [[ -n $once && $f == 1 ]]; then printf 'role-eval: %s FAIL (%s of %s runs)\n' "$case" "$f" "$((p + f))"; status=1
                else printf 'role-eval: %s PASS\n' "$case"; fi ;;
         esac
     fi

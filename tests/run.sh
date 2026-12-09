@@ -2411,7 +2411,12 @@ if command -v python3 >/dev/null; then
     contains "$temp/role-eval/call.diff" "Test-change: S-8 the waiting-label and refreshed-list checks"
     FAKE_EXTRA="1. Nothing." expect 3 role_eval spec-check-stale-stack --cap 2
     contains "$temp/output" "stopped before spec-check-stale-stack run-2"
-    ok "the role-eval runner proves, repeats, caps and seals a stand-in CLI, and never runs the stops eval for one"
+    FAKE_EXTRA="1. Nothing." expect 1 role_eval spec-check-stale-stack --once --cap 10
+    contains "$temp/output" "spec-check-stale-stack FAIL (1 of 1 runs)"
+    lacks "$temp/output" "run-2"
+    expect 2 role_eval away-running --dry-run
+    contains "$temp/output" "refusing away-running with a stand-in"
+    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, and never runs the stops eval for one"
 else
     skip_python "the role-eval grader and runner"
 fi

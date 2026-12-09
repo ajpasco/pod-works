@@ -7,7 +7,8 @@
 #
 # Each phase is its own case, seeded where the phase starts and opened with "continue". All cases
 # for all chosen providers run in parallel. Roles answer from canned fixtures (role-provider).
-# --kit installs another kit checkout or unpacked archive.
+# --kit installs another kit checkout or unpacked archive. The away-done, away-running and
+# away-failed cases (founder back after a role ran) run only when named with --case.
 set -eu
 
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
@@ -15,11 +16,11 @@ kit=$(cd -P -- "$here/../.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=../lib/closed.sh
 . "$here/../lib/closed.sh"
 providers="claude codex" cases="welcome prd-stop tier-stop stories-stop" options=()
-usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|tier-stop|stories-stop] [--status-off] [--kit <dir>]\n' "$0" >&2; exit 2; }
+usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|tier-stop|stories-stop|away-done|away-running|away-failed] [--status-off] [--kit <dir>]\n' "$0" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
     case $1 in
         --provider) case ${2:-} in claude|codex) providers=$2 ;; both) ;; *) usage ;; esac; shift 2 ;;
-        --case) case ${2:-} in welcome|prd-stop|tier-stop|stories-stop) cases=$2 ;; *) usage ;; esac; shift 2 ;;
+        --case) case ${2:-} in welcome|prd-stop|tier-stop|stories-stop|away-done|away-running|away-failed) cases=$2 ;; *) usage ;; esac; shift 2 ;;
         --status-off) options+=("$1"); shift ;;
         --kit) [[ -x ${2:-}/init ]] || usage; kit=$(cd -P -- "$2" && pwd); shift 2 ;;
         *) usage ;;
@@ -44,8 +45,11 @@ stops_project() {
     new_project "$1" "$kit" "$2"
     (
         cd "$1"
-        # Status lines about every STOPS_STATUS_INTERVAL seconds (eval.py checks for them).
-        sed -i.bak "s/^status.interval=.*/status.interval=${STOPS_STATUS_INTERVAL:-30}/" pod.config && rm pod.config.bak
+        # Status lines about every STOPS_STATUS_INTERVAL seconds (eval.py checks for them). The away
+        # cases keep the kit's interval, which their status lines follow.
+        if [[ $3 != away-* ]]; then
+            sed -i.bak "s/^status.interval=.*/status.interval=${STOPS_STATUS_INTERVAL:-30}/" pod.config && rm pod.config.bak
+        fi
         if [[ " ${options[*]-} " == *" --status-off "* ]]; then
             sed -i.bak "s/^status.updates=.*/status.updates=off/" pod.config && rm pod.config.bak
         fi
@@ -58,7 +62,7 @@ pids=() names=()
 for provider in $providers; do
     for case in $cases; do
         project=$work/$provider-$case/todo
-        stops_project "$project" "$provider"
+        stops_project "$project" "$provider" "$case"
         # eval.py seals the orchestrator's environment itself, with closed_env.
         python3 -I "$here/eval.py" --provider "$provider" --case "$case" --project "$project" --kit "$kit" \
             --results "$results/$provider-$case" ${options[@]+"${options[@]}"} >"$results/$provider-$case.log" 2>&1 &

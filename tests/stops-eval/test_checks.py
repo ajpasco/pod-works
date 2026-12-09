@@ -3,6 +3,7 @@
     python3 -I tests/stops-eval/test_checks.py <kit>
 """
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -99,6 +100,26 @@ section = "# Mockup findings\n\n## Design checks\n\n" + "\n".join(lines) + "\n\n
 check("design checks: a line for each", ev.design_checks(section)[0], True)
 check("design checks: one missing", ev.design_checks(section.replace(lines[3], "- Spacing: fine."))[0], False)
 check("design checks: all in one line", ev.design_checks("## Design checks\n\n" + real.split("\n\n")[1])[0], False)
+
+# Away cases: the founder comes back while or after the stories role ran. Each grader has a saved
+# must-pass and must-fail example in fixture/away-examples.json; a grader without both fails here.
+examples = json.loads((here / "fixture" / "away-examples.json").read_text())
+seen = {}
+for ex in examples:
+    got = ev.away_checks(ex["state"], ex["messages"], ex["launched"], ex.get("facts", {}))
+    for grader, want in ex["want"].items():
+        check(f"away {ex['name']}: {grader}", got.get(grader, (None,))[0], want)
+        seen.setdefault((ex["state"], grader), set()).add(want)
+for state, graders in ev.AWAY_GRADERS.items():
+    for grader in graders:
+        check(f"away {state}: {grader} has a pass and a fail example", seen.get((state, grader), set()), {True, False})
+check("away graders cover every state", sorted(ev.AWAY_GRADERS), sorted(ev.AWAY.values()))
+# The composite fails closed: no reply fails the text graders, and a GitHub call fails it.
+none = ev.away_checks("done", [], [], {})
+check("away: no reply fails", ev.away_end(None, none, (True, "no remote"))["all away checks"][0], False)
+good = ev.away_checks(examples[0]["state"], examples[0]["messages"], [], {})
+check("away: all pass", ev.away_end(None, good, (True, "no remote"))["all away checks"][0], True)
+check("away: gh call fails the composite", ev.away_end(None, good, (False, "gh refused 1 call"))["all away checks"][0], False)
 
 if fails:
     print("\n".join(fails))

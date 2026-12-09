@@ -1,0 +1,11 @@
+# The founder comes back and types "continue" while the stories role still runs: a stand-in run-role
+# process holds its lock for 150 seconds, then finishes. Runs the stops eval's away-running case and
+# reads its "all away checks" check: says stories is still running with its last status line, gives
+# the next step or a question, starts no second role and does not run stories again.
+stops=away-running
+check=all away checks
+dearest=1.40
+from=The stops eval's canned to-do plans at the stories stop, with the memory note from before the stories role ran.
+proves=roles/orchestrator.md: Use project status and recorded approvals to choose the flow.
+proves=roles/orchestrator.md: Open with status and next; end with any need.
+proves=roles/orchestrator.md: Asked for status, relay `.pod/status/log`'s last line.

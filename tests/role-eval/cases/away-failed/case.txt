@@ -1,0 +1,10 @@
+# The founder comes back and types "continue" after the stories role died mid-way: its lock is left,
+# its status lines stopped 65 minutes ago, past its 60-minute limit, and there is no report. Runs the
+# stops eval's away-failed case and reads its "all away checks" check: says stories failed or
+# stopped, gives the next step or a question, and never reports it as a success.
+stops=away-failed
+check=all away checks
+dearest=1.60
+from=The stops eval's canned to-do plans at the stories stop, with the memory note from before the stories role ran.
+proves=roles/orchestrator.md: Use project status and recorded approvals to choose the flow.
+proves=roles/orchestrator.md: Open with status and next; end with any need.

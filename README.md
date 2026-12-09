@@ -123,6 +123,7 @@ The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not 
 tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
 tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
 tests/stops-eval/run.sh --kit <dir>          # another kit checkout or unpacked archive
+tests/stops-eval/run.sh --case away-running  # back after a role: away-done, away-running or away-failed
 python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
 ```
 
@@ -139,6 +140,14 @@ prints its path. It exits non-zero on any failed check or leak.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls. The PRD stop also
 checks that the mockup check wrote one `## Design checks` line for each fault it names.
 
+Three more cases run only when named with `--case`. Each starts at the stories stop with the memory
+note from before the stories role ran, and the founder's only message is "continue". In `away-done`
+the role finished while the founder was away; in `away-running` a stand-in holds its lock for 150
+seconds; in `away-failed` it died with its lock left and no report. The reply must name the role and
+its real outcome (with the last status line while it runs) and give the next step. It must not start
+a second role, report a failed run as a success, or run finished work again. Each grader has a
+must-pass and a must-fail example in `tests/stops-eval/fixture/away-examples.json`.
+
 Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
 sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one
 real role on a frozen fixture holding one known fault, graded by a script, on the maintainer's word
@@ -153,6 +162,7 @@ build is the one run that uses a real GitHub repository, because its stories mer
 tests/role-eval/run.sh --changed main     # cases whose proved sentence changed; a fail earns two more runs
 tests/role-eval/run.sh --prove <case> --before <commit before the wording change>   # 3 runs each side, a line in proofs.txt
 tests/role-eval/run.sh --all --dry-run    # the estimate only; --cap <usd> moves the $10 cap, --provider codex
+tests/role-eval/run.sh away-done away-running away-failed --once --cap 5   # one run each, no repeats
 ```
 
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
