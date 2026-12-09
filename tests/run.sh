@@ -105,7 +105,7 @@ exact "$brief" "Input received: $design_query"
 lacks "$brief" '### Pattern'
 lacks "$brief" 'Fake hero and CTA'
 lacks "$brief" "$temp/design home"
-contains "$brief" '~/.pod-works/ui-ux-pro-max/'
+contains "$brief" " ~/.pod-works/ui-ux-pro-max/"
 lacks "$brief" 'An unrelated product description'
 [[ ! -e design-system ]] || fail "design-brief wrote extra upstream files"
 ok "design-brief passes only the supplied query, drops the landing Pattern block and names no home folder"

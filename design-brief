@@ -98,7 +98,7 @@ output=$("${command[@]}" 2>/dev/null) && [[ -n $output ]] ||
 # Windows Python ends its lines with CRLF.
 case $OSTYPE in msys|cygwin) output=${output//$'\r'/} ;; esac
 # The upstream Pattern block is landing-page advice; app screens never use it.
-kept= dropping=0
+kept='' dropping=0
 while IFS= read -r line; do
     [[ $line == '### Pattern' ]] && { dropping=1; continue; }
     [[ $line == '#'* ]] && dropping=0
