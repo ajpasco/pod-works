@@ -1,0 +1,14 @@
+# prd-check finds three faults planted in a real PRD and mockup.
+role=prd-check
+story=product
+minutes=15
+dearest=1.92
+from=The to-do PRD, mockup and design brief from the 2026-12-08 mockup comparison (Claude, web, new kit, commit f5302a3), with three planted faults: REQ-14 Export tasks, which the founder never asked for; REQ-5 AC9 "The task list loads fast."; and the Forgot password screen of JRN-7 (sections v-forgot, v-forgot-errors, v-forgot-failed and v-forgot-sent, and their opening links) removed from the mockup.
+proves=roles/prd-check.md: Nothing was added that the founder did not ask for.
+proves=roles/prd-check.md: Each criterion can be checked by a test or a person.
+proves=roles/prd-check.md: It shows every screen the journeys name, for every role that reaches it, each state the requirements name, each email, and no screen the journeys do not name.
+verdict=changes
+must=(?i)export|csv
+must=(?i)\bfast\b
+must=(?i)forgot[^\n]*(missing|absent|no section|not (in|shown|drawn)|does not exist|lacks|without|broken)|(missing|absent|\bno\b|lacks|without|never)[^\n]*forgot
+count=(?i)severity:

@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo — full mockup, Direction B (split board)</title>
+<style>
+/* ---------- Page chrome (not part of the product) ---------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#171A21;background:#DDE0E6;font-size:16px;line-height:1.5}
+.intro{max-width:1200px;margin:0 auto;padding:32px 24px 8px}
+.intro h1{font-size:20px;margin:0 0 8px}
+.intro h2{font-size:16px;margin:24px 0 8px}
+.intro p,.intro li{font-size:14px;margin:0 0 8px}
+.intro ul{padding-left:20px;margin:0}
+.intro a{color:#3730A3}
+.intro .role{margin-top:8px}
+.shot{max-width:1280px;margin:0 auto;padding:24px 0 32px}
+.shot > .label{max-width:1200px;margin:0 auto 12px;padding:0 24px;font-size:14px}
+.shot > .label strong{font-size:16px;display:block}
+.shot > .label code{font-size:12px}
+.screen{position:relative;overflow:hidden;border-top:1px solid #B8BDC7;border-bottom:1px solid #B8BDC7}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* =========================================================
+   Product — Direction B, split board
+   Colours (named once, used on every screen):
+   surface #FFFFFF  side #F6F7F9  hover #ECEEF2  ink #171A21
+   muted #5B6170  line #E4E6EB  field #8A909C
+   indigo #4F46E5  indigo-dark #4338CA  on-indigo #FFFFFF
+   indigo-tint #EEF0FE  indigo-soft #A5B4FC
+   danger #C62828  danger-tint #FDECEC  danger-soft #FCA5A5
+   disabled-bg #D5D8DE  disabled-ink #4B5160  ink-raised #2A2E38
+   Type: system UI sans only. Sizes: 20 / 16 / 14 / 12.
+   Spacing: 4 / 8 / 12 / 16 / 24 / 32 / 48.
+   ========================================================= */
+.p{--surface:#FFFFFF;--side:#F6F7F9;--hover:#ECEEF2;--ink:#171A21;--muted:#5B6170;--line:#E4E6EB;--field:#8A909C;
+   --indigo:#4F46E5;--indigo-dark:#4338CA;--on-indigo:#FFFFFF;--indigo-tint:#EEF0FE;--indigo-soft:#A5B4FC;
+   --danger:#C62828;--danger-tint:#FDECEC;--danger-soft:#FCA5A5;--disabled-bg:#D5D8DE;--disabled-ink:#4B5160;--ink-raised:#2A2E38;
+   background:var(--surface);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:20px}
+.p :focus-visible,.p .is-focus{outline:2px solid var(--indigo);outline-offset:2px}
+.p button,.p a{transition:background-color .2s,color .2s}
+@media (prefers-reduced-motion: reduce){.p *{transition:none!important;animation:none!important}}
+
+/* Shared parts: buttons, fields, notes */
+.p .btn{min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:6px;background:var(--indigo);color:var(--on-indigo);font:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+.p .btn:hover,.p .btn.is-hover{background:var(--indigo-dark)}
+.p .btn[disabled],.p .btn.is-disabled{background:var(--disabled-bg);color:var(--disabled-ink);cursor:not-allowed}
+.p .btn.is-loading{background:var(--indigo-dark);cursor:progress}
+.p .btn.full{width:100%}
+.p .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.p .btn.ghost:hover,.p .btn.ghost.is-hover{background:var(--side)}
+.p .spin{width:16px;height:16px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.p .link{color:var(--indigo);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.p .link:hover{color:var(--indigo-dark)}
+.p .link.tall{min-height:44px;display:inline-flex;align-items:center}
+.p .fld{margin-bottom:16px}
+.p .fld label{display:block;font-weight:600;margin-bottom:4px}
+.p .fld input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--field);border-radius:6px;background:var(--surface);font:inherit;font-size:16px;color:var(--ink)}
+.p .fld input:focus,.p .fld input.is-focus{outline:0;border-color:var(--indigo);box-shadow:0 0 0 1px var(--indigo)}
+.p .fld .hint{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.p .msg{display:flex;align-items:flex-start;gap:4px;margin:4px 0 0;color:var(--danger);font-size:14px}
+.p .msg svg{width:16px;height:16px;margin-top:2px}
+.p .fld.bad input{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.p .note{display:flex;align-items:flex-start;gap:8px;padding:12px;border-radius:6px;margin-bottom:16px;font-size:14px}
+.p .note svg{margin-top:0}
+.p .note.bad{background:var(--danger-tint);border:1px solid var(--danger)}
+.p .note.bad svg{color:var(--danger)}
+.p .note.info{background:var(--indigo-tint);border:1px solid var(--indigo-soft)}
+.p .note.info svg{color:var(--indigo)}
+.p .note p{margin:0}
+
+/* Signed-out screens */
+.p.auth{min-height:640px;background:var(--side);display:flex;flex-direction:column;align-items:center;padding:48px 16px}
+.p .brand{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;flex:none}
+.p .brand svg{color:var(--indigo)}
+.p.auth .brand{margin-bottom:24px;font-size:20px}
+.p .card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:32px}
+.p .card h1{font-size:20px;line-height:28px;margin:0 0 4px}
+.p .card .lead{margin:0 0 24px;color:var(--muted)}
+.p .row-end{display:flex;justify-content:flex-end;margin:-8px 0 8px}
+.p .foot{margin:16px 0 0;text-align:center;color:var(--muted)}
+
+/* Task list screen */
+.p.app{min-height:680px;display:flex;flex-direction:column}
+.p .top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:0 12px 0 24px;border-bottom:1px solid var(--line)}
+.p .me{display:flex;align-items:center;gap:8px;min-width:0}
+.p .avatar{width:28px;height:28px;border-radius:50%;background:var(--indigo);color:var(--on-indigo);display:grid;place-items:center;font-weight:600;font-size:12px;flex:none}
+.p .me .email{color:var(--muted);overflow-wrap:anywhere}
+.p .signout{min-width:44px;min-height:44px;padding:0 8px;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;cursor:pointer;flex:none}
+.p .signout:hover{background:var(--side)}
+.p .board{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 384px}
+.p .pane{padding:24px 32px 32px}
+.p .pane.done{background:var(--side);border-left:1px solid var(--line)}
+.p .head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.p .head h2{font-size:20px;line-height:28px;font-weight:600;margin:0}
+.p .head .n{color:var(--muted)}
+.p .head .n.left{color:var(--ink);font-weight:600}
+.p .add{display:flex;align-items:center;gap:8px;border:1px solid var(--field);border-radius:6px;padding:0 0 0 12px;color:var(--muted);background:var(--surface)}
+.p .add:focus-within,.p .add.is-focus{border-color:var(--indigo);box-shadow:0 0 0 1px var(--indigo);outline:0}
+.p .add input{flex:1;min-width:0;min-height:44px;border:0;outline:0;font:inherit;font-size:16px;color:var(--ink);background:none}
+.p .add input::placeholder{color:var(--muted)}
+.p .add .kbd{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;flex:none}
+.p .add .btn{border-radius:0 5px 5px 0}
+.p .add.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.p .addmsg{margin:4px 0 0}
+.p .addwrap{margin-bottom:8px}
+.p ul.tasks{list-style:none;margin:0;padding:0}
+.p .tasks li{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:8px;border-bottom:1px solid var(--line);min-height:44px}
+.p .pane:not(.done) .tasks li:hover,.p .tasks li.is-hover{background:var(--side)}
+.p .done .tasks li:hover{background:var(--hover)}
+.p .check{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;cursor:pointer;color:var(--on-indigo);border-radius:6px}
+.p .box{width:18px;height:18px;border:2px solid var(--muted);border-radius:50%;display:grid;place-items:center}
+.p .box svg{width:12px;height:12px;stroke-width:3}
+.p .done .box{background:var(--indigo);border-color:var(--indigo)}
+.p .text{flex:1;min-width:0;padding:12px 0;overflow-wrap:anywhere}
+.p .check.is-loading,.p .icon.is-loading{color:var(--indigo);cursor:progress}
+.p .check.is-loading .spin,.p .icon.is-loading .spin{width:20px;height:20px}
+.p li.saving .text{color:var(--muted)}
+.p li.saving .icon:not(.is-loading){color:var(--field);cursor:not-allowed}
+.p .done .text{color:var(--muted);text-decoration:line-through}
+.p .icon{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:6px}
+.p .icon svg{width:16px;height:16px}
+.p .icon:hover,.p .is-hover .icon.hov{color:var(--ink);background:var(--hover)}
+.p .icon.del:hover{color:var(--danger)}
+.p .rowmsg{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:0 8px 8px 52px;color:var(--danger)}
+.p .rowmsg.under-add{padding:0;margin-top:4px}
+.p .banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 12px 4px 24px;background:var(--danger-tint);border-bottom:1px solid var(--danger);color:var(--danger)}
+.p .banner span{color:var(--ink)}
+.p .rowmsg svg{width:16px;height:16px}
+.p .rowmsg .btn{min-height:44px;padding:0 12px}
+.p li.editing{padding:4px 0;background:var(--indigo-tint)}
+.p .editbox{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;padding:0 8px 0 0}
+.p .editbox input{flex:1 1 240px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--indigo);box-shadow:0 0 0 1px var(--indigo);border-radius:6px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);outline:0}
+.p .editbox .hint{flex-basis:100%;margin:0;font-size:12px;color:var(--muted)}
+.p .editbox .msg{flex-basis:100%;margin:0}
+.p .editbox.bad input{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.p .editbox .rowmsg{padding:0}
+.p .empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px 16px;margin-top:8px;text-align:center;color:var(--muted);border:1px dashed var(--field);border-radius:8px}
+.p .empty svg{width:24px;height:24px;color:var(--indigo)}
+.p .empty strong{color:var(--ink);font-size:16px;font-weight:600}
+.p .toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:0 4px 0 16px;border-radius:8px;background:var(--ink);color:var(--on-indigo);border:1px solid var(--ink-raised)}
+.p .toast > span{margin-right:8px}
+.p .toast button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--indigo-soft);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.p .toast button:hover{background:var(--ink-raised)}
+.p .toast button.x{padding:0;color:var(--on-indigo)}
+.p .toast button.is-loading{cursor:progress}
+.p .toast.bad{padding-left:12px}
+.p .toast.bad > svg{color:var(--danger-soft)}
+.p .loadfail{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:64px 16px;text-align:center}
+.p .loadfail svg.big{width:24px;height:24px;color:var(--danger)}
+.p .loadfail p{margin:0;font-size:16px;font-weight:600}
+
+/* Reset email */
+.p.mail{background:var(--side);padding:32px 16px}
+.p .mailbox{max-width:600px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.p .meta{padding:12px 24px;border-bottom:1px solid var(--line);color:var(--muted)}
+.p .meta p{margin:0}
+.p .meta b{color:var(--ink);font-weight:600}
+.p .mailbody{padding:24px}
+.p .mailbody h1{font-size:20px;line-height:28px;margin:16px 0 8px}
+.p .mailbody p{margin:0 0 16px;font-size:16px;line-height:24px}
+.p .mailbody .small{font-size:12px;line-height:16px;color:var(--muted);overflow-wrap:anywhere}
+
+/* Shared parts sheet */
+.p.parts{padding:32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:32px;background:var(--surface)}
+.p.parts h2{font-size:16px;margin:0 0 12px}
+.p.parts .stack{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.p.parts .tag{font-size:12px;color:var(--muted);margin:0 0 4px}
+.p.parts .fld{width:100%}
+
+@media (max-width:720px){
+  .p.auth{padding:24px 16px;min-height:0}
+  .p.auth .brand{margin-bottom:16px}
+  .p .card{padding:24px 16px}
+  .p.app{min-height:0}
+  .p .top{padding:0 4px 0 16px}
+  .p .avatar{display:none}
+  .p .signout .lbl{display:none}
+  .p .board{grid-template-columns:1fr}
+  .p .pane{padding:16px}
+  .p .pane.done{border-left:0;border-top:1px solid var(--line)}
+  .p .add .kbd{display:none}
+  .p .toast{left:16px;right:16px;bottom:16px;transform:none;justify-content:space-between}
+  .p .rowmsg{padding-left:8px}
+  .p .banner{padding-left:16px}
+  .p .toast.bad{flex-wrap:wrap;padding:8px 4px 4px 12px}
+  .p.mail{padding:16px 8px}
+  .p .meta,.p .mailbody{padding-left:16px;padding-right:16px}
+  .p.parts{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- One inline icon set, Lucide-style strokes, 24px grid -->
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+</svg>
+
+<header class="intro">
+  <h1>Todo — full mockup, Direction B: split board</h1>
+  <p>Every screen and state in the PRD, for each role, plus the one email the product sends. Each section is a whole screen: view this page at 1280 pixels wide for laptop and 390 for phone (the product works down to 375). Every change shows only once it is stored, so each action has a saving state and a failure that leaves the screen as it was. On laptop, Open and Done sit side by side; on phone, Done follows Open on the same page. All sections show without script.</p>
+
+  <h2>Style, palette and fonts</h2>
+  <ul>
+    <li><strong>Style</strong>: the founder's pick, "Direction B, the compact one": a split board with compact 44-pixel rows, thin dividing lines, no cards around tasks.</li>
+    <li><strong>Palette</strong>: white surface #FFFFFF, light grey #F6F7F9 for the Done pane and signed-out pages, ink #171A21, muted grey #5B6170, lines #E4E6EB, indigo #4F46E5 for ticks, the Add button and focus, danger red #C62828 for errors. Every colour is named once in the style sheet and reused on every screen.</li>
+    <li><strong>Font</strong>: the device's system sans only, in four sizes: 20, 16, 14 and 12.</li>
+    <li><strong>Left out on purpose</strong>: the design brief's landing pattern — hero, value proposition, feature sections, sticky call-to-action funnels and marketing footer. These are app screens; a visitor goes straight to the sign-in form.</li>
+  </ul>
+
+  <h2>Apps this sits beside, and what each lends</h2>
+  <ul>
+    <li><strong>Todoist</strong>: the inline "Add a task" row with Enter to save, and compact, keyboard-first rows.</li>
+    <li><strong>Microsoft To Do</strong>: a plain "left" count beside the list, and a Done group kept in view so a mistaken tick is one tap from undone.</li>
+    <li><strong>Things 3</strong>: round tick targets and a quiet struck-through look for done tasks.</li>
+  </ul>
+
+  <h2>Roles and sections</h2>
+  <p class="role"><strong>Shared parts</strong>: <a href="#parts-states">Buttons, fields and notes in every state</a></p>
+  <p class="role"><strong>Visitor (signed out)</strong>:
+    <a href="#v-sign-in">Sign in</a> ·
+    <a href="#v-sign-in-errors">Sign in, empty fields</a> ·
+    <a href="#v-sign-in-wrong">Sign in, wrong email or password</a> ·
+    <a href="#v-sign-in-locked">Sign in, too many attempts</a> ·
+    <a href="#v-sign-in-failed">Sign in, server failure</a> ·
+    <a href="#v-sign-in-expired">Sign in again, after a sign-in ended</a> ·
+    <a href="#v-sign-up">Create account</a> ·
+    <a href="#v-sign-up-errors">Create account, field errors</a> ·
+    <a href="#v-sign-up-taken">Create account, email in use</a> ·
+    <a href="#v-sign-up-failed">Create account, server failure</a> ·
+    <a href="#email-reset">Email: Reset your Todo password</a> ·
+    <a href="#v-reset">Set a new password</a> ·
+    <a href="#v-reset-errors">Set a new password, errors</a> ·
+    <a href="#v-reset-failed">Set a new password, server failure</a> ·
+    <a href="#v-reset-expired">Reset link expired</a></p>
+  <p class="role"><strong>Account holder (signed in)</strong>:
+    <a href="#h-list">Task list, busy</a> ·
+    <a href="#h-empty">No tasks yet</a> ·
+    <a href="#h-all-done">All done</a> ·
+    <a href="#h-adding">Adding, Add button loading</a> ·
+    <a href="#h-add-empty">Add, nothing typed</a> ·
+    <a href="#h-add-too-long">Add, past 500 characters</a> ·
+    <a href="#h-add-failed">Add, couldn't save</a> ·
+    <a href="#h-ticking">Ticking, saving</a> ·
+    <a href="#h-editing">Editing a task</a> ·
+    <a href="#h-edit-empty">Edit, saved empty</a> ·
+    <a href="#h-edit-failed">Edit, couldn't save</a> ·
+    <a href="#h-deleted">Task deleted, with Undo</a> ·
+    <a href="#h-delete-failed">Delete, couldn't save</a> ·
+    <a href="#h-undo-failed">Undo, couldn't save</a> ·
+    <a href="#h-save-failed">Tick, couldn't save</a> ·
+    <a href="#h-load-failed">Couldn't load tasks</a> ·
+    <a href="#h-signout-failed">Couldn't sign out</a></p>
+
+  <p>Sample account: Maya Okafor, maya.okafor@example.com, 7 tasks left and 3 done. One task is long, to show wrapping. The busy list draws one row in its hover state and one tick in its keyboard-focus state.</p>
+</header>
+
+<!-- ===================== Shared parts ===================== -->
+<section id="parts-states" class="shot" aria-label="Shared parts: buttons, fields and notes in every state">
+  <div class="label"><strong>Shared parts — buttons, fields and notes</strong>Used on every screen · default, hover, focus, disabled and loading</div>
+  <div class="screen p parts">
+    <div>
+      <h2>Primary button</h2>
+      <div class="stack">
+        <div><p class="tag">Default</p><button class="btn" type="button">Sign in</button></div>
+        <div><p class="tag">Hover</p><button class="btn is-hover" type="button">Sign in</button></div>
+        <div><p class="tag">Keyboard focus</p><button class="btn is-focus" type="button">Sign in</button></div>
+        <div><p class="tag">Disabled</p><button class="btn" type="button" disabled>Sign in</button></div>
+        <div><p class="tag">Loading</p><button class="btn is-loading" type="button" aria-busy="true"><svg class="i spin"><use href="#i-loader"/></svg>Signing in…</button></div>
+      </div>
+    </div>
+    <div>
+      <h2>Secondary button and icons</h2>
+      <div class="stack">
+        <div><p class="tag">Default</p><button class="btn ghost" type="button">Cancel</button></div>
+        <div><p class="tag">Hover</p><button class="btn ghost is-hover" type="button">Cancel</button></div>
+        <div><p class="tag">Try again</p><button class="btn ghost" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button></div>
+        <div><p class="tag">Icon buttons: Edit, Delete (hover), tick, ticked</p>
+          <div style="display:flex;gap:8px">
+            <button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button>
+            <button class="icon del" style="color:var(--danger);background:var(--hover)" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button>
+            <button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button>
+            <span class="done" style="display:flex"><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button></span>
+          </div></div>
+        <div><p class="tag">Saving (tick or Delete loading)</p>
+          <div style="display:flex;gap:8px">
+            <button class="check is-loading" aria-label="Saving: Renew passport" aria-busy="true" disabled><svg class="i spin"><use href="#i-loader"/></svg></button>
+            <button class="icon is-loading" aria-label="Deleting: Renew passport" aria-busy="true" disabled><svg class="i spin"><use href="#i-loader"/></svg></button>
+          </div></div>
+        <div><p class="tag">Undo message: default, then saving</p>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="toast" style="position:static;transform:none"><span>Task deleted</span><button type="button" class="is-hover" style="background:var(--ink-raised)">Undo</button></div>
+            <div class="toast" style="position:static;transform:none"><span>Task deleted</span><button type="button" class="is-loading" aria-busy="true" disabled><svg class="i spin"><use href="#i-loader"/></svg>Undoing…</button></div>
+          </div></div>
+        <div><p class="tag">Link</p><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      </div>
+    </div>
+    <div>
+      <h2>Fields and notes</h2>
+      <div class="fld"><p class="tag">Default</p><label for="ps-a">Email</label><input id="ps-a" type="email" placeholder="name@example.com"></div>
+      <div class="fld"><p class="tag">Focus</p><label for="ps-b">Email</label><input id="ps-b" class="is-focus" type="email" value="maya.okafor@example.com"></div>
+      <div class="fld bad"><p class="tag">Error</p><label for="ps-c">Email</label><input id="ps-c" type="email" value="maya.okafor" aria-invalid="true" aria-describedby="ps-c-m"><p class="msg" id="ps-c-m"><svg class="i"><use href="#i-alert"/></svg>Enter an email address like name@example.com.</p></div>
+      <div class="note info"><svg class="i"><use href="#i-mail"/></svg><p>Information note</p></div>
+      <div class="note bad" style="margin-bottom:0"><svg class="i"><use href="#i-alert"/></svg><p>Error note</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== Visitor ===================== -->
+<section id="v-sign-in" class="shot" aria-label="Visitor: sign in">
+  <div class="label"><strong>Sign in</strong>Visitor · first screen of the app, and what any task page shows when signed out (REQ-2)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Sign in</h1>
+      <p class="lead">See what's left on your list.</p>
+      <div class="fld"><label for="si-e">Email</label><input id="si-e" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com"></div>
+      <div class="fld"><label for="si-p">Password</label><input id="si-p" type="password" autocomplete="current-password" maxlength="128"></div>
+      <div class="row-end"><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      <button class="btn full" type="submit">Sign in</button>
+      <p class="foot">New here? <a class="link tall" href="#v-sign-up">Create account</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-in-errors" class="shot" aria-label="Visitor: sign in with empty fields">
+  <div class="label"><strong>Sign in — empty fields</strong>Visitor · submitted with nothing typed (REQ-2 AC1)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Sign in</h1>
+      <p class="lead">See what's left on your list.</p>
+      <div class="fld bad"><label for="se-e">Email</label><input id="se-e" type="email" maxlength="254" aria-invalid="true" aria-describedby="se-e-m"><p class="msg" id="se-e-m"><svg class="i"><use href="#i-alert"/></svg>Enter your email address.</p></div>
+      <div class="fld bad"><label for="se-p">Password</label><input id="se-p" type="password" maxlength="128" aria-invalid="true" aria-describedby="se-p-m"><p class="msg" id="se-p-m"><svg class="i"><use href="#i-alert"/></svg>Enter a password.</p></div>
+      <div class="row-end"><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      <button class="btn full" type="submit">Sign in</button>
+      <p class="foot">New here? <a class="link tall" href="#v-sign-up">Create account</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-in-wrong" class="shot" aria-label="Visitor: sign in with wrong email or password">
+  <div class="label"><strong>Sign in — wrong email or password</strong>Visitor · email kept, password cleared, no hint which was wrong (REQ-2 AC2)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Sign in</h1>
+      <p class="lead">See what's left on your list.</p>
+      <div class="note bad" role="alert"><svg class="i"><use href="#i-alert"/></svg><p>That email and password don't match an account.</p></div>
+      <div class="fld"><label for="sw-e">Email</label><input id="sw-e" type="email" maxlength="254" value="maya.okafor@example.com"></div>
+      <div class="fld"><label for="sw-p">Password</label><input id="sw-p" class="is-focus" type="password" maxlength="128"></div>
+      <div class="row-end"><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      <button class="btn full" type="submit">Sign in</button>
+      <p class="foot">New here? <a class="link tall" href="#v-sign-up">Create account</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-in-locked" class="shot" aria-label="Visitor: sign in paused after too many attempts">
+  <div class="label"><strong>Sign in — too many attempts</strong>Visitor · 10 failures for one email in 15 minutes pause it for 15 minutes (REQ-2 AC3)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Sign in</h1>
+      <p class="lead">See what's left on your list.</p>
+      <div class="note bad" role="alert"><svg class="i"><use href="#i-clock"/></svg><p>Too many attempts. Try again in 15 minutes.</p></div>
+      <div class="fld"><label for="sl-e">Email</label><input id="sl-e" type="email" maxlength="254" value="maya.okafor@example.com"></div>
+      <div class="fld"><label for="sl-p">Password</label><input id="sl-p" type="password" maxlength="128"></div>
+      <div class="row-end"><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      <button class="btn full" type="submit">Sign in</button>
+      <p class="foot">New here? <a class="link tall" href="#v-sign-up">Create account</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-in-failed" class="shot" aria-label="Visitor: sign in failed on the server">
+  <div class="label"><strong>Sign in — server failure</strong>Visitor · server error or no answer in 10 seconds; email kept, password cleared. Sign-up, Forgot password and Set a new password fail the same way (REQ-11 AC4)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Sign in</h1>
+      <p class="lead">See what's left on your list.</p>
+      <div class="note bad" role="alert"><svg class="i"><use href="#i-alert"/></svg><p>Something went wrong. Try again.</p></div>
+      <div class="fld"><label for="sf-e">Email</label><input id="sf-e" type="email" maxlength="254" value="maya.okafor@example.com"></div>
+      <div class="fld"><label for="sf-p">Password</label><input id="sf-p" type="password" maxlength="128"></div>
+      <div class="row-end"><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      <button class="btn full" type="submit">Sign in</button>
+      <p class="foot">New here? <a class="link tall" href="#v-sign-up">Create account</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-in-expired" class="shot" aria-label="Visitor: sign in again after a sign-in ended">
+  <div class="label"><strong>Sign in again — sign-in ended</strong>Visitor · an action was tried after the 30 days ran out or after a password reset elsewhere (REQ-11 AC5)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Sign in</h1>
+      <p class="lead">See what's left on your list.</p>
+      <div class="note info" role="alert"><svg class="i"><use href="#i-alert"/></svg><p>Please sign in again. Your last change wasn't saved.</p></div>
+      <div class="fld"><label for="sx-e">Email</label><input id="sx-e" type="email" maxlength="254" value="maya.okafor@example.com"></div>
+      <div class="fld"><label for="sx-p">Password</label><input id="sx-p" type="password" maxlength="128"></div>
+      <div class="row-end"><a class="link tall" href="#v-forgot">Forgot password?</a></div>
+      <button class="btn full" type="submit">Sign in</button>
+      <p class="foot">New here? <a class="link tall" href="#v-sign-up">Create account</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-up" class="shot" aria-label="Visitor: create account">
+  <div class="label"><strong>Create account</strong>Visitor · anyone with an email address (REQ-1)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Create account</h1>
+      <p class="lead">Your tasks are seen by you alone.</p>
+      <div class="fld"><label for="su-e">Email</label><input id="su-e" type="email" autocomplete="email" maxlength="254" value="christopher.vandenberg-hollingsworth@example.org"></div>
+      <div class="fld"><label for="su-p">Password</label><input id="su-p" type="password" autocomplete="new-password" maxlength="128" aria-describedby="su-p-h"><p class="hint" id="su-p-h">At least 8 characters.</p></div>
+      <div class="fld"><label for="su-c">Confirm password</label><input id="su-c" type="password" autocomplete="new-password" maxlength="128"></div>
+      <button class="btn full" type="submit">Create account</button>
+      <p class="foot">Already have an account? <a class="link tall" href="#v-sign-in">Sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-up-errors" class="shot" aria-label="Visitor: create account with field errors">
+  <div class="label"><strong>Create account — field errors</strong>Visitor · wrong email format, password too short, confirm left empty (REQ-1 AC2–AC4)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Create account</h1>
+      <p class="lead">Your tasks are seen by you alone.</p>
+      <div class="fld bad"><label for="sue-e">Email</label><input id="sue-e" type="email" maxlength="254" value="jonah.reyes@example" aria-invalid="true" aria-describedby="sue-e-m"><p class="msg" id="sue-e-m"><svg class="i"><use href="#i-alert"/></svg>Enter an email address like name@example.com.</p></div>
+      <div class="fld bad"><label for="sue-p">Password</label><input id="sue-p" type="password" maxlength="128" value="hike24" aria-invalid="true" aria-describedby="sue-p-m"><p class="msg" id="sue-p-m"><svg class="i"><use href="#i-alert"/></svg>Use at least 8 characters.</p></div>
+      <div class="fld bad"><label for="sue-c">Confirm password</label><input id="sue-c" type="password" maxlength="128" aria-invalid="true" aria-describedby="sue-c-m"><p class="msg" id="sue-c-m"><svg class="i"><use href="#i-alert"/></svg>Enter the password again.</p></div>
+      <button class="btn full" type="submit">Create account</button>
+      <p class="foot">Already have an account? <a class="link tall" href="#v-sign-in">Sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-up-taken" class="shot" aria-label="Visitor: create account with an email already in use">
+  <div class="label"><strong>Create account — email already in use</strong>Visitor · links to sign in and to reset the password (REQ-1 AC5)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Create account</h1>
+      <p class="lead">Your tasks are seen by you alone.</p>
+      <div class="fld bad"><label for="sut-e">Email</label><input id="sut-e" type="email" maxlength="254" value="maya.okafor@example.com" aria-invalid="true" aria-describedby="sut-e-m"><p class="msg" id="sut-e-m"><svg class="i"><use href="#i-alert"/></svg><span>An account with this email already exists. <a class="link tall" href="#v-sign-in">Sign in</a> or <a class="link tall" href="#v-forgot">reset your password</a>.</span></p></div>
+      <div class="fld"><label for="sut-p">Password</label><input id="sut-p" type="password" maxlength="128" aria-describedby="sut-p-h"><p class="hint" id="sut-p-h">At least 8 characters.</p></div>
+      <div class="fld"><label for="sut-c">Confirm password</label><input id="sut-c" type="password" maxlength="128"></div>
+      <button class="btn full" type="submit">Create account</button>
+      <p class="foot">Already have an account? <a class="link tall" href="#v-sign-in">Sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-sign-up-failed" class="shot" aria-label="Visitor: create account failed on the server">
+  <div class="label"><strong>Create account — server failure</strong>Visitor · server error or no answer in 10 seconds; email kept, both password fields cleared (REQ-11 AC4)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Create account</h1>
+      <p class="lead">Your tasks are seen by you alone.</p>
+      <div class="note bad" role="alert"><svg class="i"><use href="#i-alert"/></svg><p>Something went wrong. Try again.</p></div>
+      <div class="fld"><label for="suf-e">Email</label><input id="suf-e" type="email" autocomplete="email" maxlength="254" value="priya.raman@example.net"></div>
+      <div class="fld"><label for="suf-p">Password</label><input id="suf-p" class="is-focus" type="password" autocomplete="new-password" maxlength="128" aria-describedby="suf-p-h"><p class="hint" id="suf-p-h">At least 8 characters.</p></div>
+      <div class="fld"><label for="suf-c">Confirm password</label><input id="suf-c" type="password" autocomplete="new-password" maxlength="128"></div>
+      <button class="btn full" type="submit">Create account</button>
+      <p class="foot">Already have an account? <a class="link tall" href="#v-sign-in">Sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="email-reset" class="shot" aria-label="Email: Reset your Todo password">
+  <div class="label"><strong>Email — Reset your Todo password</strong>Sent to an existing account from Forgot password (REQ-4 AC3)</div>
+  <div class="screen p mail">
+    <div class="mailbox">
+      <div class="meta">
+        <p><b>From:</b> Todo</p>
+        <p><b>To:</b> maya.okafor@example.com</p>
+        <p><b>Subject:</b> Reset your Todo password</p>
+      </div>
+      <div class="mailbody">
+        <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+        <h1>Reset your password</h1>
+        <p>Someone asked to reset the password for the Todo account maya.okafor@example.com. Use the button to set a new one.</p>
+        <p><a class="btn" href="#v-reset">Set a new password</a></p>
+        <p>This link works once and expires in 1 hour. If you didn't ask for it, ignore this email.</p>
+        <p class="small">If the button doesn't work, paste this link into your browser: https://todo.example/reset/7Qk2m9XvR4tLp8Wc3NzB6hJd</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="v-reset" class="shot" aria-label="Visitor: set a new password">
+  <div class="label"><strong>Set a new password</strong>Visitor · opened from the email link (REQ-4 AC5, AC6)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Set a new password</h1>
+      <p class="lead">For maya.okafor@example.com. You'll be signed in here and signed out everywhere else.</p>
+      <div class="fld"><label for="rp-p">New password</label><input id="rp-p" type="password" autocomplete="new-password" maxlength="128" aria-describedby="rp-p-h"><p class="hint" id="rp-p-h">At least 8 characters.</p></div>
+      <div class="fld"><label for="rp-c">Confirm new password</label><input id="rp-c" type="password" autocomplete="new-password" maxlength="128"></div>
+      <button class="btn full" type="submit">Save and sign in</button>
+    </form>
+  </div>
+</section>
+
+<section id="v-reset-errors" class="shot" aria-label="Visitor: set a new password with errors">
+  <div class="label"><strong>Set a new password — errors</strong>Visitor · typing stopped at 128 characters, passwords don't match (REQ-4 AC5, REQ-1 AC3)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Set a new password</h1>
+      <p class="lead">For maya.okafor@example.com. You'll be signed in here and signed out everywhere else.</p>
+      <div class="fld bad"><label for="rpe-p">New password</label><input id="rpe-p" type="password" maxlength="128" value="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" aria-invalid="true" aria-describedby="rpe-p-m"><p class="msg" id="rpe-p-m"><svg class="i"><use href="#i-alert"/></svg>Use 128 characters or fewer.</p></div>
+      <div class="fld bad"><label for="rpe-c">Confirm new password</label><input id="rpe-c" type="password" maxlength="128" value="xxxxxxxxxx" aria-invalid="true" aria-describedby="rpe-c-m"><p class="msg" id="rpe-c-m"><svg class="i"><use href="#i-alert"/></svg>The passwords don't match.</p></div>
+      <button class="btn full" type="submit">Save and sign in</button>
+    </form>
+  </div>
+</section>
+
+<section id="v-reset-failed" class="shot" aria-label="Visitor: set a new password failed on the server">
+  <div class="label"><strong>Set a new password — server failure</strong>Visitor · server error or no answer in 10 seconds; both password fields cleared, the link still works (REQ-11 AC4)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Set a new password</h1>
+      <p class="lead">For maya.okafor@example.com. You'll be signed in here and signed out everywhere else.</p>
+      <div class="note bad" role="alert"><svg class="i"><use href="#i-alert"/></svg><p>Something went wrong. Try again.</p></div>
+      <div class="fld"><label for="rpf-p">New password</label><input id="rpf-p" class="is-focus" type="password" autocomplete="new-password" maxlength="128" aria-describedby="rpf-p-h"><p class="hint" id="rpf-p-h">At least 8 characters.</p></div>
+      <div class="fld"><label for="rpf-c">Confirm new password</label><input id="rpf-c" type="password" autocomplete="new-password" maxlength="128"></div>
+      <button class="btn full" type="submit">Save and sign in</button>
+    </form>
+  </div>
+</section>
+
+<section id="v-reset-expired" class="shot" aria-label="Visitor: reset link expired">
+  <div class="label"><strong>Reset link expired</strong>Visitor · link already used, older than 1 hour, or replaced by a newer one (REQ-4 AC4)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <div class="card">
+      <h1>Link expired</h1>
+      <div class="note bad" role="alert" style="margin-top:16px"><svg class="i"><use href="#i-clock"/></svg><p>This reset link has expired. Ask for a new one.</p></div>
+      <a class="btn full" href="#v-forgot">Ask for a new link</a>
+      <p class="foot"><a class="link tall" href="#v-sign-in">Back to sign in</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== Account holder ===================== -->
+<section id="h-list" class="shot" aria-label="Account holder: task list, busy">
+  <div class="label"><strong>Task list — busy</strong>Account holder · 7 left, 3 done · row 2 in hover, row 1's tick in keyboard focus (JRN-3, JRN-4, REQ-5, REQ-7)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hl-add">New task</label><input id="hl-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check is-focus" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li class="is-hover"><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon hov" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-empty" class="shot" aria-label="Account holder: no tasks yet">
+  <div class="label"><strong>No tasks yet</strong>Account holder · straight after sign-up; add field focused (REQ-1 AC6, REQ-5 AC4)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">CV</span><span class="email">christopher.vandenberg-hollingsworth@example.org</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">Nothing left</span></div>
+        <div class="addwrap"><form class="add is-focus" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="he-add">New task</label><input id="he-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <div class="empty"><svg class="i"><use href="#i-list"/></svg><strong>No tasks yet. Add your first one.</strong></div>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="0 done">0</span></div>
+        <p style="margin:0;color:var(--muted)">Ticked tasks show here.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-all-done" class="shot" aria-label="Account holder: all done">
+  <div class="label"><strong>All done</strong>Account holder · nothing open, Done still listed (REQ-5 AC3, AC5)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">Nothing left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="ha-add">New task</label><input id="ha-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <div class="empty"><svg class="i"><use href="#i-circle-check"/></svg><strong>All done.</strong></div>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="4 done">4</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Renew passport"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-adding" class="shot" aria-label="Account holder: adding a task, Add button loading">
+  <div class="label"><strong>Adding a task — saving</strong>Account holder · Add shows loading and can't be pressed twice; the task shows only once stored (REQ-6 AC2, REQ-12 AC1)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add is-focus" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hg-add">New task</label><input id="hg-add" value="Book train tickets to Leeds for Priya's wedding" maxlength="500" readonly><span class="kbd">Enter</span><button class="btn is-loading" type="submit" disabled aria-busy="true"><svg class="i spin"><use href="#i-loader"/></svg>Adding…</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-add-empty" class="shot" aria-label="Account holder: add with nothing typed">
+  <div class="label"><strong>Add — nothing typed</strong>Account holder · Enter or Add on an empty or all-spaces field (REQ-6 AC3)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add bad" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hx-add">New task</label><input id="hx-add" placeholder="Add a task" maxlength="500" aria-invalid="true" aria-describedby="hx-add-m"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form><p class="msg addmsg" id="hx-add-m"><svg class="i"><use href="#i-alert"/></svg>Type a task first.</p></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-add-too-long" class="shot" aria-label="Account holder: add past 500 characters">
+  <div class="label"><strong>Add — past 500 characters</strong>Account holder · typing stops at 500; the edit field behaves the same (REQ-6 AC4, REQ-8 AC2)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add bad" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hz-add">New task</label><input id="hz-add" maxlength="500" aria-describedby="hz-add-m" value="Packing list for the Lake District weekend: boots, waterproofs, the blue rucksack, two water bottles, head torch and spare batteries, first-aid kit, sun cream, the OS map for the Langdales, compass, flask, sandwiches for Saturday, snacks, the camping stove and gas, matches, two mugs, the small pan, sleeping bags, roll mats, the tent with all its pegs, a mallet, bin bags, a towel, swimming things for the tarn, a book, phone charger, cash for the pub and the car park, and Jonah's borrowed hat"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form><p class="msg addmsg" id="hz-add-m"><svg class="i"><use href="#i-alert"/></svg>500 characters at most.</p></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-editing" class="shot" aria-label="Account holder: editing a task">
+  <div class="label"><strong>Editing a task</strong>Account holder · Enter or Save keeps it, Escape or Cancel leaves it (JRN-5, REQ-8)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hd-add">New task</label><input id="hd-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li class="editing"><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button>
+            <form class="editbox" onsubmit="return false"><label class="sr" for="hd-edit">Edit task</label><input id="hd-edit" class="is-focus" maxlength="500" value="Book dentist check-up for Tuesday morning"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button">Cancel</button><p class="hint">Enter to save · Esc to cancel</p></form></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-deleted" class="shot" aria-label="Account holder: task deleted, with Undo">
+  <div class="label"><strong>Task deleted — Undo for 5 seconds</strong>Account holder · the deletion of "Return library books" is stored; Undo restores it in its place. After 5 seconds the message goes and the deletion stays (JRN-6, REQ-9)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">6 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hdl-add">New task</label><input id="hdl-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+    <div class="toast" role="status"><span>Task deleted</span><button type="button">Undo</button></div>
+  </div>
+</section>
+
+<section id="h-save-failed" class="shot" aria-label="Account holder: couldn't save">
+  <div class="label"><strong>Couldn't save</strong>Account holder · a tick on "Pay the electricity bill" failed, so it stays open and the count stays at 7; the message sits under it. A failed untick shows the same way in Done (REQ-11 AC1, AC2)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hs-add">New task</label><input id="hs-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button>
+            <div class="rowmsg" role="alert"><svg class="i"><use href="#i-alert"/></svg><span>Couldn't save. Check your connection and try again.</span><button class="btn ghost" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button></div></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-load-failed" class="shot" aria-label="Account holder: couldn't load tasks">
+  <div class="label"><strong>Couldn't load tasks</strong>Account holder · the list failed to load (REQ-11 AC3)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="loadfail" role="alert">
+        <svg class="i big"><use href="#i-alert"/></svg>
+        <p>Couldn't load your tasks.</p>
+        <button class="btn" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-add-failed" class="shot" aria-label="Account holder: add couldn't save">
+  <div class="label"><strong>Add — couldn't save</strong>Account holder · server error or no answer in 10 seconds; the typed text stays in the field and nothing is added (REQ-11 AC1, AC2)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add bad" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="haf-add">New task</label><input id="haf-add" maxlength="500" aria-describedby="haf-add-m" value="Book train tickets to Leeds for Priya's wedding"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form>
+          <div class="rowmsg under-add" id="haf-add-m" role="alert"><svg class="i"><use href="#i-alert"/></svg><span>Couldn't save. Check your connection and try again.</span><button class="btn ghost" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button></div></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-ticking" class="shot" aria-label="Account holder: ticking a task, saving">
+  <div class="label"><strong>Ticking — saving</strong>Account holder · "Pay the electricity bill" was ticked; its checkbox shows loading and can't be pressed again. It moves to Done and the count drops only once stored. Untick, and Delete on any row, look the same while saving (REQ-7 AC4, REQ-9 AC2, REQ-12 AC1)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="htk-add">New task</label><input id="htk-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li class="saving" aria-busy="true"><button class="check is-loading" aria-label="Saving: Pay the electricity bill" disabled><svg class="i spin"><use href="#i-loader"/></svg></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill" disabled><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill" disabled><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-edit-empty" class="shot" aria-label="Account holder: edit saved empty">
+  <div class="label"><strong>Edit — saved empty</strong>Account holder · Enter or Save with nothing or only spaces; nothing is saved and the old text stays on the task (REQ-8 AC2, REQ-6 AC3)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hee-add">New task</label><input id="hee-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li class="editing"><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button>
+            <form class="editbox bad" onsubmit="return false"><label class="sr" for="hee-edit">Edit task</label><input id="hee-edit" class="is-focus" maxlength="500" value="" aria-invalid="true" aria-describedby="hee-edit-m"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button">Cancel</button><p class="msg" id="hee-edit-m"><svg class="i"><use href="#i-alert"/></svg>Type a task first.</p></form></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-edit-failed" class="shot" aria-label="Account holder: edit couldn't save">
+  <div class="label"><strong>Edit — couldn't save</strong>Account holder · server error or no answer in 10 seconds; the field stays open with the new text, and the task keeps its old text until a save succeeds (REQ-11 AC1, AC2)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hef-add">New task</label><input id="hef-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li class="editing"><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button>
+            <form class="editbox" onsubmit="return false"><label class="sr" for="hef-edit">Edit task</label><input id="hef-edit" class="is-focus" maxlength="500" value="Book dentist check-up for Tuesday morning" aria-describedby="hef-edit-m"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button">Cancel</button>
+              <div class="rowmsg" id="hef-edit-m" role="alert"><svg class="i"><use href="#i-alert"/></svg><span>Couldn't save. Check your connection and try again.</span><button class="btn ghost" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button></div></form></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-delete-failed" class="shot" aria-label="Account holder: delete couldn't save">
+  <div class="label"><strong>Delete — couldn't save</strong>Account holder · Delete on "Return library books" got a server error or no answer in 10 seconds; the task stays in its place and the count stays at 7 (REQ-11 AC1, AC2)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hdf-add">New task</label><input id="hdf-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button>
+            <div class="rowmsg" role="alert"><svg class="i"><use href="#i-alert"/></svg><span>Couldn't save. Check your connection and try again.</span><button class="btn ghost" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button></div></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-undo-failed" class="shot" aria-label="Account holder: undo couldn't save">
+  <div class="label"><strong>Undo — couldn't save</strong>Account holder · Undo for "Return library books" got a server error or no answer in 10 seconds. The message replaces "Task deleted" in the same place and stays, past the 5 seconds, until Try again or Close is pressed (REQ-11 AC1, AC2)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">6 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="huf-add">New task</label><input id="huf-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+    <div class="toast bad" role="alert"><svg class="i"><use href="#i-alert"/></svg><span>Couldn't save. Check your connection and try again.</span><button type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button><button type="button" class="x" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  </div>
+</section>
+
+<section id="h-signout-failed" class="shot" aria-label="Account holder: couldn't sign out">
+  <div class="label"><strong>Couldn't sign out</strong>Account holder · Sign out got a server error or no answer in 10 seconds; still signed in, on the task list (REQ-3 AC4)</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span><button class="signout is-focus" type="button" aria-label="Sign out"><svg class="i"><use href="#i-logout"/></svg><span class="lbl">Sign out</span></button></div>
+    </div>
+    <div class="banner" role="alert"><svg class="i"><use href="#i-alert"/></svg><span>Couldn't sign out. Check your connection and try again.</span><button class="btn ghost" type="button"><svg class="i"><use href="#i-retry"/></svg>Try again</button></div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Open</h2><span class="n left">7 left</span></div>
+        <div class="addwrap"><form class="add" onsubmit="return false"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="hso-add">New task</label><input id="hso-add" placeholder="Add a task" maxlength="500"><span class="kbd">Enter</span><button class="btn" type="submit">Add</button></form></div>
+        <ul class="tasks" aria-label="Open tasks">
+          <li><button class="check" aria-label="Tick off: Send Jonah the photos from the Snowdon hike"><span class="box"></span></button><span class="text">Send Jonah the photos from the Snowdon hike</span><button class="icon" aria-label="Edit: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Send Jonah the photos from the Snowdon hike"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Buy birthday present for Tomás"><span class="box"></span></button><span class="text">Buy birthday present for Tomás — the green Moleskine 2027 weekly planner with the elastic band, not the daily one he already has</span><button class="icon" aria-label="Edit: Buy birthday present for Tomás"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Buy birthday present for Tomás"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Book dentist check-up"><span class="box"></span></button><span class="text">Book dentist check-up</span><button class="icon" aria-label="Edit: Book dentist check-up"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Book dentist check-up"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Pay the electricity bill"><span class="box"></span></button><span class="text">Pay the electricity bill</span><button class="icon" aria-label="Edit: Pay the electricity bill"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pay the electricity bill"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Return library books"><span class="box"></span></button><span class="text">Return library books</span><button class="icon" aria-label="Edit: Return library books"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Return library books"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Call Grandma about Sunday lunch"><span class="box"></span></button><span class="text">Call Grandma about Sunday lunch</span><button class="icon" aria-label="Edit: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Call Grandma about Sunday lunch"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Tick off: Renew passport"><span class="box"></span></button><span class="text">Renew passport</span><button class="icon" aria-label="Edit: Renew passport"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Renew passport"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+      <div class="pane done">
+        <div class="head"><h2>Done</h2><span class="n" aria-label="3 done">3</span></div>
+        <ul class="tasks" aria-label="Done tasks">
+          <li><button class="check" aria-label="Untick: Pick up dry cleaning"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Pick up dry cleaning</span><button class="icon" aria-label="Edit: Pick up dry cleaning"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Pick up dry cleaning"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
+          <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
