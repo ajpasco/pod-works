@@ -134,9 +134,7 @@ the questions and handoff line quoted in `guides/flows/`, the role status lines 
 that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
-prints its path. It exits non-zero on any failed check or leak. A check for v1.6 wording the kit
-does not carry (items 1, 3 and 7, found from the kit's own text) is an expected failure; with v1.6
-built, all are real checks.
+prints its path. It exits non-zero on any failed check or leak.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls.
 
 The earlier, larger kit is kept as `pod-works-complex`.

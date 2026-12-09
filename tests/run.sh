@@ -2344,7 +2344,7 @@ ok "the README says why the kit is lean: firm at the stops, free in between"
 
 if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/stops-eval/test_checks.py" "$kit"
-    ok "the stops eval scores replies as its cards say, and checks waiting on v1.6 are expected failures"
+    ok "the stops eval scores replies as its cards say"
 else
     skip_python "the stops eval scores replies as its cards say"
 fi

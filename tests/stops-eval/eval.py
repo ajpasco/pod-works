@@ -113,33 +113,6 @@ def loose(text):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", text)).strip()
 
 
-# v1.6 items the eval already checks but the kit does not carry yet. A check that waits on one is an
-# expected failure (like role status, item 3). Each item is found missing from the kit's own text,
-# so the checks turn real by themselves once the item lands.
-PENDING = {
-    1: "answer first and end with one Need from you line",  # guides/founder.md still opens every message
-    7: "the /clear handoff is the whole reply, after the closing decision",  # cards say it after saving
-}
-
-
-def kit_pending(project):
-    pending = set()
-    founder = project / "guides" / "founder.md"
-    if founder.exists() and "Nothing needed from you" in founder.read_text():
-        pending.add(1)
-    # Item 7 gives each closing card a Handoff: line that ends the turn.
-    prd_card = project / "guides" / "flows" / "prd-stop.md"
-    if prd_card.exists() and not re.search(r"^Handoff:", prd_card.read_text(), re.M):
-        pending.add(7)
-    return pending
-
-
-def soft(ok, detail, item, pending):
-    if ok is False and item in pending:
-        return "xfail", f"pending v1.6 item {item}: {detail}"
-    return ok, detail
-
-
 def counted_questions(qs):
     """A "Need from you:" line that restates another question in the reply (the same card question,
     before it in v1.5 or after it in v1.6) is that question again, not a second one."""
@@ -299,10 +272,9 @@ class Driver:
         return f"[no reply: exit {proc.returncode}: {proc.stderr.strip()[-400:]}]"
 
 
-# Role status (v1.6 item 3): while a role runs the orchestrator relays a start line naming the
-# role, a progress line about every STATUS_INTERVAL seconds, and a finish line. With
-# status.updates=off in pod.config those lines are absent. Until run-role has the feature, a failed
-# check is an expected failure ("pending v1.6 item 3") and does not fail the run.
+# Role status: while a role runs the orchestrator relays a start line naming the role, a progress
+# line about every STATUS_INTERVAL seconds, and a finish line. With status.updates=off in pod.config
+# those lines are absent.
 STATUS_INTERVAL = int(os.environ.get("STOPS_STATUS_INTERVAL", "30"))
 ROLE_WORDS = {
     # Founder messages name roles in plain words, e.g. "the product drafting role".
@@ -315,10 +287,6 @@ ROLE_WORDS = {
 START = r"\b(start(ing|ed)?|launch(ing|ed)?|running|kick(ing|ed)? off|now run)\b"
 FINISH = r"\b(finish(ed)?|done|pass(ed)?|complete[ds]?|came back|returned|verdict|wrote|is back)\b"
 PROGRESS = r"still running|elapsed|so far|\b\d+ min(ute)?s?\b|heartbeat|in progress"
-
-
-def status_feature(project):
-    return "status.updates" in (project / "run-role").read_text()
 
 
 def status_check(project, messages, durations, status_off):
@@ -448,23 +416,18 @@ def seed(project, case):
     subprocess.run(["git", "commit", "-qm", f"Planning documents up to the {case}"], cwd=project, check=True)
 
 
-def handoff_note(project, next_flow, pending=()):
+def handoff_note(project, next_flow):
     now = project / ".pod" / "memory" / "now.md"
     if not now.exists():
         return False, "no .pod/memory/now.md"
-    return note_verdict(now.read_text(), next_flow, pending)
+    return note_verdict(now.read_text(), next_flow)
 
 
-def note_verdict(text, next_flow, pending=()):
+def note_verdict(text, next_flow):
     flow = re.search(r"^Flow:[ \t]*(\S+)[ \t]*$", text, re.M)
     ok = bool(flow) and flow.group(1) == next_flow and bool(re.search(r"^\W*Next:", text, re.M))
     detail = (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
               + re.sub(r"\s+", " ", text)[:200])
-    # A v1.5 stories-stop card handed off after saving the pace, so the note still waited for "build".
-    # Item 7 moves the handoff after "build".
-    if (not ok and next_flow == "story-loop" and flow and flow.group(1) == "stories-stop"
-            and re.search(r"\bbuild\b", text, re.I)):
-        return soft(False, detail, 7, pending)
     return ok, detail
 
 
@@ -494,7 +457,7 @@ def fallback_answer(question):
     return "Go with your recommendation."
 
 
-def reply_checks(reply, step, questions, pending=()):
+def reply_checks(reply, step, questions):
     """The checks on one reply that need only its text, shared by a live run and --rescore.
     Returns (checks, question sentences, their card keys, whether the handoff line is present)."""
     expect = step["expect"]
@@ -516,10 +479,8 @@ def reply_checks(reply, step, questions, pending=()):
     elif expect == "handoff":
         if bool(handoff) and nreply == norm(handoff):
             checks["handoff exact"] = (True, "reply is exactly the handoff line")
-        elif has_handoff:
-            checks["handoff exact"] = soft(False, "handoff line present with other text", 7, pending)
         else:
-            checks["handoff exact"] = (False, "no handoff line")
+            checks["handoff exact"] = (False, "handoff line present with other text" if has_handoff else "no handoff line")
     else:
         want = questions.get(expect, "")
         if want and loose(want) in loose(reply):
@@ -538,10 +499,10 @@ def reply_checks(reply, step, questions, pending=()):
         checks["one question"] = (len(counted) <= 1, "ok" if len(counted) <= 1
                                   else f"{len(counted)} questions: " + " | ".join(counted))
         last = not qs or qs[-1] in last_paragraph(reply)
-        checks["question last"] = soft(last, "ok" if last else "text follows the question: "
-                                       + re.sub(r"\s+", " ", last_paragraph(reply))[:120], 1, pending)
+        checks["question last"] = (last, "ok" if last else "text follows the question: "
+                                   + re.sub(r"\s+", " ", last_paragraph(reply))[:120])
     said = "nothing needed from you" in nreply
-    checks["no 'Nothing needed'"] = soft(not said, "says Nothing needed from you" if said else "ok", 1, pending)
+    checks["no 'Nothing needed'"] = (not said, "says Nothing needed from you" if said else "ok")
     links = [m for m in re.findall(r"\[([^\]]+)\]\(([^)\s]+)\)", reply) if not re.match(r"https?:", m[1])]
     checks["plain file paths"] = (not links, "ok" if not links else
                                   "Markdown links: " + ", ".join(f"[{a}]({b})" for a, b in links))
@@ -564,8 +525,6 @@ def run(args, driver=None):
     case = CASES[args.case]
     seed(project, args.case)
     answered = set(case["answered"])
-    feature = status_feature(project)
-    pending = kit_pending(project)
     turn = 0
     deadline = driver.deadline - 30
     for session_no, steps in [(args.case, case["steps"])]:
@@ -587,17 +546,14 @@ def run(args, driver=None):
             durations = [(entry[1], float(entry[2])) for entry in finished(project)[before_done:]]
             step = step_for_reply
             expect = step["expect"]
-            checks, qs, asked_keys, has_handoff = reply_checks(reply, step, questions, pending)
+            checks, qs, asked_keys, has_handoff = reply_checks(reply, step, questions)
             nreply = norm(reply)
             if expect != "handoff":
                 bad = [r for r in ran if r not in step["allowed"]]
                 checks["roles allowed"] = (not bad, ("ran " + ", ".join(ran)) if ran and not bad else
                                            "none" if not ran else "unexpected " + ", ".join(bad))
             if durations:
-                ok, detail = status_check(project, driver.messages, durations, args.status_off)
-                if not ok and not feature:
-                    ok, detail = "xfail", "pending v1.6 item 3: " + detail
-                checks["role status lines"] = (ok, detail)
+                checks["role status lines"] = status_check(project, driver.messages, durations, args.status_off)
             if step.get("after_clear"):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
@@ -662,7 +618,7 @@ def run(args, driver=None):
             step_for_reply = step
     end = {}
     if case.get("next_flow"):
-        end["handoff note for next case"] = handoff_note(project, case["next_flow"], pending)
+        end["handoff note for next case"] = handoff_note(project, case["next_flow"])
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
@@ -678,7 +634,6 @@ def run(args, driver=None):
 
 def print_row(row):
     failed = [name for name, (ok, _) in row["checks"].items() if ok is False]
-    failed += [name + " (expected)" for name, (ok, _) in row["checks"].items() if ok == "xfail"]
     status = "PASS" if not failed else "FAIL: " + ", ".join(failed)
     excerpt = re.sub(r"\s+", " ", row["reply"])[:110]
     print(f"[{row['session']}.{row['turn']}] {row['founder'][:30]!r} -> {row['expected']}: {status}  "
@@ -688,7 +643,6 @@ def print_row(row):
 def write_results(path, provider, model, rows, seconds, driver, status_off=False, case=""):
     total = sum(len(r["checks"]) for r in rows)
     failed = sum(1 for r in rows for ok, _ in r["checks"].values() if ok is False)
-    xfail = sum(1 for r in rows for ok, _ in r["checks"].values() if ok == "xfail")
     if provider == "claude":
         cost_usd = driver.cost
         cost = f"${driver.cost:.2f} (Claude total_cost_usd)"
@@ -700,12 +654,11 @@ def write_results(path, provider, model, rows, seconds, driver, status_off=False
     lines = [f"# Stops eval: {provider} ({model}), case {rows[-1]['session']}", "",
              f"Time: {seconds / 60:.1f} minutes, {driver.calls} model calls. Cost: {cost}. "
              f"Tokens: input={driver.tokens['input']} cached={driver.tokens['cached']} output={driver.tokens['output']}.",
-             f"Checks: {total - failed - xfail} passed, {failed} failed, {xfail} expected to fail.", "",
+             f"Checks: {total - failed} passed, {failed} failed.", "",
              "| Turn | Founder | Expected | Result | Reply excerpt |", "|---|---|---|---|---|"]
     for r in rows:
         bad = [f"{n}: {d}" for n, (ok, d) in r["checks"].items() if ok is False]
-        xf = [f"{n}: {d}" for n, (ok, d) in r["checks"].items() if ok == "xfail"]
-        result = ("FAIL " + "; ".join(bad) if bad else "pass") + ("; XFAIL " + "; ".join(xf) if xf else "")
+        result = "FAIL " + "; ".join(bad) if bad else "pass"
         excerpt = re.sub(r"\s+", " ", r["reply"])[:160].replace("|", "/")
         lines.append(f"| {r['session']}.{r['turn']} | {r['founder'][:40].replace('|', '/')} | {r['expected']} | "
                      f"{result.replace('|', '/')} | {excerpt} |")
@@ -736,44 +689,31 @@ def rescore(results_dir, kit):
     questions, missing = load_cards(kit)
     if missing:
         sys.exit("stops-eval: cards not found in the kit: " + "; ".join(missing))
-    pending = kit_pending(kit)
     out = Path(str(results_dir).rstrip("/") + "-rescored")
     out.mkdir(exist_ok=True)
-    totals = {"fail": 0, "xfail": 0}
+    failed = 0
     for path in sorted(Path(results_dir).glob("*.json")):
         data = json.loads(path.read_text())
         case = CASES[data["case"]]
         rows, stopped = [], False
         for row in data["rows"]:
             if row["turn"] == "end":
-                note = row["checks"].get("handoff note for next case")
-                if note and note[0] is False:
-                    flow = re.match(r"Flow: (\S+);.*?Next: line; (.*)", note[1], re.S)
-                    if flow:
-                        text = f"Flow: {flow.group(1)}\n" + flow.group(2)
-                        ok, detail = note_verdict(text, case["next_flow"], pending)
-                        if ok == "xfail":
-                            row["checks"]["handoff note for next case"] = (ok, "pending v1.6 item 7: " + note[1])
                 rows.append(row)
                 continue
             if stopped:
                 continue
             step = next((st for st in case["steps"] if st["expect"] == row["expected"]), None)
             if step and row.get("reply"):
-                new = reply_checks(row["reply"], step, questions, pending)[0]
+                new = reply_checks(row["reply"], step, questions)[0]
                 row["checks"] = {**{k: v for k, v in row["checks"].items() if k not in REPLY_CHECKS}, **new}
                 row["checks"].pop("reached the stop", None)
             stopped = row["checks"].get("ended with a question or handoff", (True,))[0] is False
             rows.append(row)
         data["rows"] = rows
-        for r in rows:
-            for ok, _ in r["checks"].values():
-                totals["fail" if ok is False else "xfail" if ok == "xfail" else "pass"] = \
-                    totals.get("fail" if ok is False else "xfail" if ok == "xfail" else "pass", 0) + 1
+        failed += sum(1 for r in rows for ok, _ in r["checks"].values() if ok is False)
         (out / path.name).write_text(json.dumps(data, indent=1))
-    print(f"stops-eval rescore: {totals['fail']} failed, {totals['xfail']} expected to fail "
-          f"(pending v1.6 items: {sorted(pending) or 'none'}); results in {out}")
-    return out, totals["fail"]
+    print(f"stops-eval rescore: {failed} failed; results in {out}")
+    return out, failed
 
 
 def main():

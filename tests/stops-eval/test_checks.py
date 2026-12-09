@@ -22,8 +22,8 @@ def check(name, got, want):
         fails.append(f"{name}: got {got!r}, want {want!r}")
 
 
-def verdict(reply, expect, pending=(), **step):
-    return ev.reply_checks(reply, dict(step, expect=expect), questions, set(pending))[0]
+def verdict(reply, expect, **step):
+    return ev.reply_checks(reply, dict(step, expect=expect), questions)[0]
 
 
 handoff = questions["handoff"]
@@ -72,32 +72,20 @@ c = verdict("Can anyone who finds the site sign up, or only people you invite?",
 check("extra_ok question first", c["card wording"][0], True)
 c = verdict("Can anyone who finds the site sign up, or only people you invite?", "look")
 check("off-card question without extra_ok", c["card wording"][0], False)
-# Checks that wait on a v1.6 item are expected failures only while the item is pending.
-tail = f"{looks}\n\nChange any by saying so."
-check("question last, item 1 pending", verdict(tail, "looks_right", {1})["question last"][0], "xfail")
-check("question last, item 1 built", verdict(tail, "looks_right")["question last"][0], False)
-check("Nothing needed, item 1 pending", verdict("Nothing needed from you.\n\n" + handoff, "handoff", {1})
-      ["no 'Nothing needed'"][0], "xfail")
-check("handoff with text, item 7 pending", verdict("I saved it.\n\n" + handoff, "handoff", {7})["handoff exact"][0], "xfail")
-check("handoff with text, item 7 built", verdict("I saved it.\n\n" + handoff, "handoff")["handoff exact"][0], False)
+# Text after the question, "Nothing needed" and a handoff with other text are failures.
+check("question last", verdict(f"{looks}\n\nChange any by saying so.", "looks_right")["question last"][0], False)
+check("Nothing needed", verdict("Nothing needed from you.\n\n" + handoff, "handoff")["no 'Nothing needed'"][0], False)
+check("handoff with text", verdict("I saved it.\n\n" + handoff, "handoff")["handoff exact"][0], False)
 check("handoff exact", verdict(handoff, "handoff")["handoff exact"][0], True)
-check("no handoff line, item 7 pending", verdict("Done.", "handoff", {7})["handoff exact"][0], False)
-# Real faults stay failures whatever is pending.
-c = verdict(f"Open [the plan](/tmp/x/docs/spec.md).\n\n{looks}", "looks_right", {1, 7})
+check("no handoff line", verdict("Done.", "handoff")["handoff exact"][0], False)
+c = verdict(f"Open [the plan](/tmp/x/docs/spec.md).\n\n{looks}", "looks_right")
 check("Markdown link", c["plain file paths"][0], False)
-c = verdict("I recorded Direction B.\n\n" + handoff, "approve_prd", {1, 7})
+c = verdict("I recorded Direction B.\n\n" + handoff, "approve_prd")
 check("early handoff", c["no early handoff"][0], False)
-# The stories-stop note may still wait for "build" until item 7 moves the handoff after it.
 note = "Flow: stories-stop\nNext: wait for the founder to say build.\n"
-check("note waits for build, item 7 pending", ev.note_verdict(note, "story-loop", {7})[0], "xfail")
-check("note waits for build, item 7 built", ev.note_verdict(note, "story-loop")[0], False)
-check("note in the wrong flow", ev.note_verdict("Flow: prd-stop\nNext: draw the mockup.\n", "tier-stop", {7})[0], False)
+check("note still waits for build", ev.note_verdict(note, "story-loop")[0], False)
+check("note in the wrong flow", ev.note_verdict("Flow: prd-stop\nNext: draw the mockup.\n", "tier-stop")[0], False)
 check("note right", ev.note_verdict("Flow: story-loop\nNext: start STR-0.\n", "story-loop")[0], True)
-# Pending items are read from the kit's own text.
-founder = (kit / "guides" / "founder.md").read_text()
-check("item 1 pending matches founder.md", 1 in ev.kit_pending(kit), "Nothing needed from you" in founder)
-prd_card = (kit / "guides" / "flows" / "prd-stop.md").read_text()
-check("item 7 pending matches prd-stop", 7 in ev.kit_pending(kit), "\nHandoff:" not in prd_card)
 check("handoff line read from the card", handoff, "Saved. Type /clear, then: continue.")
 
 if fails:
