@@ -76,6 +76,17 @@ check("time limit", graded("spec-check-stale-stack", "exit: 124\nverdict: failed
 check("no output", graded("spec-check-stale-stack", "tokens: input=9 output=0\nverdict: changes\n---\nDjango tier\n"), "none")
 check("usage limit", graded("spec-check-stale-stack", "verdict: failed\n---\nNo report written (provider exit 1).\n",
                             stderr="Claude AI usage limit reached"), "limit")
+check("usage limit, no header", graded("spec-check-stale-stack", "You've hit your limit. Resets at 5pm.\n"), "limit")
+
+# A grader fault is no result: a broken report time, a cut-off stops.json, an unreadable case.
+for name, args in (("bad time", ["run", cases / "spec-check-stale-stack"]), ("cut-off stops", ["run", cases / "design-checks"]),
+                   ("no case", ["run", scratch / "no-such-case"])):
+    run = scratch / name.replace(" ", "-")
+    run.mkdir()
+    (run / "report.md").write_text("started: yesterday\nverdict: changes\n---\nDjango\n")
+    (run / "stops.json").write_text('{"rows": [')
+    out = subprocess.run([sys.executable, "-I", here / "grade.py", *args, run], capture_output=True, text=True)
+    check(f"grader fault: {name}", (out.returncode, "grader error" in out.stdout), (3, True))
 
 # Expected failures: keyed to kit text, or to one provider; a pass while marked is reported.
 marked = dict(gr.load(cases / "spec-check-stale-stack"), **{"expected-fail": ['all until "Flag any section" in roles/spec-check.md']})

@@ -2394,6 +2394,14 @@ if command -v python3 >/dev/null; then
     }
     expect 2 role_eval design-checks --dry-run
     contains "$temp/output" "refusing design-checks with a stand-in"
+    expect 2 role_eval ../spec-check-stale-stack --dry-run
+    expect 2 role_eval --prove spec-second-run --before HEAD --dry-run
+    contains "$temp/output" "a proof needs all six runs; raise --cap to 59.7 or more"
+    expect 0 role_eval --changed HEAD --dry-run
+    contains "$temp/output" "no case proves a sentence changed since HEAD"
+    # With no stand-in, a proof against a kit that already says the sentence is refused (dry run only).
+    expect 2 env PATH="$kit/tests/lib/bin:/usr/bin:/bin" "$kit/tests/role-eval/run.sh" --prove spec-check-stale-stack --before HEAD --cap 11 --dry-run
+    contains "$temp/output" "HEAD already says every sentence spec-check-stale-stack proves"
     FAKE_EXTRA="1. The Simple tier still runs Django." expect 0 role_eval --prove spec-check-stale-stack --before HEAD --cap 11
     contains "$temp/role-eval/proofs.txt" "before 3/3  after 3/3  ALREADY HELD  \$7.44"
     contains "$temp/output" "gh refused"

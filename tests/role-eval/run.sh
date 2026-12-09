@@ -18,6 +18,15 @@ usage() { printf 'usage: %s <case>... | --all | --changed <ref> | --prove <case>
 grade() { python3 -I "$here/grade.py" "$@"; }
 value() { sed -n "s/^$1=//p" "$here/cases/$2/case.txt" | head -n 1; }
 add() { awk -v a="$1" -v b="$2" 'BEGIN { print a + b }'; }
+# limited <kit dir> <case>: only read and write roles run here. A role with full access runs Claude with
+# permissions off and connectors on (run-role, sandbox full).
+limited() {
+    local sandbox
+    if [[ -n $(value stops "$2") ]]; then return 0; fi
+    sandbox=$(sed -n "s/^role\.$(value role "$2")=//p" "$1/pod.config" | awk '{ print $3; exit }')
+    [[ $sandbox == read || $sandbox == write ]] ||
+        { printf 'role-eval: refusing %s: %s is not a read or write role in %s\n' "$2" "$(value role "$2")" "$1" >&2; exit 2; }
+}
 while [[ $# -gt 0 ]]; do
     case $1 in
         --provider) [[ ${2:-} == claude || ${2:-} == codex ]] || usage; provider=$2; shift 2 ;;
@@ -26,7 +35,7 @@ while [[ $# -gt 0 ]]; do
         --prove) [[ -n ${2:-} ]] || usage; prove=$2; cases+=("$2"); shift 2 ;;
         --regrade) [[ -d ${2:-} ]] || usage; regrade=$2; shift 2 ;;
         --all) for dir in "$here"/cases/*/; do dir=${dir%/}; cases+=("${dir##*/}"); done; shift ;;
-        --changed) [[ -n ${2:-} ]] || usage
+        --changed) git -C "$kit" rev-parse -q --verify "${2:-}^{commit}" >/dev/null || usage
             while IFS= read -r name; do [[ -z $name ]] || cases+=("$name"); done < <(grade changed "$kit" "$2" "$here/cases")
             [[ ${#cases[@]} -gt 0 ]] || { printf 'role-eval: no case proves a sentence changed since %s\n' "$2"; exit 0; }; shift 2 ;;
         --dry-run) dry=1; shift ;;
@@ -47,12 +56,8 @@ fi
 [[ ${#cases[@]} -gt 0 && ( -z $prove || ( -n $before && ${#cases[@]} == 1 ) ) ]] || usage
 estimate=0
 for case in "${cases[@]}"; do
-    [[ -f $here/cases/$case/case.txt ]] || { printf 'role-eval: no case %s\n' "$case" >&2; exit 2; }
-    # A role with full access runs Claude with permissions off and connectors on (run-role, sandbox full).
-    sandbox=$(sed -n "s/^role\.$(value role "$case")=//p" "$kit/pod.config" | awk '{ print $3; exit }')
-    if [[ -z $(value stops "$case") && $sandbox != read && $sandbox != write ]]; then
-        printf 'role-eval: refusing %s: %s is not a read or write role\n' "$case" "$(value role "$case")" >&2; exit 2
-    fi
+    [[ $case =~ ^[a-z0-9-]+$ && -f $here/cases/$case/case.txt ]] || { printf 'role-eval: no case %s\n' "$case" >&2; exit 2; }
+    limited "$kit" "$case"
     # The stops eval drives the real orchestrator; a stand-in CLI cannot stand in for it.
     if [[ -n ${ROLE_EVAL_BIN:-} && -n $(value stops "$case") ]]; then
         printf 'role-eval: refusing %s with a stand-in: it runs the real stops eval\n' "$case" >&2; exit 2
@@ -66,21 +71,22 @@ printf 'role-eval: %s on %s; estimate $%s from the dearest recorded runs%s; cap 
 if [[ -n $prove ]] && awk -v e="$estimate" -v c="$cap" 'BEGIN { exit !(e > c) }'; then
     printf 'role-eval: a proof needs all six runs; raise --cap to %s or more\n' "$estimate" >&2; exit 2
 fi
-[[ -z $dry ]] || exit 0
-
 work=$(mktemp -d "${TMPDIR:-/tmp}/role-eval.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-results=${ROLE_EVAL_RESULTS:-$here/results}/$(date -u +%Y%m%dT%H%M%SZ)
-started_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-new=$(git -C "$kit" rev-parse --short HEAD)
-[[ -z $(git -C "$kit" status --porcelain -- AGENTS.md CLAUDE.md roles guides run-role pod.config) ]] || new="$new+local"
 if [[ -n $before ]]; then
-    old=$(git -C "$kit" rev-parse --short "$before^{commit}") || usage
+    old=$(git -C "$kit" rev-parse -q --verify --short "$before^{commit}") || usage
     mkdir "$work/old-kit" && git -C "$kit" archive "$old" | tar -x -C "$work/old-kit"
+    [[ -z $prove ]] || limited "$work/old-kit" "$prove"
+    # A stand-in is exempt: CI's shallow clone has only HEAD to compare with.
     if [[ -n $prove && -z ${ROLE_EVAL_BIN:-} ]] && ! grade proves "$work/old-kit" "$here/cases" | grep -q "^$prove: "; then
         printf 'role-eval: %s already says every sentence %s proves; pick a --before from before the wording change\n' "$before" "$prove" >&2; exit 2
     fi
 fi
+[[ -z $dry ]] || exit 0
+results=${ROLE_EVAL_RESULTS:-$here/results}/$(date -u +%Y%m%dT%H%M%SZ)
+started_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+new=$(git -C "$kit" rev-parse --short HEAD)
+[[ -z $(git -C "$kit" status --porcelain -- AGENTS.md CLAUDE.md roles guides run-role pod.config) ]] || new="$new+local"
 spent=0 runs=0 stop=""
 
 # run_one <case> <kit dir> <label>: one run in a sealed throwaway project; sets rc to grade's exit, 6 at the cap.

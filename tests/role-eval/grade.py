@@ -141,12 +141,13 @@ def proved_sentences(cases):
 def main():
     cmd, args = sys.argv[1], sys.argv[2:]
     if cmd == "run":
-        case, run = load(args[0]), Path(args[1])
-        if len(args) > 2 and args[2]:
-            collect(case, run, Path(args[2]))
-        try:
+        case, run = {"name": Path(args[0]).name}, Path(args[1])
+        try:  # a fault in reading the case, collecting or grading is no result, never a fail
+            case = load(args[0])
+            if len(args) > 2 and args[2]:
+                collect(case, run, Path(args[2]))
             status, checks, info = grade(case, run)
-        except Exception as error:  # a grader fault is no result, never a fail
+        except Exception as error:
             status, checks, info = "none", {}, dict(provider="?", model="?", cost=0, seconds=0, body="", why=f"grader error: {error!r}")
         record(case, run, status, checks, info)
         bad = [f"{k}: {d}" for k, (ok, d) in checks.items() if not ok]
