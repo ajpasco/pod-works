@@ -191,6 +191,29 @@ in older reports as `not recorded`. Claude's input count excludes cache reads an
 input count includes cached input. Set `budget.<role>` in `pod.config` to receive a warning when
 a run's reported cost exceeds the threshold.
 
+## Upgrading the kit
+
+Each project carries its own copy of the kit. Upgrade between batches, on a kit-upgrade branch
+from an up-to-date `main`, then follow the notes below for each version you pass. On Windows, run
+these steps in Git Bash.
+
+```
+git -C /path/to/pod-works pull
+git switch main && git pull && git switch -c kit-upgrade
+/path/to/pod-works/init . --force
+git diff pod.config
+git add -- $(./ci/test-lock.sh --kit-paths)
+git commit -m "Upgrade the pod-works kit" -m "Kit-change: upgrade"
+```
+
+`init . --force` replaces the kit files and keeps your `pod.config` settings. Your values stay, new
+keys arrive with the kit's defaults, and keys the kit no longer sets move to a marked block at the
+end. Check `git diff pod.config` before you commit. Commit only the kit paths; anything else `init`
+changed, such as `.gitattributes`, reaches `main` in its own project pull request. Push the branch
+and open a pull request into `main` for the founder to merge. To sync an active batch afterwards,
+merge `main` into a branch off the batch, take its kit, agent configuration and workflows, and open
+a pull request into the batch.
+
 ## Moving a project from the old lock
 
 GitHub runs `pull_request_target` workflows from the default branch, so the pull request that adds
@@ -218,7 +241,7 @@ Plan to upgrade between batches.
    kit-only pull requests and `./ci/test-lock.sh --kit-paths` omits `cost`, include the unchanged
    v1.2 `cost` executable in the project pull request so the kit upgrade can adopt it.
 2. Run `/path/to/pod-works/init . --force` on a kit-upgrade branch to install the kit, including
-   `./cost`. Reapply your configured models and prices in `pod.config`. Commit only the kit
+   `./cost`. Check `git diff pod.config` for your models and prices. Commit only the kit
    changes with `Kit-change: upgrade to v1.2` in the commit body and open a pull request into
    `main` for the founder to merge.
 3. If you need to sync an active batch, merge `main` into a branch off the batch, take its

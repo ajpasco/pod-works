@@ -2437,6 +2437,12 @@ contains "$kit/README.md" 'project pull request'
 contains "$kit/README.md" "into \`main\`"
 contains "$kit/README.md" 'ignored'
 equal "$(grep -c '^## Upgrading to v1.2$' "$kit/README.md")" 1
+upgrade_at=$(grep -n '^## Upgrading the kit$' "$kit/README.md" | cut -d: -f1)
+v11_at=$(grep -n '^## Upgrading to v1.1$' "$kit/README.md" | cut -d: -f1)
+[[ -n $upgrade_at && -n $v11_at && $upgrade_at -lt $v11_at ]] || fail "README lacks a general upgrade section before the version notes"
+contains "$kit/README.md" '/path/to/pod-works/init . --force'
+contains "$kit/README.md" 'git diff pod.config'
+contains "$kit/README.md" '"Kit-change: upgrade"'
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
 contains "$kit/guides/prd.md" "every role that uses it"
 contains "$kit/guides/prd.md" "a role switch"
