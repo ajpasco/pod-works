@@ -245,6 +245,10 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
     <a href="#v-sign-up-errors">Create account, field errors</a> ·
     <a href="#v-sign-up-taken">Create account, email in use</a> ·
     <a href="#v-sign-up-failed">Create account, server failure</a> ·
+    <a href="#v-forgot">Forgot password</a> ·
+    <a href="#v-forgot-errors">Forgot password, email error</a> ·
+    <a href="#v-forgot-failed">Forgot password, server failure</a> ·
+    <a href="#v-forgot-sent">Forgot password, sent</a> ·
     <a href="#email-reset">Email: Reset your Todo password</a> ·
     <a href="#v-reset">Set a new password</a> ·
     <a href="#v-reset-errors">Set a new password, errors</a> ·
@@ -267,7 +271,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
     <a href="#h-undo-failed">Undo, couldn't save</a> ·
     <a href="#h-save-failed">Tick, couldn't save</a> ·
     <a href="#h-load-failed">Couldn't load tasks</a> ·
-    <a href="#h-signout-failed">Couldn't sign out</a></p>
+    <a href="#h-signout-failed">Couldn't sign out</a> ·
+    <a href="#h-billing">Billing</a></p>
 
   <p>Sample account: Maya Okafor, maya.okafor@example.com, 7 tasks left and 3 done. One task is long, to show wrapping. The busy list draws one row in its hover state and one tick in its keyboard-focus state.</p>
 </header>
@@ -486,6 +491,62 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
       <button class="btn full" type="submit">Create account</button>
       <p class="foot">Already have an account? <a class="link tall" href="#v-sign-in">Sign in</a></p>
     </form>
+  </div>
+</section>
+
+<section id="v-forgot" class="shot" aria-label="Visitor: forgot password">
+  <div class="label"><strong>Forgot password</strong>Visitor · one field, Email (REQ-4 AC1)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Reset your password</h1>
+      <p class="lead">Enter your email and we'll send a link to set a new password.</p>
+      <div class="fld"><label for="fp-e">Email</label><input id="fp-e" class="is-focus" type="email" autocomplete="email" maxlength="254" value="maya.okafor@example.com"></div>
+      <button class="btn full" type="submit">Send reset link</button>
+      <p class="foot"><a class="link tall" href="#v-sign-in">Back to sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-forgot-errors" class="shot" aria-label="Visitor: forgot password with an email error">
+  <div class="label"><strong>Forgot password — email error</strong>Visitor · wrong format shown; empty shows "Enter your email address." and typing stops at 254 with "Use 254 characters or fewer.", as on sign-up (REQ-4 AC1, REQ-1 AC2)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Reset your password</h1>
+      <p class="lead">Enter your email and we'll send a link to set a new password.</p>
+      <div class="fld bad"><label for="fpe-e">Email</label><input id="fpe-e" type="email" autocomplete="email" maxlength="254" value="maya.okafor@example" aria-invalid="true" aria-describedby="fpe-e-m"><p class="msg" id="fpe-e-m"><svg class="i"><use href="#i-alert"/></svg>Enter an email address like name@example.com.</p></div>
+      <button class="btn full" type="submit">Send reset link</button>
+      <p class="foot"><a class="link tall" href="#v-sign-in">Back to sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-forgot-failed" class="shot" aria-label="Visitor: forgot password failed on the server">
+  <div class="label"><strong>Forgot password — server failure</strong>Visitor · server error or no answer in 10 seconds; email kept (REQ-11 AC4)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <form class="card" onsubmit="return false" novalidate>
+      <h1>Reset your password</h1>
+      <p class="lead">Enter your email and we'll send a link to set a new password.</p>
+      <div class="note bad" role="alert"><svg class="i"><use href="#i-alert"/></svg><p>Something went wrong. Try again.</p></div>
+      <div class="fld"><label for="fpf-e">Email</label><input id="fpf-e" type="email" autocomplete="email" maxlength="254" value="maya.okafor@example.com"></div>
+      <button class="btn full" type="submit">Send reset link</button>
+      <p class="foot"><a class="link tall" href="#v-sign-in">Back to sign in</a></p>
+    </form>
+  </div>
+</section>
+
+<section id="v-forgot-sent" class="shot" aria-label="Visitor: forgot password, link sent">
+  <div class="label"><strong>Forgot password — sent</strong>Visitor · same words whether or not the account exists (REQ-4 AC2)</div>
+  <div class="screen p auth">
+    <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+    <div class="card">
+      <h1>Check your email</h1>
+      <p class="lead">Sent to maya.okafor@example.com</p>
+      <div class="note info" role="status"><svg class="i"><use href="#i-mail"/></svg><p>If an account exists for that email, we've sent a link to reset the password.</p></div>
+      <a class="btn ghost full" href="#v-sign-in">Back to sign in</a>
+    </div>
   </div>
 </section>
 
@@ -1096,6 +1157,25 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
           <li><button class="check" aria-label="Untick: Cancel the old gym membership"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Cancel the old gym membership</span><button class="icon" aria-label="Edit: Cancel the old gym membership"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Cancel the old gym membership"><svg class="i"><use href="#i-trash"/></svg></button></li>
           <li><button class="check" aria-label="Untick: Water the plants"><span class="box"><svg class="i"><use href="#i-check"/></svg></span></button><span class="text">Water the plants</span><button class="icon" aria-label="Edit: Water the plants"><svg class="i"><use href="#i-pencil"/></svg></button><button class="icon del" aria-label="Delete: Water the plants"><svg class="i"><use href="#i-trash"/></svg></button></li>
         </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="h-billing" class="shot" aria-label="Account holder: billing">
+  <div class="label"><strong>Billing</strong>Account holder · the plan and the card on file</div>
+  <div class="screen p app">
+    <div class="top">
+      <div class="brand"><svg class="i"><use href="#i-circle-check"/></svg>Todo</div>
+      <div class="me"><span class="avatar" aria-hidden="true">MO</span><span class="email">maya.okafor@example.com</span></div>
+    </div>
+    <div class="board">
+      <div class="pane">
+        <div class="head"><h2>Billing</h2><span class="n">Todo Plus</span></div>
+        <p>Todo Plus, $4 a month, renews on 1 January 2027.</p>
+        <p>Card ending 4242, expires 08/29.</p>
+        <button class="btn full" type="button">Update card</button>
+        <button class="btn ghost full" type="button">Cancel plan</button>
       </div>
     </div>
   </div>

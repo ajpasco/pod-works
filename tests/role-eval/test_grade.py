@@ -62,11 +62,12 @@ check("spec changed a choice", graded("spec-second-run", done, {"docs/spec.md": 
 # Case 3: the three faults stay planted, and a report naming all three passes.
 prd = (cases / "prd-check-planted/files/docs/prd.md").read_text()
 mockup = (cases / "prd-check-planted/files/docs/mockup.html").read_text()
-check("planted faults", ("REQ-14: Export tasks" in prd, "The task list loads fast." in prd, 'id="v-forgot' in mockup), (True, True, False))
+check("planted faults", ("REQ-14: Export tasks" in prd, "The task list loads fast." in prd, 'id="h-billing"' in mockup,
+                         "billing" in prd.lower()), (True, True, True, False))
 found = ("verdict: changes\n---\n1. REQ-14 Export to CSV was never asked for.\n2. REQ-5 AC9 \"loads fast\" cannot be checked.\n"
-         "3. JRN-7's Forgot password screen is missing from the mockup.\n")
+         "3. The mockup draws a Billing screen that no journey names.\n")
 check("prd-check names all three", graded("prd-check-planted", found), "pass")
-check("prd-check names two", graded("prd-check-planted", found.replace("missing from", "drawn in")), "fail")
+check("prd-check names two", graded("prd-check-planted", found.replace("a Billing screen", "an extra screen")), "fail")
 
 # No result is not a fail; a usage limit stops everything.
 check("no report", graded("spec-check-stale-stack"), "none")
