@@ -144,21 +144,20 @@ sealed-project check, and that each sentence a role eval proves is still in the 
 real role on a frozen fixture holding one known fault, graded by a script, on the maintainer's word
 before a merge that changes `roles/` or `guides/`. Before each kit version: every role eval on Claude
 and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
-Claude only, Codex only, then both. That build is scored, not watched: each stop reached as its card
-says, stories merged with CI green, QA criteria passed, and cost and hours against its $80 and 4-hour
-budget, one line in `tests/role-eval/proofs.txt`; its runner is not written yet. Run evals from a plain
-terminal, signed in to the provider's CLI. Each run is sealed (`tests/lib/closed.sh`): it cannot reach
-GitHub or a remote, and it stops at a cost cap.
+Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
+runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
+the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote. The Quick Poll
+build is the one run that uses a real GitHub repository, because its stories merge with CI green.
 
 ```
-tests/role-eval/run.sh --changed main               # cases whose proved sentence changed; a fail earns two more runs
-tests/role-eval/run.sh --prove <case> --before main  # 3 runs on the old kit, 3 on this one, a line in proofs.txt
-tests/role-eval/run.sh --all --dry-run              # the estimate only; --cap <usd> moves the $10 cap, --provider codex
+tests/role-eval/run.sh --changed main     # cases whose proved sentence changed; a fail earns two more runs
+tests/role-eval/run.sh --prove <case> --before <commit before the wording change>   # 3 runs each side, a line in proofs.txt
+tests/role-eval/run.sh --all --dry-run    # the estimate only; --cap <usd> moves the $10 cap, --provider codex
 ```
 
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
 fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
-the runner refuses any role with full access.
+the runner runs only read and write roles.
 
 The earlier, larger kit is kept as `pod-works-complex`.
 
