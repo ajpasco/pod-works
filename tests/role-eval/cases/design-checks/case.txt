@@ -2,6 +2,6 @@
 # Runs the stops eval's prd-stop case (tests/stops-eval) and reads its "design checks written" check.
 stops=prd-stop
 check=design checks written
-dearest=1.70
+dearest=3.32
 from=The stops eval's canned to-do PRD and mockup, through the PRD stop on the real orchestrator.
 proves=guides/flows/mockup-check.md: Then, under `## Design checks` in `docs/mockup-findings.md`, write one line for each, found or not, naming any sections: cards or tiles with no job, oversized headings, decorative gradients, one layout on every screen, and at 390 a main action beyond thumb reach or squeezed desktop navigation.
