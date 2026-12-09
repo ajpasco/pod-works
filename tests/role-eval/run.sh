@@ -27,7 +27,8 @@ while [[ $# -gt 0 ]]; do
         --regrade) [[ -d ${2:-} ]] || usage; regrade=$2; shift 2 ;;
         --all) for dir in "$here"/cases/*/; do dir=${dir%/}; cases+=("${dir##*/}"); done; shift ;;
         --changed) [[ -n ${2:-} ]] || usage
-            while IFS= read -r name; do cases+=("$name"); done < <(grade changed "$kit" "$2" "$here/cases"); shift 2 ;;
+            while IFS= read -r name; do [[ -z $name ]] || cases+=("$name"); done < <(grade changed "$kit" "$2" "$here/cases")
+            [[ ${#cases[@]} -gt 0 ]] || { printf 'role-eval: no case proves a sentence changed since %s\n' "$2"; exit 0; }; shift 2 ;;
         --dry-run) dry=1; shift ;;
         -*) usage ;;
         *) cases+=("$1"); shift ;;
@@ -48,8 +49,9 @@ estimate=0
 for case in "${cases[@]}"; do
     [[ -f $here/cases/$case/case.txt ]] || { printf 'role-eval: no case %s\n' "$case" >&2; exit 2; }
     # A role with full access runs Claude with permissions off and connectors on (run-role, sandbox full).
-    if [[ $(sed -n "s/^role\.$(value role "$case")=[a-z]* [a-z]* \([a-z]*\).*/\1/p" "$kit/pod.config") == full ]]; then
-        printf 'role-eval: refusing %s: %s runs with full access\n' "$case" "$(value role "$case")" >&2; exit 2
+    sandbox=$(sed -n "s/^role\.$(value role "$case")=//p" "$kit/pod.config" | awk '{ print $3; exit }')
+    if [[ -z $(value stops "$case") && $sandbox != read && $sandbox != write ]]; then
+        printf 'role-eval: refusing %s: %s is not a read or write role\n' "$case" "$(value role "$case")" >&2; exit 2
     fi
     # The stops eval drives the real orchestrator; a stand-in CLI cannot stand in for it.
     if [[ -n ${ROLE_EVAL_BIN:-} && -n $(value stops "$case") ]]; then
@@ -61,6 +63,9 @@ repeats=", and a fail adds two runs"
 [[ -z $prove ]] || repeats=""
 printf 'role-eval: %s on %s; estimate $%s from the dearest recorded runs%s; cap $%s\n' \
     "${cases[*]}" "$provider" "$estimate" "$repeats" "$cap"
+if [[ -n $prove ]] && awk -v e="$estimate" -v c="$cap" 'BEGIN { exit !(e > c) }'; then
+    printf 'role-eval: a proof needs all six runs; raise --cap to %s or more\n' "$estimate" >&2; exit 2
+fi
 [[ -z $dry ]] || exit 0
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/role-eval.XXXXXX")
@@ -72,6 +77,9 @@ new=$(git -C "$kit" rev-parse --short HEAD)
 if [[ -n $before ]]; then
     old=$(git -C "$kit" rev-parse --short "$before^{commit}") || usage
     mkdir "$work/old-kit" && git -C "$kit" archive "$old" | tar -x -C "$work/old-kit"
+    if [[ -n $prove && -z ${ROLE_EVAL_BIN:-} ]] && ! grade proves "$work/old-kit" "$here/cases" | grep -q "^$prove: "; then
+        printf 'role-eval: %s already says every sentence %s proves; pick a --before from before the wording change\n' "$before" "$prove" >&2; exit 2
+    fi
 fi
 spent=0 runs=0 stop=""
 
@@ -136,7 +144,7 @@ for case in "${cases[@]}"; do
         done
         case $rc in
             2) printf 'role-eval: %s XFAIL (expected; not counted)\n' "$case" ;;
-            3|4|6) printf 'role-eval: %s NO RESULT\n' "$case" ;;
+            3|4|6) printf 'role-eval: %s NO RESULT\n' "$case"; ((status)) || status=3 ;;
             5) printf 'role-eval: %s passed but is marked expected to fail: remove the mark\n' "$case"; status=1 ;;
             *) if ((f >= 2)); then printf 'role-eval: %s FAIL (%s of %s runs)\n' "$case" "$f" "$((p + f))"; status=1
                else printf 'role-eval: %s PASS\n' "$case"; fi ;;

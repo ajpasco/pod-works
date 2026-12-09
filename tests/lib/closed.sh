@@ -4,10 +4,9 @@
 #   closed_env <dir> <command> [args]    run a command with gh refused and no credentials
 #   leak_check <start, ISO UTC>          list repositories the caller's gh account made since then
 closed_lib=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-# GitHub tokens, model API keys (runs use the CLI's own sign-in, never the API) and anything that
-# could answer a Git or SSH prompt.
-closed_tokens=(GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN ANTHROPIC_API_KEY
-    ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY SSH_AUTH_SOCK GIT_ASKPASS SSH_ASKPASS)
+# Dropped from a sealed run: every variable named like a credential (GitHub tokens and model API keys
+# among them; runs use the CLI's own sign-in, never the API) or able to answer a Git or SSH prompt.
+closed_secret() { case $1 in *_TOKEN|*_KEY|*_SECRET|*_PASSWORD|*_PAT|*ASKPASS|SSH_AUTH_SOCK) return 0 ;; esac; return 1; }
 
 new_project() {
     local project=$1 kit=$2 provider=$3 prefix
@@ -30,8 +29,8 @@ closed_env() {
     shift
     [[ -x $closed_lib/bin/gh ]] || { printf 'closed_env: no gh stand-in in %s; not running\n' "$closed_lib/bin" >&2; return 1; }
     mkdir -p "$dir/no-gh-config" || return
-    for name in "${closed_tokens[@]}"; do unset+=(-u "$name"); done
-    env "${unset[@]}" PATH="$closed_lib/bin:$PATH" GH_CONFIG_DIR="$dir/no-gh-config" CLOSED_GH_LOG="$dir/gh.log" \
+    for name in $(compgen -e); do ! closed_secret "$name" || unset+=(-u "$name"); done
+    env ${unset[@]+"${unset[@]}"} PATH="$closed_lib/bin:$PATH" GH_CONFIG_DIR="$dir/no-gh-config" CLOSED_GH_LOG="$dir/gh.log" \
         GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=false "$@"
 }
 

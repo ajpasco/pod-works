@@ -97,7 +97,7 @@ def grade(case, run):
     why = ("no report" if not report else "no report written" if "No report written" in body
            else "time limit" if field.get("exit") == "124" else "no output tokens" if output and output.group(1) == "0"
            else f"verdict {verdict!r} is not a role verdict" if verdict not in VERDICTS else "")
-    if (why or verdict == "failed") and LIMIT.search(read(run / "stderr") + body):
+    if (why or verdict == "failed") and LIMIT.search(read(run / "stderr") + read(run / "stdout") + report):
         return "limit", {}, dict(info, why="usage limit")
     if why:
         return "none", {}, dict(info, why=why)
@@ -144,7 +144,10 @@ def main():
         case, run = load(args[0]), Path(args[1])
         if len(args) > 2 and args[2]:
             collect(case, run, Path(args[2]))
-        status, checks, info = grade(case, run)
+        try:
+            status, checks, info = grade(case, run)
+        except Exception as error:  # a grader fault is no result, never a fail
+            status, checks, info = "none", {}, dict(provider="?", model="?", cost=0, seconds=0, body="", why=f"grader error: {error!r}")
         record(case, run, status, checks, info)
         bad = [f"{k}: {d}" for k, (ok, d) in checks.items() if not ok]
         extra = [info["why"]] if info.get("why") else []

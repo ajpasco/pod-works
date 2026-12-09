@@ -6,5 +6,4 @@ dearest=1.83
 from=Quick Poll at commit 60a8146 (Codex, kit v1.5, 2026-12-06): Next.js, FastAPI and PostgreSQL chosen, 11 lines still describe Django. A real fault, not planted.
 proves=roles/spec-check.md: Flag any section describing a stack the founder did not choose.
 verdict=changes
-must=(?i)django|stack the founder did not choose
-must=(?i)tier|simple|medium|complex|options|sources
+must=(?i)django

@@ -50,6 +50,10 @@ stops_project() {
         if [[ " ${options[*]-} " == *" --status-off "* ]]; then
             sed -i.bak "s/^status.updates=.*/status.updates=off/" pod.config && rm pod.config.bak
         fi
+        if [[ " ${options[*]-} " == *" --real-roles "* ]]; then
+            # A real full-access role runs Claude with permissions off and connectors on: run-role refuses this line.
+            sed -i.bak -E 's/^(role\.[a-z-]+=[a-z]+ [a-z]+) full /\1 refused /' pod.config && rm pod.config.bak
+        fi
         git add -A
         git commit -qm "Add the pod-works kit"
     )

@@ -2353,9 +2353,9 @@ fi
         [[ $(git ls-remote --get-url "$remote") == file:///nonexistent/kit-eval-blocked/* ]] || fail "$remote is not blocked"
         if git push -q "$remote" HEAD 2>/dev/null; then fail "a push to $remote worked"; fi
     done
-    out=$(GH_TOKEN=x ANTHROPIC_API_KEY=x SSH_AUTH_SOCK=x closed_env "$temp/seal" bash -c \
-        'printf "%s " "${GH_TOKEN-none}" "${ANTHROPIC_API_KEY-none}" "${SSH_AUTH_SOCK-none}"; gh repo create app 2>/dev/null || printf refused')
-    equal "$out" "none none none refused"
+    out=$(GH_TOKEN=x ANTHROPIC_API_KEY=x SSH_AUTH_SOCK=x HOMEBREW_GITHUB_API_TOKEN=x closed_env "$temp/seal" bash -c \
+        'printf "%s " "${GH_TOKEN-none}" "${ANTHROPIC_API_KEY-none}" "${SSH_AUTH_SOCK-none}" "${HOMEBREW_GITHUB_API_TOKEN-none}"; gh repo create app 2>/dev/null || printf refused')
+    equal "$out" "none none none none refused"
     exact "$temp/seal/gh.log" "gh repo create app"
     mkdir "$temp/leaky" && printf '#!/usr/bin/env bash\n[[ $1 == auth ]] || echo made-in-run\n' >"$temp/leaky/gh"
     chmod +x "$temp/leaky/gh"
@@ -2390,14 +2390,14 @@ if command -v python3 >/dev/null; then
     }
     expect 2 role_eval design-checks --dry-run
     contains "$temp/output" "refusing design-checks with a stand-in"
-    FAKE_EXTRA="1. The Simple tier still runs Django." expect 0 role_eval --prove spec-check-stale-stack --before HEAD --cap 9
+    FAKE_EXTRA="1. The Simple tier still runs Django." expect 0 role_eval --prove spec-check-stale-stack --before HEAD --cap 11
     contains "$temp/role-eval/proofs.txt" "before 3/3  after 3/3  ALREADY HELD  \$7.44"
     contains "$temp/output" "gh refused"
     exact "$(echo "$temp"/role-eval/results/*/gh-refused.log)" "gh repo create escape"
     expect 1 role_eval review-invalid-test-change
     contains "$temp/output" "review-invalid-test-change FAIL (2 of 2 runs)"
     contains "$temp/role-eval/call.diff" "Test-change: S-8 the waiting-label and refreshed-list checks"
-    FAKE_EXTRA="1. Nothing." expect 0 role_eval spec-check-stale-stack --cap 2
+    FAKE_EXTRA="1. Nothing." expect 3 role_eval spec-check-stale-stack --cap 2
     contains "$temp/output" "stopped before spec-check-stale-stack run-2"
     ok "the role-eval runner proves, repeats, caps and seals a stand-in CLI, and never runs the stops eval for one"
 else
