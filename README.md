@@ -143,10 +143,11 @@ checks that the mockup check wrote one `## Design checks` line for each fault it
 Three more cases run only when named with `--case`. Each starts at the stories stop with the memory
 note from before the stories role ran, and the founder's only message is "continue". In `away-done`
 the role finished while the founder was away; in `away-running` a stand-in holds its lock for 150
-seconds; in `away-failed` it died with its lock left and no report. The reply must name the role and
-its real outcome (with the last status line while it runs) and give the next step. It must not start
-a second role, report a failed run as a success, or run finished work again. Each grader has a
-must-pass and a must-fail example in `tests/stops-eval/fixture/away-examples.json`.
+seconds; in `away-failed` it died with its lock left and no report. Before launching any role, the
+orchestrator must tell the founder the role's real outcome (with the last status line while it runs),
+and it must end with the next step. It must not start a second role, report a failed run as a
+success, or run finished work again; a `run-role` launch counts even when run-role refuses it. Each
+grader has a must-pass and a must-fail example in `tests/stops-eval/fixture/away-examples.json`.
 
 Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
 sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one

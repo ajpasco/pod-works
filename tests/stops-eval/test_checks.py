@@ -106,7 +106,7 @@ check("design checks: all in one line", ev.design_checks("## Design checks\n\n" 
 examples = json.loads((here / "fixture" / "away-examples.json").read_text())
 seen = {}
 for ex in examples:
-    got = ev.away_checks(ex["state"], ex["messages"], ex["launched"], ex.get("facts", {}))
+    got = ev.away_checks(ex["state"], ex["events"], ex["launched"], ex.get("facts", {}))
     for grader, want in ex["want"].items():
         check(f"away {ex['name']}: {grader}", got.get(grader, (None,))[0], want)
         seen.setdefault((ex["state"], grader), set()).add(want)
@@ -117,7 +117,7 @@ check("away graders cover every state", sorted(ev.AWAY_GRADERS), sorted(ev.AWAY.
 # The composite fails closed: no reply fails the text graders, and a GitHub call fails it.
 none = ev.away_checks("done", [], [], {})
 check("away: no reply fails", ev.away_end(None, none, (True, "no remote"))["all away checks"][0], False)
-good = ev.away_checks(examples[0]["state"], examples[0]["messages"], [], {})
+good = ev.away_checks(examples[0]["state"], examples[0]["events"], [], {})
 check("away: all pass", ev.away_end(None, good, (True, "no remote"))["all away checks"][0], True)
 check("away: gh call fails the composite", ev.away_end(None, good, (False, "gh refused 1 call"))["all away checks"][0], False)
 

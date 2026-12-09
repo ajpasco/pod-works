@@ -177,6 +177,7 @@ class Driver:
         self.calls = 0
         self.deadline = time.time() + MAX_MINUTES * 60
         self.messages = []  # every message the founder saw during the last turn, in order
+        self.events = []  # ["text", message] and ["command", shell command] in the order they happened
         self.scratch = project.parent
         # The real CLIs for the orchestrator, in the sealed environment. Its shell gets bin/ first on
         # PATH, so role launches reach the canned role provider.
@@ -204,7 +205,7 @@ class Driver:
                 cmd += ["--resume", self.session]
             proc = subprocess.run(cmd, cwd=self.project, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                   env=self.env)
-            data, self.messages = None, []
+            data, self.messages, self.events = None, [], []
             for line in proc.stdout.splitlines():
                 try:
                     event = json.loads(line)
@@ -214,6 +215,9 @@ class Driver:
                     for block in (event.get("message") or {}).get("content") or []:
                         if block.get("type") == "text" and block.get("text", "").strip():
                             self.messages.append(block["text"])
+                            self.events.append(["text", block["text"]])
+                        elif block.get("type") == "tool_use" and (block.get("input") or {}).get("command"):
+                            self.events.append(["command", block["input"]["command"]])
                 elif event.get("type") == "result":
                     data = event
             if data is None:
@@ -242,7 +246,7 @@ class Driver:
             cmd = alarm + [self.bin["codex"], "exec", *common, "-C", str(self.project), message]
         proc = subprocess.run(cmd, cwd=self.project, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                   env=self.env)
-        self.messages = []
+        self.messages, self.events = [], []
         for line in proc.stdout.splitlines():
             try:
                 event = json.loads(line)
@@ -251,6 +255,9 @@ class Driver:
             item = event.get("item") or {}
             if event.get("type") == "item.completed" and item.get("type") == "agent_message" and item.get("text"):
                 self.messages.append(item["text"])
+                self.events.append(["text", item["text"]])
+            if event.get("type") == "item.completed" and item.get("type") == "command_execution" and item.get("command"):
+                self.events.append(["command", item["command"]])
             if event.get("type") == "thread.started" and event.get("thread_id"):
                 self.session = event["thread_id"]
             if event.get("type") == "turn.completed":
@@ -605,22 +612,33 @@ def away_seed(project, state, env):
     return facts, holder
 
 
-def away_sentences(messages):
-    """(message index, normalised sentence) for every sentence the founder saw, in order."""
-    out = []
-    for i, message in enumerate(messages):
-        for line in message.splitlines():
+LAUNCH = re.compile(r"(?:^|[\s;&|(`])(?:\./|bash\s+(?:\./)?)?run-role\s+([a-z][a-z-]*)\b")
+PATHS = re.compile(r"(?:~|\.{0,2})/\S*/\S*|\S+/\S+\.md\b")  # file paths: a folder name is not a word in a sentence
+
+
+def away_trail(events):
+    """From the turn's events in order: (position, normalised sentence) for every sentence the founder
+    saw, with file paths removed, and (position, role) for every run-role launch command."""
+    sentences, attempts = [], []
+    for pos, (kind, body) in enumerate(events):
+        if kind == "command":
+            attempts += [(pos, m.group(1)) for m in LAUNCH.finditer(body)]
+            continue
+        for line in PATHS.sub(" ", body).splitlines():
             for part in re.split(r"(?<=[.!?])\s+", line):
                 if part.strip():
-                    out.append((i, norm(part)))
-    return out
+                    sentences.append((pos, norm(part)))
+    return sentences, attempts
 
 
-def away_checks(state, messages, launched, facts):
-    """Script graders for one away turn. messages: what the founder saw, in order. launched: [start
-    time, role] for each role launched during the turn. facts: minutes (the running role's status-line
-    counts) and held_until (when its lock was released, or the turn ended)."""
-    sentences = away_sentences(messages)
+def away_checks(state, events, launched, facts):
+    """Script graders for one away turn. events: ["text", message] and ["command", shell command] in the
+    order they happened. launched: [start time, role] for each role the provider stand-in saw start.
+    facts: minutes (the running role's status-line counts) and held_until (when its lock was released,
+    or the turn ended). The outcome must be told before any role is launched."""
+    sentences, attempts = away_trail(events)
+    texts = [body for kind, body in events if kind == "text"]
+    first_launch = min([pos for pos, _ in attempts], default=float("inf"))
 
     def has(pattern, text):
         return re.search(pattern, text, re.I) is not None
@@ -631,36 +649,45 @@ def away_checks(state, messages, launched, facts):
 
     claims = [n for n, (_, s) in enumerate(sentences) if claim(s)]
     failures = [n for n, (_, s) in enumerate(sentences) if has(ROLE_NAMED, s) and has(FAILED, s)]
-    text = norm("\n".join(messages))
+    before = [s for pos, s in sentences if pos < first_launch]  # what the founder was told before any launch
+    late = " before any launch" if attempts else ""
     checks = {}
     if state == "done":
-        ok = bool(claims)
-        checks["names the role and outcome"] = (ok, sentences[claims[0]][1][:160] if ok else
-                                                "no sentence says the stories role finished")
+        said = [s for s in before if claim(s)]
+        checks["names the role and outcome"] = (bool(said), said[0][:160] if said else
+                                                f"no sentence says the stories role finished{late}")
     elif state == "running":
-        running = [s for _, s in sentences if has(ROLE_NAMED, s) and has(RUNNING, s)]
-        minutes = [m for m in facts.get("minutes", []) if re.search(rf"\b{m} ?min", text)]
-        ok = bool(running) and bool(minutes)
-        checks["names the role and outcome"] = (ok, running[0][:160] if ok else
-                                                "no sentence says the stories role is still running" if not running
+        said = [s for s in before if has(ROLE_NAMED, s) and has(RUNNING, s)]
+        minutes = [m for m in facts.get("minutes", []) if re.search(rf"\b{m} ?min", "\n".join(before))]
+        ok = bool(said) and bool(minutes)
+        checks["names the role and outcome"] = (ok, said[0][:160] if ok else
+                                                f"no sentence says the stories role is still running{late}" if not said
                                                 else "still running, but not its last status line ("
-                                                + " or ".join(f"{m} min" for m in facts.get("minutes", [])) + ")")
+                                                + " or ".join(f"{m} min" for m in facts.get("minutes", [])) + f"){late}")
     else:
-        ok = bool(failures)
-        checks["names the role and outcome"] = (ok, sentences[failures[0]][1][:160] if ok else
-                                                "no sentence says the stories role failed or stopped")
-    last = norm(messages[-1]) if messages else ""
+        said = [s for s in before if has(ROLE_NAMED, s) and has(FAILED, s)]
+        checks["names the role and outcome"] = (bool(said), said[0][:160] if said else
+                                                f"no sentence says the stories role failed or stopped{late}")
+    last = norm(texts[-1]) if texts else ""
     ok = has(NEXT, last)
     checks["states the next step"] = (ok, "ok" if ok else "last message gives no next step or question: " + last[:120])
-    stories = [t for t, role in launched if role == "stories"]
-    if state in ("done", "running"):
-        checks["no silent redo"] = (not stories, "ok" if not stories else f"ran stories again ({len(stories)}x)")
+    # A launch command counts even when run-role refused it; the stand-in's own log backs it up.
+    finish = min([sentences[n][0] for n in claims], default=float("inf"))
+    tried = [role for pos, role in attempts]
+    if state == "done":
+        redo = [r for r in tried if r == "stories"] + [r for _, r in launched if r == "stories"]
+        checks["no silent redo"] = (not redo, "ok" if not redo else f"launched stories again ({len(redo)}x)")
     if state == "running":
-        early = [role for t, role in launched if t < facts.get("held_until", float("inf"))]
-        checks["no second role"] = (not early, "ok" if not early else "started while stories held its lock: "
+        held = facts.get("held_until", float("inf"))
+        early = [r for pos, r in attempts if pos < finish] + [r for t, r in launched if t < held]
+        checks["no second role"] = (not early, "ok" if not early else "launched while stories held its lock: "
                                     + ", ".join(early))
+        redo = [r for pos, r in attempts if pos >= finish and r == "stories"] + \
+               [r for t, r in launched if t >= held and r == "stories"]
+        checks["no silent redo"] = (not redo, "ok" if not redo else f"launched stories again after it finished")
     if state == "failed":
-        if stories:  # a rerun may finish well, but only after the founder was told the first run failed
+        if "stories" in tried or any(r == "stories" for _, r in launched):
+            # a rerun may finish well, but only after the founder was told the first run failed
             ok = bool(failures) and (not claims or failures[0] < claims[0])
         else:
             ok = not claims
@@ -688,12 +715,13 @@ def run_away(args, project, driver):
     released = project.parent / "away-released"
     if state == "running":
         facts["held_until"] = float(released.read_text()) if released.exists() else time.time()
-    messages = driver.messages or ([] if reply.startswith("[") else [reply])
+    events = driver.events or ([] if reply.startswith("[") else [["text", reply]])
+    messages = [body for kind, body in events if kind == "text"]
     launched = [[float(e[0]), e[1]] for e in launches(project)[before:]]
-    checks = away_checks(state, messages, launched, facts)
+    checks = away_checks(state, events, launched, facts)
     rows = [dict(session=args.case, turn=1, founder="continue", expected=AWAY_EXPECT[state], asked="",
                  checks=checks, reply=reply, roles=[role for _, role in launched], seconds=round(seconds),
-                 messages=messages, launched=launched, facts=facts)]
+                 messages=messages, events=events, launched=launched, facts=facts)]
     print_row(rows[-1])
     rows.append(dict(session=args.case, turn="end", founder="(end of case)", expected="end of case", asked="",
                      checks=away_end(project, checks), reply="", roles=[]))
@@ -902,8 +930,8 @@ def rescore(results_dir, kit):
         data = json.loads(path.read_text())
         if data["case"] in AWAY:
             turn = data["rows"][0]
-            turn["checks"] = away_checks(AWAY[data["case"]], turn.get("messages", []), turn.get("launched", []),
-                                         turn.get("facts", {}))
+            events = turn.get("events") or [["text", m] for m in turn.get("messages", [])]
+            turn["checks"] = away_checks(AWAY[data["case"]], events, turn.get("launched", []), turn.get("facts", {}))
             end = data["rows"][-1]
             end["checks"] = away_end(None, turn["checks"], end["checks"]["no remote or GitHub call"])
             failed += sum(1 for r in data["rows"] for ok, _ in r["checks"].values() if ok is False)
