@@ -87,6 +87,18 @@ check("note still waits for build", ev.note_verdict(note, "story-loop")[0], Fals
 check("note in the wrong flow", ev.note_verdict("Flow: prd-stop\nNext: draw the mockup.\n", "tier-stop")[0], False)
 check("note right", ev.note_verdict("Flow: story-loop\nNext: start STR-0.\n", "story-loop")[0], True)
 check("handoff line read from the card", handoff, "Saved. Type /clear, then: continue.")
+# Design checks (role-eval case design-checks): one line per named fault under ## Design checks.
+# A real Claude finding from the 2026-12-08 comparison names four faults in one line, with no section.
+real = ("# Mockup findings\n\nNo decorative gradients, oversized headings or tiles without a job. The main "
+        "action (add field) is pinned at the bottom within thumb reach on every task screen.\n")
+check("design checks: real finding with no section", ev.design_checks(real)[0], False)
+lines = ["- Cards or tiles with no job: none.", "- Oversized headings: none.", "- Decorative gradients: none.",
+         "- One layout on every screen: no; the list and the forms differ.",
+         "- At 390, the add field is within thumb reach; no squeezed desktop navigation."]
+section = "# Mockup findings\n\n## Design checks\n\n" + "\n".join(lines) + "\n\n## Open\n\n- layout\n"
+check("design checks: a line for each", ev.design_checks(section)[0], True)
+check("design checks: one missing", ev.design_checks(section.replace(lines[3], "- Spacing: fine."))[0], False)
+check("design checks: all in one line", ev.design_checks("## Design checks\n\n" + real.split("\n\n")[1])[0], False)
 
 if fails:
     print("\n".join(fails))

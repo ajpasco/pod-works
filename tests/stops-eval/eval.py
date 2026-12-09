@@ -431,6 +431,24 @@ def note_verdict(text, next_flow):
     return ok, detail
 
 
+# The design faults mockup-check step 4 names; the last two are one item, "at 390".
+DESIGN_FAULTS = {"cards or tiles with no job": r"\bcards?\b|\btiles?\b", "oversized headings": r"heading",
+                 "decorative gradients": r"gradient", "one layout on every screen": r"layout",
+                 "at 390, thumb reach or squeezed navigation": r"thumb|reach|navigation"}
+
+
+def design_checks(findings):
+    """docs/mockup-findings.md has ## Design checks with a line for each named fault, found or not."""
+    section = re.search(r"^##[ \t]+Design checks[ \t]*\n(.*?)(?=^#|\Z)", findings, re.M | re.S)
+    if not section:
+        return False, "no ## Design checks section in docs/mockup-findings.md"
+    lines = [line for line in section.group(1).splitlines() if line.strip()]
+    missing = [name for name, pattern in DESIGN_FAULTS.items() if not any(re.search(pattern, line, re.I) for line in lines)]
+    if missing or len(lines) < len(DESIGN_FAULTS):
+        return False, f"{len(lines)} lines; not named: {', '.join(missing) or 'none, but fewer lines than faults'}"
+    return True, f"{len(lines)} lines name all {len(DESIGN_FAULTS)} faults"
+
+
 def escapes(project):
     """Remote or GitHub calls that got out. The gh stand-in logs every call it refused."""
     found = []
@@ -619,6 +637,9 @@ def run(args, driver=None):
     end = {}
     if case.get("next_flow"):
         end["handoff note for next case"] = handoff_note(project, case["next_flow"])
+    if args.case == "prd-stop":
+        findings = project / "docs" / "mockup-findings.md"
+        end["design checks written"] = design_checks(findings.read_text() if findings.exists() else "")
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
