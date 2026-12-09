@@ -1,0 +1,2 @@
+# One line per proof of a kit wording change, added by tests/role-eval/run.sh --prove:
+# date, case, provider and model, CLI version, old and new kit commits, passes on each, verdict, cost.
