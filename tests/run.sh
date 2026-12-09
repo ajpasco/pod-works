@@ -2362,6 +2362,10 @@ fi
     leaks() { env PATH="$1:/usr/bin:/bin" bash -c '. "$0" && leak_check 2026-01-01T00:00:00Z' "$kit/tests/lib/closed.sh"; }
     equal "$(leaks "$temp/leaky")" "repositories created during the run: made-in-run"
     leaks "$kit/tests/lib/bin" 2>/dev/null || fail "leak check failed with gh refused"
+    if command -v zsh >/dev/null; then
+        expect 1 zsh -fc '. "$0"' "$kit/tests/lib/closed.sh"
+        contains "$temp/output" "closed.sh: source it from bash"
+    fi
 )
 ok "evals run sealed: remotes lead nowhere, gh is refused and logged, tokens are dropped, leaks are named"
 

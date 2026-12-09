@@ -3,6 +3,8 @@
 #   new_project <dir> <kit> <provider>   a project with the kit installed, not committed, no way out
 #   closed_env <dir> <command> [args]    run a command with gh refused and no credentials
 #   leak_check <start, ISO UTC>          list repositories the caller's gh account made since then
+# From zsh, BASH_SOURCE is empty, so the gh stand-in would be looked for in the wrong folder.
+[[ -n ${BASH_VERSION:-} ]] || { printf 'closed.sh: source it from bash\n' >&2; return 1; }
 closed_lib=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 # Dropped from a sealed run: every variable named like a credential (GitHub tokens and model API keys
 # among them; runs use the CLI's own sign-in, never the API) or able to answer a Git or SSH prompt.
