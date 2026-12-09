@@ -4,9 +4,19 @@ export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
 usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds]"; }
+# A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
+# that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
+lock_alive() {
+    local entry
+    for entry in "$1"/*; do
+        if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then kill -0 "${entry##*/}" 2>/dev/null; return; fi
+    done
+    [[ -z $(find "$1" -maxdepth 0 -mmin +1 2>/dev/null) ]]
+}
 # ./run-role --wait [seconds]: print the next role status line not yet shown, waiting up to the
 # given seconds (default 100, at most 600) for one. With no role running and nothing new, say
-# so. The orchestrator starts each role in the background and relays these lines.
+# so. A lock whose run-role is gone is removed, with a line saying that run stopped without a
+# report. The orchestrator starts each role in the background and relays these lines.
 if [[ ${1:-} == --wait ]]; then
     limit=${2:-100}
     if ! [[ $# -le 2 && $limit =~ ^[0-9]{1,3}$ ]] || ((limit > 600)); then usage; fi
@@ -26,8 +36,21 @@ if [[ ${1:-} == --wait ]]; then
             printf "%s\n" "$((offset + $(LC_ALL=C; printf "%s\n" "$line" | wc -c)))" >"$seen"
             exit 0
         fi
-        running=0
-        for lock in .pod/locks/*.lock; do [[ ! -d $lock ]] || running=1; done
+        running=0 stopped=""
+        for lock in .pod/locks/*.lock; do
+            [[ -d $lock ]] || continue
+            if lock_alive "$lock"; then running=1; continue; fi
+            # Only one caller wins the rename, so the line is written once.
+            dead=${lock%.lock}.dead
+            mv "$lock" "$dead" 2>/dev/null || continue
+            rmdir "$dead"/* "$dead" 2>/dev/null || :
+            stopped=${lock##*/}
+            stopped="${stopped%.md.lock} stopped without a report."
+            if [[ -f $log ]]; then printf "%s %s\n" "$(date -u +%H:%M)" "$stopped" >>"$log"; continue; fi
+            printf "run-role: %s\n" "$stopped"
+            exit 0
+        done
+        [[ -z $stopped ]] || continue
         if ((!running)); then printf "run-role: no role is running.\n"; exit 0; fi
         ((SECONDS < end)) || exit 0
         sleep 1
@@ -126,7 +149,7 @@ case $role in
         ;;
 esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
-report_lock="" agent_pid="" watchdog_pid="" heartbeat_pid=""
+report_lock="" agent_pid="" watchdog_pid="" heartbeat_pid="" status_open=0
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
 group_running() {
     kill -0 -- "-$1" 2>/dev/null || return 1
@@ -141,7 +164,7 @@ group_running() {
     done
     return 1
 }
-trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if [[ -n $report_lock ]]; then rmdir "$report_lock" 2>/dev/null || :; fi' EXIT
+trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -352,6 +375,20 @@ case $provider in
 esac
 
 mkdir -p .pod/reports .pod/locks
+# One role at a time in a worktree. Two launches at once can both pass this check, so each checks
+# again once it holds its own lock, and the lock name that sorts first wins.
+refuse_running() {
+    local held
+    for held in .pod/locks/*.lock; do
+        [[ -d $held && $held != "${1:-}" ]] || continue
+        if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
+        if lock_alive "$held"; then
+            held=${held##*/}
+            die "${held%.md.lock} is still running in this worktree. Follow it with ./run-role --wait"
+        fi
+    done
+}
+refuse_running
 # The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
 # folders, which Git never tracks, and a lock deleted mid-run does not fail a finished run.
 while :; do
@@ -361,6 +398,7 @@ while :; do
     if mkdir "$lock" 2>/dev/null; then
         if [[ ! -e $report && ! -L $report && ! -e $diff_path && ! -L $diff_path ]]; then
             report_lock=$PWD/$lock
+            mkdir "$lock/$$" 2>/dev/null || :
             break
         fi
         rmdir "$lock"
@@ -368,6 +406,8 @@ while :; do
     fi
     sleep 1
 done
+# On a refusal here, the exit trap removes this run's lock.
+refuse_running "$lock"
 prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
 if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md and docs/mockup.html. Treat a file missing from that snapshot as absent."
@@ -511,6 +551,7 @@ status_line() {
     fi
 }
 status_line "$status_name started on $provider; time limit $minutes min."
+status_open=1
 export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start_seconds=$SECONDS
@@ -532,6 +573,7 @@ if [[ $status_updates != off ]]; then
     (
         set +m
         while sleep "$status_interval"; do
+            kill -0 $$ 2>/dev/null || exit
             status_line "$status_name is still running, $(((SECONDS - start_seconds) / 60)) min so far."
         done
     ) &
@@ -744,6 +786,8 @@ if [[ $role == review ]] && ((${#changes[@]})); then
 fi
 mv -f "$scratch/report" "$report"
 status_line "$status_name finished in $(((SECONDS - start_seconds + 59) / 60)) min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
+# shellcheck disable=SC2034 # read by the exit trap
+status_open=0
 grep '^cost_usd:' "$scratch/usage"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

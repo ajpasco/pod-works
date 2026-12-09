@@ -1735,6 +1735,139 @@ expect 0 ./run-role --wait 0
 exact "$temp/output" "run-role: no role is running."
 ok "run-role writes start, progress and finish lines that --wait relays, and none with status.updates=off"
 
+# One role at a time in a worktree, and a run that ends without its finish line says so.
+printf 'status.updates=on\n' >>pod.config
+git commit -qam "Status on"
+until_true() {
+    local tries
+    for ((tries = 0; tries < 400; tries++)); do "$@" && return 0; /bin/sleep .05; done
+    fail "timed out waiting for: $*"
+}
+started() { [[ -f .pod/status/log ]] && grep -Fq "$1 started on" .pod/status/log; }
+# A PID and every process under it, from one process list.
+process_tree() {
+    ps -ef | awk -v root="$1" '{ parent[$2] = $3 } END {
+        print root; found[root] = 1
+        do { more = 0; for (pid in parent) if (!(pid in found) && (parent[pid] in found)) { print pid; found[pid] = more = 1 } } while (more)
+    }'
+}
+# Relay --wait lines into $temp/relayed until it says no role is running.
+drain_wait() {
+    local tries
+    : >"$temp/relayed"
+    for ((tries = 0; tries < 400; tries++)); do
+        expect 0 ./run-role --wait 0
+        cat "$temp/output" >>"$temp/relayed"
+        if grep -Fxq "run-role: no role is running." "$temp/output"; then return 0; fi
+    done
+    fail "--wait never said no role is running"
+}
+held_lock() {
+    local locks=(.pod/locks/*.lock)
+    equal "${#locks[@]}" 1
+    [[ -d ${locks[0]} ]] || fail "no report lock"
+    held=${locks[0]##*/}
+    held=${held%.md.lock}
+}
+
+rm -rf .pod/status
+FAKE_DELAY=3 ./run-role build STR-20 --base main >"$temp/first-run" 2>&1 &
+first_run=$!
+until_true started "build for STR-20 (round 1)"
+held_lock
+equal "$(ls -A ".pod/locks/$held.md.lock")" "$first_run"
+[[ -z $(ls -A ".pod/locks/$held.md.lock/$first_run") ]] || fail "the PID folder is not empty"
+expect 2 ./run-role build STR-21 --base main
+exact "$temp/output" "run-role: $held is still running in this worktree. Follow it with ./run-role --wait"
+first_code=0
+wait "$first_run" || first_code=$?
+equal "$first_code" 0
+first_report=$(tail -n 1 "$temp/first-run")
+[[ $first_report == .pod/reports/STR-20-build-*.md ]] || fail "invalid report path: $first_report"
+exact "$first_report" "verdict: done"
+contains .pod/status/log "build for STR-20 (round 1) finished in 1 min: done,"
+lacks .pod/status/log "STR-21"
+[[ -z $(find .pod/reports -name 'STR-21-*') && -z $(ls -A .pod/locks) ]] || fail "the refused launch left a report or a lock"
+ok "a second launch in a worktree is refused while a role runs, and the first role still finishes"
+
+rm -rf .pod/status
+FAKE_DELAY=30 ./run-role build STR-22 --base main >/dev/null 2>&1 &
+killed_run=$!
+until_true started "build for STR-22 (round 1)"
+until_true grep -Fq "build for STR-22 (round 1) is still running" .pod/status/log
+held_lock
+# shellcheck disable=SC2046 # one PID per word
+kill -9 $(process_tree "$killed_run") 2>/dev/null || :
+{ wait "$killed_run"; } 2>/dev/null || :
+[[ -d .pod/locks/$held.md.lock ]] || fail "a killed run removed its lock"
+lacks .pod/status/log "stopped"
+drain_wait
+equal "$(grep -c "stopped without a report" "$temp/relayed")" 1
+contains "$temp/relayed" " $held stopped without a report."
+lacks "$temp/relayed" "stopped before finishing"
+[[ -z $(ls -A .pod/locks) ]] || fail "--wait left the dead lock in .pod/locks"
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: no role is running."
+equal "$(grep -c "stopped without a report" .pod/status/log)" 1
+expect 0 ./run-role build STR-23 --base main
+ok "--wait reports a killed run once as stopped without a report and clears its lock for the next launch"
+
+rm -rf .pod/status
+FAKE_DELAY=30 ./run-role build STR-24 --base main >/dev/null 2>&1 &
+stopped_run=$!
+until_true started "build for STR-24 (round 1)"
+until_true grep -Fq "build for STR-24 (round 1) is still running" .pod/status/log
+stopped_tree=$(process_tree "$stopped_run")
+kill -TERM "$stopped_run"
+stopped_code=0
+wait "$stopped_run" || stopped_code=$?
+# shellcheck disable=SC2086 # one PID per word
+kill -9 $stopped_tree 2>/dev/null || :
+equal "$stopped_code" 143
+equal "$(tail -n 1 .pod/status/log | cut -d " " -f 2-)" "build for STR-24 (round 1) stopped before finishing."
+[[ -z $(ls -A .pod/locks) ]] || fail "a stopped run left its lock"
+drain_wait
+contains "$temp/relayed" "build for STR-24 (round 1) stopped before finishing."
+lacks "$temp/relayed" "stopped without a report"
+ok "a stopped run writes stopped before finishing, removes its lock, and --wait relays the line"
+
+rm -rf .pod/status
+FAKE_DELAY=30 ./run-role build STR-25 --base main >/dev/null 2>&1 &
+orphaned_run=$!
+until_true started "build for STR-25 (round 1)"
+until_true grep -Fq "build for STR-25 (round 1) is still running" .pod/status/log
+orphaned_tree=$(process_tree "$orphaned_run")
+kill -9 "$orphaned_run"
+{ wait "$orphaned_run"; } 2>/dev/null || :
+# A line already on its way may land; after that, status.interval=1 (0.05 s here) passes 20 times.
+/bin/sleep .3
+cp .pod/status/log "$temp/log-at-kill"
+/bin/sleep 1
+orphan_lines=0
+cmp -s .pod/status/log "$temp/log-at-kill" || orphan_lines=1
+# shellcheck disable=SC2086 # one PID per word
+kill -9 $orphaned_tree 2>/dev/null || :
+rm -rf .pod/locks/*.lock
+((orphan_lines == 0)) || fail "the progress loop kept writing after run-role was killed"
+ok "the progress loop stops writing once its run-role is gone"
+
+rm -rf .pod/status
+old_lock=.pod/locks/STR-26-build-20000101T000000Z.md.lock
+mkdir "$old_lock"
+expect 2 ./run-role build STR-27 --base main
+exact "$temp/output" "run-role: STR-26-build-20000101T000000Z is still running in this worktree. Follow it with ./run-role --wait"
+expect 0 ./run-role --wait 0
+equal "$(cat "$temp/output")" ""
+[[ -d $old_lock ]] || fail "--wait cleared a lock under a minute old"
+touch -t 202001010000 "$old_lock"
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: STR-26-build-20000101T000000Z stopped without a report."
+[[ -z $(ls -A .pod/locks) && ! -e .pod/status/log ]] || fail "--wait left the old lock or wrote a log"
+expect 0 ./run-role --wait 0
+exact "$temp/output" "run-role: no role is running."
+expect 0 ./run-role build STR-27 --base main
+ok "a lock with no PID folder counts as running for a minute, then --wait clears it"
+
 new_repo "$temp/target repo"
 target=$PWD
 fixture=$temp/kit
