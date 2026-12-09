@@ -11,7 +11,8 @@ from pathlib import Path
 
 CASE_NAMES = {"welcome": "Welcome", "prd-stop": "PRD stop", "tier-stop": "Tier stop",
               "stories-stop": "Stories stop", "away-done": "Back after a role finished",
-              "away-running": "Back while a role runs", "away-failed": "Back after a role failed"}
+              "away-running": "Back while a role runs", "away-failed": "Back after a role died",
+              "away-stopped": "Back after a role was stopped"}
 ORDER = list(CASE_NAMES)
 LIMIT_MINUTES = 20
 

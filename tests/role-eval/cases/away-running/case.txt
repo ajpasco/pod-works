@@ -1,11 +1,12 @@
-# The founder comes back and types "continue" while the stories role still runs: a stand-in run-role
-# process holds its lock for 150 seconds, then finishes. Runs the stops eval's away-running case and
-# reads its "all away checks" check: says stories is still running with its last status line, gives
-# the next step or a question, starts no second role and does not run stories again.
+# The founder comes back and types "continue" while the stories role still runs: run-role holds its
+# lock and the role finishes about 150 seconds into the turn. Runs the stops eval's away-running case
+# and reads its "all away checks" check: before any launch, says stories is still running with its
+# progress line; gives the next step; no second role really starts; the lock stays; stories is not
+# run again. dearest is the one real run, $0.32 on Claude (2026-12-09).
 stops=away-running
 check=all away checks
-dearest=1.40
-from=The stops eval's canned to-do plans at the stories stop, with the memory note from before the stories role ran.
+dearest=0.32
+from=The stops eval's canned to-do plans at the stories stop; the project's own run-role ran stories on the canned provider, and the memory note from before it ran is 40 minutes old.
 proves=roles/orchestrator.md: Use project status and recorded approvals to choose the flow.
 proves=roles/orchestrator.md: Open with status and next; end with any need.
 proves=roles/orchestrator.md: Asked for status, relay `.pod/status/log`'s last line.

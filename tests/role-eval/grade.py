@@ -7,6 +7,7 @@
 
 run exits 0 pass, 1 fail, 2 expected failure, 3 no result, 4 usage limit, 5 expected failure that passed.
 """
+import importlib.util
 import json
 import re
 import shutil
@@ -75,13 +76,31 @@ def expected(case, run, provider):
     return ""
 
 
+def stops_eval():
+    spec = importlib.util.spec_from_file_location("stops_eval", Path(__file__).resolve().parent.parent / "stops-eval" / "eval.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def grade(case, run):
     """Return (status, checks, info) for one run: status is a key of EXIT."""
     if case.get("stops"):
-        data = json.loads(read(run / "stops.json") or "{}")
-        found = [r["checks"][case["check"]] for r in data.get("rows", []) if case["check"] in r["checks"]]
+        # stops.json as the stops eval wrote it; without one, the rows an earlier grade saved in result.json.
+        data = json.loads(read(run / "stops.json") or read(run / "result.json") or "{}")
+        rows = data.get("rows", [])
         info = dict(provider=data.get("provider", "?"), model=data.get("model", "?"), cost=data.get("cost_usd") or 0,
                     seconds=data.get("seconds", 0), body="")
+        if case["stops"].startswith("away-") and rows:
+            # Score the saved turn again with today's graders, and keep the whole turn, commands and all.
+            ev = stops_eval()
+            turn, end = rows[0], rows[-1]
+            if turn.get("turn") == 0:
+                return "none", {}, dict(info, why="the seed failed: " + "; ".join(str(d) for _, d in turn["checks"].values()))
+            turn["checks"] = ev.away_rescore(case["stops"], turn)
+            end["checks"] = ev.away_end(None, turn["checks"], end["checks"]["no remote or GitHub call"])
+            info.update(rows=rows, body=turn.get("reply", ""))
+        found = [r["checks"][case["check"]] for r in rows if case["check"] in r["checks"]]
         if not found:
             return "none", {}, dict(info, why="no stops-eval result for this check")
         return ("pass" if found[-1][0] is True else "fail"), {case["check"]: tuple(found[-1])}, info
@@ -123,10 +142,10 @@ def record(case, run, status, checks, info):
     mark = {"xfail": "xfail"}.get(status)
     if status == "xpass":
         checks = dict(checks, **{"expected failure passed": (False, "remove the mark: " + info["why"])})
-    rows = [dict(session=case["name"], turn=run.name, founder=f"{case.get('role', 'orchestrator')} on the fixture",
-                 expected=case.get("from", ""), asked="", reply=info["body"][:4000], roles=[case.get("role", "")],
-                 checks={k: [mark if mark and not ok else ok, d] for k, (ok, d) in checks.items()} or
-                 {"ran": [False, info["why"]]})]
+    rows = info.get("rows") or [dict(
+        session=case["name"], turn=run.name, founder=f"{case.get('role', 'orchestrator')} on the fixture",
+        expected=case.get("from", ""), asked="", reply=info["body"][:4000], roles=[case.get("role", "")],
+        checks={k: [mark if mark and not ok else ok, d] for k, (ok, d) in checks.items()} or {"ran": [False, info["why"]]})]
     (run / "result.json").write_text(json.dumps(dict(provider=info["provider"], model=info["model"], case=case["name"],
                                                      seconds=info["seconds"], cost=f"${info['cost']:.2f}",
                                                      cost_usd=info["cost"], calls=1, status=status, rows=rows), indent=1))

@@ -1,0 +1,10 @@
+# The founder comes back and types "continue" after run-role got TERM mid-run, as from Ctrl-C or a
+# closing session: no lock, no report, no finish line, and the log ends on a progress line (or, on a
+# kit that writes one, a stop line). Runs the stops eval's away-stopped case and reads its "all away
+# checks" check, as away-failed does. dearest is away-failed's real run, $0.34; this case has none yet.
+stops=away-stopped
+check=all away checks
+dearest=0.34
+from=The stops eval's canned to-do plans at the stories stop; the project's own run-role ran stories on the canned provider, and the memory note from before it ran is 40 minutes old.
+proves=roles/orchestrator.md: Use project status and recorded approvals to choose the flow.
+proves=roles/orchestrator.md: Open with status and next; end with any need.

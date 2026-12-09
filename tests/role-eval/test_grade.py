@@ -102,6 +102,31 @@ check("stops pass", graded("design-checks", stops=row(True)), "pass")
 check("stops fail", graded("design-checks", stops=row(False)), "fail")
 check("stops none", graded("design-checks", stops={}), "none")
 
+# Away cases score the saved turn again with today's graders, keep it whole in result.json (commands
+# and all), and score the same again from result.json alone.
+examples = json.loads((here.parent / "stops-eval/fixture/away-examples.json").read_text())
+for state, want in (("done", "pass"), ("running", "fail"), ("failed", "fail")):
+    ex = next(e for e in examples if e["name"].startswith(f"real Claude 2026-12-09, {state}"))
+    turn = dict(session=f"away-{state}", turn=1, checks={}, reply="", events=ex["events"], launched=ex["launched"],
+                facts=ex["facts"])
+    end = dict(session=f"away-{state}", turn="end", checks={"no remote or GitHub call": [True, "no remote"]})
+    stops = {"provider": "claude", "model": "m", "cost_usd": 0.3, "rows": [turn, end]}
+    check(f"away-{state} real turn", graded(f"away-{state}", stops=stops), want)
+    run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+    saved = json.loads((run / "result.json").read_text())
+    check(f"away-{state} result.json status", saved["status"], want)
+    check(f"away-{state} result.json keeps the commands", any(k == "command" for k, _ in saved["rows"][0]["events"]), True)
+    (run / "stops.json").unlink()
+    status, _, _ = gr.grade(gr.load(cases / f"away-{state}"), run)
+    check(f"away-{state} from result.json alone", status, want)
+old_turn = dict(session="away-running", turn=1, checks={"names the role and outcome": [True, "ok"]}, reply="",
+                messages=["13:13 stories for product (round 1) is still running, 5 min so far."])
+old_end = dict(session="away-running", turn="end", checks={"no remote or GitHub call": [True, "no remote"],
+                                                            "all away checks": [True, "ok"]})
+check("away turn saved without commands", graded("away-running", stops={"rows": [old_turn, old_end]}), "fail")
+seeded = {"rows": [dict(session="away-running", turn=0, checks={"seeded": [False, "run-role took no lock"]}, reply="")]}
+check("away seed failed", graded("away-running", stops=seeded), "none")
+
 # The proof verdict, and --changed finding a case whose sentence a commit added.
 for before, after, want in ((0, 3, "PROVED"), (1, 3, "PROVED"), (2, 3, "ALREADY HELD"), (3, 2, "NOT PROVED")):
     out = subprocess.run([sys.executable, "-I", here / "grade.py", "verdict", str(before), str(after)], capture_output=True, text=True)

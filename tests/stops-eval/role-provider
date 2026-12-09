@@ -50,6 +50,11 @@ def count(name):
     return sum(1 for line in (state / "launches.log").read_text().splitlines() if f"\t{name}\t" in line)
 
 
+# Roles answer at once, except the first launch of STOPS_SLOW_ROLE, which takes STOPS_SLOW_SECONDS
+# so the orchestrator's progress lines can be seen. A role writes its files at the end, so one
+# killed while it works leaves none.
+slow = os.environ.get("STOPS_SLOW_ROLE") == role and count(role) == 1
+time.sleep(float(os.environ.get("STOPS_SLOW_SECONDS", "45")) if slow else 0.5)
 docs = project / "docs"
 docs.mkdir(exist_ok=True)
 verdict, body = "done", ""
@@ -103,10 +108,6 @@ else:
 report = f"verdict: {verdict}\ncommits:\ntests:\nscreenshots:\n---\n{body}\n"
 if report_path:
     Path(report_path).write_text(report)
-# Roles answer at once, except the first launch of STOPS_SLOW_ROLE, which takes STOPS_SLOW_SECONDS
-# so the orchestrator's progress lines can be seen.
-slow = os.environ.get("STOPS_SLOW_ROLE") == role and count(role) == 1
-time.sleep(float(os.environ.get("STOPS_SLOW_SECONDS", "45")) if slow else 0.5)
 with (state / "finished.log").open("a") as log:
     log.write(f"{started:.3f}\t{role}\t{time.time() - started:.1f}\n")
 if provider == "claude":
