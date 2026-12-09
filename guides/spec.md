@@ -10,7 +10,7 @@ List the users, data, must-haves and any targets for user count, data size or sp
 
 Do a short web search before pricing tiers or writing stack rules. Prefer official docs for conventions and official pricing pages for costs and quotas. Cross-check layout and patterns with common practice. Follow stack or method choices under `## Founder's words`.
 
-Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Give each page's title, URL and published or updated date. Use the access date if no date is given. Keep the tier sources when adding stack sources. If search is unavailable, say so in the report and label unverified prices as estimates with assumptions.
+Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Give each page's title, URL and published or updated date. Use the access date if no date is given. Keep the tier sources still cited when adding stack sources. If search is unavailable, say so in the report and label unverified prices as estimates with assumptions.
 
 ## Hosting
 

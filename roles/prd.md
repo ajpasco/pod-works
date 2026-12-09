@@ -25,7 +25,7 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 
 For screen journeys, write one browser-ready `docs/mockup.html` that covers the journeys and meets the guide's mockup rules. For a first mockup without an agreed look, draw only the core flow's main screen three ways that differ in layout, type and density, one using the brief's whole system if one exists. Wait for the recorded pick before the full mockup.
 
-Follow the founder's brand or chosen direction. In the opening, name the style, palette and fonts. For app screens, omit landing sections, heroes and CTA funnels. Name those omissions there.
+Follow the founder's brand or chosen direction. In the opening, name the style, palette and fonts. For app screens, omit landing sections, heroes and CTA funnels.
 
 On a rerun, change only what the founder's words or latest checks ask for.
 
