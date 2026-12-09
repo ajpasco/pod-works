@@ -41,12 +41,73 @@ copy_entry() {
         cp -fpP -- "$source" "$dest"
     fi
 }
+listed() {
+    local item=$1
+    shift
+    for listed_item; do [[ $listed_item != "$item" ]] || return 0; done
+    return 1
+}
+# Sets key for a setting line; fails for blank and comment lines.
+config_key() {
+    local trimmed=${1#"${1%%[![:space:]]*}"}
+    [[ -n $trimmed && $trimmed != '#'* ]] || return 1
+    key=${1%%=*}
+}
+# --force keeps the project's pod.config settings. The kit's file gives the comments and order, its
+# new keys arrive with their defaults, and project keys it does not set move to a block at the end.
+keep_config() {
+    local kit_file=$1 dest=$2 line key i found tmp kept=0 carried=0 note="" plural
+    local -a keys=() lines=() used=() handled=() added=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if config_key "$line"; then keys+=("$key") lines+=("$line") used+=(""); fi
+    done <"$dest"
+    tmp=$(mktemp "$dest.XXXXXX") || die "cannot write next to $dest"
+    {
+        while IFS= read -r line || [[ -n $line ]]; do
+            line=${line%$'\r'}
+            if ! config_key "$line"; then printf '%s\n' "$line"; continue; fi
+            if listed "$key" ${handled[@]+"${handled[@]}"}; then continue; fi
+            found=""
+            for ((i = 0; i < ${#keys[@]}; i++)); do
+                [[ ${keys[i]} == "$key" ]] || continue
+                printf '%s\n' "${lines[i]}"
+                used[i]=1 found=1 kept=$((kept + 1))
+            done
+            if [[ -n $found ]]; then
+                handled+=("$key")
+            else
+                printf '%s\n' "$line"
+                listed "$key" ${added[@]+"${added[@]}"} || added+=("$key")
+            fi
+        done <"$kit_file"
+        for ((i = 0; i < ${#keys[@]}; i++)); do
+            [[ -z ${used[i]} ]] || continue
+            if ((carried == 0)); then
+                printf '\n%s\n' "# Kept by init --force: this project's settings for keys the kit's pod.config does not set."
+            fi
+            printf '%s\n' "${lines[i]}"
+            carried=$((carried + 1)) kept=$((kept + 1))
+        done
+    } >"$tmp" || { rm -f -- "$tmp"; die "cannot write $dest"; }
+    chmod 644 "$tmp"
+    mv -f -- "$tmp" "$dest"
+    ((carried == 0)) || note=" ($carried at its end, which the kit does not set)"
+    plural=s
+    if ((${#added[@]} == 1)); then plural=""; fi
+    printf "init: kept %s settings from the project's pod.config%s and added %s new key%s from the kit.\n" \
+        "$kept" "$note" "${#added[@]}" "$plural"
+}
 
 shopt -s dotglob nullglob
 for entry in docs rules stories .pod .pod/reports .github .github/workflows; do ensure_dir "$target/$entry"; done
 [[ ! -L $target/.gitignore ]] || die "refusing a symlinked .gitignore"
 for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release "${windows_wrappers[@]}"; do
-    copy_entry "$source_dir/$entry" "$target/$entry"
+    if [[ $entry == pod.config && $force == --force && -f $target/$entry && ! -L $target/$entry ]]; then
+        keep_config "$source_dir/$entry" "$target/$entry"
+    else
+        copy_entry "$source_dir/$entry" "$target/$entry"
+    fi
 done
 copy_entry "$source_dir/templates/pod.yml" "$target/.github/workflows/pod.yml"
 copy_entry "$source_dir/templates/pod-lock.yml" "$target/.github/workflows/pod-lock.yml"

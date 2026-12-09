@@ -2053,6 +2053,57 @@ done
 equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
 ok "init writes Claude and Codex SessionStart once, excluded from Git, and preserves both, including under --force"
 
+new_repo "$temp/config upgrade"
+expect 0 "$kit/init" "$PWD"
+expect 0 "$kit/init" "$PWD" --force
+cmp "$kit/pod.config" pod.config || fail "--force changed an untouched pod.config"
+kit_settings=$(grep -c '^[^#[:space:]]' "$kit/pod.config")
+exact "$temp/output" "init: kept $kit_settings settings from the project's pod.config and added 0 new keys from the kit."
+# A tester's config with CRLF endings, its own comment, changed values (one holding = and a note),
+# two keys the kit added later and three lines for keys the kit does not set.
+{
+    printf '# A project comment the kit does not have\n'
+    grep -v -e '^status\.' -e '^provider\.default=' -e '^tier\.codex\.strong=' "$kit/pod.config"
+    printf 'provider.default=codex\n'
+    printf 'tier.codex.strong=custom=model  # kept with its note\n'
+    printf 'release.deploy=yes\nregistry=tests/a.txt\nregistry=tests/b.txt\n'
+} | awk '{ printf "%s\r\n", $0 }' >pod.config
+cp pod.config "$temp/tester config"
+expect 0 "$kit/init" "$PWD"
+cmp "$temp/tester config" pod.config || fail "init without --force changed pod.config"
+lacks "$temp/output" "settings from the project's pod.config"
+while IFS= read -r line; do
+    case $line in
+        provider.default=*) printf 'provider.default=codex\n' ;;
+        tier.codex.strong=*) printf 'tier.codex.strong=custom=model  # kept with its note\n' ;;
+        *) printf '%s\n' "$line" ;;
+    esac
+done <"$kit/pod.config" >"$temp/expected config"
+{
+    printf "\n# Kept by init --force: this project's settings for keys the kit's pod.config does not set.\n"
+    printf 'release.deploy=yes\nregistry=tests/a.txt\nregistry=tests/b.txt\n'
+} >>"$temp/expected config"
+expect 0 "$kit/init" "$PWD" --force
+cmp "$temp/expected config" pod.config || fail "--force did not keep the project's settings in the kit's layout"
+exact "$temp/output" "init: kept $((kit_settings + 1)) settings from the project's pod.config (3 at its end, which the kit does not set) and added 2 new keys from the kit."
+exact pod.config 'status.updates=on'
+exact pod.config 'status.interval=300'
+lacks pod.config 'A project comment the kit does not have'
+lacks pod.config $'\r'
+expect 0 "$kit/init" "$PWD" --force
+cmp "$temp/expected config" pod.config || fail "a second --force changed pod.config"
+contains "$temp/output" "and added 0 new keys from the kit."
+[[ -z $(find . -maxdepth 1 -name 'pod.config.*') ]] || fail "--force left a temporary pod.config"
+printf 'provider.default=codex\n' >"$temp/linked config"
+rm pod.config
+ln -s "$temp/linked config" pod.config
+expect 0 "$kit/init" "$PWD" --force
+[[ ! -L pod.config ]] || fail "--force kept a symlinked pod.config"
+cmp "$kit/pod.config" pod.config || fail "--force did not replace a symlinked pod.config with the kit's"
+exact "$temp/linked config" 'provider.default=codex'
+equal "$(wc -l <"$temp/linked config" | tr -d ' ')" 1
+ok "init --force keeps pod.config settings in the kit's layout, adds new keys and carries the rest to the end"
+
 new_repo "$temp/obstructed claude install"
 mkdir "$temp/untouched claude directory"
 ln -s "$temp/untouched claude directory" .claude
