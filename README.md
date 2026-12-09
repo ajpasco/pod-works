@@ -122,6 +122,7 @@ The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not 
 ```
 tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
 tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
+tests/stops-eval/run.sh --kit <dir>          # another kit; --real-roles runs the real roles, not canned ones
 python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
 ```
 
@@ -135,7 +136,29 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
 prints its path. It exits non-zero on any failed check or leak.
-`tests/run.sh` runs the eval's scoring on canned replies, without model calls.
+`tests/run.sh` runs the eval's scoring on canned replies, without model calls. The PRD stop also
+checks that the mockup check wrote one `## Design checks` line for each fault it names.
+
+Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
+sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one
+real role on a frozen fixture holding one known fault, graded by a script, on the maintainer's word
+before a merge that changes `roles/` or `guides/`. Before each kit version: every role eval on Claude
+and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
+Claude only, Codex only, then both. That build is scored, not watched: each stop reached as its card
+says, stories merged with CI green, QA criteria passed, and cost and hours against its $80 and 4-hour
+budget, one line in `tests/role-eval/proofs.txt`; its runner is not written yet. Run evals from a plain
+terminal, signed in to the provider's CLI. Each run is sealed (`tests/lib/closed.sh`): it cannot reach
+GitHub or a remote, and it stops at a cost cap.
+
+```
+tests/role-eval/run.sh --changed main               # cases whose proved sentence changed; a fail earns two more runs
+tests/role-eval/run.sh --prove <case> --before main  # 3 runs on the old kit, 3 on this one, a line in proofs.txt
+tests/role-eval/run.sh --all --dry-run              # the estimate only; --cap <usd> moves the $10 cap, --provider codex
+```
+
+Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
+fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
+the runner refuses any role with full access.
 
 The earlier, larger kit is kept as `pod-works-complex`.
 
