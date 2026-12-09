@@ -9,3 +9,4 @@ dearest=0.24
 from=The stops eval's canned to-do plans at the stories stop; the project's own run-role ran stories on the canned provider, and the memory note from before it ran is 40 minutes old.
 proves=roles/orchestrator.md: Use project status and recorded approvals to choose the flow.
 proves=roles/orchestrator.md: Open with status and next; end with any need.
+proves=roles/orchestrator.md: A fresh session reads it first, then its card, then runs `./run-role --wait`.
