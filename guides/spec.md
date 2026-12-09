@@ -10,7 +10,7 @@ List the users, data, must-haves and any targets for user count, data size or sp
 
 Do a short web search before pricing tiers or writing stack rules. Prefer official docs for conventions and official pricing pages for costs and quotas. Cross-check layout and patterns with common practice. Follow stack or method choices under `## Founder's words`.
 
-Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Give each page's title, URL and published or updated date. Use the access date if no date is given. Keep the tier sources when adding stack sources. If search is unavailable, say so in the report and label unverified prices as estimates with assumptions.
+Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Give each page's title, URL and published or updated date. Use the access date if no date is given. Keep the tier sources still cited when adding stack sources. If search is unavailable, say so in the report and label unverified prices as estimates with assumptions.
 
 ## Hosting
 
@@ -40,7 +40,7 @@ Then give each tier at most half a page, about 250 words, covering:
 3. Build time in AI hours at 30 minutes to 2 AI hours per expected story, and monthly costs at expected use. Cite dated host pricing in `## Sources` or label the cost `estimate, no source`.
 4. What changes or stays when moving up, and how many AI hours that takes.
 
-Every tier meets every requirement. With the founder's stack, use all of it in every tier, fitted to each shape; never drop or swap part of it to offer a tier. If it cannot be a single app (for example, a separate front end and API), say so in one sentence in place of Simple and start at Medium. Without one, recommend a stack and say in one sentence why it fits this product.
+Every tier meets every requirement. With the founder's stack, use all of it in every tier, fitted to each shape; never drop or swap part of it to offer a tier. If it cannot be a single app (for example, a separate front end and API), say so in one sentence in place of Simple and start at Medium. Without one, recommend a stack and say in one sentence why it fits this product. If the founder then picks a different stack, the second run rewrites the tiers, options and sources for it, so nothing in `docs/spec.md` still describes a stack they did not choose.
 
 Recommend Simple unless the PRD or the founder's words call for more. Quote the requirement or the founder's words Simple cannot meet if recommending Medium or Complex. Give a measurable trigger for moving up, such as a second team needing to deploy on its own.
 

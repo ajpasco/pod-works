@@ -97,6 +97,14 @@ output=$("${command[@]}" 2>/dev/null) && [[ -n $output ]] ||
     skip "the pinned skill did not return design guidance"
 # Windows Python ends its lines with CRLF.
 case $OSTYPE in msys|cygwin) output=${output//$'\r'/} ;; esac
+# The upstream Pattern block is landing-page advice; app screens never use it.
+kept='' dropping=0
+while IFS= read -r line; do
+    [[ $line == '### Pattern' ]] && { dropping=1; continue; }
+    [[ $line == '#'* ]] && dropping=0
+    (( dropping )) || kept+=$line$'\n'
+done <<<"$output"
+output=${kept%$'\n'}
 
 [[ ! -d docs/design-brief.md ]] || skip "docs/design-brief.md is a directory"
 brief=$(mktemp docs/.design-brief.XXXXXX 2>/dev/null) || skip "cannot prepare docs/design-brief.md"
@@ -106,8 +114,12 @@ brief=$(mktemp docs/.design-brief.XXXXXX 2>/dev/null) || skip "cannot prepare do
     printf 'Query: %s\n\n' "$query"
     printf 'This is design guidance the founder can override.\n\n'
     printf '~~~sh\n'
-    printf '%q' "${command[0]}"
-    printf ' %q' "${command[@]:1}"
+    # Show paths under the home folder as ~/ so the brief names no account.
+    sep=
+    for arg in "${command[@]}"; do
+        if [[ $arg == "$HOME"/* ]]; then printf '%s~/%q' "$sep" "${arg#"$HOME"/}"; else printf '%s%q' "$sep" "$arg"; fi
+        sep=' '
+    done
     printf '\n~~~\n\n%s\n' "$output"
 } >"$brief"
 mv -f -- "$brief" docs/design-brief.md

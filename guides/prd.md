@@ -1,6 +1,6 @@
 # Guide: the basics of a PRD
 
-Every product needs these. The founder does not have to ask for them, and they do not count as added features. Write each one that fits the product into the requirements and show it when there is a mockup. If you leave one out, say why under **Assumptions**.
+Every product needs these. The founder need not ask for them, and they do not count as added features. Write each that fits into the requirements and the mockup. Say why under **Assumptions** for any left out.
 
 ## Forms
 
@@ -26,8 +26,8 @@ Every product needs these. The founder does not have to ask for them, and they d
 - Finish each screen: one focal point, one inline-SVG icon set, avatars or initials for people, images or styled placeholders for things.
 - Use one typeface by default and at most four sizes. Use spacing on a 4/8-pixel scale, text contrast of at least 4.5:1, and touch targets at least 44 pixels in each dimension. Colours are named once and reused on every screen.
 - Use one set of buttons, fields and cards. Draw their hover, focus, disabled and loading states where those states apply.
-- Its content is realistic: real names, a long name, an empty list and a busy one.
+- Its content is realistic: real names, a long name, a busy list.
 - It works at the screen sizes the product runs on (a web app: 1280 and 390 wide), with nothing cut off.
 - It shows the states the requirements name: an empty list, a full or unavailable item, each field's error message, a failure message.
 - Show every screen for every role that uses it (for example organizer, member, signed out), each as that role sees it, and each email the product sends.
-- For each role, put each screen and state in its own `<section>` with a unique `id`. Give email previews their own sections too. Keep all sections visible without script. The opening list names every role and links to each section. Use a role switch to let people browse by role. It may use script to filter the sections.
+- For each role, put each screen and state in its own `<section>` with a unique `id`. Give email previews their own sections too. Keep all sections visible without script; the opening list names every role and links to each section. Script may add a role switch to filter them.

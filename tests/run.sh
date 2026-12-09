@@ -54,6 +54,9 @@ cat >"$design_skill/scripts/search.py" <<'PY'
 import sys
 
 assert sys.argv[1:-1] == ["--design-system", "--format", "markdown", "--"]
+print("### Pattern")
+print("- **Name:** Fake hero and CTA")
+print("")
 print("### Fake style, palette and fonts")
 print("Input received: " + sys.argv[-1])
 PY
@@ -99,9 +102,13 @@ contains "$brief" 'founder can override'
 exact "$brief" '### Fake style, palette and fonts'
 exact "$brief" "Query: $design_query"
 exact "$brief" "Input received: $design_query"
+lacks "$brief" '### Pattern'
+lacks "$brief" 'Fake hero and CTA'
+lacks "$brief" "$temp/design home"
+contains "$brief" " ~/.pod-works/ui-ux-pro-max/"
 lacks "$brief" 'An unrelated product description'
 [[ ! -e design-system ]] || fail "design-brief wrote extra upstream files"
-ok "design-brief passes only the supplied query and records it with the pinned Markdown output"
+ok "design-brief passes only the supplied query, drops the landing Pattern block and names no home folder"
 
 mkdir "$temp/design home/empty cache"
 cp pod.config "$temp/default design config"
@@ -2023,7 +2030,7 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 10700 )) || fail "kit has $kit_words words, over 10700"
+(( kit_words <= 10760 )) || fail "kit has $kit_words words, over 10760"
 ok "flow cards, standing instructions and the complete kit stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
@@ -2180,6 +2187,12 @@ contains "$kit/guides/flows/mockup-check.md" "headless Chromium through Playwrig
 contains "$kit/guides/flows/mockup-check.md" "1280 and 390 pixels wide"
 contains "$kit/guides/flows/mockup-check.md" "Inspect screenshots of new or changed screens"
 contains "$kit/guides/flows/mockup-check.md" '`docs/mockup-findings.md`'
+contains "$kit/guides/flows/mockup-check.md" 'under `## Design checks`'
+contains "$kit/guides/flows/mockup-check.md" "found or not"
+contains "$kit/guides/spec.md" "the second run rewrites the tiers, options and sources for it"
+contains "$kit/roles/spec.md" "redo them if the founder changed the stack"
+contains "$kit/guides/spec.md" "Keep the tier sources still cited"
+contains "$kit/roles/spec-check.md" "Flag any section describing a stack the founder did not choose."
 contains "$kit/roles/prd.md" '`docs/mockup-findings.md`'
 contains "$kit/guides/flows/mockup-check.md" "load the page in a 390-pixel iframe"
 contains "$kit/roles/prd.md" "three ways that differ in layout, type and density, one using the brief's whole system"
@@ -2216,7 +2229,7 @@ contains "$kit/guides/prd.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd.md" 'style, palette and fonts'
 contains "$kit/roles/prd.md" 'landing sections, heroes and CTA funnels'
-contains "$kit/roles/prd.md" 'Name those omissions'
+lacks "$kit/roles/prd.md" 'Name those omissions'
 contains "$kit/roles/prd-check.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd-check.md" 'touch targets'
 contains "$kit/roles/prd-check.md" 'each deviation'
