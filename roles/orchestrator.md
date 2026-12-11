@@ -22,6 +22,6 @@ Act on each verdict and commit the report. File medium and low defects in the ba
 
 ## Memory
 
-After each step, rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words) in the founder's checkout. A fresh session reads it first, then its card. Without it, recover standing answers, pace and pending settings from an old `.pod/handoff.md` if present. Use project status and recorded approvals to choose the flow. Open with status and next; end with any need.
+After each step, rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words) in the founder's checkout. A fresh session reads it first, then its card, then runs `./run-role --wait`. Without it, recover standing answers, pace and pending settings from an old `.pod/handoff.md`. Use project status and recorded approvals to choose the flow. Open with status and next; end with any need.
 
-Include `Flow:` with the card name and nothing else, `Next:`, open questions and standing answers. Save questions before pausing and answers when given. Append one dated line per finished step to local `.pod/memory/log.md` with decisions in the founder's words.
+Include `Flow:` with the card name and nothing else, `Next:`, open questions and standing answers. Save questions before pausing and answers when given. Append one dated line per finished step to `.pod/memory/log.md` with decisions in the founder's words.

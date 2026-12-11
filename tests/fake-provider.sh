@@ -50,6 +50,7 @@ report_pattern='Write your report to "([^"]+)" in the format'
 [[ $prompt =~ $report_pattern ]] || exit 3
 report=${BASH_REMATCH[1]}
 write_report() {
+    [[ -z ${FAKE_LEAD:-} ]] || printf "%s\n" "$FAKE_LEAD"
     printf "role: incorrect\nstory: incorrect\nprovider: incorrect\nmodel: incorrect\neffort: incorrect\nsandbox: incorrect\nstarted: incorrect\nfinished: incorrect\nexit: 99\n"
     printf "tokens: incorrect\ncost_usd: incorrect\nturns: incorrect\n"
     printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$FAKE_VERDICT"
