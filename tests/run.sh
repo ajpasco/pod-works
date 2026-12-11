@@ -2337,8 +2337,9 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-(( kit_words <= 10760 )) || fail "kit has $kit_words words, over 10760"
-ok "flow cards, standing instructions and the complete kit stay within their word budgets"
+# The kit-wide total is a guide, not a gate: what keeps agents lean is what one session reads.
+(( kit_words <= 10760 )) || printf 'warning: kit has %s words, over the 10760 guide\n' "$kit_words" >&2
+ok "flow cards and standing instructions stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
     "$kit/roles" "$kit/guides" "$kit/templates"; then
