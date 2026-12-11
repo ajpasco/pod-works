@@ -6,10 +6,14 @@ die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
 usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds]"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
+# A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
 lock_alive() {
-    local entry
+    local entry err
     for entry in "$1"/*; do
-        if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then kill -0 "${entry##*/}" 2>/dev/null; return; fi
+        if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then
+            err=$(LC_ALL=C kill -0 "${entry##*/}" 2>&1) || [[ $err == *"not permitted"* ]]
+            return
+        fi
     done
     [[ -z $(find "$1" -maxdepth 0 -mmin +1 2>/dev/null) ]]
 }

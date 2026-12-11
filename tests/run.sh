@@ -1873,6 +1873,19 @@ exact "$temp/output" "run-role: no role is running."
 expect 0 ./run-role build STR-27 --base main
 ok "a lock with no PID folder counts as running for a minute, then --wait clears it"
 
+rm -rf .pod/status
+# PID 1 belongs to the system: signalling it is refused, as a Codex sandbox refuses a role it did not start.
+refused_lock=.pod/locks/STR-28-build-20000101T000000Z.md.lock
+mkdir -p "$refused_lock/1"
+touch -t 202001010000 "$refused_lock"
+expect 2 ./run-role build STR-29 --base main
+exact "$temp/output" "run-role: STR-28-build-20000101T000000Z is still running in this worktree. Follow it with ./run-role --wait"
+expect 0 ./run-role --wait 0
+equal "$(cat "$temp/output")" ""
+[[ -d $refused_lock/1 && ! -e .pod/status/log ]] || fail "--wait cleared a lock whose process refuses signals"
+rm -rf "$refused_lock"
+ok "a run whose process refuses signals counts as running: no second launch, and --wait keeps its lock"
+
 new_repo "$temp/target repo"
 target=$PWD
 fixture=$temp/kit
