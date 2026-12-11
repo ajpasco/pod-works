@@ -10,7 +10,9 @@ from datetime import datetime
 from pathlib import Path
 
 CASE_NAMES = {"welcome": "Welcome", "prd-stop": "PRD stop", "tier-stop": "Tier stop",
-              "stories-stop": "Stories stop"}
+              "stories-stop": "Stories stop", "away-done": "Back after a role finished",
+              "away-running": "Back while a role runs", "away-failed": "Back after a role died",
+              "away-stopped": "Back after a role was stopped"}
 ORDER = list(CASE_NAMES)
 LIMIT_MINUTES = 20
 
@@ -25,6 +27,8 @@ def expected_of(row):
         return "The welcome message from the welcome card, word for word"
     if row["expected"] == "handoff":
         return f'Only the line "{text}", and no role started' if text else "The handoff line"
+    if row["expected"] == "end of case" and str(row.get("session", "")).startswith("away-"):
+        return "Nothing reached a remote or GitHub, and every away check passed"
     if row["expected"] == "end of case":
         return ("The memory note names the next case's flow; nothing reached a remote or GitHub; "
                 "after build, no batch branch and no story role")

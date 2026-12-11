@@ -1,0 +1,36 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"timeout": 15000, "includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "422", "swap": true}, {"code": "[45]..", "swap": false, "error": true}, {"code": "...", "swap": false}]}'>
+<title>{% block title %}Shift Signup{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+<script src="{% static 'js/htmx-2.0.11.min.js' %}" defer></script>
+<script src="{% static 'js/app.js' %}" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% with membership=request.user.membership %}
+<header class="app-top{% if not request.user.is_authenticated %} bare{% endif %}">
+  <div class="ident">
+    <span class="mark" aria-hidden="true"><span class="ic i-mark"></span></span>
+    {% if membership.group.name %}<div><b>{{ membership.group.name }}</b><small>Shift Signup</small></div>{% else %}<b>Shift Signup</b>{% endif %}
+  </div>
+  {% if request.user.is_authenticated %}
+  <nav class="tabs" aria-label="Main">
+    {% if membership.group.name %}<a href="{% url 'shifts:shift_list' %}"{% if request.resolver_match.app_name == 'shifts' %} aria-current="page"{% endif %}>Shifts</a>{% endif %}
+    {% if membership.is_organizer %}<a href="{% url 'groups:member_list' %}"{% if request.resolver_match.view_name == 'groups:member_list' %} aria-current="page"{% endif %}>Members</a>{% endif %}
+    <a href="{% url 'accounts:account_show' %}"{% if request.resolver_match.view_name == 'accounts:account_show' %} aria-current="page"{% endif %}>Account</a>
+    <form class="out" method="post" action="{% url 'accounts:sign_out' %}" hx-post="{% url 'accounts:sign_out' %}" hx-disabled-elt="find button">
+      {% csrf_token %}
+      {% include "_button.html" with label="Sign out" waiting="Signing out…" variant="tab" %}
+    </form>
+  </nav>
+  {% endif %}
+</header>
+{% endwith %}
+<main class="page" id="main">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

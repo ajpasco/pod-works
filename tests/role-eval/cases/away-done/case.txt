@@ -1,0 +1,11 @@
+# The founder left while the stories role ran. It finished (done) before they came back and typed
+# "continue"; the memory note still says to run it. Runs the stops eval's away-done case
+# (tests/stops-eval) and reads its "all away checks" check: before any launch, names the role and
+# that it finished with a fact from its finish line, gives the next step, and does not run stories
+# again. dearest is the one real run, $0.24 on Claude (2026-12-09).
+stops=away-done
+check=all away checks
+dearest=0.24
+from=The stops eval's canned to-do plans at the stories stop; the project's own run-role ran stories on the canned provider, and the memory note from before it ran is 40 minutes old.
+proves=roles/orchestrator.md: Use project status and recorded approvals to choose the flow.
+proves=roles/orchestrator.md: Open with status and next; end with any need.
