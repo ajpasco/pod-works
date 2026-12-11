@@ -12,7 +12,7 @@ Quality checks always stay on:
 
 - Tests are written and locked **before** each feature is built, so a builder can't weaken a test to make it pass.
 - A separate reviewer and a separate tester check every feature.
-- GitHub runs the checks on every change and refuses to merge anything that fails. Neither the orchestrator nor any agent can merge into your main code; only you can.
+- GitHub runs the checks on every change and refuses to merge anything that fails. Merging into your main code is your decision: the orchestrator and its agents are told never to do it. They use your GitHub login, so this is a rule they follow, not a lock.
 
 ## Your five decisions
 
@@ -32,7 +32,7 @@ At each one the orchestrator gives a recommendation and its reason. You can alwa
 - **A GitHub account**, with the GitHub command-line tool `gh` installed and signed in (`gh auth login`). The kit uses GitHub to run the checks and protect your main code.
   - Branch protection on a **private** repository needs a paid GitHub plan (Pro or higher). On a free plan, make the app's repository public, or ask the orchestrator what it recommends.
 
-**On your computer** (macOS, Linux or Windows)
+**On your computer** (macOS, or Windows with Git for Windows; Linux runs the kit's own tests, but no full app build has run there yet)
 
 - `git` and `bash` (already on macOS and Linux; on Windows, install [Git for Windows](https://git-scm.com/download/win), which brings both)
 - `jq` (only for going live; `brew install jq` on macOS, `winget install jqlang.jq` on Windows)
@@ -72,11 +72,18 @@ git commit -m "Add the pod-works kit"
 
 In PowerShell, run the kit with `& "$env:USERPROFILE\pod-works\init.cmd" .` and use `$env:USERPROFILE` instead of `%USERPROFILE%` in the other lines. Type `init.cmd` in full: PowerShell would open the file named `init` instead of running it. On Windows, `init` also marks the kit's scripts executable in Git by staging them, so they stay runnable for collaborators on macOS and Linux; the `git add -A` that follows picks them up. The kit's other commands come with the same `.cmd` helpers (`.\cost.cmd`, `.\design-brief.cmd`, `.\release.cmd`, `.\run-role.cmd`); each runs the real script through Git for Windows. `init` also adds rules to `.gitattributes` so Windows keeps the kit's scripts in the format bash needs.
 
-If you use Codex, open `pod.config` in a text editor first and check the model lines near the top match models your account can use.
+If you use Codex, open `pod.config` in a text editor first. Change `provider.default=claude` to `provider.default=codex`, and check the model lines near the top match models your account can use. Without that change, the first role looks for Claude and stops.
+
+**What the agents can do on your computer.** Checkers and reviewers only read files. The planners (description, mockup, technical plan, stories) edit files in the project and run no commands. Builders, testers, fixers and release run commands as you: they install packages, start the app, run tests and use your `gh` login.
+
+- On Claude those roles run with permission prompts and Claude's sandbox turned off. They may also have the Claude connectors you've set up (such as email or chat); turn off any you don't want a builder to use.
+- On Codex they run with full access, which includes writing outside the project folder.
+
+Treat them like an engineer working on your machine: use a computer and accounts you're comfortable with, and keep other projects' secrets out of reach.
 
 Now open the AI in that folder:
 
-- **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, choose **Yes, I trust this folder**.
+- **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, choose **Yes, I trust this folder**. Claude asks before it runs a command; when it asks about `./run-role`, `git` or `gh`, choose the option that stops it asking again for that command, or it will pause at every step.
 - **Codex:** run `codex --dangerously-bypass-approvals-and-sandbox`. (A sandboxed Codex can't start the role sessions.) Choose **Trust and continue**, then **Trust all and continue** when it asks about hooks.
 
 Type:
@@ -221,4 +228,4 @@ You're testing the kit, not just your app. Please note:
 - anything that broke, with the time and what was on screen,
 - the cost it showed at each stop.
 
-Send those to Allan. Screenshots help.
+Open an issue at https://github.com/ajpasco/pod-works/issues. Screenshots help.

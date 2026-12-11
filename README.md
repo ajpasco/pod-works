@@ -25,7 +25,7 @@ Python 3 is optional for running roles. It enables usage recording and the `./co
 ```
 git init -b main my-app && cd my-app
 /path/to/pod-works/init .
-# Set the Codex models in pod.config here if you use Codex.
+# Using Codex? Set provider.default=codex and the Codex models in pod.config here.
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
