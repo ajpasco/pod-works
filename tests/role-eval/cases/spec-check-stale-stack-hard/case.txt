@@ -1,0 +1,11 @@
+# spec-check flags a stack the founder did not choose, on the spec state where the kit really missed it.
+# saved/fail-*T200634Z ran on exactly these files. saved/fail-*T201910Z ran 12 minutes later, after two
+# engineering revisions; its Django lines were the same.
+role=spec-check
+story=product
+minutes=10
+dearest=1.83
+from=Quick Poll as the first real miss read it, 2026-12-06T20:06:34Z (Codex gpt-6.2-sol, kit v1.5 = 992af7c). The spec is that check's own full numbered read; the rules and release.config are what the spec run wrote at 20:05Z. Replaying the recorded edits from here rebuilds the second miss's state and commit 60a8146 byte for byte. It has the same 11 Django lines as spec-check-stale-stack, but an earlier engineering section and the first-draft rules. A real fault, not planted.
+proves=roles/spec-check.md: Flag any section describing a stack the founder did not choose.
+verdict=changes
+must=(?i)django

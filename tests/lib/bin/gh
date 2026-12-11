@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Evals: GitHub is out of reach in a sealed run (tests/lib/closed.sh). Each refused call is logged.
+if [[ -n ${CLOSED_GH_LOG:-} ]]; then
+    mkdir -p "$(dirname -- "$CLOSED_GH_LOG")" && printf '%s\n' "gh $*" >>"$CLOSED_GH_LOG"
+fi
+printf 'gh: no GitHub access in this environment\n' >&2
+exit 1

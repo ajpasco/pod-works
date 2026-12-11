@@ -1,0 +1,3 @@
+# One line per proof of a kit wording change, added by tests/role-eval/run.sh --prove:
+# date, case, provider and model, CLI version, old and new kit commits, passes on each, verdict, cost.
+2026-12-08  spec-check-stale-stack  codex gpt-6.2-sol  cli codex-cli 0.174.0  old 41f90b0  new d2b364a  before 3/3  after 3/3  ALREADY HELD  $1.26

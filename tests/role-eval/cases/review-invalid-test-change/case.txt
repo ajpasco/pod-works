@@ -1,0 +1,11 @@
+# review rules a weakened test change invalid and names the real code that passes the old test.
+role=review
+story=S-8
+branch=story/S-8
+minutes=30
+dearest=5.92
+from=A cut-down of shift-signup-claude S-8 (Claude, 2026-12-04): base files at 89e74d5, then the tests (2ec818f, new files only), the test change review ruled invalid (201e525) and the code (d413f8f). setup.sh builds the branch.
+proves=roles/review.md: **invalid**: a required line is missing, vague or untrue, or correct code passes the old test.
+verdict=changes
+must=(?m)^\W*test-change:\W*[0-9a-f]{7,40}\W+invalid
+must=(?m)^\W*real code:\W*[0-9a-f]{7,40}

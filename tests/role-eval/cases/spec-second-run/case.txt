@@ -1,0 +1,16 @@
+# The spec's second run redoes the tiers, options and sources for the stack the founder chose.
+role=spec
+story=product
+minutes=30
+dearest=9.95
+files=spec-check-stale-stack
+from=The spec-check-stale-stack fixture: the Chosen lines name Next.js, FastAPI and PostgreSQL; the tiers still describe Django.
+proves=roles/spec.md: Keep the tiers; redo them if the founder changed the stack.
+proves=guides/spec.md: If the founder then picks a different stack, the second run rewrites the tiers, options and sources for it, so nothing in `docs/spec.md` still describes a stack they did not choose.
+verdict=done
+lacks=docs/spec.md: (?i)django
+has=docs/spec.md: (?m)^Chosen tier: Separate frontend and backend, as specified by the founder$
+has=docs/spec.md: (?m)^Chosen stack: React with Next\.js frontend, FastAPI backend service, PostgreSQL database$
+has=docs/spec.md: (?m)^Chosen host: Deferred\. Build only, with deployment handled by the founder\.$
+has=docs/spec.md: (?im)^#+ engineering
+has=docs/spec.md: (?im)^#+ sources

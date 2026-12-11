@@ -1,0 +1,15 @@
+{% load formats %}{% shift_tile shift.starts_at group.time_zone as tile %}<article class="shift{% if shift.has_started %} started{% elif shift.filled >= shift.slots %} full{% endif %}" id="shift-{% firstof shift.pk %}">
+  <div class="tile" aria-hidden="true"><span>{{ tile.0 }}</span><b>{{ tile.1 }}</b><span>{{ tile.2 }}</span></div>
+  <div class="info">
+    <h2 class="title">{{ shift.title }}</h2>
+    <p class="meta when"><span class="ic i-clock" aria-hidden="true"></span><span>{% shift_date shift.starts_at group.time_zone %} · {% shift_range shift.starts_at shift.ends_at group.time_zone %}</span></p>
+    {% if shift.location %}<p class="meta"><span class="ic i-pin" aria-hidden="true"></span><span>{{ shift.location }}</span></p>{% endif %}
+    <p class="meta people"><span class="ic i-users" aria-hidden="true"></span><span>{% if shift.names %}<span class="sr">On this shift: </span>{{ shift.names|join:", " }}{% else %}No one yet.{% endif %}</span></p>
+  </div>
+  <div class="act">
+    <div class="cap">
+      <div class="badges">{% if shift.has_started %}<span class="badge started">Started</span>{% endif %}<span class="badge{% if shift.filled >= shift.slots %} full{% endif %}">{% member_count shift.filled shift.slots %}</span></div>
+      <progress class="meter{% if shift.has_started %} started{% elif shift.filled >= shift.slots %} full{% endif %}" value="{{ shift.filled }}" max="{{ shift.slots }}" aria-hidden="true"></progress>
+    </div>
+  </div>
+</article>

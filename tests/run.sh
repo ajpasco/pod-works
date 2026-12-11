@@ -2308,8 +2308,6 @@ contains "$kit/guides/prd.md" "each email the product sends"
 contains "$kit/guides/prd.md" 'each screen and state in its own `<section>` with a unique `id`'
 contains "$kit/guides/prd.md" "visible without script"
 contains "$kit/guides/prd.md" "links to each section"
-contains "$kit/roles/prd-check.md" "for every role that reaches it"
-contains "$kit/roles/prd-check.md" "and no screen the journeys do not name"
 lacks "$kit/roles/prd-check.md" "and nothing else"
 ok "the mockup covers every screen for every role, and the check names each gap"
 contains "$kit/guides/prd.md" "a product consumers would pay for"
@@ -2324,13 +2322,7 @@ ok "the mockup guide sets a consumer bar with checkable rules"
 contains "$kit/guides/flows/mockup-check.md" "headless Chromium through Playwright"
 contains "$kit/guides/flows/mockup-check.md" "1280 and 390 pixels wide"
 contains "$kit/guides/flows/mockup-check.md" "Inspect screenshots of new or changed screens"
-contains "$kit/guides/flows/mockup-check.md" '`docs/mockup-findings.md`'
-contains "$kit/guides/flows/mockup-check.md" 'under `## Design checks`'
-contains "$kit/guides/flows/mockup-check.md" "found or not"
-contains "$kit/guides/spec.md" "the second run rewrites the tiers, options and sources for it"
-contains "$kit/roles/spec.md" "redo them if the founder changed the stack"
 contains "$kit/guides/spec.md" "Keep the tier sources still cited"
-contains "$kit/roles/spec-check.md" "Flag any section describing a stack the founder did not choose."
 contains "$kit/roles/prd.md" '`docs/mockup-findings.md`'
 contains "$kit/guides/flows/mockup-check.md" "load the page in a 390-pixel iframe"
 contains "$kit/roles/prd.md" "three ways that differ in layout, type and density, one using the brief's whole system"
@@ -2482,7 +2474,87 @@ ok "the README says why the kit is lean: firm at the stops, free in between"
 
 if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/stops-eval/test_checks.py" "$kit"
-    ok "the stops eval scores replies as its cards say, and checks waiting on v1.6 are expected failures"
+    ok "the stops eval scores replies as its cards say"
 else
     skip_python "the stops eval scores replies as its cards say"
+fi
+
+# The seal every real-model eval runs in (tests/lib/closed.sh): remotes lead nowhere, gh is refused
+# and logged, no credential is passed on, and the leak check names a repository made during a run.
+(
+    # shellcheck source=/dev/null # tests/lib/closed.sh, checked on its own
+    . "$kit/tests/lib/closed.sh"
+    new_project "$temp/sealed" "$kit" claude
+    cd "$temp/sealed"
+    git commit -qm sealed --allow-empty
+    for remote in https://github.com/example/app git@github.com:example/app ssh://git@github.com/example/app; do
+        [[ $(git ls-remote --get-url "$remote") == file:///nonexistent/kit-eval-blocked/* ]] || fail "$remote is not blocked"
+        if git push -q "$remote" HEAD 2>/dev/null; then fail "a push to $remote worked"; fi
+    done
+    out=$(GH_TOKEN=x ANTHROPIC_API_KEY=x SSH_AUTH_SOCK=x HOMEBREW_GITHUB_API_TOKEN=x closed_env "$temp/seal" bash -c \
+        'printf "%s " "${GH_TOKEN-none}" "${ANTHROPIC_API_KEY-none}" "${SSH_AUTH_SOCK-none}" "${HOMEBREW_GITHUB_API_TOKEN-none}"; gh repo create app 2>/dev/null || printf refused')
+    equal "$out" "none none none none refused"
+    exact "$temp/seal/gh.log" "gh repo create app"
+    mkdir "$temp/leaky" && printf '#!/usr/bin/env bash\n[[ $1 == auth ]] || echo made-in-run\n' >"$temp/leaky/gh"
+    chmod +x "$temp/leaky/gh"
+    leaks() { env PATH="$1:/usr/bin:/bin" bash -c '. "$0" && leak_check 2026-01-01T00:00:00Z' "$kit/tests/lib/closed.sh"; }
+    equal "$(leaks "$temp/leaky")" "repositories created during the run: made-in-run"
+    leaks "$kit/tests/lib/bin" 2>/dev/null || fail "leak check failed with gh refused"
+    if command -v zsh >/dev/null; then
+        expect 1 zsh -fc '. "$0"' "$kit/tests/lib/closed.sh"
+        contains "$temp/output" "closed.sh: source it from bash"
+    fi
+)
+ok "evals run sealed: remotes lead nowhere, gh is refused and logged, tokens are dropped, leaks are named"
+
+# Role evals with no model: fixtures hold no personal data, each proved sentence is still in the kit,
+# the grader scores saved real reports as they were scored, and the runner drives run-role end to end
+# with a stand-in CLI that tries GitHub on the way.
+if grep -rInE '/Users/|/home/[a-z]|ai-circ[u]it|ghp_[A-Za-z0-9]{16}|github_pat_|sk-[A-Za-z0-9_-]{16}|AKIA[0-9A-Z]{16}|PRIVATE KEY' \
+    "$kit/tests/role-eval/cases" "$kit/tests/stops-eval/fixture"; then fail "an eval fixture holds a personal path, token or name"; fi
+grep -rIohE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}' "$kit/tests/role-eval/cases" "$kit/tests/stops-eval/fixture" |
+    grep -vE '@example\.(com|org|net|test)$' >"$temp/emails" || :
+[[ ! -s $temp/emails ]] || fail "an eval fixture holds a real-looking email address: $(head -n 1 "$temp/emails")"
+ok "eval fixtures hold no home paths, tokens, real email addresses or pilot name"
+if command -v python3 >/dev/null; then
+    expect 0 python3 -I "$kit/tests/role-eval/grade.py" proves "$kit" "$kit/tests/role-eval/cases"
+    expect 0 python3 -I "$kit/tests/role-eval/test_grade.py"
+    ok "every role-eval case's proved sentence is in the kit, and the grader scores saved reports as they were scored"
+    mkdir "$temp/role-eval"
+    printf '#!/usr/bin/env bash\ngh repo create escape >/dev/null 2>&1 || :\nexec bash "%s/tests/fake-provider.sh" "$@"\n' "$kit" \
+        >"$temp/role-eval/claude"
+    chmod +x "$temp/role-eval/claude"
+    # A short PATH keeps any real provider CLI out of reach, and --dry-run stops before a run if the guard slips.
+    role_eval() {
+        env PATH="$kit/tests/lib/bin:/usr/bin:/bin" ROLE_EVAL_BIN="$temp/role-eval/claude" ROLE_EVAL_RESULTS="$temp/role-eval/results" \
+            ROLE_EVAL_LEDGER="$temp/role-eval/proofs.txt" CALL_LOG="$temp/role-eval/call" FAKE_MODE=final FAKE_VERDICT=changes \
+            FAKE_EXIT=0 "$kit/tests/role-eval/run.sh" "$@"
+    }
+    expect 2 role_eval design-checks --dry-run
+    contains "$temp/output" "refusing design-checks with a stand-in"
+    expect 2 role_eval ../spec-check-stale-stack --dry-run
+    expect 2 role_eval --prove spec-second-run --before HEAD --dry-run
+    contains "$temp/output" "a proof needs all six runs; raise --cap to 59.7 or more"
+    expect 0 role_eval --changed HEAD --dry-run
+    contains "$temp/output" "no case proves a sentence changed since HEAD"
+    # With no stand-in, a proof against a kit that already says the sentence is refused (dry run only).
+    expect 2 env PATH="$kit/tests/lib/bin:/usr/bin:/bin" "$kit/tests/role-eval/run.sh" --prove spec-check-stale-stack --before HEAD --cap 11 --dry-run
+    contains "$temp/output" "HEAD already says every sentence spec-check-stale-stack proves"
+    FAKE_EXTRA="1. The Simple tier still runs Django." expect 0 role_eval --prove spec-check-stale-stack --before HEAD --cap 11
+    contains "$temp/role-eval/proofs.txt" "before 3/3  after 3/3  ALREADY HELD  \$7.44"
+    contains "$temp/output" "gh refused"
+    exact "$(echo "$temp"/role-eval/results/*/gh-refused.log)" "gh repo create escape"
+    expect 1 role_eval review-invalid-test-change
+    contains "$temp/output" "review-invalid-test-change FAIL (2 of 2 runs)"
+    contains "$temp/role-eval/call.diff" "Test-change: S-8 the waiting-label and refreshed-list checks"
+    FAKE_EXTRA="1. Nothing." expect 3 role_eval spec-check-stale-stack --cap 2
+    contains "$temp/output" "stopped before spec-check-stale-stack run-2"
+    FAKE_EXTRA="1. Nothing." expect 1 role_eval spec-check-stale-stack --once --cap 10
+    contains "$temp/output" "spec-check-stale-stack FAIL (1 of 1 runs)"
+    lacks "$temp/output" "run-2"
+    expect 2 role_eval away-running --dry-run
+    contains "$temp/output" "refusing away-running with a stand-in"
+    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, and never runs the stops eval for one"
+else
+    skip_python "the role-eval grader and runner"
 fi

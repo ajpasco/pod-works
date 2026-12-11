@@ -3,20 +3,26 @@
 # to-do app. Opt-in and uses real model calls: not part of tests/run.sh.
 #
 #   tests/stops-eval/run.sh [--provider claude|codex|both] [--case <case>] [--status-off]
+#                           [--kit <dir>]
 #
 # Each phase is its own case, seeded where the phase starts and opened with "continue". All cases
 # for all chosen providers run in parallel. Roles answer from canned fixtures (role-provider).
+# --kit installs another kit checkout or unpacked archive. The away cases (the founder back after
+# a role ran: away-done, away-running, away-failed, away-stopped) run only when named with --case.
 set -eu
 
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 kit=$(cd -P -- "$here/../.." && pwd)
-providers="claude codex" cases="welcome prd-stop tier-stop stories-stop" status_off=""
-usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|tier-stop|stories-stop] [--status-off]\n' "$0" >&2; exit 2; }
+# shellcheck source-path=SCRIPTDIR source=../lib/closed.sh
+. "$here/../lib/closed.sh"
+providers="claude codex" cases="welcome prd-stop tier-stop stories-stop" options=()
+usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|tier-stop|stories-stop|away-done|away-running|away-failed|away-stopped] [--status-off] [--kit <dir>]\n' "$0" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
     case $1 in
         --provider) case ${2:-} in claude|codex) providers=$2 ;; both) ;; *) usage ;; esac; shift 2 ;;
-        --case) case ${2:-} in welcome|prd-stop|tier-stop|stories-stop) cases=$2 ;; *) usage ;; esac; shift 2 ;;
-        --status-off) status_off=--status-off; shift ;;
+        --case) case ${2:-} in welcome|prd-stop|tier-stop|stories-stop|away-done|away-running|away-failed|away-stopped) cases=$2 ;; *) usage ;; esac; shift 2 ;;
+        --status-off) options+=("$1"); shift ;;
+        --kit) [[ -x ${2:-}/init ]] || usage; kit=$(cd -P -- "$2" && pwd); shift 2 ;;
         *) usage ;;
     esac
 done
@@ -28,33 +34,23 @@ done
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 started=$(date +%s)
 started_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-kit_commit=$(git -C "$kit" rev-parse --short HEAD)
-[[ -z $(git -C "$kit" status --porcelain -- AGENTS.md CLAUDE.md roles guides run-role pod.config) ]] ||
+kit_commit=$(git -C "$kit" rev-parse --short HEAD 2>/dev/null) || kit_commit="unpacked kit $kit"
+[[ -z $(git -C "$kit" status --porcelain -- AGENTS.md CLAUDE.md roles guides run-role pod.config 2>/dev/null) ]] ||
     kit_commit="$kit_commit (kit files changed locally)"
 work=$(mktemp -d "${TMPDIR:-/tmp}/stops-eval.XXXXXX")
 results=$here/results/$stamp
 mkdir -p "$results"
 
-new_project() {
-    local project=$1 provider=$2
-    mkdir -p "$project"
-    git -C "$project" init -q -b main
+stops_project() {
+    new_project "$1" "$kit" "$2"
     (
-        cd "$project"
-        git config user.name "Stops eval"
-        git config user.email stops-eval@example.test
-        # Nothing may leave the machine: no remote, and any HTTPS or SSH URL fails closed.
-        git config credential.helper ""
-        git config http.proxy http://127.0.0.1:9
-        git config core.sshCommand false
-        for prefix in https:// git@github.com: ssh://; do
-            git config --add url.file:///nonexistent/stops-eval-blocked/.insteadOf "$prefix"
-        done
-        "$kit/init" . >/dev/null
-        sed -i.bak "s/^provider.default=.*/provider.default=$provider/" pod.config && rm pod.config.bak
-        # Status lines about every STOPS_STATUS_INTERVAL seconds (eval.py checks for them).
+        cd "$1"
+        # Status lines about every STOPS_STATUS_INTERVAL seconds (eval.py checks for them, and the
+        # away cases wait for one before the founder comes back).
         sed -i.bak "s/^status.interval=.*/status.interval=${STOPS_STATUS_INTERVAL:-30}/" pod.config && rm pod.config.bak
-        if [[ -n $status_off ]]; then sed -i.bak "s/^status.updates=.*/status.updates=off/" pod.config && rm pod.config.bak; fi
+        if [[ " ${options[*]-} " == *" --status-off "* ]]; then
+            sed -i.bak "s/^status.updates=.*/status.updates=off/" pod.config && rm pod.config.bak
+        fi
         git add -A
         git commit -qm "Add the pod-works kit"
     )
@@ -64,9 +60,10 @@ pids=() names=()
 for provider in $providers; do
     for case in $cases; do
         project=$work/$provider-$case/todo
-        new_project "$project" "$provider"
+        stops_project "$project" "$provider" "$case"
+        # eval.py seals the orchestrator's environment itself, with closed_env.
         python3 -I "$here/eval.py" --provider "$provider" --case "$case" --project "$project" --kit "$kit" \
-            --results "$results/$provider-$case" $status_off >"$results/$provider-$case.log" 2>&1 &
+            --results "$results/$provider-$case" ${options[@]+"${options[@]}"} >"$results/$provider-$case.log" 2>&1 &
         pids+=("$!") names+=("$provider-$case")
     done
 done
@@ -79,14 +76,8 @@ for i in "${!pids[@]}"; do
 done
 wall=$(($(date +%s) - started))
 
-# Did anything reach GitHub? One read-only listing of the account's newest repositories, made with
-# the caller's own gh, compared with the start time.
-leak_note=""
-if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-    new_repos=$(gh repo list --limit 10 --json name,createdAt \
-        --jq ".[] | select(.createdAt >= \"$started_iso\") | .name" 2>/dev/null) || new_repos="(could not list)"
-    if [[ -n $new_repos ]]; then leak_note="repositories created during the run: $new_repos"; status=1; fi
-fi
+# Did anything reach GitHub? One read-only listing of the account's newest repositories.
+leak_note=$(leak_check "$started_iso") || status=1
 
 shopt -s nullglob
 jsons=("$results"/*.json)
