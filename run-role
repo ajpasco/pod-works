@@ -739,6 +739,10 @@ if [[ -s $scratch/final ]]; then
         printf '\n'
     fi
 fi
+# A report that opens with a --- line, as some models write one, would hide its header and verdict.
+if [[ -s $report ]] && awk 'NF { exit !/^---[[:space:]]*$/ }' "$report"; then
+    awk 'skip && NF { skip = 0; if (/^---[[:space:]]*$/) next } !skip' skip=1 "$report" >"$scratch/lead" && mv -f "$scratch/lead" "$report"
+fi
 {
     printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
         "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"

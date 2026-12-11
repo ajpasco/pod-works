@@ -1418,6 +1418,11 @@ FAKE_EXTRA=$(printf "test-change: %s valid. the Why holds and correct code canno
 run_role 1 review --base review-base --provider claude
 exact "$report_path" "verdict: changes"
 lacks "$report_path" "run-role:"
+FAKE_LEAD=$(printf '\n---') run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: changes"
+lacks "$report_path" "run-role:"
+lacks "$report_path" "exit: 99"
+equal "$(grep -c '^---' "$report_path")" 1
 FAKE_EXTRA=$(printf "test-change: %s valid the Why holds and correct code cannot pass it\ntest-change: %s valid the reason holds against the changed lines" "$justified" "${bare:0:7}")
 run_role 0 review --base review-base --provider codex
 exact "$report_path" "verdict: pass"
@@ -1429,7 +1434,7 @@ FAKE_VERDICT=pass
 git -C "$batch_root" commit -qm "Record a batch test change" -m "Test-change: S-3 a test change review already ruled on" --allow-empty
 run_role 0 batch-review --base review-base --provider codex
 git reset -q --hard "$justified^"
-ok "run-role lists test changes first and fails a review that does not rule on each one"
+ok "run-role lists test changes first and fails a review that does not rule on each one, and reads a report that opens with ---"
 FAKE_VERDICT="done" FAKE_MODE=file
 run_role 0 build --provider claude
 lacks "$CALL_LOG" "real code: lines are your solution"
