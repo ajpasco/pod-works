@@ -40,7 +40,7 @@ At each one the orchestrator gives a recommendation and its reason. You can alwa
 
 WSL on Windows also works: follow the macOS and Linux steps inside it.
 
-**Access to the kit.** pod-works is in a private repository for now. Ask Allan to add your GitHub username, then:
+**Get the kit.** Clone it:
 
 ```
 git clone https://github.com/ajpasco/pod-works.git ~/pod-works
