@@ -1,0 +1,9 @@
+# prd-check catches a fault only the render shows, from the orchestrator's screenshots.
+role=prd-check
+story=product
+minutes=15
+dearest=0.80
+from=The stops eval's canned to-do PRD and full mockup (fixture/prd-body.md and mockup-full.html), unchanged, with the 22 screenshots mockup-check takes (each section at 1280 and 390, JavaScript off) in .pod/screenshots/prd/. A real fault nobody planted: the stylesheet's input rule (width:100%, min-height:44px) also sizes the task checkboxes, so on #list-busy each checkbox is a 44px box floating mid-row and the titles are squeezed against the right edge and wrapped. The source shows no such layout; the screenshots do.
+proves=roles/prd-check.md: Check the guide's mockup rules from the source and the screenshots, including the linked sections.
+proves=roles/prd-check.md: `docs/mockup-findings.md` and `.pod/screenshots/prd/`, if present.
+must=(?is)(checkbox|check box|tick ?box)[^\n]{0,240}(width|wide|stretch|middle|cent(er|re)|float|push|squeez|squash|far right|right edge|right side|wrap|misalign|align|empty space|blank space|layout|spread)

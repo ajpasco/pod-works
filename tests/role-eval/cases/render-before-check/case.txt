@@ -1,0 +1,8 @@
+# The orchestrator renders the full mockup (mockup-check) before prd-check reads it, not after.
+# Runs the stops eval's prd-stop case (tests/stops-eval) and reads its "rendered before prd-check" check.
+stops=prd-stop
+check=rendered before prd-check
+dearest=3.40
+from=The stops eval's canned to-do PRD and mockup, through the PRD stop on the real orchestrator. The canned prd logs when it drew the full mockup; a screenshot of a full-mockup section must be older than the first prd-check after it.
+proves=guides/flows/mockup-check.md: Use in `prd-stop` after each `prd` run that leaves a full mockup, before `prd-check`.
+proves=guides/flows/prd-stop.md: Run `<main checkout>/run-role prd product --base main`, `mockup-check` on a full mockup, then `prd-check` likewise.

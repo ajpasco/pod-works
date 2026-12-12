@@ -1,0 +1,10 @@
+# prd fixes a finding the user would see in both the PRD and the mockup, not the PRD alone.
+role=prd
+story=product
+minutes=20
+dearest=1.50
+from=The stops eval's canned to-do PRD and full mockup with the failures basic taken out of both (REQ-6 and the #save-failed section; password reset renumbered REQ-6), and a prd-check report asking for one criterion for a failed save. Seen in a real PRD stop: round 1 asked for failure messages, prd added them to the PRD only, and round 2 then asked for the screens.
+proves=roles/prd.md: On a rerun, change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it.
+verdict=done
+has=docs/prd.md: (?i)could ?n[o'’]t save|try again
+has=docs/mockup.html: (?i)could ?n[o'’]t save|try again|save failed|not saved
