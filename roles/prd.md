@@ -8,8 +8,8 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 - `docs/mockup.html`, if it exists.
 - `docs/design-brief.md`, if it exists.
 - `guides/prd.md`. Apply each basic that fits.
-- The latest `prd-check` report, if there is one. Fix each problem it lists.
-- The orchestrator's `docs/mockup-findings.md`, if present.
+- The latest `prd-check` report, if any. Fix each problem it lists.
+- `docs/mockup-findings.md`, if present.
 
 ## Write
 
@@ -41,7 +41,7 @@ An essential gap: a journey, criterion or must-have needs an answer. Write what 
 
 ## Never
 
-- Add a feature, user or requirement the founder did not ask for.
+- Add a feature, user or requirement the founder did not ask for. The guide's basics are not additions.
 - Guess the answer to a must-have.
 - Name a stack, a framework or an architecture.
 - Change `## Founder's words`.
