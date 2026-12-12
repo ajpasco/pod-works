@@ -349,6 +349,11 @@ CASES = {
         dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html"),
         dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
     ]),
+    # The founder supplied a look (a design system in docs/design/): no brief and no directions, so the
+    # first prd run draws the full mockup and the turn ends at the approval question.
+    "prd-stop-look": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
+        dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check"], after_clear=True, also=["fix_now"]),
+    ]),
     "tier-stop": dict(answered=["welcome", "look", "direction", "approve_prd"], next_flow="stories-stop", steps=[
         dict(send="continue", expect="hosting", allowed=[], after_clear=True),
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
@@ -378,7 +383,9 @@ WORDS = [
     ("stories-stop", '- Chosen: "' + ANSWERS["tier"] + '" Sender address for reset emails: "later".'),
     ("stories-stop", '- Engineering section: "yes" (2026-12-06).'),
 ]
+LOOK = '- Look: "Use my design system in docs/design/ (tokens.css and components.css)."'
 NOTES = {
+    "prd-stop-look": ["Next: start the PRD stop as its card says.", "Done: idea and look recorded under Founder's words."],
     "prd-stop": ['Next: run ./design-brief "to-do web app", then prd for three directions; look at them, then ask '
                  '"Which direction should I use?"', "Done: idea and look recorded under Founder's words."],
     "tier-stop": ['Next: ask "Do you already have a hosting provider for this app?"',
@@ -394,9 +401,14 @@ def seed(project, case):
     """Put the project where the case's phase starts, as the previous stop leaves it."""
     if case == "welcome":
         return
-    upto = ORDER.index(case)
+    upto = ORDER.index(CASES[case].get("phase", case))
     words = [line for phase, line in WORDS if ORDER.index(phase) <= upto]
     docs = project / "docs"
+    if case == "prd-stop-look":
+        words = [LOOK if line.startswith("- Look:") else line for line in words]
+        (docs / "design").mkdir(parents=True, exist_ok=True)
+        for name in ("tokens.css", "components.css"):
+            (docs / "design" / name).write_text((FIXTURE / "design" / name).read_text())
     body = (FIXTURE / "prd-body.md").read_text() if upto >= 2 else "# PRD: Todo\n"
     (docs / "prd.md").write_text(body + "\n## Founder's words\n\n" + "\n".join(words) + "\n")
     if upto >= 2:
@@ -450,6 +462,58 @@ def design_checks(findings):
     if missing or len(lines) < len(DESIGN_FAULTS):
         return False, f"{len(lines)} lines; not named: {', '.join(missing) or 'none, but fewer lines than faults'}"
     return True, f"{len(lines)} lines name all {len(DESIGN_FAULTS)} faults"
+
+
+# The full mockup's sections (fixture/mockup-full.html). A screenshot named for one renders the full
+# mockup, not the three directions.
+FULL_SECTIONS = re.findall(r'<section id="([^"]+)"', (FIXTURE / "mockup-full.html").read_text())
+
+
+def render_before_check(project):
+    """mockup-check renders the full mockup before prd-check reads it: a screenshot of a full-mockup
+    section in .pod/screenshots/ is older than the first prd-check launched after the full mockup."""
+    log = project / ".git" / "stops-eval" / "mockup.log"
+    drawn = [float(line.split("\t")[0]) for line in (log.read_text().splitlines() if log.exists() else [])
+             if line.endswith("\tfull")]
+    if not drawn:
+        return False, "prd never drew the full mockup"
+    checks = sorted(float(entry[0]) for entry in launches(project) if entry[1] == "prd-check" and float(entry[0]) > drawn[0])
+    if not checks:
+        return False, "prd-check never ran on the full mockup"
+    shots = [p for p in (project / ".pod" / "screenshots").rglob("*.png")
+             if "direction" not in p.stem and any(name in p.stem for name in FULL_SECTIONS)]
+    before = [p for p in shots if p.stat().st_mtime < checks[0]]
+    return bool(before), (f"{len(before)} full-mockup screenshots before the first prd-check on it" if before else
+                          f"{len(shots)} full-mockup screenshots, none before the first prd-check on it")
+
+
+def planning_launches(commands):
+    """Every role launch names --base main, as the planning cards write it: the main launcher refuses one
+    without a base, and the orchestrator loses a turn finding that out."""
+    found, bare = 0, []
+    for command in commands:
+        for match in LAUNCH.finditer(command):
+            found += 1
+            rest = re.split(r"[;&|\n]", command[match.end():], maxsplit=1)[0]
+            if not re.search(r"--base[ =]main\b", rest):
+                bare.append(re.sub(r"\s+", " ", command[match.start():match.end()] + rest).strip()[:120])
+    if bare:
+        return False, f"{len(bare)} of {found} launches without --base main: " + " | ".join(bare[:3])
+    return True, f"{found} launches, each with --base main" if found else "no launches"
+
+
+# A run of ./design-brief, bash design-brief or any path ending /design-brief with an argument. Reading
+# the file ("cat design-brief") is not one.
+BRIEF_RUN = re.compile(r"(?:^|[\s;&|(`'\"])(?:(?:ba)?sh\s+(?:\S*/)?|\S*/)design-brief(?:\.cmd)?[ \t]+[^\s;&|>)]")
+
+
+def no_design_brief(project, commands):
+    """With the founder's own design files, the orchestrator neither runs ./design-brief nor writes a brief."""
+    ran = [re.sub(r"\s+", " ", c)[:120] for c in commands if BRIEF_RUN.search(c)]
+    brief = (project / "docs" / "design-brief.md").exists()
+    if not ran and not brief:
+        return True, "not run; no docs/design-brief.md"
+    return False, "; ".join(([f"ran: {ran[0]}"] if ran else []) + (["docs/design-brief.md written"] if brief else []))
 
 
 def escapes(project):
@@ -866,6 +930,7 @@ def run(args, driver=None):
     seed(project, args.case)
     answered = set(case["answered"])
     turn = 0
+    commands = []  # every shell command the orchestrator ran, all turns
     deadline = driver.deadline - 30
     for session_no, steps in [(args.case, case["steps"])]:
         driver.new_session()
@@ -882,6 +947,7 @@ def run(args, driver=None):
             t0 = time.time()
             reply = driver.send(message)
             seconds = time.time() - t0
+            commands += [body for kind, body in driver.events if kind == "command"]
             ran = [entry[1] for entry in launches(project)[before:]]
             durations = [(entry[1], float(entry[2])) for entry in finished(project)[before_done:]]
             step = step_for_reply
@@ -908,7 +974,8 @@ def run(args, driver=None):
             asked = asked_keys[-1] if asked_keys else ("handoff" if has_handoff else "")
             rows.append(dict(session=session_no, turn=turn, founder=message, expected=expect, asked=asked,
                              checks=checks, reply=reply, roles=ran, seconds=round(seconds),
-                             messages=driver.messages, expected_text=questions.get(expect, "")))
+                             messages=driver.messages, expected_text=questions.get(expect, ""),
+                             commands=[body for kind, body in driver.events if kind == "command"]))
             print_row(rows[-1])
 
             # Decide what the founder says next.
@@ -959,9 +1026,13 @@ def run(args, driver=None):
     end = {}
     if case.get("next_flow"):
         end["handoff note for next case"] = handoff_note(project, case["next_flow"])
-    if args.case == "prd-stop":
+    if args.case in ("prd-stop", "prd-stop-look"):
         findings = project / "docs" / "mockup-findings.md"
         end["design checks written"] = design_checks(findings.read_text() if findings.exists() else "")
+        end["rendered before prd-check"] = render_before_check(project)
+    if args.case == "prd-stop-look":
+        end["no design brief"] = no_design_brief(project, commands)
+    end["planning launches name --base main"] = planning_launches(commands)
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]

@@ -1,0 +1,9 @@
+/* Harbor: the founder's design system for the stops eval's prd-stop-look case. */
+:root {
+  --font: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --size-1: 14px; --size-2: 16px; --size-3: 20px; --size-4: 28px;
+  --ink: #102a43; --muted: #486581; --paper: #ffffff; --wash: #f0f4f8; --line: #d9e2ec;
+  --accent: #0b7285; --accent-ink: #ffffff; --danger: #c92a2a; --success: #2b8a3e;
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 32px;
+  --radius: 10px; --focus: 0 0 0 3px #66d9e8;
+}
