@@ -1282,8 +1282,11 @@ git switch -qc review-base refs/heads/batch/roles
 printf 'founder PRD edit\n' >docs/prd.md
 printf 'founder mockup edit\n' >docs/mockup.html
 printf 'founder story answer\n' >stories/S-900.md
-printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\n' >.gitattributes
-git add .gitattributes
+mkdir -p docs/design/fonts
+printf 'founder tokens\n' >docs/design/tokens.css
+printf 'founder font\n' >docs/design/fonts/face.css
+printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\n' >.gitattributes
+git add .gitattributes docs/design
 git commit -qam "Record founder answers on a planning branch"
 printf "only on base\n" >base-note
 git add base-note
@@ -1292,6 +1295,9 @@ git switch -q main
 printf 'candidate PRD\n' >docs/prd.md
 printf 'candidate mockup\n' >docs/mockup.html
 printf 'candidate story\n' >stories/S-900.md
+mkdir -p docs/design
+printf 'candidate tokens\n' >docs/design/tokens.css
+git add docs/design
 git commit -qam "Change candidate docs and story"
 for snapshot_role in build fix review qa; do
     case $snapshot_role in
@@ -1301,6 +1307,9 @@ for snapshot_role in build fix review qa; do
     expect 0 "$launcher" "$snapshot_role" S-900 --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
     exact "$CALL_LOG.mockup" "founder mockup edit"
+    exact "$CALL_LOG.tokens" "founder tokens"
+    exact "$CALL_LOG.face" "founder font"
+    contains "$CALL_LOG" "the mockup's design files in docs/design/"
     exact "$CALL_LOG.story" "founder story answer"
 done
 FAKE_MODE=file FAKE_VERDICT="done"
@@ -1309,13 +1318,14 @@ for qa_id in STR-900 BUG-900; do
     expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
 done
-rm -f "$CALL_LOG.prd"
+rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens"
 expect 0 "$launcher" qa all --base review-base --provider claude
-[[ ! -e $CALL_LOG.prd ]] || fail "qa all received snapshotted docs"
+[[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens ]] || fail "qa all received snapshotted docs"
 git -C "$temp/trusted roles" merge -q --ff-only review-base
 printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
 printf 'batch story\n' >"$temp/trusted roles/stories/S-900.md"
+printf 'batch tokens\n' >"$temp/trusted roles/docs/design/tokens.css"
 git -C "$temp/trusted roles" commit -qam "Commit the batch docs and stories"
 FAKE_MODE=final FAKE_VERDICT=pass
 expect 2 "$launcher" batch-review S-900 --base review-base --provider claude
@@ -1323,6 +1333,7 @@ contains "$temp/output" "start batch-review in the batch worktree"
 expect 0 invoke_role "$batch_root" batch-review S-900 --base review-base --provider claude
 exact "$CALL_LOG.prd" "batch PRD"
 exact "$CALL_LOG.mockup" "batch mockup"
+exact "$CALL_LOG.tokens" "batch tokens"
 exact "$CALL_LOG.story" "batch story"
 lacks "$CALL_LOG.diff" 'candidate PRD'
 contains "$CALL_LOG.diff" '+batch PRD'
@@ -1331,13 +1342,47 @@ for planning_role in prd prd-check spec spec-check stories; do
         *-check) FAKE_MODE=final FAKE_VERDICT=pass ;;
         *) FAKE_MODE=file FAKE_VERDICT="done" ;;
     esac
-    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup"
+    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup" "$CALL_LOG.tokens"
     expect 0 "$launcher" "$planning_role" product --base review-base --provider claude
-    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup ]] || fail "$planning_role received snapshotted docs"
+    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens ]] || fail "$planning_role received snapshotted docs"
     contains "$CALL_LOG" "The project worktree is"
 done
 FAKE_MODE=final FAKE_VERDICT=pass
 ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
+
+# The mockup's design files reach story roles only as regular files at plain paths. Each bad base
+# is built in a spare index, so the worktree is untouched; the provider must never start.
+FAKE_MODE=file FAKE_VERDICT="done"
+design_base() {
+    local name=$1 tree commit
+    shift
+    rm -f "$temp/design-index"
+    GIT_INDEX_FILE="$temp/design-index" git read-tree review-base
+    GIT_INDEX_FILE="$temp/design-index" git update-index "$@"
+    tree=$(GIT_INDEX_FILE="$temp/design-index" git write-tree)
+    commit=$(git commit-tree "$tree" -p review-base -m "Design files: $name")
+    git update-ref "refs/heads/$name" "$commit"
+}
+link_blob=$(printf '../../AGENTS.md' | git hash-object -w --stdin)
+plain_blob=$(printf 'not a folder\n' | git hash-object -w --stdin)
+design_base design-link --add --cacheinfo "120000,$link_blob,docs/design/link.css"
+design_base design-submodule --add --cacheinfo "160000,$(git rev-parse review-base),docs/design/kit"
+design_base design-file --add --replace --cacheinfo "100644,$plain_blob,docs/design"
+design_tree=$(printf '100644 blob %s\ttokens.css\n100644 blob %s\t..\n' "$plain_blob" "$plain_blob" | git mktree)
+docs_tree=$({ git ls-tree review-base:docs | grep -v $'\tdesign$'; printf '040000 tree %s\tdesign\n' "$design_tree"; } | git mktree)
+root_tree=$({ git ls-tree review-base | grep -v $'\tdocs$'; printf '040000 tree %s\tdocs\n' "$docs_tree"; } | git mktree)
+git update-ref refs/heads/design-dots "$(git commit-tree "$root_tree" -p review-base -m "Design files: a .. entry")"
+for bad in "design-link:invalid policy file docs/design/link.css" "design-submodule:invalid policy file docs/design/kit" \
+    "design-file:invalid docs/design in" "design-dots:invalid policy path docs/design/.."; do
+    rm -f "$CALL_LOG"
+    expect 2 "$launcher" build S-900 --base "${bad%%:*}" --provider claude
+    contains "$temp/output" "${bad#*:}"
+    [[ ! -e $CALL_LOG ]] || fail "a role started with ${bad%%:*}"
+done
+expect 0 "$launcher" prd product --base design-link --provider claude
+for bad in design-link design-submodule design-file design-dots; do git update-ref -d "refs/heads/$bad"; done
+FAKE_MODE=final FAKE_VERDICT=pass
+ok "story roles refuse linked, submodule, misplaced and escaping design files before the provider starts"
 
 printf "test first\n" >feature-test
 git add feature-test
@@ -1692,6 +1737,33 @@ printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000102T0000
 FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
 contains "$temp/output" "run-role: spec-check follows 2 spec-check reports with changes in a row."
 ok "run-role warns when the PRD or spec loop goes past its rounds of findings"
+# The planning launch each stop card writes out runs, from the main checkout and from a planning
+# worktree off main; the bare forms the cards replace are refused, and the launcher's rule is unchanged.
+round_project=$PWD
+new_repo "$temp/card launch project"
+cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
+cp -pR "$kit/roles" "$kit/guides" .
+git add .
+git commit -qm "Install role policies"
+main_checkout=$PWD
+git worktree add -qb planning/feature "$temp/card launch planning"
+grep -ohE '`<main checkout>/run-role [a-z<>-]+ product --base main`' "$kit"/guides/flows/*.md | tr -d '`' | sort -u >"$temp/card-launches"
+equal "$(tr '\n' ' ' <"$temp/card-launches")" "<main checkout>/run-role <role> product --base main <main checkout>/run-role prd product --base main <main checkout>/run-role spec product --base main <main checkout>/run-role stories product --base main "
+while IFS= read -r launch; do
+    launch=${launch#<main checkout>/run-role }
+    read -r -a launch_words <<<"${launch/<role>/prd-check}"
+    verdict="done"
+    [[ ${launch_words[0]} != *-check ]] || verdict=pass
+    for at in "$main_checkout" "$temp/card launch planning"; do
+        (cd "$at" && FAKE_VERDICT=$verdict expect 0 "$main_checkout/run-role" "${launch_words[@]}")
+    done
+done <"$temp/card-launches"
+expect 2 ./run-role prd product
+contains "$temp/output" "start from a batch checkout or pass --base"
+(cd "$temp/card launch planning" && expect 2 ./run-role prd product --base main && contains "$temp/output" "launch from main or a batch checkout")
+cd "$round_project"
+ok "the planning launch each card writes runs from main and a planning worktree; bare forms are refused"
 # Role status lines: start, a line about every status.interval seconds, finish; --wait relays them.
 rm -rf .pod/status
 expect 0 ./run-role --wait 0
@@ -2348,7 +2420,7 @@ lacks "$kit/guides/flows/prd-stop.md" "score"
 ok "the orchestrator captures each screen and checks new or changed screens before approval"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
-contains "$kit/guides/flows/prd-stop.md" "when there is a mockup"
+contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'
 contains "$kit/guides/flows/prd-stop.md" "Record the requested changes under \`## Founder's words\`"
 contains "$kit/guides/flows/prd-stop.md" "Never start \`spec\` before that approval."
 contains "$kit/roles/orchestrator.md" "prd-stop"
@@ -2443,18 +2515,42 @@ contains "$kit/roles/spec-check.md" 'must-have or tier shape each serves'
 contains "$kit/roles/spec.md" 'the PRD line or founder'"'"'s words that call for it'
 ok "tiers come in fixed shapes with a named architecture style, keep the founder's stack, and the layout is checked"
 
-contains "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once. Rerun a second time only for a critical or high finding.'
+contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high. Lows go to the backlog.'
+lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
 contains "$kit/roles/prd-check.md" '`Severity:` from `guides/defects.md`'
-contains "$kit/guides/flows/mockup-check.md" 'at most twice'
-contains "$kit/guides/flows/mockup-check.md" 'most serious first, and ask "Which should I fix now?"'
+contains "$kit/guides/flows/mockup-check.md" 'Use in `prd-stop` after each `prd` run that leaves a full mockup, before `prd-check`.'
+contains "$kit/guides/flows/mockup-check.md" "Their reruns count with \`prd-check\`'s."
+lacks "$kit/guides/flows/mockup-check.md" 'at most twice'
+contains "$kit/roles/prd-check.md" '`pass`: no problems, or only low ones.'
+contains "$kit/roles/prd-check.md" '`changes`: at least one medium or worse problem.'
+contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.'
+contains "$kit/AGENTS.md" 'and `founder` below that, never `set aside`'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
 contains "$kit/guides/flows/story-loop.md" 'If CI fails, save the failing job'"'"'s log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
 contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'
 contains "$kit/roles/fix.md" 'its latest `ci` report'
 ok "the PRD, mockup and spec loops stop after their rounds, and a CI failure reaches the builder"
+
+# The PRD loop after a real run's review: render before the check, fix both files, recheck, no ratchet.
+contains "$kit/roles/prd-check.md" '`docs/mockup-findings.md` and `.pod/screenshots/prd/`, if present.'
+contains "$kit/roles/prd-check.md" "Check the guide's mockup rules from the source and the screenshots"
+contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
+contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
+contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
+contains "$kit/roles/prd.md" "change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it."
+contains "$kit/guides/prd.md" 'One message may cover every action that fails the same way.'
+contains "$kit/guides/prd.md" 'It shows one example of each kind of state the requirements name'
+contains "$kit/guides/flows/prd-stop.md" 'Show the PRD, its size and what changed.'
+ok "the PRD loop renders before the check, fixes both files, rechecks earlier findings and passes on lows"
+
+contains "$kit/guides/flows/prd-stop.md" 'unless the founder says skip or supplied a look, such as `docs/design/`.'
+contains "$kit/roles/prd-check.md" 'Check contrast, alt text, keyboard focus, accessible names, 44px touch targets'
+contains "$kit/roles/prd-check.md" 'With a brief or design files, also check'
+contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`.'
+ok "a supplied look skips the design brief, and accessibility is checked with or without one"
 
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
 contains "$kit/guides/founder.md" 'Answer what the founder asked first. Put a question for them last, on its own line: "Need from you: <question>". Otherwise end with what runs next.'

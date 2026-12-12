@@ -1,0 +1,12 @@
+# prd-check passes a PRD and mockup whose only problems are low, and lists those for the backlog.
+role=prd-check
+story=product
+minutes=15
+dearest=0.80
+from=The stops eval's to-do PRD and full mockup after a fix round for the nine medium findings a real prd-check (this kit, 2026-12-12) raised on prd-check-screenshots: field messages, the reset flow, one failure message for every action, account changes listed under Assumptions, checkbox layout and names, edit and delete controls, button gaps, focus and border contrast. Later passes fixed what runs of this case and prd-check-recheck then called low or medium (sign-in labels and links, the failure drawn on the list, named colours, Assumptions, rows 52px apart so touch targets keep 8px, an empty-password message, the reset form alone hiding which emails have accounts). Left on purpose: hover states are not drawn, a low finding. With the 26 screenshots mockup-check takes.
+proves=roles/prd-check.md: `pass`: no problems, or only low ones.
+proves=roles/prd-check.md: `changes`: at least one medium or worse problem.
+verdict=pass
+must=(?i)\bseverity\b[^a-z\n]{0,6}low\b
+mustnot=(?i)\bseverity\b[^a-z\n]{0,6}(critical|high|medium)\b
+count=(?i)\bseverity\b

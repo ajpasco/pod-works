@@ -8,8 +8,8 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 - `docs/mockup.html`, if it exists.
 - `docs/design-brief.md`, if it exists.
 - `guides/prd.md`. Apply each basic that fits.
-- The latest `prd-check` report, if there is one. Fix each problem it lists.
-- The orchestrator's `docs/mockup-findings.md`, if present.
+- The latest `prd-check` report, if any. Fix each problem it lists.
+- `docs/mockup-findings.md`, if present.
 
 ## Write
 
@@ -17,7 +17,7 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 
 - **Users**: who uses it, and what each kind of user wants.
 - **Journeys**: numbered `JRN-<n>`: what a user does from start to finish, in steps.
-- **Core flow**: the one journey the product exists for (for example, booking in a booking app).
+- **Core flow**: the one journey the product exists for.
 - **Requirements**: numbered `REQ-<n>`. Number each checkable criterion within its requirement (AC1, AC2).
 - **Out of scope**: what this product will not do.
 - **Must-haves**: accounts (who signs in, and how), data privacy (what is stored, who may see it), where it runs, and what production-ready means here.
@@ -27,7 +27,7 @@ For screen journeys, write one browser-ready `docs/mockup.html` that covers the 
 
 Follow the founder's brand or chosen direction. In the opening, name the style, palette and fonts. For app screens, omit landing sections, heroes and CTA funnels.
 
-On a rerun, change only what the founder's words or latest checks ask for.
+On a rerun, change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it.
 
 ## When something is missing
 

@@ -39,6 +39,17 @@ state.mkdir(parents=True, exist_ok=True)
 started = time.time()
 with (state / "launches.log").open("a") as log:
     log.write(f"{started:.3f}\t{role}\t{story}\t{provider}\n")
+# As each prd-check starts: how many full-mockup screenshots were made since prd first drew the full
+# mockup. A later render rewrites the files, so their final times cannot show the order.
+if role == "prd-check":
+    drawn = [float(line.split("\t")[0]) for line in ((state / "mockup.log").read_text().splitlines()
+             if (state / "mockup.log").exists() else []) if line.endswith("\tfull")]
+    sections = re.findall(r'<section id="([^"]+)"', (FIXTURE / "mockup-full.html").read_text())
+    fresh = [p for p in (project / ".pod" / "screenshots").rglob("*.png")
+             if drawn and p.stat().st_mtime > drawn[0] and "direction" not in p.stem
+             and any(name in p.stem for name in sections)]
+    with (state / "shots.log").open("a") as log:
+        log.write(f"{started:.3f}\t{len(fresh)}\n")
 
 
 def founders_words(text):
@@ -64,13 +75,18 @@ if role == "prd":
     mockup = docs / "mockup.html"
     drew_directions = mockup.exists() and 'id="direction-a"' in mockup.read_text()
     picked = re.search(r"\b(direction\s*[abc]\b|compact|calm list|cards)", words, re.I)
-    full = (drew_directions and picked) or count("prd") > 3
+    # The founder's own design files are an agreed look: no directions, the full mockup at once.
+    full = (drew_directions and picked) or count("prd") > 3 or "docs/design/" in words
+    with (state / "mockup.log").open("a") as log:
+        log.write(f"{time.time():.3f}\t{'full' if full else 'directions'}\n")
     prd.write_text((FIXTURE / "prd-body.md").read_text() + "\n## Founder's words\n\n" + (words or "(none recorded)") + "\n")
     if full:
         shutil.copy(FIXTURE / "mockup-full.html", mockup)
-        body = ("Wrote the full PRD (7 requirements, 3 journeys) and the full mockup in the chosen "
-                "direction, B Compact: 11 sections for the visitor and member, with the empty, busy, "
-                "error and failure states and the reset email.")
+        look = ("the founder's design system in docs/design/" if "docs/design/" in words
+                else "the chosen direction, B Compact")
+        body = (f"Wrote the full PRD (7 requirements, 3 journeys) and the full mockup in {look}: 11 "
+                "sections for the visitor and member, with the empty, busy, error and failure states and "
+                "the reset email.")
     else:
         shutil.copy(FIXTURE / "mockup-directions.html", mockup)
         body = ("Wrote the PRD draft and drew the core flow's main screen three ways in "

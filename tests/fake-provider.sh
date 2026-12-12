@@ -40,8 +40,10 @@ if [[ $prompt =~ $rules_pattern && -f ${BASH_REMATCH[1]}/stack.md ]]; then
 fi
 docs_pattern='Use trusted docs from "([^"]+)"'
 if [[ $prompt =~ $docs_pattern ]]; then
-    for doc in prd.md mockup.html; do
-        if [[ -f ${BASH_REMATCH[1]}/$doc ]]; then cp "${BASH_REMATCH[1]}/$doc" "$CALL_LOG.${doc%.*}"; fi
+    docs=${BASH_REMATCH[1]}
+    for doc in prd.md mockup.html design/tokens.css design/fonts/face.css; do
+        name=${doc##*/}
+        if [[ -f $docs/$doc ]]; then cp "$docs/$doc" "$CALL_LOG.${name%.*}"; fi
     done
 fi
 diff_pattern='The change to review is in "([^"]+)"[.]'

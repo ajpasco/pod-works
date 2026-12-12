@@ -13,7 +13,7 @@ Every product needs these. The founder need not ask for them, and they do not co
 
 ## Failures
 
-- Each action says what the user sees when it fails, including when the server returns an error or does not answer. What the user typed is kept.
+- Each action says what the user sees when it fails, including when the server returns an error or does not answer. One message may cover every action that fails the same way. What the user typed is kept.
 
 ## How things read
 
@@ -28,6 +28,6 @@ Every product needs these. The founder need not ask for them, and they do not co
 - Use one set of buttons, fields and cards. Draw their hover, focus, disabled and loading states where those states apply.
 - Its content is realistic: real names, a long name, a busy list.
 - It works at the screen sizes the product runs on (a web app: 1280 and 390 wide), with nothing cut off.
-- It shows the states the requirements name: an empty list, a full or unavailable item, each field's error message, a failure message.
+- It shows one example of each kind of state the requirements name: an empty list, a full or unavailable item, a field's error message, a failure message.
 - Show every screen for every role that uses it (for example organizer, member, signed out), each as that role sees it, and each email the product sends.
 - For each role, put each screen and state in its own `<section>` with a unique `id`. Give email previews their own sections too. Keep all sections visible without script; the opening list names every role and links to each section. Script may add a role switch to filter them.

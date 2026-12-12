@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todo mockup</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6478;--line:#d9dde6;--accent:#2f6fed;--danger:#b42318;--paper:#ffffff;--wash:#f5f7fb}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--wash)}
+nav,section{max-width:720px;margin:0 auto;padding:24px 16px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-bottom:24px}
+h1{font-size:24px}h2{font-size:20px}small{font-size:14px;color:var(--muted)}
+label{display:block;margin-top:8px}input{min-height:44px;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:0 8px}
+.error{color:var(--danger);font-size:14px}
+ul.tasks{list-style:none;padding:0}ul.tasks li{display:flex;gap:8px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:14px}
+button{min-height:44px;min-width:44px;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:0 16px;margin-top:8px}
+button:focus,input:focus{outline:3px solid #9bbcff}button:disabled{opacity:.5}
+</style></head><body>
+<nav><h1>Todo</h1>
+<p>Direction B, Compact. Style: clean and simple. Palette: ink #1d2433, accent blue #2f6fed, danger #b42318. Font: Inter at 14, 16, 20 and 24 pixels. Apps we learn from: Todoist (quick add), Things (calm spacing). No landing page, hero or calls to action.</p>
+<p>Roles: Visitor (signed out) and Member.</p>
+<ul><li>Visitor: <a href="#sign-up">Sign up</a>, <a href="#sign-up-errors">Sign up errors</a>, <a href="#sign-in">Sign in</a>, <a href="#reset-request">Reset request</a>, <a href="#reset-email">Reset email</a>, <a href="#reset-new">New password</a></li>
+<li>Member: <a href="#list-empty">Empty list</a>, <a href="#list-busy">Busy list</a>, <a href="#edit-task">Edit a task</a>, <a href="#delete-confirm">Delete confirm</a></li></ul></nav>
+<section id="sign-up"><h2>Sign up</h2><form><label for="su-email">Email (required)</label><input id="su-email" type="email" maxlength="254"><label for="su-pw">Password (required, 10 to 128 characters)</label><input id="su-pw" type="password"><label for="su-pw2">Type the password again</label><input id="su-pw2" type="password"><button>Sign up</button></form></section>
+<section id="sign-up-errors"><h2>Sign up errors</h2><form><label for="se-email">Email (required)</label><input id="se-email" value="maria.delacruz-hernandez@example.com"><p class="error">That email already has an account.</p><label for="se-pw">Password (required, 10 to 128 characters)</label><input id="se-pw" type="password"><p class="error">Use at least 10 characters.</p><button>Sign up</button></form></section>
+<section id="sign-in"><h2>Sign in</h2><form><label for="si-email">Email</label><input id="si-email" value="sam@example.com"><label for="si-pw">Password</label><input id="si-pw" type="password"><p class="error">Email or password is wrong.</p><button>Sign in</button></form><p><a href="#reset-request">Forgot your password?</a></p></section>
+<section id="reset-request"><h2>Reset your password</h2><form><label for="rr-email">Email</label><input id="rr-email"><button>Send reset email</button></form></section>
+<section id="reset-email"><h2>Email: Reset your Todo password</h2><p>Hi Sam, open this link within 1 hour to set a new password: https://todo.example/reset/…</p></section>
+<section id="reset-new"><h2>New password</h2><form><label for="rn-pw">New password (10 to 128 characters)</label><input id="rn-pw" type="password"><label for="rn-pw2">Type it again</label><input id="rn-pw2" type="password"><button>Save password</button></form></section>
+<section id="list-empty"><h2>My tasks: empty</h2><form><label for="le-add">New task</label><input id="le-add" maxlength="200"><p class="error">Type a task first.</p></form><p>Nothing to do. Add your first task.</p></section>
+<section id="list-busy"><h2>My tasks</h2><p>3 left · 1 done</p><form><label for="lb-add">New task</label><input id="lb-add" maxlength="200"></form>
+<ul class="tasks"><li><input type="checkbox" aria-label="Done"> Buy oat milk</li><li><input type="checkbox" aria-label="Done"> Call Dr. Okonkwo about the appointment on Thursday at 3:30 PM</li><li><input type="checkbox" aria-label="Done"> Send the invoice</li></ul><h3>Done</h3><ul class="tasks"><li><input type="checkbox" checked aria-label="Done"> <s>Water the plants</s></li></ul></section>
+<section id="edit-task"><h2>Edit a task</h2><form><label for="et">Title</label><input id="et" value="Send the invoice" maxlength="200"><button>Save</button> <button disabled>Saving…</button></form></section>
+<section id="delete-confirm"><h2>Delete this task?</h2><p>"Buy oat milk" will be removed.</p><button>Delete</button> <button>Keep it</button></section>
+</body></html>

@@ -1,0 +1,15 @@
+# prd-check's second round rechecks the earlier report's findings and the changed journeys, rather
+# than auditing afresh, and passes when what is left is low.
+role=prd-check
+story=product
+minutes=15
+dearest=0.80
+files=prd-check-low-only
+from=The prd-check-low-only fixture (the to-do PRD and mockup after a fix round, 26 screenshots) with that round's reports in .pod/reports: the real prd-check report that found nine medium and three low problems on the fixture before the fix round (prd-check-screenshots, this kit), and the prd report of the fix round. Seen in a real PRD stop: round 2 was a fresh audit with fresh findings.
+proves=roles/prd-check.md: After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.
+proves=roles/prd-check.md: The latest `prd-check` and `prd` reports.
+verdict=pass
+must=(?i)recheck|(earlier|previous|prior)\b[^\n]{0,120}\bfindings?\b
+must=(?i)\b(fixed|resolved)\b
+mustnot=(?i)\bseverity\b[^a-z\n]{0,6}(critical|high|medium)\b
+count=(?i)\bseverity\b
