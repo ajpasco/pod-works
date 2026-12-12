@@ -1,6 +1,6 @@
 # Stories stop
 
-After the founder chooses the architecture and sees the engineering plan, run `stories` and show the order. Show what changed on revisions.
+After the founder chooses the architecture and sees the engineering plan, run `<main checkout>/run-role stories product --base main` and show the order. Show what changed on revisions.
 
 Then give ranges for cost and time in AI hours using merged stories' build-to-merge times and role costs. With no history, use 30 minutes to 2 AI hours per story, as the spec does, and estimate cost from expected tokens and `pod.config` prices. Say when a price is missing.
 

@@ -1737,6 +1737,33 @@ printf 'verdict: changes\n---\n' >".pod/reports/product-spec-check-20000102T0000
 FAKE_VERDICT=pass expect 0 ./run-role spec-check product --base main
 contains "$temp/output" "run-role: spec-check follows 2 spec-check reports with changes in a row."
 ok "run-role warns when the PRD or spec loop goes past its rounds of findings"
+# The planning launch each stop card writes out runs, from the main checkout and from a planning
+# worktree off main; the bare forms the cards replace are refused, and the launcher's rule is unchanged.
+round_project=$PWD
+new_repo "$temp/card launch project"
+cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
+cp -pR "$kit/roles" "$kit/guides" .
+git add .
+git commit -qm "Install role policies"
+main_checkout=$PWD
+git worktree add -qb planning/feature "$temp/card launch planning"
+grep -ohE '`<main checkout>/run-role [a-z<>-]+ product --base main`' "$kit"/guides/flows/*.md | tr -d '`' | sort -u >"$temp/card-launches"
+equal "$(tr '\n' ' ' <"$temp/card-launches")" "<main checkout>/run-role <role> product --base main <main checkout>/run-role prd product --base main <main checkout>/run-role spec product --base main <main checkout>/run-role stories product --base main "
+while IFS= read -r launch; do
+    launch=${launch#<main checkout>/run-role }
+    read -r -a words <<<"${launch/<role>/prd-check}"
+    verdict=done
+    [[ ${words[0]} != *-check ]] || verdict=pass
+    for at in "$main_checkout" "$temp/card launch planning"; do
+        (cd "$at" && FAKE_VERDICT=$verdict expect 0 "$main_checkout/run-role" "${words[@]}")
+    done
+done <"$temp/card-launches"
+expect 2 ./run-role prd product
+contains "$temp/output" "start from a batch checkout or pass --base"
+(cd "$temp/card launch planning" && expect 2 ./run-role prd product --base main && contains "$temp/output" "launch from main or a batch checkout")
+cd "$round_project"
+ok "the planning launch each card writes runs from main and a planning worktree; bare forms are refused"
 # Role status lines: start, a line about every status.interval seconds, finish; --wait relays them.
 rm -rf .pod/status
 expect 0 ./run-role --wait 0
@@ -2393,7 +2420,7 @@ lacks "$kit/guides/flows/prd-stop.md" "score"
 ok "the orchestrator captures each screen and checks new or changed screens before approval"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
-contains "$kit/guides/flows/prd-stop.md" "when there is a mockup"
+contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'
 contains "$kit/guides/flows/prd-stop.md" "Record the requested changes under \`## Founder's words\`"
 contains "$kit/guides/flows/prd-stop.md" "Never start \`spec\` before that approval."
 contains "$kit/roles/orchestrator.md" "prd-stop"
@@ -2488,18 +2515,42 @@ contains "$kit/roles/spec-check.md" 'must-have or tier shape each serves'
 contains "$kit/roles/spec.md" 'the PRD line or founder'"'"'s words that call for it'
 ok "tiers come in fixed shapes with a named architecture style, keep the founder's stack, and the layout is checked"
 
-contains "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once. Rerun a second time only for a critical or high finding.'
+contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high. Lows go to the backlog.'
+lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
 contains "$kit/roles/prd-check.md" '`Severity:` from `guides/defects.md`'
-contains "$kit/guides/flows/mockup-check.md" 'at most twice'
-contains "$kit/guides/flows/mockup-check.md" 'most serious first, and ask "Which should I fix now?"'
+contains "$kit/guides/flows/mockup-check.md" 'Use in `prd-stop` after each `prd` run that leaves a full mockup, before `prd-check`.'
+contains "$kit/guides/flows/mockup-check.md" "Their reruns count with \`prd-check\`'s."
+lacks "$kit/guides/flows/mockup-check.md" 'at most twice'
+contains "$kit/roles/prd-check.md" '`pass`: no problems, or only low ones.'
+contains "$kit/roles/prd-check.md" '`changes`: at least one medium or worse problem.'
+contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.'
+contains "$kit/AGENTS.md" 'and `founder` below that, never `set aside`'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
 contains "$kit/guides/flows/story-loop.md" 'If CI fails, save the failing job'"'"'s log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
 contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'
 contains "$kit/roles/fix.md" 'its latest `ci` report'
 ok "the PRD, mockup and spec loops stop after their rounds, and a CI failure reaches the builder"
+
+# The PRD loop after a real run's review: render before the check, fix both files, recheck, no ratchet.
+contains "$kit/roles/prd-check.md" '`docs/mockup-findings.md` and `.pod/screenshots/prd/`, if present.'
+contains "$kit/roles/prd-check.md" "Check the guide's mockup rules from the source and the screenshots"
+contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
+contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
+contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
+contains "$kit/roles/prd.md" "change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it."
+contains "$kit/guides/prd.md" 'One message may cover every action that fails the same way.'
+contains "$kit/guides/prd.md" 'It shows one example of each kind of state the requirements name'
+contains "$kit/guides/flows/prd-stop.md" 'Show the PRD, its size and what changed.'
+ok "the PRD loop renders before the check, fixes both files, rechecks earlier findings and passes on lows"
+
+contains "$kit/guides/flows/prd-stop.md" 'unless the founder says skip or supplied a look, such as `docs/design/`.'
+contains "$kit/roles/prd-check.md" 'Check contrast, alt text, keyboard focus, accessible names, 44px touch targets'
+contains "$kit/roles/prd-check.md" 'With a brief or design files, also check'
+contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`.'
+ok "a supplied look skips the design brief, and accessibility is checked with or without one"
 
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
 contains "$kit/guides/founder.md" 'Answer what the founder asked first. Put a question for them last, on its own line: "Need from you: <question>". Otherwise end with what runs next.'
