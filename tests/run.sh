@@ -2053,6 +2053,90 @@ done
 equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
 ok "init writes Claude and Codex SessionStart once, excluded from Git, and preserves both, including under --force"
 
+new_repo "$temp/config upgrade"
+expect 0 "$kit/init" "$PWD"
+expect 0 "$kit/init" "$PWD" --force
+cmp "$kit/pod.config" pod.config || fail "--force changed an untouched pod.config"
+kit_settings=$(grep -c '^[^#[:space:]]' "$kit/pod.config")
+exact "$temp/output" "init: kept $kit_settings settings from the project's pod.config and added 0 new keys from the kit."
+# A tester's config with CRLF endings, its own comment, changed values (one holding = and a note),
+# a kit key switched off, two keys the kit added later and three lines for keys the kit does not set.
+{
+    printf '# A project comment the kit does not have\n'
+    grep -v -e '^status\.' -e '^provider\.default=' -e '^tier\.codex\.strong=' "$kit/pod.config" |
+        sed 's/^effort\.codex\.strong=/# &/'
+    printf 'provider.default=codex\n'
+    printf 'tier.codex.strong=custom=model  # kept with its note\n'
+    printf 'release.deploy=yes\nregistry=tests/a.txt\nregistry=tests/b.txt\n'
+} | awk '{ printf "%s\r\n", $0 }' >pod.config
+cp pod.config "$temp/tester config"
+expect 0 "$kit/init" "$PWD"
+cmp "$temp/tester config" pod.config || fail "init without --force changed pod.config"
+lacks "$temp/output" "settings from the project's pod.config"
+while IFS= read -r line; do
+    case $line in
+        provider.default=*) printf 'provider.default=codex\n' ;;
+        tier.codex.strong=*) printf 'tier.codex.strong=custom=model  # kept with its note\n' ;;
+        effort.codex.strong=*) printf '# %s\n' "$line" ;;
+        *) printf '%s\n' "$line" ;;
+    esac
+done <"$kit/pod.config" >"$temp/expected config"
+{
+    printf "\n# Kept by init --force: this project's settings for keys the kit's pod.config does not set.\n"
+    printf 'release.deploy=yes\nregistry=tests/a.txt\nregistry=tests/b.txt\n'
+} >>"$temp/expected config"
+expect 0 "$kit/init" "$PWD" --force
+cmp "$temp/expected config" pod.config || fail "--force did not keep the project's settings in the kit's layout"
+exact "$temp/output" "init: kept $((kit_settings + 1)) settings from the project's pod.config (3 at its end, which the kit does not set) and added 2 new keys from the kit: status.updates status.interval."
+kit_effort=$(grep '^effort\.codex\.strong=' "$kit/pod.config")
+kit_provider=$(grep '^provider\.default=' "$kit/pod.config")
+kit_codex=$(grep '^tier\.codex\.strong=' "$kit/pod.config")
+exact "$temp/output" "init: kept yours: # $kit_effort (kit now: $kit_effort)"
+exact "$temp/output" "init: kept yours: provider.default=codex (kit now: $kit_provider)"
+exact "$temp/output" "init: kept yours: tier.codex.strong=custom=model  # kept with its note (kit now: $kit_codex)"
+equal "$(grep -c '^init: kept yours:' "$temp/output")" 3
+exact pod.config "# $kit_effort"
+if grep -Fxq -- "$kit_effort" pod.config; then fail "--force switched $kit_effort back on"; fi
+exact pod.config 'status.updates=on'
+exact pod.config 'status.interval=300'
+lacks pod.config 'A project comment the kit does not have'
+lacks pod.config $'\r'
+expect 0 "$kit/init" "$PWD" --force
+cmp "$temp/expected config" pod.config || fail "a second --force changed pod.config"
+contains "$temp/output" "and added 0 new keys from the kit."
+equal "$(grep -c '^init: kept yours:' "$temp/output")" 3
+[[ -z $(find . -maxdepth 1 -name 'pod.config.*') ]] || fail "--force left a temporary pod.config"
+printf 'provider.default=codex\n' >"$temp/linked config"
+rm pod.config
+ln -s "$temp/linked config" pod.config
+expect 0 "$kit/init" "$PWD" --force
+[[ ! -L pod.config ]] || fail "--force kept a symlinked pod.config"
+cmp "$kit/pod.config" pod.config || fail "--force did not replace a symlinked pod.config with the kit's"
+exact "$temp/linked config" 'provider.default=codex'
+equal "$(wc -l <"$temp/linked config" | tr -d ' ')" 1
+ok "init --force keeps pod.config settings and switched-off keys in the kit's layout, names added and differing keys, and carries the rest to the end"
+
+# A write that fails part-way leaves pod.config as it was and init fails. The fixture kit is tiny so
+# that only the merged pod.config passes the 2 KiB file size limit.
+new_repo "$temp/failed config write"
+tiny="$temp/tiny kit"
+mkdir -p "$tiny/roles" "$tiny/guides" "$tiny/hooks" "$tiny/ci" "$tiny/templates"
+cp -p "$kit/init" "$kit/pod.config" "$tiny"
+for file in AGENTS.md CLAUDE.md roles/build.md guides/spec.md run-role design-brief cost release hooks/pre-commit \
+    ci/test-lock.sh templates/pod.yml templates/pod-lock.yml run-role.cmd design-brief.cmd cost.cmd release.cmd; do
+    printf 'fixture\n' >"$tiny/$file"
+done
+expect 0 "$tiny/init" "$PWD"
+sed 's/^provider\.default=.*/provider.default=codex/' "$kit/pod.config" >pod.config
+cp pod.config "$temp/before failed write"
+(( $(wc -c <pod.config) > 2048 )) || fail "the fixture pod.config is too small to hit the limit"
+expect 1 bash -c 'ulimit -f 2; trap "" XFSZ; exec "$0" "$1" --force' "$tiny/init" "$PWD"
+contains "$temp/output" "init: cannot write "
+contains "$temp/output" "/pod.config; it is unchanged"
+cmp "$temp/before failed write" pod.config || fail "a failed write changed pod.config"
+[[ -z $(find . -maxdepth 1 -name 'pod.config.*') ]] || fail "a failed write left a temporary pod.config"
+ok "init --force stops and keeps pod.config when writing the merged file fails"
+
 new_repo "$temp/obstructed claude install"
 mkdir "$temp/untouched claude directory"
 ln -s "$temp/untouched claude directory" .claude
@@ -2386,6 +2470,12 @@ contains "$kit/README.md" 'project pull request'
 contains "$kit/README.md" "into \`main\`"
 contains "$kit/README.md" 'ignored'
 equal "$(grep -c '^## Upgrading to v1.2$' "$kit/README.md")" 1
+upgrade_at=$(grep -n '^## Upgrading the kit$' "$kit/README.md" | cut -d: -f1)
+v11_at=$(grep -n '^## Upgrading to v1.1$' "$kit/README.md" | cut -d: -f1)
+[[ -n $upgrade_at && -n $v11_at && $upgrade_at -lt $v11_at ]] || fail "README lacks a general upgrade section before the version notes"
+contains "$kit/README.md" '/path/to/pod-works/init . --force'
+contains "$kit/README.md" 'git diff pod.config'
+contains "$kit/README.md" '"Kit-change: upgrade"'
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
 contains "$kit/guides/prd.md" "every role that uses it"
 contains "$kit/guides/prd.md" "a role switch"
