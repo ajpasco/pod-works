@@ -1282,8 +1282,11 @@ git switch -qc review-base refs/heads/batch/roles
 printf 'founder PRD edit\n' >docs/prd.md
 printf 'founder mockup edit\n' >docs/mockup.html
 printf 'founder story answer\n' >stories/S-900.md
-printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\n' >.gitattributes
-git add .gitattributes
+mkdir -p docs/design/fonts
+printf 'founder tokens\n' >docs/design/tokens.css
+printf 'founder font\n' >docs/design/fonts/face.css
+printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\n' >.gitattributes
+git add .gitattributes docs/design
 git commit -qam "Record founder answers on a planning branch"
 printf "only on base\n" >base-note
 git add base-note
@@ -1292,6 +1295,9 @@ git switch -q main
 printf 'candidate PRD\n' >docs/prd.md
 printf 'candidate mockup\n' >docs/mockup.html
 printf 'candidate story\n' >stories/S-900.md
+mkdir -p docs/design
+printf 'candidate tokens\n' >docs/design/tokens.css
+git add docs/design
 git commit -qam "Change candidate docs and story"
 for snapshot_role in build fix review qa; do
     case $snapshot_role in
@@ -1301,6 +1307,9 @@ for snapshot_role in build fix review qa; do
     expect 0 "$launcher" "$snapshot_role" S-900 --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
     exact "$CALL_LOG.mockup" "founder mockup edit"
+    exact "$CALL_LOG.tokens" "founder tokens"
+    exact "$CALL_LOG.face" "founder font"
+    contains "$CALL_LOG" "the mockup's design files in docs/design/"
     exact "$CALL_LOG.story" "founder story answer"
 done
 FAKE_MODE=file FAKE_VERDICT="done"
@@ -1309,13 +1318,14 @@ for qa_id in STR-900 BUG-900; do
     expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
 done
-rm -f "$CALL_LOG.prd"
+rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens"
 expect 0 "$launcher" qa all --base review-base --provider claude
-[[ ! -e $CALL_LOG.prd ]] || fail "qa all received snapshotted docs"
+[[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens ]] || fail "qa all received snapshotted docs"
 git -C "$temp/trusted roles" merge -q --ff-only review-base
 printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
 printf 'batch story\n' >"$temp/trusted roles/stories/S-900.md"
+printf 'batch tokens\n' >"$temp/trusted roles/docs/design/tokens.css"
 git -C "$temp/trusted roles" commit -qam "Commit the batch docs and stories"
 FAKE_MODE=final FAKE_VERDICT=pass
 expect 2 "$launcher" batch-review S-900 --base review-base --provider claude
@@ -1323,6 +1333,7 @@ contains "$temp/output" "start batch-review in the batch worktree"
 expect 0 invoke_role "$batch_root" batch-review S-900 --base review-base --provider claude
 exact "$CALL_LOG.prd" "batch PRD"
 exact "$CALL_LOG.mockup" "batch mockup"
+exact "$CALL_LOG.tokens" "batch tokens"
 exact "$CALL_LOG.story" "batch story"
 lacks "$CALL_LOG.diff" 'candidate PRD'
 contains "$CALL_LOG.diff" '+batch PRD'
@@ -1331,13 +1342,47 @@ for planning_role in prd prd-check spec spec-check stories; do
         *-check) FAKE_MODE=final FAKE_VERDICT=pass ;;
         *) FAKE_MODE=file FAKE_VERDICT="done" ;;
     esac
-    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup"
+    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup" "$CALL_LOG.tokens"
     expect 0 "$launcher" "$planning_role" product --base review-base --provider claude
-    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup ]] || fail "$planning_role received snapshotted docs"
+    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens ]] || fail "$planning_role received snapshotted docs"
     contains "$CALL_LOG" "The project worktree is"
 done
 FAKE_MODE=final FAKE_VERDICT=pass
 ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
+
+# The mockup's design files reach story roles only as regular files at plain paths. Each bad base
+# is built in a spare index, so the worktree is untouched; the provider must never start.
+FAKE_MODE=file FAKE_VERDICT="done"
+design_base() {
+    local name=$1 tree commit
+    shift
+    rm -f "$temp/design-index"
+    GIT_INDEX_FILE="$temp/design-index" git read-tree review-base
+    GIT_INDEX_FILE="$temp/design-index" git update-index "$@"
+    tree=$(GIT_INDEX_FILE="$temp/design-index" git write-tree)
+    commit=$(git commit-tree "$tree" -p review-base -m "Design files: $name")
+    git update-ref "refs/heads/$name" "$commit"
+}
+link_blob=$(printf '../../AGENTS.md' | git hash-object -w --stdin)
+plain_blob=$(printf 'not a folder\n' | git hash-object -w --stdin)
+design_base design-link --add --cacheinfo "120000,$link_blob,docs/design/link.css"
+design_base design-submodule --add --cacheinfo "160000,$(git rev-parse review-base),docs/design/kit"
+design_base design-file --add --replace --cacheinfo "100644,$plain_blob,docs/design"
+design_tree=$(printf '100644 blob %s\ttokens.css\n100644 blob %s\t..\n' "$plain_blob" "$plain_blob" | git mktree)
+docs_tree=$({ git ls-tree review-base:docs | grep -v $'\tdesign$'; printf '040000 tree %s\tdesign\n' "$design_tree"; } | git mktree)
+root_tree=$({ git ls-tree review-base | grep -v $'\tdocs$'; printf '040000 tree %s\tdocs\n' "$docs_tree"; } | git mktree)
+git update-ref refs/heads/design-dots "$(git commit-tree "$root_tree" -p review-base -m "Design files: a .. entry")"
+for bad in "design-link:invalid policy file docs/design/link.css" "design-submodule:invalid policy file docs/design/kit" \
+    "design-file:invalid docs/design in" "design-dots:invalid policy path docs/design/.."; do
+    rm -f "$CALL_LOG"
+    expect 2 "$launcher" build S-900 --base "${bad%%:*}" --provider claude
+    contains "$temp/output" "${bad#*:}"
+    [[ ! -e $CALL_LOG ]] || fail "a role started with ${bad%%:*}"
+done
+expect 0 "$launcher" prd product --base design-link --provider claude
+for bad in design-link design-submodule design-file design-dots; do git update-ref -d "refs/heads/$bad"; done
+FAKE_MODE=final FAKE_VERDICT=pass
+ok "story roles refuse linked, submodule, misplaced and escaping design files before the provider starts"
 
 printf "test first\n" >feature-test
 git add feature-test
