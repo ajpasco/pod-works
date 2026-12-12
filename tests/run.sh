@@ -1752,11 +1752,11 @@ grep -ohE '`<main checkout>/run-role [a-z<>-]+ product --base main`' "$kit"/guid
 equal "$(tr '\n' ' ' <"$temp/card-launches")" "<main checkout>/run-role <role> product --base main <main checkout>/run-role prd product --base main <main checkout>/run-role spec product --base main <main checkout>/run-role stories product --base main "
 while IFS= read -r launch; do
     launch=${launch#<main checkout>/run-role }
-    read -r -a words <<<"${launch/<role>/prd-check}"
-    verdict=done
-    [[ ${words[0]} != *-check ]] || verdict=pass
+    read -r -a launch_words <<<"${launch/<role>/prd-check}"
+    verdict="done"
+    [[ ${launch_words[0]} != *-check ]] || verdict=pass
     for at in "$main_checkout" "$temp/card launch planning"; do
-        (cd "$at" && FAKE_VERDICT=$verdict expect 0 "$main_checkout/run-role" "${words[@]}")
+        (cd "$at" && FAKE_VERDICT=$verdict expect 0 "$main_checkout/run-role" "${launch_words[@]}")
     done
 done <"$temp/card-launches"
 expect 2 ./run-role prd product
