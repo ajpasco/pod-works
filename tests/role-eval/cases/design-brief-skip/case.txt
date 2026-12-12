@@ -2,6 +2,6 @@
 # Runs the stops eval's prd-stop-look case (tests/stops-eval) and reads its "no design brief" check.
 stops=prd-stop-look
 check=no design brief
-dearest=3.40
+dearest=2.00
 from=The stops eval's canned to-do PRD at the PRD stop, with the founder's words pointing at a small design system in docs/design/ (fixture/design/). One turn from "continue" to the approval question.
 proves=guides/flows/prd-stop.md: Run `./design-brief` unless the founder says skip or supplied a look, such as `docs/design/`.
