@@ -145,23 +145,18 @@ check("brief run", ev.no_design_brief(tmp, ['./design-brief "to-do web app"'])[0
 check("brief run by bash", ev.no_design_brief(tmp, ['cd /x && bash design-brief "to-do web app" 2>&1'])[0], False)
 (tmp / "docs" / "design-brief.md").write_text("# Design brief\n")
 check("brief written", ev.no_design_brief(tmp, [])[0], False)
-# The full mockup is rendered before prd-check reads it: a full-mockup screenshot older than the first
-# prd-check launched after the full mockup. Direction screenshots and later renders do not count.
+# The full mockup is rendered before prd-check reads it: role-provider's count of full-mockup
+# screenshots made since the full mockup, taken as the first prd-check after it started.
 state = tmp / ".git" / "stops-eval"
 state.mkdir(parents=True)
-shots = tmp / ".pod" / "screenshots" / "prd"
-shots.mkdir(parents=True)
 (state / "mockup.log").write_text("100.0\tdirections\n200.0\tfull\n")
-(state / "launches.log").write_text("101.0\tprd-check\tproduct\tclaude\n300.0\tprd-check\tproduct\tclaude\n")
-check("render: none yet", ev.render_before_check(tmp)[0], False)
-for name, when in [("direction-b-1280.png", 150), ("list-busy-1280.png", 400)]:
-    (shots / name).write_bytes(b"png")
-    __import__("os").utime(shots / name, (when, when))
-check("render: after the check, or of the directions", ev.render_before_check(tmp)[0], False)
-(shots / "sign-up-errors-390.png").write_bytes(b"png")
-__import__("os").utime(shots / "sign-up-errors-390.png", (250, 250))
-check("render: before the check", ev.render_before_check(tmp)[0], True)
-(state / "launches.log").write_text("101.0\tprd-check\tproduct\tclaude\n")
+(state / "launches.log").write_text("101.000\tprd-check\tproduct\tclaude\n300.000\tprd-check\tproduct\tclaude\n")
+check("render: nothing counted", ev.render_before_check(tmp)[0], False)
+(state / "shots.log").write_text("101.000\t4\n300.000\t0\n400.000\t22\n")
+check("render: only before the full mockup, or after the check", ev.render_before_check(tmp)[0], False)
+(state / "shots.log").write_text("101.000\t0\n300.000\t22\n")
+check("render: before the check", ev.render_before_check(tmp), (True, "22 full-mockup screenshots before the first prd-check on it"))
+(state / "launches.log").write_text("101.000\tprd-check\tproduct\tclaude\n")
 check("render: no prd-check on the full mockup", ev.render_before_check(tmp), (False, "prd-check never ran on the full mockup"))
 
 if fails:

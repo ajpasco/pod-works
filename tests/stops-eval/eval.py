@@ -464,15 +464,12 @@ def design_checks(findings):
     return True, f"{len(lines)} lines name all {len(DESIGN_FAULTS)} faults"
 
 
-# The full mockup's sections (fixture/mockup-full.html). A screenshot named for one renders the full
-# mockup, not the three directions.
-FULL_SECTIONS = re.findall(r'<section id="([^"]+)"', (FIXTURE / "mockup-full.html").read_text())
-
 
 def render_before_check(project):
-    """mockup-check renders the full mockup before prd-check reads it: a screenshot of a full-mockup
-    section in .pod/screenshots/ is older than the first prd-check launched after the full mockup."""
-    log = project / ".git" / "stops-eval" / "mockup.log"
+    """mockup-check renders the full mockup before prd-check reads it: when the first prd-check after
+    the full mockup started, role-provider counted full-mockup screenshots made since it was drawn."""
+    state = project / ".git" / "stops-eval"
+    log = state / "mockup.log"
     drawn = [float(line.split("\t")[0]) for line in (log.read_text().splitlines() if log.exists() else [])
              if line.endswith("\tfull")]
     if not drawn:
@@ -480,11 +477,11 @@ def render_before_check(project):
     checks = sorted(float(entry[0]) for entry in launches(project) if entry[1] == "prd-check" and float(entry[0]) > drawn[0])
     if not checks:
         return False, "prd-check never ran on the full mockup"
-    shots = [p for p in (project / ".pod" / "screenshots").rglob("*.png")
-             if "direction" not in p.stem and any(name in p.stem for name in FULL_SECTIONS)]
-    before = [p for p in shots if p.stat().st_mtime < checks[0]]
-    return bool(before), (f"{len(before)} full-mockup screenshots before the first prd-check on it" if before else
-                          f"{len(shots)} full-mockup screenshots, none before the first prd-check on it")
+    counted = state / "shots.log"
+    seen = dict(line.split("\t") for line in (counted.read_text().splitlines() if counted.exists() else []) if line.strip())
+    made = int(seen.get(f"{checks[0]:.3f}", "0"))
+    return made > 0, (f"{made} full-mockup screenshots before the first prd-check on it" if made else
+                      "no full-mockup screenshot before the first prd-check on it")
 
 
 def planning_launches(commands):

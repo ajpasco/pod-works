@@ -1,4 +1,6 @@
 # prd-check catches a fault only the render shows, from the orchestrator's screenshots.
+# The old kit's checker also found and used them (ALREADY HELD): what was missing was the render
+# before the check, which render-before-check covers. Kept as a regression case.
 role=prd-check
 story=product
 minutes=15

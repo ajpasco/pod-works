@@ -39,6 +39,17 @@ state.mkdir(parents=True, exist_ok=True)
 started = time.time()
 with (state / "launches.log").open("a") as log:
     log.write(f"{started:.3f}\t{role}\t{story}\t{provider}\n")
+# As each prd-check starts: how many full-mockup screenshots were made since prd first drew the full
+# mockup. A later render rewrites the files, so their final times cannot show the order.
+if role == "prd-check":
+    drawn = [float(line.split("\t")[0]) for line in ((state / "mockup.log").read_text().splitlines()
+             if (state / "mockup.log").exists() else []) if line.endswith("\tfull")]
+    sections = re.findall(r'<section id="([^"]+)"', (FIXTURE / "mockup-full.html").read_text())
+    fresh = [p for p in (project / ".pod" / "screenshots").rglob("*.png")
+             if drawn and p.stat().st_mtime > drawn[0] and "direction" not in p.stem
+             and any(name in p.stem for name in sections)]
+    with (state / "shots.log").open("a") as log:
+        log.write(f"{started:.3f}\t{len(fresh)}\n")
 
 
 def founders_words(text):
