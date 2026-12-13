@@ -85,7 +85,7 @@ Treat them like an engineer working on your machine: use a computer and accounts
 
 Now open the AI in that folder:
 
-- **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, choose **Yes, I trust this folder**. Claude asks before it runs a command; when it asks about `./run-role`, `git` or `gh`, choose the option that stops it asking again for that command, or it will pause at every step.
+- **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, press the down arrow to **Yes, I trust this folder**, then Enter. The highlighted answer is **No, exit**, because Claude Code warns about the kit's start-up hook; pressing Enter straight away quits. Claude asks before it runs a command; when it asks about `./run-role`, `git` or `gh`, choose the option that stops it asking again for that command, or it will pause at every step.
 - **Codex:** run `codex --dangerously-bypass-approvals-and-sandbox`. (A sandboxed Codex can't start the role sessions.) Choose **Trust and continue**, then **Trust all and continue** when it asks about hooks.
 
 Type:
@@ -146,13 +146,18 @@ It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a use
 - **Show me each story**: it shares screenshots after each story merges and keeps going.
 - **Pause after each story**: after each story you can try, it shows you how and waits for "go on". Choose this to try each story yourself.
 
-Then it asks you to approve the order. If you agree:
+Then it asks where the full test suite should run:
+
+- **On GitHub, for every pull request**: the strongest check. GitHub's runners are free for a public repository; a private one draws on a limited free monthly allowance.
+- **On this computer, before each merge**: GitHub runs only the quick checks, and the orchestrator runs the full suite here before it merges each story. Recommended when the tests start a phone emulator or a browser and the repository is private, so a long test run does not use up your GitHub allowance.
+
+You can change either answer later. Then it asks you to approve the order. If you agree:
 
 > I approve this story order. Build.
 
 ## Step 6: GitHub setup
 
-Before the first story, it asks whether the GitHub repository (named after your folder) should be private or public. Private hides your code, but protecting its branches needs a paid GitHub plan (Pro or higher); public is visible to anyone and protection works on every plan. It then offers to protect the branches, so nothing merges without passing the checks. Say yes.
+Before the first story, it asks whether the GitHub repository (named after your folder) should be private or public. Private hides your code, but protecting its branches needs a paid GitHub plan (Pro or higher); public is visible to anyone and protection works on every plan. Your answer also lets it create the branches pod-works uses (`main`, `release` and the first batch) and protect them, so nothing merges without passing the checks; it does not ask again. If your project already has a GitHub repository, it names what is missing and asks before changing anything.
 
 It then proves the protection works with a throwaway pull request that must fail. **If it says no checks started**, open your repository on github.com, click the **Actions** tab, and if there's a green button to enable workflows, click it. GitHub sometimes holds a new repository's checks until a person confirms; we lost a night to this once.
 
@@ -266,6 +271,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
 | `guides/defects.md` | How to rate defects and write bug stories |
 | `guides/mobile.md` | How to build, drive, screenshot and test a phone app (Android emulator, iOS Simulator) |
+| `guides/github.md` | How the orchestrator sets up a new or existing GitHub repository and proves CI can refuse a merge |
 | `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |

@@ -2647,7 +2647,7 @@ contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migrat
 contains "$kit/AGENTS.md" 'and `founder` below that, never `set aside`'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
-contains "$kit/guides/flows/story-loop.md" 'If CI fails, save the failing job'"'"'s log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
+contains "$kit/guides/flows/story-loop.md" 'If either fails, save its log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
 contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'
 contains "$kit/roles/fix.md" 'its latest `ci` report'
 ok "the PRD, mockup and spec loops stop after their rounds, and a CI failure reaches the builder"
@@ -2689,11 +2689,39 @@ contains "$kit/guides/flows/batch-stop.md" 'Offer `demo` before requesting the m
 contains "$kit/GUIDE.md" 'No planned stops while a batch builds'
 ok "the stories stop asks the pace before the order, and each pace says what it delivers"
 
-contains "$kit/guides/flows/story-loop.md" '"Should the GitHub repository be private or public?"'
-contains "$kit/guides/flows/story-loop.md" 'Recommend private on a paid plan, else public.'
-lacks "$kit/guides/flows/story-loop.md" 'create a private GitHub repository'
+contains "$kit/guides/flows/story-loop.md" 'set up GitHub as `guides/github.md` says'
+contains "$kit/guides/github.md" '"Should the GitHub repository be private or public?"'
+contains "$kit/guides/github.md" 'Recommend private on a paid plan, else public.'
+lacks "$kit/guides/github.md" 'create a private GitHub repository'
 contains "$kit/GUIDE.md" 'private or public'
 ok "the founder chooses a private or public GitHub repository"
+
+# A new repository: the visibility answer covers its branches, protection and the refusal proof.
+# An existing one is asked about first.
+contains "$kit/guides/github.md" "That answer is the founder's yes for all of the setup below. Do it without asking again:"
+contains "$kit/guides/github.md" 'Say the answer also sets up and protects the branches pod-works uses.'
+contains "$kit/guides/github.md" 'Push the initial `main`, batch and `release` branches.'
+contains "$kit/guides/github.md" 'every job in `pod.yml` and `pod-lock.yml` required, no force-push or deletion'
+contains "$kit/guides/github.md" 'Name the branches and protection that are missing, say exactly what you would set, and ask "Want me to do it?"'
+contains "$kit/GUIDE.md" 'it does not ask again'
+ok "a new repository is set up from one answer; an existing one is asked about"
+
+# Where the full tests run: asked at the stories stop between the pace and the order, recorded in
+# docs/spec.md, honoured by checks/test on GitHub and by the merge step on this computer.
+tests_at=$(grep -n 'Where should the full test suite run?' "$kit/guides/flows/stories-stop.md" | cut -d: -f1)
+[[ -n $tests_at && $pace_at -lt $tests_at && $tests_at -lt $order_at ]] ||
+    fail "stories-stop asks where the full tests run outside the pace and the order"
+contains "$kit/guides/flows/stories-stop.md" 'Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`.'
+contains "$kit/guides/spec.md" 'when `docs/spec.md` says `Full tests on: this computer` and `GITHUB_ACTIONS` is `true`, it skips the slow tests'
+contains "$kit/guides/flows/story-loop.md" 'with `Full tests on: this computer` in `docs/spec.md`, `bash checks/test` passes in the story worktree'
+contains "$kit/guides/mobile.md" 'With `Full tests on: this computer` in `docs/spec.md`, skip the'
+contains "$kit/GUIDE.md" 'Then it asks where the full test suite should run'
+ok "the founder chooses where the full test suite runs"
+
+# Claude Code's trust prompt opens on "No, exit" because of the kit's hook; the docs say so.
+contains "$kit/README.md" 'press the down arrow to **Yes, I trust this folder**'
+contains "$kit/GUIDE.md" 'press the down arrow to **Yes, I trust this folder**, then Enter'
+ok "the docs say how to answer Claude Code's trust prompt"
 
 contains "$kit/README.md" '## Why it'"'"'s lean'
 contains "$kit/README.md" '**Firm at the stops, free in between.**'

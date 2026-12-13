@@ -141,7 +141,9 @@ git add -A && git commit -m "Add the pod-works kit"
 ```
 
 Open Claude Code (`claude`) or Codex (`codex --dangerously-bypass-approvals-and-sandbox`: a
-sandboxed Codex cannot start the role sessions) in that folder and type:
+sandboxed Codex cannot start the role sessions) in that folder. Claude Code first asks whether you
+trust the folder with **No, exit** highlighted: press the down arrow to **Yes, I trust this folder**,
+then Enter. Then type:
 
 ```
 start pod-works
