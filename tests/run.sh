@@ -2474,6 +2474,7 @@ equal "$(grep -c '^### Updating to 0.2$' "$kit/CHANGELOG.md")" 1
 upgrade_at=$(grep -n '^## How to update a project$' "$kit/CHANGELOG.md" | cut -d: -f1)
 first_version_at=$(grep -n -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d: -f1)
 [[ -n $upgrade_at && -n $first_version_at && $upgrade_at -lt $first_version_at ]] || fail "CHANGELOG lacks a general update section before the version notes"
+# shellcheck disable=SC2088 # the literal command the changelog prints
 contains "$kit/CHANGELOG.md" '~/pod-works/init . --force'
 contains "$kit/CHANGELOG.md" 'git diff pod.config'
 contains "$kit/CHANGELOG.md" '"Kit-change: upgrade"'
