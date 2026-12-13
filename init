@@ -212,4 +212,4 @@ register_hook Codex .codex hooks.json \
 printf '%s\n' 'pod-works is installed.' \
     'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \
     'A sandboxed Codex session cannot start roles.' \
-    "README: $source_dir/README.md"
+    "Guide: $source_dir/GUIDE.md"

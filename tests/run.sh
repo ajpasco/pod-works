@@ -1971,20 +1971,20 @@ printf "read AGENTS.md\n" >"$fixture/CLAUDE.md"
 printf "role fixture\n" >"$fixture/roles/build.md"
 printf "guide fixture\n" >"$fixture/guides/spec.md"
 printf "guide fixture\n" >"$fixture/guides/prd.md"
-printf "readme fixture\n" >"$fixture/README.md"
+printf "guide fixture\n" >"$fixture/GUIDE.md"
 printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
 Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
 A sandboxed Codex session cannot start roles.
-README: $(cd -P "$fixture" && pwd)/README.md"
+Guide: $(cd -P "$fixture" && pwd)/GUIDE.md"
 git check-ignore -q -- .pod/fallback || fail "init did not ignore the local fallback switch"
 [[ ! -e release.config ]] || fail "init copied project-owned release settings"
 equal "$(cat AGENTS.md)" "keep me"
 exact .gitignore existing-rule
 exact .gitignore .pod/screenshots/
-for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role design-brief cost pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh release .github/workflows/pod.yml .github/workflows/pod-lock.yml run-role.cmd design-brief.cmd cost.cmd release.cmd; do
+for file in CLAUDE.md roles/build.md guides/spec.md guides/prd.md run-role design-brief cost pod.config hooks/pre-commit hooks/pre-push ci/test-lock.sh ci/kit-version release .github/workflows/pod.yml .github/workflows/pod-lock.yml run-role.cmd design-brief.cmd cost.cmd release.cmd; do
     [[ -f $file ]] || fail "init missed $file"
 done
 for file in run-role design-brief cost release hooks/pre-commit hooks/pre-push ci/test-lock.sh; do [[ -x $file ]] || fail "not executable: $file"; done
@@ -2477,6 +2477,7 @@ first_version_at=$(grep -n -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d: -f1)
 contains "$kit/CHANGELOG.md" '~/pod-works/init . --force'
 contains "$kit/CHANGELOG.md" 'git diff pod.config'
 contains "$kit/CHANGELOG.md" '"Kit-change: upgrade"'
+equal "$(grep -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d' ' -f2)" "$(cat "$kit/ci/kit-version")"
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
 contains "$kit/guides/prd.md" "every role that uses it"
 contains "$kit/guides/prd.md" "a role switch"

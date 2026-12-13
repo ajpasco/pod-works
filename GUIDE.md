@@ -263,6 +263,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `ci/severity-check.sh` | Checks bug stories before batch review |
+| `ci/kit-version` | The kit's version, so each project knows which kit it has |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the session-start memory hook for Claude Code and Codex. |
 | `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
