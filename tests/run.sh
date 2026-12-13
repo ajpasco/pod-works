@@ -2342,7 +2342,7 @@ kit_words=$(
 ok "flow cards and standing instructions stay within their word budgets"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
-    "$kit/roles" "$kit/guides" "$kit/templates"; then
+    "$kit/CHANGELOG.md" "$kit/roles" "$kit/guides" "$kit/templates"; then
     fail "kit text still uses an old S-, B-, R- or J- id for new work"
 fi
 contains "$kit/roles/prd.md" '`JRN-<n>`'
@@ -2447,7 +2447,7 @@ contains "$kit/guides/flows/demo.md" 'Never mark what you did not see.'
 contains "$kit/guides/flows/demo.md" 'follow `mid-batch`'
 contains "$kit/roles/orchestrator.md" 'the card name and nothing else'
 contains "$kit/roles/orchestrator.md" 'an old `.pod/handoff.md`'
-contains "$kit/README.md" 'an old `.pod/handoff.md`'
+contains "$kit/CHANGELOG.md" 'an old `.pod/handoff.md`'
 contains "$kit/guides/flows/batch-stop.md" 'deploy workflow in its own project PR'
 lacks "$kit/guides/flows/stories-stop.md" 'deploy workflow'
 contains "$kit/roles/prd.md" "meets the guide's mockup rules"
@@ -2467,16 +2467,16 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`.github/\`"
     contains "$kit/roles/$role.md" "\`release.config\`"
 done
-contains "$kit/README.md" 'project pull request'
-contains "$kit/README.md" "into \`main\`"
-contains "$kit/README.md" 'ignored'
-equal "$(grep -c '^## Upgrading to v1.2$' "$kit/README.md")" 1
-upgrade_at=$(grep -n '^## Upgrading the kit$' "$kit/README.md" | cut -d: -f1)
-v11_at=$(grep -n '^## Upgrading to v1.1$' "$kit/README.md" | cut -d: -f1)
-[[ -n $upgrade_at && -n $v11_at && $upgrade_at -lt $v11_at ]] || fail "README lacks a general upgrade section before the version notes"
-contains "$kit/README.md" '/path/to/pod-works/init . --force'
-contains "$kit/README.md" 'git diff pod.config'
-contains "$kit/README.md" '"Kit-change: upgrade"'
+contains "$kit/CHANGELOG.md" 'project pull request'
+contains "$kit/CHANGELOG.md" "into \`main\`"
+contains "$kit/CHANGELOG.md" 'ignored'
+equal "$(grep -c '^### Updating to 0.2$' "$kit/CHANGELOG.md")" 1
+upgrade_at=$(grep -n '^## How to update a project$' "$kit/CHANGELOG.md" | cut -d: -f1)
+first_version_at=$(grep -n -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d: -f1)
+[[ -n $upgrade_at && -n $first_version_at && $upgrade_at -lt $first_version_at ]] || fail "CHANGELOG lacks a general update section before the version notes"
+contains "$kit/CHANGELOG.md" '~/pod-works/init . --force'
+contains "$kit/CHANGELOG.md" 'git diff pod.config'
+contains "$kit/CHANGELOG.md" '"Kit-change: upgrade"'
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
 contains "$kit/guides/prd.md" "every role that uses it"
 contains "$kit/guides/prd.md" "a role switch"
@@ -2530,7 +2530,7 @@ contains "$kit/roles/orchestrator.md" "prd-stop"
 contains "$kit/guides/flows/prd-stop.md" '`./design-brief`'
 contains "$kit/guides/flows/prd-stop.md" '`docs/design-brief.md`'
 contains "$kit/guides/flows/prd-stop.md" 'product type and platform'
-contains "$kit/README.md" './design-brief "volunteer shift scheduling web app"'
+contains "$kit/GUIDE.md" './design-brief "volunteer shift scheduling web app"'
 contains "$kit/guides/prd.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd.md" '`docs/design-brief.md`'
 contains "$kit/roles/prd.md" 'style, palette and fonts'
@@ -2557,10 +2557,10 @@ contains "$kit/guides/flows/stories-stop.md" 'database or toolchain'
 contains "$kit/guides/spec.md" 'preview needs a workflow'
 contains "$kit/roles/stories.md" '`checks/test`, `checks/lint`, `checks/types`'
 contains "$kit/README.md" "upgrade between batches"
-contains "$kit/README.md" 'v1.1 batch'
-contains "$kit/README.md" 'on the merge commit'
-contains "$kit/README.md" "before the first batch lands"
-contains "$kit/README.md" "deploy workflows go"
+contains "$kit/CHANGELOG.md" '0.1 batch'
+contains "$kit/CHANGELOG.md" 'on the merge commit'
+contains "$kit/CHANGELOG.md" "before the first batch lands"
+contains "$kit/CHANGELOG.md" "deploy workflows go"
 ok "the founder guide, role prompts and upgrade notes preserve the approval and deployment rules"
 
 contains "$kit/guides/flows/tier-stop.md" '"Do you already have a hosting provider for this app?"'
