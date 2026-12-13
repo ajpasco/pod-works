@@ -3,7 +3,7 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds]"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds] | --kit-check"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
@@ -17,6 +17,32 @@ lock_alive() {
     done
     [[ -z $(find "$1" -maxdepth 0 -mmin +1 2>/dev/null) ]]
 }
+# ./run-role --kit-check: say in one line when a newer pod-works release is tagged than this
+# project's ci/kit-version. Silent when up to date, offline or unsure. POD_KIT_REMOTE overrides
+# where releases are read from.
+if [[ ${1:-} == --kit-check ]]; then
+    [[ $# -eq 1 ]] || usage
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    have=$(tr -d '[:space:]' <"$root/ci/kit-version" 2>/dev/null) || exit 0
+    [[ $have =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || exit 0
+    by_version() { sort -s -t. -k1,1n -k2,2n -k3,3n; }
+    tags=$(mktemp) || exit 0
+    trap 'rm -f "$tags"' EXIT
+    GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "${POD_KIT_REMOTE:-https://github.com/ajpasco/pod-works.git}" 'v*' \
+        >"$tags" 2>/dev/null &
+    lookup=$!
+    # A wall-clock limit: a stalled network must not hold the batch stop.
+    for ((tick = 0; tick < 150; tick++)); do kill -0 "$lookup" 2>/dev/null || break; sleep 0.1; done
+    if kill -0 "$lookup" 2>/dev/null; then kill "$lookup" 2>/dev/null; exit 0; fi
+    wait "$lookup" || exit 0
+    latest=$(awk -F'\t' '$2 ~ /^refs\/tags\/v[0-9]+(\.[0-9]+)?(\.[0-9]+)?$/ { sub(/^refs\/tags\/v/, "", $2); print $2 }' "$tags" |
+        by_version | tail -n 1)
+    [[ -n $latest ]] || exit 0
+    if [[ $(printf '%s\n%s\n' "$latest" "$have" | by_version | tail -n 1) != "$have" ]]; then
+        printf 'pod-works %s is out; this project has %s. Upgrade between batches: see "How to update a project" in the kit'"'"'s CHANGELOG.md.\n' "$latest" "$have"
+    fi
+    exit 0
+fi
 # ./run-role --wait [seconds]: print the next role status line not yet shown, waiting up to the
 # given seconds (default 100, at most 600) for one. With no role running and nothing new, say
 # so. A lock whose run-role is gone is removed, with a line saying that run stopped without a

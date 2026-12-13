@@ -1211,6 +1211,18 @@ contains "$kit/roles/qa.md" "headless Chromium with Playwright"
 contains "$kit/roles/qa.md" "1280 and 390"
 contains "$kit/roles/qa.md" "page.screenshot"
 ok "web QA documents its headless browser, both viewport widths and screenshot capture"
+contains "$kit/roles/qa.md" 'Mobile: as `guides/mobile.md` says.'
+contains "$kit/roles/build.md" 'Mobile: as `guides/mobile.md` says.'
+contains "$kit/guides/spec.md" 'as `guides/mobile.md` says.'
+contains "$kit/guides/mobile.md" 'adb exec-out screencap -p'
+contains "$kit/guides/mobile.md" 'emulator.gpu=swiftshader_indirect'
+contains "$kit/guides/mobile.md" 'leave 8 GB free'
+contains "$kit/guides/mobile.md" 'sys.boot_completed'
+contains "$kit/guides/flows/demo.md" 'On a phone, record as `guides/mobile.md` says.'
+contains "$kit/guides/mobile.md" 'There is no 1280-wide view.'
+contains "$kit/guides/flows/tier-stop.md" 'Nothing to host? Skip these. For a phone app ask "Will people install it by hand for now, or from an app store?" Then ask'
+contains "$kit/guides/flows/mockup-check.md" 'for a phone-only product, 390 only.'
+ok "phone apps: QA, build and spec point at the mobile guide, the tier stop skips hosting and the mockup check skips 1280"
 
 FAKE_MODE=final FAKE_VERDICT=pass
 git tag batch/roles HEAD
@@ -1976,6 +1988,7 @@ printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
+Using Codex? Set provider.default=codex in pod.config before git add.
 Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
 A sandboxed Codex session cannot start roles.
 Guide: $(cd -P "$fixture" && pwd)/GUIDE.md"
@@ -2480,6 +2493,18 @@ contains "$kit/CHANGELOG.md" 'git diff pod.config'
 contains "$kit/CHANGELOG.md" '"Kit-change: upgrade"'
 equal "$(grep -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d' ' -f2)" "$(cat "$kit/ci/kit-version")"
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
+(
+    new_repo "$temp/kit-check" && mkdir ci && cp "$kit/ci/kit-version" ci/ && have=$(tr -d '[:space:]' <ci/kit-version) &&
+    new_repo "$temp/kit-releases" && git tag "v$have" && git tag vNext/refs/tags/v98.0.0 && cd "$temp/kit-check" &&
+    POD_KIT_REMOTE=$temp/kit-releases expect 0 "$kit/run-role" --kit-check && equal "$(cat "$temp/output")" "" &&
+    git -C "$temp/kit-releases" tag v99.0.0 && git -C "$temp/kit-releases" tag v99.1.0-rc1 &&
+    POD_KIT_REMOTE=$temp/kit-releases expect 0 "$kit/run-role" --kit-check &&
+    exact "$temp/output" "pod-works 99.0.0 is out; this project has $have. Upgrade between batches: see \"How to update a project\" in the kit's CHANGELOG.md." &&
+    POD_KIT_REMOTE=$temp/no-such-remote expect 0 "$kit/run-role" --kit-check && equal "$(cat "$temp/output")" "" &&
+    expect 2 "$kit/run-role" --kit-check extra
+)
+contains "$kit/guides/flows/batch-stop.md" 'Run `./run-role --kit-check` and pass on any line it prints.'
+ok "run-role --kit-check names a newer tagged release in one line and stays silent when current, unsure or offline"
 contains "$kit/guides/prd.md" "every role that uses it"
 contains "$kit/guides/prd.md" "a role switch"
 contains "$kit/guides/prd.md" "each email the product sends"

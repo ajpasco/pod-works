@@ -54,7 +54,8 @@ What changed for you:
   from a short note.
 - **Planning reviews stop.** The PRD and its check rerun once, and a second time only for a
   critical or high finding. Then you see what is left, most serious first, and are asked "Which
-  should I fix now?" The mockup check reruns at most twice. A spec check gets one rerun.
+  should I fix now?" The mockup check reruns at most twice. A spec with check findings is rerun
+  once, with no second check.
 - **The mockup is looked at before it is checked.** The orchestrator renders the mockup before
   the PRD check, so the checker reads the screenshots too. A fix you would see lands in both the
   PRD and the mockup, and a check with only low findings passes; the lows go on the bug list.
@@ -68,7 +69,8 @@ What changed for you:
   something other than the recommendation, the orchestrator says what that adds and asks whether
   to continue with your choice.
 - **Status while a role works.** A line when it starts, about every five minutes, and when it
-  finishes with the verdict and cost. `status.updates=off` in `pod.config` turns them off.
+  finishes with the verdict and cost. `status.updates=off` in the committed `pod.config` turns
+  them off.
 - **Coming back after a break.** A fresh session first checks whether a role is still running,
   finished or stopped, and tells you, before it starts anything. A second launch beside a live
   run is refused.
@@ -77,6 +79,13 @@ What changed for you:
   value.
 - **Windows without WSL.** Every kit command has a `.cmd` wrapper that runs it from Command Prompt
   or PowerShell through Git for Windows.
+- **Phone apps.** A new guide, `guides/mobile.md`, says how to build, drive, screenshot and test
+  an Android app on an emulator, including on GitHub's runner, with a shorter iOS note. A phone app
+  is asked how people will install it instead of about hosting, and a phone-only
+  mockup is checked at phone width only.
+- **New versions are announced.** After each batch merges, the orchestrator checks the newest
+  tagged pod-works and tells you in one line when it is newer than your project's. It says nothing
+  when you are up to date or offline.
 - **The mockup check names each design fault** it looked for, found or not.
 - **Failed checks reach the builder.** When a story's CI fails, the failing job's log is saved for
   the next build or fix.

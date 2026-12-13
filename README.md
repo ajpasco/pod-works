@@ -33,7 +33,7 @@ more side effects than benefits.
 
 | | My first kit | pod-works |
 |---|---|---|
-| Instructions written for the agents | 128,488 words | 10,757 words |
+| Instructions written for the agents | 128,488 words | about 11,400 words |
 | What waits on you | seven planning gates, then an approval before every story | five decisions |
 
 The first real app I put through that kit was a mobile workout timer. Planning it took almost two
@@ -130,7 +130,8 @@ Quality is enforced by CI, branch protection and plain git hooks, not by long in
 
 You need git, the GitHub CLI (`gh`) signed in, and Claude Code or Codex signed in. It runs on
 macOS and on Windows with Git for Windows. On Linux the kit's own tests pass, but no full app has
-been built there yet.
+been built there yet. Using Codex? Before the commit line below, change `provider.default=claude`
+to `provider.default=codex` in the new `pod.config`; roles read the committed file.
 
 ```
 git clone https://github.com/ajpasco/pod-works.git ~/pod-works
@@ -139,7 +140,8 @@ git init -b main ~/my-app && cd ~/my-app
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
-Open Claude Code or Codex in that folder and type:
+Open Claude Code (`claude`) or Codex (`codex --dangerously-bypass-approvals-and-sandbox`: a
+sandboxed Codex cannot start the role sessions) in that folder and type:
 
 ```
 start pod-works
@@ -163,7 +165,9 @@ before any code is written, and expect rough edges: pod-works is new.
 
 - **What changed.** [CHANGELOG.md](CHANGELOG.md) has plain notes for every version, written for
   founders.
-- **Hear about new versions.** On GitHub, choose Watch, then Custom, then Releases.
+- **Hear about new versions.** On GitHub, choose Watch, then Custom, then Releases. At each batch
+  stop the orchestrator also tells you when a newer pod-works is out. It asks GitHub for the kit's
+  public list of versions and sends nothing about you or your project.
 - **Update a project.** Plan to upgrade between batches. Pull the kit, run
   `~/pod-works/init . --force` on a branch in your project, and open a pull request that holds
   only the kit changes, for you to merge. The command keeps your `pod.config` settings and names
@@ -172,9 +176,6 @@ before any code is written, and expect rough edges: pod-works is new.
 Coming:
 
 - One command, `~/pod-works/upgrade .`, that shows what changed and prepares the pull request.
-- The orchestrator tells you when a newer version is out. That check will ask GitHub for the
-  kit's public list of versions once a day and send nothing about you or your project. There is
-  no telemetry, and `update.check=off` in `pod.config` will turn it off.
 
 ## Learn more
 

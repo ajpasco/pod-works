@@ -31,12 +31,14 @@ At each one the orchestrator gives a recommendation and its reason. You can alwa
 - **Claude Code** (signed in) or **Codex CLI** (signed in). Either works; you need only one.
 - **A GitHub account**, with the GitHub command-line tool `gh` installed and signed in (`gh auth login`). The kit uses GitHub to run the checks and protect your main code.
   - Branch protection on a **private** repository needs a paid GitHub plan (Pro or higher). On a free plan, make the app's repository public, or ask the orchestrator what it recommends.
+  - A repository owned by a GitHub **organization** also needs a free Gitleaks licence key, saved as the repository secret `GITLEAKS_LICENSE`, for the secret scan; one under your personal account does not.
 
 **On your computer** (macOS, or Windows with Git for Windows; Linux runs the kit's own tests, but no full app build has run there yet)
 
 - `git` and `bash` (already on macOS and Linux; on Windows, install [Git for Windows](https://git-scm.com/download/win), which brings both)
-- `jq` (only for going live; `brew install jq` on macOS, `winget install jqlang.jq` on Windows)
+- Node.js, for the browser checks of the mockup and of a web app (from nodejs.org, or `brew install node` on macOS)
 - Python 3 (optional; it adds cost tracking and design guidance). On Windows, install it from python.org or `winget install Python.Python.3.13`; the Microsoft Store placeholder that only opens the Store does not count.
+- For a phone app: Android needs a JDK and the Android command-line tools; Story 0 lists the rest and creates the emulator. iOS needs a Mac with Xcode, and hasn't been tried with the kit yet.
 
 WSL on Windows also works: follow the macOS and Linux steps inside it.
 
@@ -52,7 +54,7 @@ On Windows (Command Prompt): `git clone https://github.com/ajpasco/pod-works.git
 
 ## Start a project
 
-Open a terminal and run these four lines. Replace `my-app` with your app's folder name (it becomes the GitHub repository name too).
+Open a terminal and run these three lines. Replace `my-app` with your app's folder name (it becomes the GitHub repository name too). Using Codex? Read the Codex note below before the last line.
 
 ```
 git init -b main ~/my-app && cd ~/my-app
@@ -72,9 +74,9 @@ git commit -m "Add the pod-works kit"
 
 In PowerShell, run the kit with `& "$env:USERPROFILE\pod-works\init.cmd" .` and use `$env:USERPROFILE` instead of `%USERPROFILE%` in the other lines. Type `init.cmd` in full: PowerShell would open the file named `init` instead of running it. On Windows, `init` also marks the kit's scripts executable in Git by staging them, so they stay runnable for collaborators on macOS and Linux; the `git add -A` that follows picks them up. The kit's other commands come with the same `.cmd` helpers (`.\cost.cmd`, `.\design-brief.cmd`, `.\release.cmd`, `.\run-role.cmd`); each runs the real script through Git for Windows. `init` also adds rules to `.gitattributes` so Windows keeps the kit's scripts in the format bash needs.
 
-If you use Codex, open `pod.config` in a text editor first. Change `provider.default=claude` to `provider.default=codex`, and check the model lines near the top match models your account can use. Without that change, the first role looks for Claude and stops.
+If you use Codex, open `pod.config` in a text editor before `git add -A`. Change `provider.default=claude` to `provider.default=codex`, and check the model lines near the top match models your account can use. Roles read the committed `pod.config`, so a change made after the commit needs its own commit. Without that change, the first role looks for Claude and stops.
 
-**What the agents can do on your computer.** Checkers and reviewers only read files. The planners (description, mockup, technical plan, stories) edit files in the project and run no commands. Builders, testers, fixers and release run commands as you: they install packages, start the app, run tests and use your `gh` login.
+**What the agents can do on your computer.** Checkers and reviewers only read files. The planners (description, mockup, technical plan, stories) edit files in the project. On Claude, these roles run no commands. On Codex they can, but checkers' and reviewers' commands can't change anything, and planners' can change only the project, with no network access. Builders, testers, fixers and release run commands as you: they install packages, start the app, run tests and use your `gh` login.
 
 - On Claude those roles run with permission prompts and Claude's sandbox turned off. They may also have the Claude connectors you've set up (such as email or chat); turn off any you don't want a builder to use.
 - On Codex they run with full access, which includes writing outside the project folder.
@@ -106,11 +108,13 @@ The orchestrator then asks a few questions, one at a time: how people sign in, w
 
 It asks whether you have a brand, colours or an app whose look you like. If not, it uses open-source [design guidance](#optional-mockup-design-guidance) and shows you **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
 
-It then draws the full clickable mockup in that direction, checks it at phone and desktop widths, and fixes the weakest parts before showing you.
+Have design files of your own (colours, fonts, stylesheets)? Put them in `docs/design/`, commit them and say so when it asks; it then skips the design guidance, and builders get them with the approved mockup.
+
+It then draws the full clickable mockup in that direction, checks it at phone and desktop widths (phone width only for a phone-only app), and fixes the weakest parts before showing you.
 
 ## Step 3: approve the description and mockup (decision 1)
 
-You get the description (`docs/prd.md`), the mockup (`docs/mockup.html`; open it in a browser), screenshots at both widths, and the assumptions it made.
+You get the description (`docs/prd.md`), the mockup (`docs/mockup.html`; open it in a browser), screenshots at both widths (phone width only for a phone-only app), and the assumptions it made. If its checks left anything, it lists it, most serious first, and asks **"Which should I fix now?"** Low findings go on the bug list.
 
 Ask for any change in plain words. When you're happy, say so clearly, for example:
 
@@ -125,6 +129,8 @@ Before writing the technical plan, it asks about hosting:
 - **"Do you already have a hosting provider for this app?"** If yes, it designs for that host and doesn't push prices on you.
 - If no: **"Would you like us to recommend one based on your monthly budget?"** Say a budget, and it recommends a host within it and shows the monthly cost.
 - If no again: **"Shall we just build the app and you handle deployment?"** It builds the app to production standards, deployable anywhere, and doesn't deploy it.
+
+If there's nothing to host, it skips these. For a phone app it asks: **"Will people install it by hand for now, or from an app store?"**
 
 Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier.
 
@@ -154,13 +160,12 @@ It then proves the protection works with a throwaway pull request that must fail
 
 For each story, separate AI sessions:
 
-1. write the tests and lock them,
-2. build the feature,
-3. review the code,
-4. test it the way a user would, in a real browser at phone and desktop widths,
-5. merge it into the current batch once GitHub's checks pass.
+1. write the tests, commit them so GitHub's checks lock them, then build the feature (one session),
+2. review the code,
+3. test it the way a user would, in a real browser at phone and desktop widths (a phone app: on an Android emulator or the iOS Simulator),
+4. merge it into the current batch once GitHub's checks pass.
 
-While a role runs, it passes on a short status line when the role starts, about every five minutes while it works, and when it finishes. Type `status` between turns to see the latest. To turn these lines off, add `status.updates=off` to `pod.config` (and `status.interval=<seconds>` changes how often they come).
+While a role runs, it passes on a short status line when the role starts, about every five minutes while it works, and when it finishes. Type `status` between turns to see the latest. To turn these lines off, change `status.updates=on` to `status.updates=off` in `pod.config` and commit it, as [Settings](#settings) says (`status.interval=<seconds>` changes how often they come).
 
 You'll mostly hear from it when there's something only you can decide, a security or data question, or something to try. Smaller problems go on a bug list (one file per bug in the `stories/` folder); ask "show me the bug list" any time.
 
@@ -183,6 +188,8 @@ Going live is optional. If you want it, it asks again for anything you said "lat
 > Ready to go live? Say release to approve.
 
 Nothing is deployed until you say **release**.
+
+A phone app with no server has no host: until you choose an app store, you install the signed build on your phone by hand. Its signing keys are among the things only you can give; "later" is fine, and it asks again before release.
 
 ## Pausing, clearing and coming back
 
@@ -213,6 +220,7 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 - **Mockup**: a clickable picture of the screens, no real data behind it.
 - **Tier**: how big the technical setup is. Simple is usually right.
 - **Story (STR-n)**: one small feature a user can see.
+- **Story 0 (STR-0)**: the first story. It sets up the checks GitHub runs, the git hooks, the app's README and its deploy settings.
 - **Bug (BUG-n)**: something that doesn't work as described; rated critical, high, medium or low.
 - **Requirement (REQ-n)** and **journey (JRN-n)**: numbered lines in the description that tests point back to.
 - **Batch**: a group of four to six stories merged into your main code together.
@@ -221,9 +229,11 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 
 ## Settings
 
+Settings live in `pod.config`. Roles read the committed file, not your working copy, so commit a change before it counts. Once your project is on GitHub, a `pod.config` change is a kit change: like an upgrade, it reaches `main` in a kit-only pull request that you merge, and an active batch takes it in a sync. Ask the orchestrator to prepare it.
+
 ### Web access for spec roles
 
-`spec` and `spec-check` have the `web` flag by default in `pod.config`. They use built-in web tools to check current stack conventions and published costs and to verify the sources in the spec. Append `web` after the time limit on a `role.<name>` line to enable these tools for that role. The launcher disables the built-in web tools for entries without the flag. Each role keeps its configured sandbox.
+`spec` and `spec-check` have the `web` flag by default in `pod.config`. They use built-in web tools to check current stack conventions and published costs and to verify the sources in the spec. Append `web` after the time limit on a `role.<name>` line, committed as above, to enable these tools for that role. The launcher disables the built-in web tools for entries without the flag. Each role keeps its configured sandbox.
 
 ### Optional mockup design guidance
 
@@ -231,13 +241,11 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 
 The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. Later runs reuse the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an external directory for the pinned checkout. Update by deliberately changing `design.skill_commit` to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed when the founder skips guidance or Python 3 or the download is unavailable. When the founder gives no look, the first mockup shows three directions for the core screen.
 
-For an installed project using the kit lock from before this feature, first merge a kit-only pull request that updates `ci/test-lock.sh` to recognize `design-brief`. Then install the script and other kit updates in a second kit-only pull request.
-
 ### Run costs
 
 Each role report shows `cost_usd` as an API-price equivalent. Subscription billing is separate. Claude supplies its total. Codex estimates its total using standard input, cached input and output rates in `pod.config`. The output rate covers reasoning tokens. The estimate excludes cache-write surcharges. Missing usage or an unavailable price produces an `unknown` cost with a reason.
 
-Run `./cost` from the project or batch root. Pass the paths of any story worktrees with additional reports. The summary adds the amounts as rounded to cents in each report and counts absent fields in older reports as `not recorded`. Claude's input count excludes cache reads and writes. Codex's input count includes cached input. Set `budget.<role>` in `pod.config` to receive a warning when a run's reported cost exceeds the threshold.
+Run `./cost` from the project or batch root. Pass the paths of any story worktrees with additional reports. The summary adds the amounts as rounded to cents in each report and counts absent fields in older reports as `not recorded`. Claude's input count excludes cache reads and writes. Codex's input count includes cached input. Set `budget.<role>` in `pod.config`, committed as above, to receive a warning when a run's reported cost exceeds the threshold.
 
 ### The memory note and the session-start hook
 
@@ -257,6 +265,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
 | `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
 | `guides/defects.md` | How to rate defects and write bug stories |
+| `guides/mobile.md` | How to build, drive, screenshot and test a phone app (Android emulator, iOS Simulator) |
 | `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |

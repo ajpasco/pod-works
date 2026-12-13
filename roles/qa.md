@@ -11,8 +11,8 @@ Test the story as a separate agent.
 
 1. Start the story worktree app as a user.
 2. Run every test matrix row:
-   - Web: Default to Chromium only. Use headless Chromium with Playwright at 1280 and 390. Use only the engines in the project's shared setting if the founder widened it. Use project Playwright or install it with `npm install --prefix <temp> playwright`. Run `<temp>/node_modules/.bin/playwright install <engines>` with those engines and place your script in `<temp>`. Set viewports with `page.setViewportSize`.
-   - Mobile: in the simulator.
+   - Web: Default to Chromium only. Use headless Chromium with Playwright at 1280 and 390. Use the project's shared engines instead if the founder widened them. Use project Playwright or install it with `npm install --prefix <temp> playwright`. Run `<temp>/node_modules/.bin/playwright install <engines>` with those engines and place your script in `<temp>`. Set viewports with `page.setViewportSize`.
+   - Mobile: as `guides/mobile.md` says.
    - Back end: against the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
 3. Compare results with `Expected`. Check screens against `## What` and the trusted `docs/mockup.html`. A difference is a defect.
