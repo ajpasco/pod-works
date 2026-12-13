@@ -118,9 +118,11 @@ At each one the orchestrator gives a recommendation and its reason.
 Lean is not loose. These hold on every story:
 
 - Tests are written before the code and then locked, so a builder can't weaken a test to pass it.
-- GitHub runs the checks on every change and refuses to merge a failure, once you say yes to the
-  branch protection the orchestrator offers.
+- GitHub runs the checks on every change and refuses to merge a failure, once the branches are
+  protected; your private-or-public answer sets that up.
 - Plain git hooks: no secrets or env files, no direct push to `main` or `release`.
+- Work moves story → batch → `main` → `release`, each step by pull request. [The guide](GUIDE.md#how-the-branches-work)
+  explains the branches.
 - A separate agent reviews every story, and another one tests it.
 - The merge into your main code is yours. No agent merges for you.
 
@@ -141,7 +143,9 @@ git add -A && git commit -m "Add the pod-works kit"
 ```
 
 Open Claude Code (`claude`) or Codex (`codex --dangerously-bypass-approvals-and-sandbox`: a
-sandboxed Codex cannot start the role sessions) in that folder and type:
+sandboxed Codex cannot start the role sessions) in that folder. When Claude Code asks whether you trust
+the folder, select **Yes, I trust this folder**, then press Enter; it may open on **No, exit**. Then
+type:
 
 ```
 start pod-works

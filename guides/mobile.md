@@ -40,7 +40,8 @@ its own size. Add a tablet only if the PRD names one. There is no 1280-wide view
   (`adb shell cmd connectivity airplane-mode enable`) and, for notifications, the permission
   refused (`adb shell pm revoke <package> android.permission.POST_NOTIFICATIONS`, which stops the
   app; `pm grant` undoes it).
-- **CI on GitHub's Ubuntu runner.** Run emulator tests on a Gradle-managed device. Before Gradle,
+- **CI on GitHub's Ubuntu runner.** With `Full tests on: this computer` in `docs/spec.md`, skip the
+  emulator tests on GitHub as `guides/spec.md` says. Otherwise run them on a Gradle-managed device. Before Gradle,
   in `checks/test` and only when `RUNNER_ENVIRONMENT` is `github-hosted`: switch on KVM for the runner user with a udev rule, pass
   `-Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect`, and free disk by
   removing tool folders the project never uses (such as `/usr/share/dotnet`, `/opt/ghc` and

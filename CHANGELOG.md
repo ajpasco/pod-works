@@ -83,6 +83,13 @@ What changed for you:
   an Android app on an emulator, including on GitHub's runner, with a shorter iOS note. A phone app
   is asked how people will install it instead of about hosting, and a phone-only
   mockup is checked at phone width only.
+- **You choose where the full tests run.** At the stories stop the orchestrator asks whether
+  GitHub runs the full test suite on every pull request, or only the quick checks while the full
+  suite runs on your computer before each merge. The second saves a private repository's GitHub
+  Actions allowance when the tests start a phone emulator.
+- **A new repository is set up in one answer.** Your answer to "private or public?" also creates
+  and protects the branches pod-works uses, with no second question. An existing repository is
+  still asked about first. The steps are in a new guide, `guides/github.md`.
 - **New versions are announced.** After each batch merges, the orchestrator checks the newest
   tagged pod-works and tells you in one line when it is newer than your project's. It says nothing
   when you are up to date or offline.
