@@ -1216,9 +1216,11 @@ contains "$kit/roles/build.md" 'Mobile: as `guides/mobile.md` says.'
 contains "$kit/guides/spec.md" 'as `guides/mobile.md` says.'
 contains "$kit/guides/mobile.md" 'adb exec-out screencap -p'
 contains "$kit/guides/mobile.md" 'emulator.gpu=swiftshader_indirect'
-contains "$kit/guides/mobile.md" 'free about 8 GB'
+contains "$kit/guides/mobile.md" 'leave 8 GB free'
+contains "$kit/guides/mobile.md" 'sys.boot_completed'
+contains "$kit/guides/flows/demo.md" 'On a phone, record as `guides/mobile.md` says.'
 contains "$kit/guides/mobile.md" 'There is no 1280-wide view.'
-contains "$kit/guides/flows/tier-stop.md" 'For an app needing no server, ask only "Will people install it by hand for now, or from an app store?"'
+contains "$kit/guides/flows/tier-stop.md" 'Nothing to host? Skip these. For a phone app ask "Will people install it by hand for now, or from an app store?" Then ask'
 contains "$kit/guides/flows/mockup-check.md" 'for a phone-only product, 390 only.'
 ok "phone apps: QA, build and spec point at the mobile guide, the tier stop skips hosting and the mockup check skips 1280"
 
