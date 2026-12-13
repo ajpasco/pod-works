@@ -1988,7 +1988,7 @@ printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
-Using Codex? Set provider.default=codex in pod.config before you commit.
+Using Codex? Set provider.default=codex in pod.config before git add.
 Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
 A sandboxed Codex session cannot start roles.
 Guide: $(cd -P "$fixture" && pwd)/GUIDE.md"
@@ -2495,7 +2495,7 @@ equal "$(grep -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d' ' -f2)" "$(cat "$kit
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
 (
     new_repo "$temp/kit-check" && mkdir ci && cp "$kit/ci/kit-version" ci/ && have=$(tr -d '[:space:]' <ci/kit-version) &&
-    new_repo "$temp/kit-releases" && git tag "v$have" && cd "$temp/kit-check" &&
+    new_repo "$temp/kit-releases" && git tag "v$have" && git tag vNext/refs/tags/v98.0.0 && cd "$temp/kit-check" &&
     POD_KIT_REMOTE=$temp/kit-releases expect 0 "$kit/run-role" --kit-check && equal "$(cat "$temp/output")" "" &&
     git -C "$temp/kit-releases" tag v99.0.0 && git -C "$temp/kit-releases" tag v99.1.0-rc1 &&
     POD_KIT_REMOTE=$temp/kit-releases expect 0 "$kit/run-role" --kit-check &&

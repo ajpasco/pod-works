@@ -31,6 +31,7 @@ At each one the orchestrator gives a recommendation and its reason. You can alwa
 - **Claude Code** (signed in) or **Codex CLI** (signed in). Either works; you need only one.
 - **A GitHub account**, with the GitHub command-line tool `gh` installed and signed in (`gh auth login`). The kit uses GitHub to run the checks and protect your main code.
   - Branch protection on a **private** repository needs a paid GitHub plan (Pro or higher). On a free plan, make the app's repository public, or ask the orchestrator what it recommends.
+  - A repository owned by a GitHub **organization** also needs a free Gitleaks licence key, saved as the repository secret `GITLEAKS_LICENSE`, for the secret scan; one under your personal account does not.
 
 **On your computer** (macOS, or Windows with Git for Windows; Linux runs the kit's own tests, but no full app build has run there yet)
 
@@ -73,7 +74,7 @@ git commit -m "Add the pod-works kit"
 
 In PowerShell, run the kit with `& "$env:USERPROFILE\pod-works\init.cmd" .` and use `$env:USERPROFILE` instead of `%USERPROFILE%` in the other lines. Type `init.cmd` in full: PowerShell would open the file named `init` instead of running it. On Windows, `init` also marks the kit's scripts executable in Git by staging them, so they stay runnable for collaborators on macOS and Linux; the `git add -A` that follows picks them up. The kit's other commands come with the same `.cmd` helpers (`.\cost.cmd`, `.\design-brief.cmd`, `.\release.cmd`, `.\run-role.cmd`); each runs the real script through Git for Windows. `init` also adds rules to `.gitattributes` so Windows keeps the kit's scripts in the format bash needs.
 
-If you use Codex, open `pod.config` in a text editor before the commit. Change `provider.default=claude` to `provider.default=codex`, and check the model lines near the top match models your account can use. Roles read the committed `pod.config`, so a change made after the commit needs its own commit. Without that change, the first role looks for Claude and stops.
+If you use Codex, open `pod.config` in a text editor before `git add -A`. Change `provider.default=claude` to `provider.default=codex`, and check the model lines near the top match models your account can use. Roles read the committed `pod.config`, so a change made after the commit needs its own commit. Without that change, the first role looks for Claude and stops.
 
 **What the agents can do on your computer.** Checkers and reviewers only read files. The planners (description, mockup, technical plan, stories) edit files in the project. On Claude, these roles run no commands. On Codex they can, but checkers' and reviewers' commands can't change anything, and planners' can change only the project, with no network access. Builders, testers, fixers and release run commands as you: they install packages, start the app, run tests and use your `gh` login.
 

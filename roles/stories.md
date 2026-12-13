@@ -25,7 +25,7 @@ What this story deliberately leaves out.
 ## Notes
 ```
 
-`stories/STR-0.md` is always the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; release-only deploy settings for the host; a health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
+`stories/STR-0.md` is always the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; release-only deploy settings for the host; a server's health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
 
 Local only, refused in production: a sample-data command, which each later story extends for its journey, and a way to read sent messages.
 

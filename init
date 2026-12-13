@@ -210,7 +210,7 @@ register_hook Claude .claude settings.local.json \
 register_hook Codex .codex hooks.json \
     '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$(git rev-parse --show-toplevel)\"/hooks/session-start"}]}]}}'
 printf '%s\n' 'pod-works is installed.' \
-    'Using Codex? Set provider.default=codex in pod.config before you commit.' \
+    'Using Codex? Set provider.default=codex in pod.config before git add.' \
     'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \
     'A sandboxed Codex session cannot start roles.' \
     "Guide: $source_dir/GUIDE.md"

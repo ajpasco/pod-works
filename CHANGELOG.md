@@ -80,8 +80,8 @@ What changed for you:
 - **Windows without WSL.** Every kit command has a `.cmd` wrapper that runs it from Command Prompt
   or PowerShell through Git for Windows.
 - **Phone apps.** A new guide, `guides/mobile.md`, says how to build, drive, screenshot and test
-  an Android app on an emulator, including on GitHub's runner, with a shorter iOS note. An app
-  with no server is asked how people will install it instead of about hosting, and a phone-only
+  an Android app on an emulator, including on GitHub's runner, with a shorter iOS note. A phone app
+  is asked how people will install it instead of about hosting, and a phone-only
   mockup is checked at phone width only.
 - **New versions are announced.** After each batch merges, the orchestrator checks the newest
   tagged pod-works and tells you in one line when it is newer than your project's. It says nothing
