@@ -12,10 +12,10 @@ Ask "How would you like to follow the build?"
 
 Then ask "Where should the full test suite run?"
 
-- **On GitHub, for every pull request.** Recommended for quick tests or a public repository, where GitHub's runners are free.
-- **On this computer, before each merge.** GitHub runs only the quick checks. Recommended when tests start a phone emulator or a browser and the repository is private: its free GitHub minutes are limited.
+- **On GitHub, for every pull request.** Recommended unless tests start a phone emulator. Free for a public repository.
+- **On this computer, before each merge.** GitHub runs only the quick checks. Recommended when tests start a phone emulator: a private repository's free GitHub minutes are limited.
 
-Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save the pace in memory. The founder can change either any time. Then ask "Do you approve this story order? Say build when you're ready."
+Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save both in memory. The founder can change either any time. Then ask "Do you approve this story order? Say build when you're ready."
 
 Story 0 fills `checks/test`, `checks/lint` and `checks/types`, including database or toolchain setup. Deliver deploy settings in Story 0.
 

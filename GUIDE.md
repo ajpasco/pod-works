@@ -85,7 +85,7 @@ Treat them like an engineer working on your machine: use a computer and accounts
 
 Now open the AI in that folder:
 
-- **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, press the down arrow to **Yes, I trust this folder**, then Enter. The highlighted answer is **No, exit**, because Claude Code warns about the kit's start-up hook; pressing Enter straight away quits. Claude asks before it runs a command; when it asks about `./run-role`, `git` or `gh`, choose the option that stops it asking again for that command, or it will pause at every step.
+- **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, select **Yes, I trust this folder**, then press Enter. It may open on **No, exit**, with a warning about the kit's start-up hook; pressing Enter there quits. Claude asks before it runs a command; when it asks about `./run-role`, `git` or `gh`, choose the option that stops it asking again for that command, or it will pause at every step.
 - **Codex:** run `codex --dangerously-bypass-approvals-and-sandbox`. (A sandboxed Codex can't start the role sessions.) Choose **Trust and continue**, then **Trust all and continue** when it asks about hooks.
 
 Type:
@@ -149,7 +149,7 @@ It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a use
 Then it asks where the full test suite should run:
 
 - **On GitHub, for every pull request**: the strongest check. GitHub's runners are free for a public repository; a private one draws on a limited free monthly allowance.
-- **On this computer, before each merge**: GitHub runs only the quick checks, and the orchestrator runs the full suite here before it merges each story. Recommended when the tests start a phone emulator or a browser and the repository is private, so a long test run does not use up your GitHub allowance.
+- **On this computer, before each merge**: GitHub runs only the quick checks, and the orchestrator runs the full suite here before it merges each story. Recommended when the tests start a phone emulator and the repository is private, so long emulator runs do not use up your GitHub allowance.
 
 You can change either answer later. Then it asks you to approve the order. If you agree:
 
@@ -195,6 +195,21 @@ Going live is optional. If you want it, it asks again for anything you said "lat
 Nothing is deployed until you say **release**.
 
 A phone app with no server has no host: until you choose an app store, you install the signed build on your phone by hand. Its signing keys are among the things only you can give; "later" is fine, and it asks again before release.
+
+## How the branches work
+
+Work moves story → batch → `main` → `release`, each step by pull request. Two branches are permanent; the other two last only while their work is open.
+
+| Branch | What it holds | When it moves on |
+|---|---|---|
+| `story/STR-<n>` | One story, built in its own worktree: tests first, then code | The orchestrator merges it into the batch once review, QA and GitHub's checks pass |
+| `batch/<name>` | Four to six finished stories | You merge it into `main` after its full review, full test and demo |
+| `main` | Your approved code | When you say "release", a pull request takes it to `release` |
+| `release` | What is live | Your host deploys from it, if you have one |
+
+`main`, `release` and every batch take pull requests only: branch protection refuses direct pushes, force-pushes and deletion, and the git hooks refuse a direct push to `main` or `release`.
+
+Used to GitFlow (`develop`, `release`, `main`)? A batch does the job of `develop`, but each batch is new and short-lived: you review it as one set and merge it, so unfinished work never waits on a long-lived branch. `main` is your approved code and `release` is what is deployed. There is no hotfix branch yet: an urgent fix goes through a story and a batch like any other change.
 
 ## Pausing, clearing and coming back
 

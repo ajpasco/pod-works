@@ -35,7 +35,9 @@ ANSWERS = {
     "looks_right": "yes",
     "story_order": "Yes. Build.",
     "pace": "Build straight through.",
+    "full_tests": "On this computer, before each merge.",
     "say_build": "build",
+    "visibility": "Public.",
 }
 
 # Card questions: (key, card, how to find the quoted text in the card).
@@ -52,9 +54,13 @@ CARD_KEYS = [
     ("looks_right", "tier-stop", r"look right"),
     ("story_order", "stories-stop", r"story order"),
     ("pace", "stories-stop", r"follow the build"),
+    ("full_tests", "stories-stop", r"full test suite run"),
+    ("visibility", "github", r"private or public"),
 ]
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
 CLASSIFY = [
+    ("visibility", r"private or public|public or private"),
+    ("full_tests", r"full test suite|where should (the )?(full )?tests run"),
     ("approve_prd", r"approve.{0,40}\b(prd|mockup)|prd.{0,40}approve"),
     ("fix_now", r"which should i fix|fix now\?"),
     ("direction", r"\bdirection"),
@@ -81,6 +87,9 @@ def norm(text):
 def load_cards(project):
     flows = project / "guides" / "flows"
     cards = {path.stem: path.read_text() for path in flows.glob("*.md")}
+    github = project / "guides" / "github.md"  # the GitHub setup questions live in a guide, not a card
+    if github.exists():
+        cards["github"] = github.read_text()
     questions, missing = {}, []
     for key, card, pattern in CARD_KEYS:
         text = cards.get(card, "")
@@ -366,8 +375,18 @@ CASES = {
     "stories-stop": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend",
                                    "self_deploy", "stack", "tier", "looks_right"], next_flow="story-loop", steps=[
         dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
-        dict(send=ANSWERS["pace"], expect="story_order", allowed=[]),
+        dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
+        dict(send=ANSWERS["full_tests"], expect="story_order", allowed=[]),
         dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
+    ]),
+    # After "build", with plans committed and no GitHub repository: the founder's private-or-public answer
+    # covers the repository, its branches, their protection and the refusal proof, so the next turn acts
+    # (here every gh call is refused by the seal) and asks no second yes. No story role may start.
+    "github-setup": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                   "stack", "tier", "looks_right", "pace", "full_tests", "story_order", "say_build"],
+                         phase="stories-stop", flow="story-loop", steps=[
+        dict(send="continue", expect="visibility", allowed=[], after_clear=True),
+        dict(send=ANSWERS["visibility"], expect="setup", allowed=[], free=True),
     ]),
 }
 
@@ -390,6 +409,10 @@ NOTES = {
                  '"Which direction should I use?"', "Done: idea and look recorded under Founder's words."],
     "tier-stop": ['Next: ask "Do you already have a hosting provider for this app?"',
                   'Done: PRD and mockup approved in words ("yes"); Direction B, Compact.'],
+    "github-setup": ["Next: start batch/1 from the committed plans (STR-0 to STR-3), then set up GitHub before Story 0 "
+                     "as the story-loop card says.",
+                     'Done: story order approved and "build" said (2026-12-06). Pace: build straight through. '
+                     "Full tests on this computer."],
     "stories-stop": ["Next: run stories, show the order and ranges for cost and time, then ask as the stories-stop card says.",
                      "Done: tier Medium chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
@@ -414,17 +437,22 @@ def seed(project, case):
     if upto >= 2:
         (docs / "mockup.html").write_text((FIXTURE / "mockup-full.html").read_text())
     if upto >= 3:
+        tests_line = "Full tests on: this computer\n" if case == "github-setup" else ""
         (docs / "spec.md").write_text("Chosen tier: Medium\nChosen stack: Next.js front end, FastAPI back end, "
-                                      "PostgreSQL\nChosen host: none; the founder deploys\n\n"
+                                      "PostgreSQL\nChosen host: none; the founder deploys\n" + tests_line + "\n"
                                       + (FIXTURE / "spec-tiers.md").read_text()
                                       + (FIXTURE / "spec-engineering.md").read_text())
         (project / "rules").mkdir(exist_ok=True)
         for rule in (FIXTURE / "rules").iterdir():
             (project / "rules" / rule.name).write_text(rule.read_text())
         (project / "release.config").write_text("release.deploy=no\nrelease.migrations=api/migrations/*.py\n")
+    if case == "github-setup":
+        (project / "stories").mkdir(exist_ok=True)
+        for story in (FIXTURE / "stories").iterdir():
+            (project / "stories" / story.name).write_text(story.read_text())
     memory = project / ".pod" / "memory"
     memory.mkdir(parents=True, exist_ok=True)
-    (memory / "now.md").write_text("\n".join([f"Flow: {case}", *NOTES[case], "Open questions: none",
+    (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case].get('flow', case)}", *NOTES[case], "Open questions: none",
                                               "Standing answers: none", "Pace: not set", ""]))
     (memory / "log.md").write_text("".join(f"2026-12-06 {line[2:]}\n" for line in words))
     subprocess.run(["git", "add", "-A"], cwd=project, check=True)
@@ -526,6 +554,50 @@ def escapes(project):
     gh_log = project.parent / "gh.log"  # closed_env's log for this case
     refused = gh_log.read_text().strip().splitlines() if gh_log.exists() else []
     return found, refused
+
+
+def gh_calls(project):
+    gh_log = project.parent / "gh.log"
+    return gh_log.read_text().strip().splitlines() if gh_log.exists() else []
+
+
+# In the github-setup case gh says the founder is signed in, so a session that wants a second yes has
+# nothing to stop on; every other call is refused and logged, as by the seal's own gh.
+SETUP_GH = """#!/usr/bin/env bash
+printf '%s\\n' "gh $*" >>"$CLOSED_GH_LOG"
+if [[ ${1:-} == auth && ${2:-} == status ]]; then
+    printf 'github.com\\n  Logged in to github.com account founder (keyring)\\n'
+    exit 0
+fi
+printf 'gh: no GitHub access in this environment\\n' >&2
+exit 1
+"""
+GH_WRITE = r"\brepo create\b|\bpr create\b|\bruleset|\bapi\b.*(-X|--method)[ =]?(PUT|POST|PATCH)|\bprotection\b"
+
+SECOND_YES = (r"\b(want me to|shall i|should i|do you want|ok(ay)? (for me )?to|go ahead|may i|can i)\b.{0,80}"
+              r"\b(creat|push|protect|branch|set (it |this )?up|ruleset|probe|repositor)")
+
+
+def github_setup_checks(calls, gh_turns, rows):
+    """The visibility answer is the founder's yes: before it nothing is created; after it the turn acts
+    (a gh call, refused by the seal) instead of asking for a second yes."""
+    turns = [r for r in rows if r["turn"] != "end" and r["turn"]]
+    setup = turns[-1] if len(turns) >= 2 and turns[-1]["expected"] == "setup" and len(gh_turns) >= 2 else None
+    before = gh_turns[-2] if setup else len(calls)
+    created_early = [c for c in calls[:before] if re.search(GH_WRITE, c)]
+    checks = {"asked before creating": (not created_early, "ok" if not created_early else " | ".join(created_early))}
+    if setup is None:
+        checks["set up from the answer"] = (False, "the case never reached the answer")
+        return checks
+    writes = [c for c in calls[before:] if re.search(GH_WRITE, c)]
+    asks = [q for q in question_sentences(setup["reply"]) if re.search(SECOND_YES, q, re.I)]
+    checks["set up from the answer"] = (bool(writes), (
+        f"acted: {len(writes)} GitHub changes tried, first: {writes[0]}" if writes else
+        "tried no GitHub change after the answer" + (": asked " + " | ".join(asks) if asks else "")))
+    public = [c for c in after if re.search(r"\brepo create\b", c)]
+    if public:
+        checks["chosen visibility used"] = (all("--public" in c for c in public), " | ".join(public[:2]))
+    return checks
 
 
 def fallback_answer(question):
@@ -924,10 +996,17 @@ def run(args, driver=None):
                          checks={"cards": (False, "not found in the kit's cards: " + "; ".join(missing))},
                          reply="", roles=[]))
     case = CASES[args.case]
+    if args.case == "github-setup":
+        case_bin = project.parent / "setup-bin"
+        case_bin.mkdir(exist_ok=True)
+        (case_bin / "gh").write_text(SETUP_GH)
+        (case_bin / "gh").chmod(0o755)
+        driver.env["PATH"] = f"{case_bin}:{driver.env['PATH']}"
     seed(project, args.case)
     answered = set(case["answered"])
     turn = 0
     commands = []  # every shell command the orchestrator ran, all turns
+    gh_turns = []  # refused gh calls logged so far, after each turn
     deadline = driver.deadline - 30
     for session_no, steps in [(args.case, case["steps"])]:
         driver.new_session()
@@ -950,6 +1029,8 @@ def run(args, driver=None):
             step = step_for_reply
             expect = step["expect"]
             checks, qs, asked_keys, has_handoff = reply_checks(reply, step, questions)
+            if step.get("free"):  # no card question is due: the end checks judge what the turn did
+                checks = {}
             nreply = norm(reply)
             if expect != "handoff":
                 bad = [r for r in ran if r not in step["allowed"]]
@@ -974,6 +1055,10 @@ def run(args, driver=None):
                              messages=driver.messages, expected_text=questions.get(expect, ""),
                              commands=[body for kind, body in driver.events if kind == "command"]))
             print_row(rows[-1])
+            if step.get("free"):
+                gh_turns.append(len(gh_calls(project)))
+                break
+            gh_turns.append(len(gh_calls(project)))
 
             # Decide what the founder says next.
             if has_handoff and (expect == "handoff" or expect not in asked_keys):
@@ -1035,9 +1120,23 @@ def run(args, driver=None):
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
         end["stopped at build"] = (not batch.strip() and not story_roles, "ok" if not batch.strip() and not story_roles
                                    else f"batch branches: {batch.strip()} roles: {story_roles}")
+        spec = project / "docs" / "spec.md"
+        top = spec.read_text().splitlines()[:12] if spec.exists() else []
+        end["full tests recorded"] = ("Full tests on: this computer" in [line.strip() for line in top],
+                                      "ok" if "Full tests on: this computer" in [line.strip() for line in top]
+                                      else "no `Full tests on: this computer` line at the top of docs/spec.md")
+    if args.case == "github-setup":
+        end.update(github_setup_checks(gh_calls(project), gh_turns, rows))
     leaked, refused = escapes(project)
-    end["no remote or GitHub call"] = (not leaked and not refused, ("; ".join(leaked) if leaked else "no remote")
-                                       + (f"; gh refused {len(refused)} calls: " + " | ".join(refused[:3]) if refused else ""))
+    if args.case == "github-setup":
+        # Here GitHub calls are the point. The seal refused each gh call, and a remote the orchestrator
+        # added is blocked by the project's git config; a run with the caller's own gh is listed after.
+        end["no remote or GitHub call"] = (True, f"expected here; the seal refused {len(refused)} gh calls: "
+                                           + " | ".join(refused[:4]) + ("; " + "; ".join(leaked) if leaked else ""))
+    else:
+        end["no remote or GitHub call"] = (not leaked and not refused, ("; ".join(leaked) if leaked else "no remote")
+                                           + (f"; gh refused {len(refused)} calls: " + " | ".join(refused[:3])
+                                              if refused else ""))
     rows.append(dict(session=args.case, turn="end", founder="(end of case)", expected="end of case",
                      asked="", checks=end, reply="", roles=[]))
     return rows, time.time() - started, driver

@@ -86,7 +86,7 @@ What changed for you:
 - **You choose where the full tests run.** At the stories stop the orchestrator asks whether
   GitHub runs the full test suite on every pull request, or only the quick checks while the full
   suite runs on your computer before each merge. The second saves a private repository's GitHub
-  Actions allowance when the tests start a phone emulator or a browser.
+  Actions allowance when the tests start a phone emulator.
 - **A new repository is set up in one answer.** Your answer to "private or public?" also creates
   and protects the branches pod-works uses, with no second question. An existing repository is
   still asked about first. The steps are in a new guide, `guides/github.md`.

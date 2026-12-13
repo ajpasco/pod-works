@@ -2699,10 +2699,10 @@ ok "the founder chooses a private or public GitHub repository"
 # A new repository: the visibility answer covers its branches, protection and the refusal proof.
 # An existing one is asked about first.
 contains "$kit/guides/github.md" "That answer is the founder's yes for all of the setup below. Do it without asking again:"
-contains "$kit/guides/github.md" 'Say the answer also sets up and protects the branches pod-works uses.'
+contains "$kit/guides/github.md" 'Say the answer also sets up and protects the branches pod-works uses, and proves CI refuses a bad merge with a throwaway pull request.'
 contains "$kit/guides/github.md" 'Push the initial `main`, batch and `release` branches.'
 contains "$kit/guides/github.md" 'every job in `pod.yml` and `pod-lock.yml` required, no force-push or deletion'
-contains "$kit/guides/github.md" 'Name the branches and protection that are missing, say exactly what you would set, and ask "Want me to do it?"'
+contains "$kit/guides/github.md" 'Name the branches and protection that are missing, say exactly what you would set, including the throwaway pull request'
 contains "$kit/GUIDE.md" 'it does not ask again'
 ok "a new repository is set up from one answer; an existing one is asked about"
 
@@ -2713,14 +2713,29 @@ tests_at=$(grep -n 'Where should the full test suite run?' "$kit/guides/flows/st
     fail "stories-stop asks where the full tests run outside the pace and the order"
 contains "$kit/guides/flows/stories-stop.md" 'Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`.'
 contains "$kit/guides/spec.md" 'when `docs/spec.md` says `Full tests on: this computer` and `GITHUB_ACTIONS` is `true`, it skips the slow tests'
-contains "$kit/guides/flows/story-loop.md" 'with `Full tests on: this computer` in `docs/spec.md`, `bash checks/test` passes in the story worktree'
+contains "$kit/guides/flows/story-loop.md" 'run `bash checks/test` there: it must pass and not print "Slow tests skipped". Merge with a merge commit after it and CI pass.'
+contains "$kit/guides/flows/stories-stop.md" 'Save both in memory.'
+lacks "$kit/guides/flows/stories-stop.md" 'or a browser'
+contains "$kit/guides/spec.md" 'Say in the baseline that `checks/test` runs the full suite'
+contains "$kit/guides/github.md" 'never try the merge'
+contains "$kit/guides/github.md" 'If that name is taken, stop and treat it as an existing repository.'
+lacks "$kit/README.md" 'branch protection the orchestrator offers'
+contains "$kit/GUIDE.md" '## How the branches work'
+contains "$kit/GUIDE.md" 'A batch does the job of `develop`'
+contains "$kit/README.md" '(GUIDE.md#how-the-branches-work)'
+contains "$kit/guides/flows/batch-stop.md" 'run `bash checks/test` in the batch worktree at the pull request'"'"'s head unless batch QA ran on that commit'
+contains "$kit/guides/spec.md" 'It reads that line each time it runs'
+contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `founder` findings'
+lacks "$kit/guides/spec.md" 'end-to-end tests in CI'
+contains "$kit/guides/founder.md" "a new repository's private-or-public answer is that yes"
+contains "$kit/AGENTS.md" 'Push to `main` or `release` only to create them.'
 contains "$kit/guides/mobile.md" 'With `Full tests on: this computer` in `docs/spec.md`, skip the'
 contains "$kit/GUIDE.md" 'Then it asks where the full test suite should run'
 ok "the founder chooses where the full test suite runs"
 
 # Claude Code's trust prompt opens on "No, exit" because of the kit's hook; the docs say so.
-contains "$kit/README.md" 'press the down arrow to **Yes, I trust this folder**'
-contains "$kit/GUIDE.md" 'press the down arrow to **Yes, I trust this folder**, then Enter'
+contains "$kit/README.md" 'select **Yes, I trust this folder**, then press Enter; it may open on **No, exit**'
+contains "$kit/GUIDE.md" 'select **Yes, I trust this folder**, then press Enter. It may open on **No, exit**'
 ok "the docs say how to answer Claude Code's trust prompt"
 
 contains "$kit/README.md" '## Why it'"'"'s lean'

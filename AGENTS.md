@@ -6,7 +6,7 @@ Read this file, then your role in `roles/`. With no assigned role, follow `roles
 
 The founder decides at five stops.
 
-1. Approve the PRD and mockup in words. For a product without screens, approve the PRD.
+1. Approve the PRD and mockup (if any) in words.
 2. Pick an architecture tier.
 3. Approve the story order and say build.
 4. Merge the batch pull request into `main`.
@@ -30,7 +30,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 - Use [the defect guide](guides/defects.md) for severity and category on every finding and bug story.
 - The author never reviews its own work. A separate agent does every check, review and QA.
 - The 70% rule: a review finding is `fix` when it is harmful and more than 70% likely; otherwise `set aside`, with the reason. A finding about sign-in, one account reaching another's data, payments, migrations or secrets is `fix` when more than 30% likely, and `founder` below that, never `set aside`. The orchestrator brings every `founder` finding to the founder at the next stop.
-- Build each story in its own worktree on branch `story/STR-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Never push to `main` or `release`. Never use `--no-verify` on a commit or a push.
+- Build each story in its own worktree on branch `story/STR-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Push to `main` or `release` only to create them. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
 - Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `design-brief`, `cost`, `release`, their `.cmd` wrappers, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. A PR changing them in `main` must contain only kit changes in the merge result and have a `Kit-change: <reason>` line in a commit body. The founder merges it.
 - Batch pull requests also protect `.github/workflows/` and agent configuration at any depth: `AGENTS.md`, `CLAUDE.md`, `AGENTS.override.md`, `CLAUDE.local.md`, `.agents/`, `.codex/`, `.claude/` and `.mcp.json`. The merge result must match the batch on those paths and the kit, provided the head holds no commits from `main` that the batch lacks, or it must match `main` on all those paths. Sync by merging `main` in a pull request to the batch.
