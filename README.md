@@ -33,7 +33,7 @@ more side effects than benefits.
 
 | | My first kit | pod-works |
 |---|---|---|
-| Instructions written for the agents | 128,488 words | 10,757 words |
+| Instructions written for the agents | 128,488 words | 11,434 words |
 | What waits on you | seven planning gates, then an approval before every story | five decisions |
 
 The first real app I put through that kit was a mobile workout timer. Planning it took almost two
@@ -130,7 +130,8 @@ Quality is enforced by CI, branch protection and plain git hooks, not by long in
 
 You need git, the GitHub CLI (`gh`) signed in, and Claude Code or Codex signed in. It runs on
 macOS and on Windows with Git for Windows. On Linux the kit's own tests pass, but no full app has
-been built there yet.
+been built there yet. Using Codex? Before the commit line below, change `provider.default=claude`
+to `provider.default=codex` in the new `pod.config`; roles read the committed file.
 
 ```
 git clone https://github.com/ajpasco/pod-works.git ~/pod-works

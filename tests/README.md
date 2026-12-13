@@ -6,6 +6,10 @@ For people changing the kit. Run these from the kit's root.
 bash tests/run.sh
 ```
 
+CI (`.github/workflows/kit.yml`) also runs shellcheck on the kit's scripts, and runs the suite on
+Ubuntu and under macOS's `/bin/bash` 3.2. Run shellcheck on the files that workflow names before
+you push.
+
 The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not run it:
 
 ```
@@ -26,11 +30,15 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
 prints its path. It exits non-zero on any failed check or leak.
-`tests/run.sh` runs the eval's scoring on canned replies, without model calls. The PRD stop also
-checks that the mockup check wrote one `## Design checks` line for each fault it names.
+`tests/run.sh` runs the eval's scoring on canned replies, without model calls. Every case checks
+that planning launches name `--base main`. The PRD stops also check that the mockup was rendered
+before `prd-check` and that the mockup check wrote one `## Design checks` line for each fault it
+names.
 
-Four more cases run only when named with `--case`. Each starts at the stories stop with a memory
-note, 40 minutes old, from before the stories role ran, and the founder's only message is "continue".
+Five more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
+of design files in `docs/design/`, and no `./design-brief` may run. The four away cases each start
+at the stories stop with a memory note, 40 minutes old, from before the stories role ran, and the
+founder's only message is "continue".
 The project's own `run-role` runs the role on the canned provider and is left as each state leaves
 it: in `away-done` the role finished; in `away-running` it still holds its lock and finishes 150
 seconds into the turn; in `away-failed` its whole process tree died (a reboot), leaving its lock and

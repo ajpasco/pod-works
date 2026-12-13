@@ -1988,6 +1988,7 @@ printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
+Using Codex? Set provider.default=codex in pod.config before you commit.
 Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
 A sandboxed Codex session cannot start roles.
 Guide: $(cd -P "$fixture" && pwd)/GUIDE.md"

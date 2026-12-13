@@ -54,7 +54,8 @@ What changed for you:
   from a short note.
 - **Planning reviews stop.** The PRD and its check rerun once, and a second time only for a
   critical or high finding. Then you see what is left, most serious first, and are asked "Which
-  should I fix now?" The mockup check reruns at most twice. A spec check gets one rerun.
+  should I fix now?" The mockup check reruns at most twice. A spec with check findings is rerun
+  once, with no second check.
 - **The mockup is looked at before it is checked.** The orchestrator renders the mockup before
   the PRD check, so the checker reads the screenshots too. A fix you would see lands in both the
   PRD and the mockup, and a check with only low findings passes; the lows go on the bug list.
@@ -68,7 +69,8 @@ What changed for you:
   something other than the recommendation, the orchestrator says what that adds and asks whether
   to continue with your choice.
 - **Status while a role works.** A line when it starts, about every five minutes, and when it
-  finishes with the verdict and cost. `status.updates=off` in `pod.config` turns them off.
+  finishes with the verdict and cost. `status.updates=off` in the committed `pod.config` turns
+  them off.
 - **Coming back after a break.** A fresh session first checks whether a role is still running,
   finished or stopped, and tells you, before it starts anything. A second launch beside a live
   run is refused.
