@@ -10,7 +10,7 @@ With no look given, screenshot the first `prd` run's three directions as `mockup
 
 Run `<main checkout>/run-role prd product --base main`, `mockup-check` on a full mockup, then `prd-check` likewise. With findings above low from either, rerun all three once; again only for critical or high. Lows go to the backlog. Then show what is left, most serious first, and ask "Which should I fix now?" A founder's change restarts the count.
 
-Show the PRD, its size and what changed. Share `docs/mockup.html`, screenshots at both widths, and `docs/design-brief.md` if present.
+Show the PRD, its size and what changed. Share `docs/mockup.html`, screenshots at each width, and `docs/design-brief.md` if present.
 
 Ask "Do you approve the PRD and the mockup?" For a product without screens ask "Do you approve the PRD?"
 

@@ -164,7 +164,8 @@ before any code is written, and expect rough edges: pod-works is new.
 
 - **What changed.** [CHANGELOG.md](CHANGELOG.md) has plain notes for every version, written for
   founders.
-- **Hear about new versions.** On GitHub, choose Watch, then Custom, then Releases.
+- **Hear about new versions.** On GitHub, choose Watch, then Custom, then Releases. At each batch
+  stop the orchestrator also tells you when a newer pod-works is out.
 - **Update a project.** Plan to upgrade between batches. Pull the kit, run
   `~/pod-works/init . --force` on a branch in your project, and open a pull request that holds
   only the kit changes, for you to merge. The command keeps your `pod.config` settings and names

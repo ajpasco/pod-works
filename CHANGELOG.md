@@ -83,6 +83,9 @@ What changed for you:
   an Android app on an emulator, including on GitHub's runner, with a shorter iOS note. An app
   with no server is asked how people will install it instead of about hosting, and a phone-only
   mockup is checked at phone width only.
+- **New versions are announced.** After each batch merges, the orchestrator checks the newest
+  tagged pod-works and tells you in one line when it is newer than your project's. It says nothing
+  when you are up to date or offline.
 - **The mockup check names each design fault** it looked for, found or not.
 - **Failed checks reach the builder.** When a story's CI fails, the failing job's log is saved for
   the next build or fix.

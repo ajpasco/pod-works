@@ -2493,6 +2493,18 @@ contains "$kit/CHANGELOG.md" 'git diff pod.config'
 contains "$kit/CHANGELOG.md" '"Kit-change: upgrade"'
 equal "$(grep -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d' ' -f2)" "$(cat "$kit/ci/kit-version")"
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
+(
+    new_repo "$temp/kit-check" && mkdir ci && cp "$kit/ci/kit-version" ci/ && have=$(tr -d '[:space:]' <ci/kit-version) &&
+    new_repo "$temp/kit-releases" && git tag "v$have" && cd "$temp/kit-check" &&
+    POD_KIT_REMOTE=$temp/kit-releases expect 0 "$kit/run-role" --kit-check && equal "$(cat "$temp/output")" "" &&
+    git -C "$temp/kit-releases" tag v99.0.0 && git -C "$temp/kit-releases" tag v99.1.0-rc1 &&
+    POD_KIT_REMOTE=$temp/kit-releases expect 0 "$kit/run-role" --kit-check &&
+    exact "$temp/output" "pod-works 99.0.0 is out; this project has $have. Upgrade between batches: see \"How to update a project\" in the kit's CHANGELOG.md." &&
+    POD_KIT_REMOTE=$temp/no-such-remote expect 0 "$kit/run-role" --kit-check && equal "$(cat "$temp/output")" "" &&
+    expect 2 "$kit/run-role" --kit-check extra
+)
+contains "$kit/guides/flows/batch-stop.md" 'Run `./run-role --kit-check` and pass on any line it prints.'
+ok "run-role --kit-check names a newer tagged release in one line and stays silent when current, unsure or offline"
 contains "$kit/guides/prd.md" "every role that uses it"
 contains "$kit/guides/prd.md" "a role switch"
 contains "$kit/guides/prd.md" "each email the product sends"
