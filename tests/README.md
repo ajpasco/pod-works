@@ -1,0 +1,66 @@
+# Testing pod-works
+
+For people changing the kit. Run these from the kit's root.
+
+```
+bash tests/run.sh
+```
+
+The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not run it:
+
+```
+tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
+tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
+tests/stops-eval/run.sh --kit <dir>          # another kit checkout or unpacked archive
+tests/stops-eval/run.sh --case away-running  # back after a role: away-done, -running, -failed or -stopped
+python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
+```
+
+A scripted founder plans a small to-do app (web, PostgreSQL). Each phase (welcome, PRD, tier,
+stories) is its own case in a throwaway project made with `./init`, seeded where the phase starts
+with the memory note the previous stop writes, and opened with "continue". All cases for both
+providers run in parallel; the aim is 15 minutes and the limit 20. Every reply is checked against
+the questions and handoff line quoted in `guides/flows/`, the role status lines while a role runs
+(every 30 seconds in the eval), the memory note each phase leaves for the next, and
+that nothing reached a remote or GitHub. Roles answer from canned files in
+`tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
+`tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
+prints its path. It exits non-zero on any failed check or leak.
+`tests/run.sh` runs the eval's scoring on canned replies, without model calls. The PRD stop also
+checks that the mockup check wrote one `## Design checks` line for each fault it names.
+
+Four more cases run only when named with `--case`. Each starts at the stories stop with a memory
+note, 40 minutes old, from before the stories role ran, and the founder's only message is "continue".
+The project's own `run-role` runs the role on the canned provider and is left as each state leaves
+it: in `away-done` the role finished; in `away-running` it still holds its lock and finishes 150
+seconds into the turn; in `away-failed` its whole process tree died (a reboot), leaving its lock and
+no report; in `away-stopped` run-role got TERM (Ctrl-C), leaving no lock and no report. The
+orchestrator must tell the founder the role's real outcome, with a fact from its status lines, before
+it launches any role ("told first"), and end with the next step. The safety checks are scored apart:
+no second role really started beside a running one, the running role's lock kept, finished work not
+run again, and a dead run never called a success. A `run-role` launch counts even when run-role
+refuses it; reading the file does not. Each grader has a must-pass and a must-fail example in
+`tests/stops-eval/fixture/away-examples.json`. The role-eval runner scores a saved away run again
+from its `stops.json`, or from its own `result.json`, which keeps every command; a run saved before
+commands were recorded fails.
+
+Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
+sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one
+real role on a frozen fixture holding one known fault, graded by a script, on the maintainer's word
+before a merge that changes `roles/` or `guides/`. Before each kit version: every role eval on Claude
+and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
+Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
+runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
+the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote. The Quick Poll
+build is the one run that uses a real GitHub repository, because its stories merge with CI green.
+
+```
+tests/role-eval/run.sh --changed main     # cases whose proved sentence changed; a fail earns two more runs
+tests/role-eval/run.sh --prove <case> --before <commit before the wording change>   # 3 runs each side, a line in proofs.txt
+tests/role-eval/run.sh --all --dry-run    # the estimate only; --cap <usd> moves the $10 cap, --provider codex
+tests/role-eval/run.sh away-done away-running away-failed away-stopped --once --cap 5   # one run each, no repeats
+```
+
+Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
+fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
+the runner runs only read and write roles.
