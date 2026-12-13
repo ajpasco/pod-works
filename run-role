@@ -7,11 +7,15 @@ usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
+pid_alive() {
+    local err
+    err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]]
+}
 lock_alive() {
-    local entry err
+    local entry
     for entry in "$1"/*; do
         if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then
-            err=$(LC_ALL=C kill -0 "${entry##*/}" 2>&1) || [[ $err == *"not permitted"* ]]
+            pid_alive "${entry##*/}"
             return
         fi
     done
@@ -540,9 +544,12 @@ case $provider in
         # The interactive --search flag does not set the mode for codex exec.
         web_search=disabled
         [[ -z $web ]] || web_search=live
+        # Claude has no goals, image generation or sleep tool. The -c form, unlike --disable, is
+        # ignored by a Codex that lacks the feature.
         args=("$provider_bin" exec --json --output-last-message "$scratch/final"
             --ignore-user-config --model "$model" -c project_doc_max_bytes=0
-            -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\"")
+            -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\""
+            -c features.goals=false -c features.image_generation=false -c features.sleep_tool=false)
         [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
         case $sandbox in
             read) args+=(--sandbox read-only) ;;
@@ -550,6 +557,8 @@ case $provider in
                 -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
             full) args+=(--sandbox danger-full-access) ;;
         esac
+        # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled.
+        [[ $sandbox == full ]] || args+=(-c agents.enabled=false -c features.multi_agent_v2=false)
         if [[ $sandbox != full || $run_dir != "$project" ]]; then
             args+=(-c "mcp_servers={}"
                 --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
@@ -635,6 +644,10 @@ fi
 # spec reads no mockup by its role file; with a chosen look, its stack rules must hold the screens to it.
 if [[ $role == spec && -d docs/design ]]; then
     prompt="$prompt Read the approved mockup, docs/mockup.html, and its design files in docs/design/ before writing stack rules."
+fi
+# Claude's read and write roles have no shell. Codex needs its shell to read, so it is told the limit.
+if [[ $provider == codex && $sandbox != full ]]; then
+    prompt="$prompt Use the shell only to read and search files: start no browser, server, install or test."
 fi
 if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
@@ -783,9 +796,17 @@ export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start_seconds=$SECONDS
 # Bash job control gives each background job a separate process group on macOS and Linux.
+# A guard shares the agent's group and ends it once this run-role is gone: a launcher killed
+# outright runs no trap, and its role must not keep working unseen beside the next launch.
+launcher_pid=$$
 cd -- "$run_dir"
 set -m
-"${args[@]}" -- "$prompt" </dev/null >"$provider_output" &
+(
+    set +m
+    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; kill -KILL 0; } </dev/null >/dev/null 2>&1 &
+    printf "%s\n" "$!" >"$scratch/guard"
+    exec "${args[@]}" -- "$prompt"
+) </dev/null >"$provider_output" &
 agent_pid=$!
 cd -- "$project"
 (
@@ -808,6 +829,7 @@ if [[ $status_updates != off ]]; then
 fi
 code=0
 wait "$agent_pid" 2>/dev/null || code=$?
+kill -KILL "$(cat "$scratch/guard" 2>/dev/null)" 2>/dev/null || :
 # Join the watchdog before reading the timeout marker so it cannot race the check.
 stop_group "$watchdog_pid"
 wait "$watchdog_pid" 2>/dev/null || :

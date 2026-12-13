@@ -1147,6 +1147,7 @@ for provider in claude codex; do
                     contains "$CALL_LOG" "\"disableClaudeAiConnectors\":true"
                     lacks "$CALL_LOG" --dangerously-skip-permissions
                 fi
+                lacks "$CALL_LOG" "Use the shell only to read and search files"
                 case $sandbox in
                     read) exact "$CALL_LOG" Read,Glob,Grep; exact "$CALL_LOG" plan ;;
                     write) exact "$CALL_LOG" Read,Glob,Grep,Edit,Write; exact "$CALL_LOG" acceptEdits ;;
@@ -1165,9 +1166,16 @@ for provider in claude codex; do
                 exact "$CALL_LOG" approval_policy=never
                 exact "$CALL_LOG" 'web_search="disabled"'
                 lacks "$CALL_LOG" 'web_search="live"'
+                for feature in goals image_generation sleep_tool; do exact "$CALL_LOG" "features.$feature=false"; done
                 if [[ $sandbox != full ]]; then
                     exact "$CALL_LOG" "mcp_servers={}"
                     for feature in apps browser_use computer_use plugins hooks; do exact "$CALL_LOG" "$feature"; done
+                    exact "$CALL_LOG" agents.enabled=false
+                    exact "$CALL_LOG" features.multi_agent_v2=false
+                    contains "$CALL_LOG" "Use the shell only to read and search files: start no browser, server, install or test."
+                else
+                    lacks "$CALL_LOG" agents.enabled=false
+                    lacks "$CALL_LOG" "Use the shell only to read and search files"
                 fi
                 case $sandbox in
                     read) exact "$CALL_LOG" read-only; exact "$CALL_LOG" --output-last-message ;;
@@ -2016,11 +2024,23 @@ cp .pod/status/log "$temp/log-at-kill"
 /bin/sleep 1
 orphan_lines=0
 cmp -s .pod/status/log "$temp/log-at-kill" || orphan_lines=1
+# The role (the fake provider and its 30-second sleep) must end with its launcher.
+role_alive() {
+    local pid
+    for pid in $orphaned_tree; do
+        ps -o command= -p "$pid" 2>/dev/null | grep -Eq 'AGENTS\.md|sleep 30$' && return 0
+    done
+    return 1
+}
+for ((tries = 0; tries < 100; tries++)); do role_alive || break; /bin/sleep .05; done
+orphan_role=0
+role_alive && orphan_role=1
 # shellcheck disable=SC2086 # one PID per word
 kill -9 $orphaned_tree 2>/dev/null || :
 rm -rf .pod/locks/*.lock
 ((orphan_lines == 0)) || fail "the progress loop kept writing after run-role was killed"
-ok "the progress loop stops writing once its run-role is gone"
+((orphan_role == 0)) || fail "the role kept running after its run-role was killed"
+ok "the progress loop and the role both stop once their run-role is gone"
 
 rm -rf .pod/status
 old_lock=.pod/locks/STR-26-build-20000101T000000Z.md.lock
@@ -2789,6 +2809,7 @@ contains "$kit/roles/prd-check.md" "each rule you could not check"
 lacks "$kit/roles/prd-check.md" '`fix`'
 ok "the mockup guide sets a consumer bar with checkable rules"
 contains "$kit/guides/flows/mockup-check.md" "headless Chromium through Playwright"
+contains "$kit/guides/flows/mockup-check.md" "never try another engine or a visible browser window"
 contains "$kit/guides/flows/mockup-check.md" "1280 and 390 pixels wide"
 contains "$kit/guides/flows/mockup-check.md" "Inspect screenshots of new or changed screens"
 contains "$kit/guides/spec.md" "Keep the tier sources still cited"
