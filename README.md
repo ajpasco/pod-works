@@ -13,6 +13,10 @@ must pass before anything merges.
 Version 0.6.0. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
 English.
 
+**Status: early, and new projects only.** Every build so far started from an empty folder. Using
+pod-works on an existing codebase is not supported yet; an adopt step that reads your code and
+brings it under the kit is being built. [Before 1.0](#before-10) lists what else is still open.
+
 ## Why I built this
 
 I'm a CTO who has led engineering teams of many sizes. Even with a good team, taking a product
@@ -84,6 +88,22 @@ run that loop end to end yet. I will try it first when I rebuild the workout tim
 
 No app built with pod-works has gone live yet. That is why this page says "built to production
 standards" and stops there.
+
+## Before 1.0
+
+What still needs work, most important first:
+
+- **Existing codebases.** Only new projects have been built. The adopt step is in progress.
+- **Going live.** No app built with pod-works has gone live yet, so the release step (deploy,
+  backup before a migration, live check) has not run against a real host.
+- **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.
+- **Phone apps.** One native Android app is being built. iOS has not been tried.
+- **Linux.** The kit's own tests pass, but no full app has been built there.
+- **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
+- **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
+  it into the rules the reviewers enforce.
+- **A scored full build.** A full idea-to-app build runs before each version, but how it is scored
+  is not settled.
 
 ## Meet the team
 
