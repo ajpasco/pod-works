@@ -100,11 +100,11 @@ Write a few lines: what the app does, who it's for, and the main things a person
 
 > A habit tracker. One person signs in, adds up to five daily habits, ticks them off each day, and sees their current streak.
 
-The orchestrator then asks a few questions, one at a time: how people sign in, where it runs (website, phone, desktop), what "production ready" means to you, and similar. Short answers are fine. If you don't know, say so and ask for its recommendation.
+The orchestrator then asks a few questions, one at a time: how people sign in, where it runs (website, phone, desktop), what "built to production standards" means for your app, and similar. Short answers are fine. If you don't know, say so and ask for its recommendation.
 
 ## Step 2: the look
 
-It asks whether you have a brand, colours or an app whose look you like. If not, it uses open-source design guidance and shows you **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
+It asks whether you have a brand, colours or an app whose look you like. If not, it uses open-source [design guidance](#optional-mockup-design-guidance) and shows you **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
 
 It then draws the full clickable mockup in that direction, checks it at phone and desktop widths, and fixes the weakest parts before showing you.
 
@@ -124,7 +124,7 @@ Before writing the technical plan, it asks about hosting:
 
 - **"Do you already have a hosting provider for this app?"** If yes, it designs for that host and doesn't push prices on you.
 - If no: **"Would you like us to recommend one based on your monthly budget?"** Say a budget, and it recommends a host within it and shows the monthly cost.
-- If no again: **"Shall we just build the app and you handle deployment?"** It builds the app production-ready and deployable anywhere, and doesn't deploy it.
+- If no again: **"Shall we just build the app and you handle deployment?"** It builds the app to production standards, deployable anywhere, and doesn't deploy it.
 
 Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier.
 
@@ -218,6 +218,59 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 - **Batch**: a group of four to six stories merged into your main code together.
 - **Pull request**: a proposed change on GitHub that you can look at and merge.
 - **CI / checks**: the tests GitHub runs on every change.
+
+## Settings
+
+### Web access for spec roles
+
+`spec` and `spec-check` have the `web` flag by default in `pod.config`. They use built-in web tools to check current stack conventions and published costs and to verify the sources in the spec. Append `web` after the time limit on a `role.<name>` line to enable these tools for that role. The launcher disables the built-in web tools for entries without the flag. Each role keeps its configured sandbox.
+
+### Optional mockup design guidance
+
+`./design-brief` uses UI UX Pro Max (MIT), pinned to `eceaaca451febd5d6928f7edde90809ad20d7831` in `pod.config`. Give it a quoted, two- to five-word query naming the product type and platform from the PRD. For example, run `./design-brief "volunteer shift scheduling web app"`. The skill runs locally and the kit records the query and recommendations in `docs/design-brief.md`. The founder can override its recommendations. [UI UX Pro Max source](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
+
+The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. Later runs reuse the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an external directory for the pinned checkout. Update by deliberately changing `design.skill_commit` to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed when the founder skips guidance or Python 3 or the download is unavailable. When the founder gives no look, the first mockup shows three directions for the core screen.
+
+For an installed project using the kit lock from before this feature, first merge a kit-only pull request that updates `ci/test-lock.sh` to recognize `design-brief`. Then install the script and other kit updates in a second kit-only pull request.
+
+### Run costs
+
+Each role report shows `cost_usd` as an API-price equivalent. Subscription billing is separate. Claude supplies its total. Codex estimates its total using standard input, cached input and output rates in `pod.config`. The output rate covers reasoning tokens. The estimate excludes cache-write surcharges. Missing usage or an unavailable price produces an `unknown` cost with a reason.
+
+Run `./cost` from the project or batch root. Pass the paths of any story worktrees with additional reports. The summary adds the amounts as rounded to cents in each report and counts absent fields in older reports as `not recorded`. Claude's input count excludes cache reads and writes. Codex's input count includes cached input. Set `budget.<role>` in `pod.config` to receive a warning when a run's reported cost exceeds the threshold.
+
+### The memory note and the session-start hook
+
+The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the checkout you open. They stay local. When you give the answer that closes a stop, the orchestrator saves it and its whole reply asks you to type `/clear`, then `continue`. A fresh session reads the note and its named flow card.
+
+`init` registers `hooks/session-start` as a SessionStart hook for both agents, in the untracked `.claude/settings.local.json` and `.codex/hooks.json`, when each file is new. If a file already exists, `init` keeps it and prints the hook JSON to add. Claude Code's folder-trust prompt names this file and offers **Yes, I trust this folder**. Claude Code can load the main checkout's settings in a Git worktree. The hook looks in the current worktree and stays silent there when the memory note is absent.
+
+Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, offers **Trust and continue**. Then **Hooks need review** offers **Trust all and continue** or **Continue without trusting (hooks won't run)**; trust it to get the hook. Codex asks the hook question again at every start until you trust it. Once trusted, Codex does not review later edits to `hooks/session-start`, so whoever can change that script changes what runs at each session start. Start Codex from the project root. Without the hook, the orchestrator still re-reads the note and its card at each story and stop, and after a summary.
+
+## What is in the kit
+
+| Path | What it is |
+|---|---|
+| `AGENTS.md`, `CLAUDE.md` | The process rules every agent reads |
+| `roles/*.md` | One short prompt per role |
+| `guides/prd.md` | The basics every PRD covers without the founder asking |
+| `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
+| `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
+| `guides/defects.md` | How to rate defects and write bug stories |
+| `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
+| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
+| `design-brief` | Generates optional design guidance before the first PRD mockup |
+| `cost` | Sums recorded API-equivalent costs and token counts by role and story |
+| `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
+| `ci/severity-check.sh` | Checks bug stories before batch review |
+| `ci/kit-version` | The kit's version, so each project knows which kit it has |
+| `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
+| `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the session-start memory hook for Claude Code and Codex. |
+| `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
+| `checks/test`, `checks/lint`, `checks/types` | Project-owned scripts filled in by Story 0 |
+| `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
+| `init` | Copies the kit into a project |
+| `*.cmd` | Windows wrappers: run each script from Command Prompt or PowerShell through Git for Windows |
 
 ## Giving feedback
 

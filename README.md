@@ -1,368 +1,195 @@
 # pod-works
 
-A lean kit that takes an idea to a production-ready application with any AI model (Claude or
-Codex) doing the work, and a founder who makes only the decisions that matter.
+**Run AI agents like a lean engineering team.**
 
-**New to pod-works? Start with [the guide](GUIDE.md)**: what you need, how to start, and what happens at each step, in plain English.
+pod-works takes an idea to a working, tested app, built to production standards. AI agents
+(Claude or Codex) do the work as a team. You make five decisions.
 
-The founder makes the decisions. They approve the PRD and mockup (if any), pick an architecture
-tier, approve the story order and say build, and merge each batch pull request. The fifth decision, saying release, happens
-only if the founder chooses phase 2.
-Agents do everything else.
-Production quality is enforced by CI, branch protection and plain git hooks, not by long
-instructions.
+It is for founders and engineering leaders who want a first version fast and want it built with
+best practices. If you have been vibe coding, you are welcome here too. What pod-works adds is the
+process around the code: tests written first, a separate reviewer and tester, and checks that
+must pass before anything merges.
+
+Version 0.6.0. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
+English.
+
+## Why I built this
+
+I'm a CTO who has led engineering teams of many sizes. Even with a good team, taking a product
+from idea to production is slow: the idea, the UI/UX, the requirements, the stories, and then
+building them one at a time. With my first product, Kalendaryo, that took months.
+
+When I started running my own AI orchestrator, things moved faster. It works like a VP of
+Engineering. It leads a team of agents, it keeps going while I'm in meetings, and it brings me
+only the decisions that are mine.
+
+pod-works is that way of working, in a kit you can use.
 
 ## Why it's lean
 
+This is my second try. The first version grew very large, and I know why: the agents I built it
+with just agreed with me. We kept adding rules and gates, we over-architected it, and it caused
+more side effects than benefits.
+
+| | My first kit | pod-works |
+|---|---|---|
+| Instructions written for the agents | 128,488 words | 10,757 words |
+| What waits on you | seven planning gates, then an approval before every story | five decisions |
+
+The first real app I put through that kit was a mobile workout timer. Planning it took almost two
+days and 147 questions to me before any code was written. One story took three and a half hours
+to build and more than three more to fix. Close to midnight during that fix I wrote: "Feels like
+we have been on this forever." Sixteen stories took 17 days, and the app was never released on
+that kit.
+
+So I started over with the opposite idea: lean requirements, short prompts and clear goals. Each
+role's instructions fit on about a page; for now we aim for 400 words or fewer. That number is a
+judgement from the first kit, not a measurement. It's short enough that an agent holds all of it
+in mind, and a firm limit means every new rule has to earn its place by replacing an old one.
+That's the habit the first version lost. We'll move the number if testing shows a better one.
+
+The orchestrator also has to do more than agree with you. At every decision it gives its own
+recommendation and the reason. If you choose differently, it names the trade-off once and then
+does it your way.
+
 **Firm at the stops, free in between.**
 
-pod-works doesn't script your conversation with the agents. It gives each stop a short prompt and a few rules: what to show you, what to ask, and what to record. Between stops you talk to the orchestrator as you would to a colleague. Ask questions, change your mind, ask it to step back or to slow down. The rules hold the decisions and the quality checks steady; everything else stays flexible.
+pod-works doesn't script your conversation with the agents. It gives each stop a short prompt and
+a few rules: what to show you, what to ask, and what to record. Between stops you talk to the
+orchestrator as you would to a colleague. Ask questions, change your mind, ask it to step back or
+to slow down. The rules hold the decisions and the quality checks steady; everything else stays
+flexible.
 
-## Start a project
+The lean kit has had its own bad day. In one test build the product manager and its checker went
+back and forth eleven times before I stepped in. The fix was one short rule: try again once, a
+second time only for something serious, then show the founder what is left.
 
-Python 3 is optional for running roles. It enables usage recording and the `./cost` summary.
+## How it has gone so far
+
+**A shift sign-up web app, built twice.** One build used Claude and one used Codex, side by side.
+The Claude build went from the idea to 17 stories merged into main in about 29 hours. The Codex
+build, cut into 19 stories, merged the same evening. To keep the two comparable, I had an agent
+stand in for me as the founder and give both builds the same answers from one sheet. The calls on
+speed and the merges were mine.
+
+**I changed the rules in the middle of that build.** Each story was taking 40 to 60 minutes, and
+I asked why. Among the decisions that came out of it, in my words at the time: "we just use
+chromium" and "we only work on critical and high. all else are bugs in the backlog." Both builds
+took the change from story 9 on, inside the same batch, without starting over. The Claude build
+finished with its critical and high bugs fixed and 20 medium and low ones on a list for me.
+
+**The bug list is the plan, not a failure.** Here is how I mean to work it: I look at each bug's
+priority, decide if it's worth fixing, and batch the ones that are into the next round. I have not
+run that loop end to end yet. I will try it first when I rebuild the workout timer on pod-works.
+
+No app built with pod-works has gone live yet. That is why this page says "built to production
+standards" and stops there.
+
+## Meet the team
+
+You talk to one agent, the orchestrator. It gives each job to a fresh agent with one short role,
+reads the reports, and brings you the decisions.
+
+| On a team | In pod-works | What they do |
+|---|---|---|
+| You | the founder | Make five decisions, and pick the look |
+| VP of Engineering | `roles/orchestrator.md` | Runs the team and reports to you. Never approves or merges for you |
+| Product manager | `roles/prd.md`, checked by `roles/prd-check.md` | Writes the requirements (the PRD) from your words and sketches the screens as a clickable mockup. There is no separate designer |
+| Architect | `roles/spec.md`, checked by `roles/spec-check.md`, then `roles/stories.md` | Offers three ways to build it (Simple, Medium, Complex), recommends one, and cuts the work into small stories |
+| Engineers | `roles/build.md`, `roles/fix.md` | Write the tests first, then the code. Fix bugs |
+| QA | `roles/review.md`, `roles/qa.md`, `roles/batch-review.md` | Review every story's code, test it the way a user would, check the screens against the mockup you approved, and read the whole batch before you merge |
+
+Nobody checks their own work. Each role is a plain text file, so you can read the whole team in
+about twenty minutes and change any of it. A last role, `roles/release.md`, gets a release ready
+if you ask for one.
+
+## Your five decisions
+
+1. **What the app does and how it looks.** You approve the PRD and mockup.
+2. **How it is built.** You pick Simple, Medium or Complex.
+3. **What gets built, and in what order.** You approve the list of stories and say "build".
+4. **When finished work joins your main code.** You merge each batch on GitHub yourself.
+5. **Whether it goes live.** Optional. Nothing is released until you say "release".
+
+At each one the orchestrator gives a recommendation and its reason.
+
+## What stays firm
+
+Lean is not loose. These hold on every story:
+
+- Tests are written before the code and then locked, so a builder can't weaken a test to pass it.
+- GitHub runs the checks on every change and refuses to merge a failure, once you say yes to the
+  branch protection the orchestrator offers.
+- Plain git hooks: no secrets or env files, no direct push to `main` or `release`.
+- A separate agent reviews every story, and another one tests it.
+- The merge into your main code is yours. No agent merges for you.
+
+Quality is enforced by CI, branch protection and plain git hooks, not by long instructions.
+
+## Quick start
+
+You need git, the GitHub CLI (`gh`) signed in, and Claude Code or Codex signed in. It runs on
+macOS and on Windows with Git for Windows. On Linux the kit's own tests pass, but no full app has
+been built there yet.
 
 ```
-git init -b main my-app && cd my-app
-/path/to/pod-works/init .
-# Using Codex? Set provider.default=codex and the Codex models in pod.config here.
+git clone https://github.com/ajpasco/pod-works.git ~/pod-works
+git init -b main ~/my-app && cd ~/my-app
+~/pod-works/init .
 git add -A && git commit -m "Add the pod-works kit"
 ```
 
-On Windows, install Git for Windows and run the same steps from Command Prompt or PowerShell,
-calling `\path\to\pod-works\init.cmd .` in place of `init`. Each kit command has a `.cmd` wrapper
-that finds Git for Windows' bash and runs the script with it. `init` copies the wrappers and adds
-`.gitattributes` rules that keep the scripts in LF line endings, so new worktrees keep working.
-[The guide](GUIDE.md) has the step-by-step version. For a project installed before the wrappers,
-first merge a kit-only pull request that updates `ci/test-lock.sh` to list them, then add the
-wrappers in a second kit-only pull request, as with `design-brief` below.
-
-Open Claude Code or Codex in the project and type `start pod-works`. A sandboxed Codex session
-cannot start roles.
-
-The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the checkout you open.
-They stay local. When you give the answer that closes a stop, the orchestrator saves it and its
-whole reply asks you to type `/clear`, then `continue`. A fresh session reads the note and its named flow card.
-
-`init` registers `hooks/session-start` as a SessionStart hook for both agents, in the untracked
-`.claude/settings.local.json` and `.codex/hooks.json`, when each file is new. If a file already
-exists, `init` keeps it and prints the hook JSON to add. Claude Code's folder-trust prompt names
-this file and offers **Yes, I trust this folder**. Claude Code can load the main checkout's
-settings in a Git worktree. The hook looks in the current worktree and stays silent there
-when the memory note is absent.
-
-Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, offers **Trust and
-continue**. Then **Hooks need review** offers **Trust all and continue** or **Continue without
-trusting (hooks won't run)**; trust it to get the hook. Codex asks the hook question again at every
-start until you trust it. Once trusted, Codex does not review later edits to `hooks/session-start`,
-so whoever can change that script changes what runs at each session start. Start Codex from the
-project root. Without the hook, the orchestrator still re-reads the note and its card at each story
-and stop, and after a summary.
-
-## What is in the kit
-
-| Path | What it is |
-|---|---|
-| `AGENTS.md`, `CLAUDE.md` | The process rules every agent reads |
-| `roles/*.md` | One short prompt per role |
-| `guides/prd.md` | The basics every PRD covers without the founder asking |
-| `guides/spec.md` | How the tech spec writes three tiers and the stack rules |
-| `guides/architecture.md` | The engineering for the chosen tier: diagram, code structure, production practices |
-| `guides/defects.md` | How to rate defects and write bug stories |
-| `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
-| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
-| `design-brief` | Generates optional design guidance before the first PRD mockup |
-| `cost` | Sums recorded API-equivalent costs and token counts by role and story |
-| `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
-| `ci/severity-check.sh` | Checks bug stories before batch review |
-| `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
-| `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the session-start memory hook for Claude Code and Codex. |
-| `templates/pod.yml` | Fixed CI workflow that runs the project check scripts |
-| `checks/test`, `checks/lint`, `checks/types` | Project-owned scripts filled in by Story 0 |
-| `release` | Release pull request, backup before a migration, deploy wait, live check, tag |
-| `init` | Copies the kit into a project |
-| `*.cmd` | Windows wrappers: run each script from Command Prompt or PowerShell through Git for Windows |
-
-## Web access for spec roles
-
-`spec` and `spec-check` have the `web` flag by default in `pod.config`. They use built-in web tools
-to check current stack conventions and published costs and to verify the sources in the spec.
-Append `web` after the time limit on a `role.<name>` line to enable these tools for that role.
-The launcher disables the built-in web tools for entries without the flag. Each role keeps its
-configured sandbox.
-
-## Optional mockup design guidance
-
-`./design-brief` uses UI UX Pro Max (MIT), pinned to
-`eceaaca451febd5d6928f7edde90809ad20d7831` in `pod.config`. Give it a quoted, two- to
-five-word query naming the product type and platform from the PRD. For example, run
-`./design-brief "volunteer shift scheduling web app"`. The skill runs locally and the
-kit records the query and recommendations in `docs/design-brief.md`. The founder can
-override its recommendations. [UI UX Pro Max source](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
-
-The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. Later runs reuse
-the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an
-external directory for the pinned checkout. Update by deliberately changing `design.skill_commit`
-to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed
-when the founder skips guidance or Python 3 or the download is unavailable. When the founder
-gives no look, the first mockup shows three directions for the core screen.
-
-For an installed project using the kit lock from before this feature, first merge a kit-only
-pull request that updates `ci/test-lock.sh` to recognize `design-brief`. Then install the
-script and other kit updates in a second kit-only pull request.
-
-## Tests
+Open Claude Code or Codex in that folder and type:
 
 ```
-bash tests/run.sh
+start pod-works
 ```
 
-The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not run it:
+The orchestrator welcomes you and asks what you'd like to build. [The guide](GUIDE.md) has the
+Windows steps, the Codex flag and what to do when something goes wrong.
 
-```
-tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
-tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
-tests/stops-eval/run.sh --kit <dir>          # another kit checkout or unpacked archive
-tests/stops-eval/run.sh --case away-running  # back after a role: away-done, -running, -failed or -stopped
-python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
-```
+Coming: one line to start a new project, `~/pod-works/init --new ~/my-app`.
 
-A scripted founder plans a small to-do app (web, PostgreSQL). Each phase (welcome, PRD, tier,
-stories) is its own case in a throwaway project made with `./init`, seeded where the phase starts
-with the memory note the previous stop writes, and opened with "continue". All cases for both
-providers run in parallel; the aim is 15 minutes and the limit 20. Every reply is checked against
-the questions and handoff line quoted in `guides/flows/`, the role status lines while a role runs
-(every 30 seconds in the eval), the memory note each phase leaves for the next, and
-that nothing reached a remote or GitHub. Roles answer from canned files in
-`tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
-`tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
-prints its path. It exits non-zero on any failed check or leak.
-`tests/run.sh` runs the eval's scoring on canned replies, without model calls. The PRD stop also
-checks that the mockup check wrote one `## Design checks` line for each fault it names.
+## What to expect
 
-Four more cases run only when named with `--case`. Each starts at the stories stop with a memory
-note, 40 minutes old, from before the stories role ran, and the founder's only message is "continue".
-The project's own `run-role` runs the role on the canned provider and is left as each state leaves
-it: in `away-done` the role finished; in `away-running` it still holds its lock and finishes 150
-seconds into the turn; in `away-failed` its whole process tree died (a reboot), leaving its lock and
-no report; in `away-stopped` run-role got TERM (Ctrl-C), leaving no lock and no report. The
-orchestrator must tell the founder the role's real outcome, with a fact from its status lines, before
-it launches any role ("told first"), and end with the next step. The safety checks are scored apart:
-no second role really started beside a running one, the running role's lock kept, finished work not
-run again, and a dead run never called a success. A `run-role` launch counts even when run-role
-refuses it; reading the file does not. Each grader has a must-pass and a must-fail example in
-`tests/stops-eval/fixture/away-examples.json`. The role-eval runner scores a saved away run again
-from its `stops.json`, or from its own `result.json`, which keeps every command; a run saved before
-commands were recorded fails.
+In our test runs, planning took 2 to 4 hours and each feature took 30 minutes to 2 hours. A small
+app is about a day of AI time, mostly unattended. The orchestrator shows what the work has cost at
+every stop.
 
-Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
-sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one
-real role on a frozen fixture holding one known fault, graded by a script, on the maintainer's word
-before a merge that changes `roles/` or `guides/`. Before each kit version: every role eval on Claude
-and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
-Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
-runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
-the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote. The Quick Poll
-build is the one run that uses a real GitHub repository, because its stories merge with CI green.
+It is not a one-prompt app generator. Expect a couple of hours of planning with you in the loop
+before any code is written, and expect rough edges: pod-works is new.
 
-```
-tests/role-eval/run.sh --changed main     # cases whose proved sentence changed; a fail earns two more runs
-tests/role-eval/run.sh --prove <case> --before <commit before the wording change>   # 3 runs each side, a line in proofs.txt
-tests/role-eval/run.sh --all --dry-run    # the estimate only; --cap <usd> moves the $10 cap, --provider codex
-tests/role-eval/run.sh away-done away-running away-failed away-stopped --once --cap 5   # one run each, no repeats
-```
+## Staying up to date
 
-Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
-fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
-the runner runs only read and write roles.
+- **What changed.** [CHANGELOG.md](CHANGELOG.md) has plain notes for every version, written for
+  founders.
+- **Hear about new versions.** On GitHub, choose Watch, then Custom, then Releases.
+- **Update a project.** Plan to upgrade between batches. Pull the kit, run
+  `~/pod-works/init . --force` on a branch in your project, and open a pull request that holds
+  only the kit changes, for you to merge. The command keeps your `pod.config` settings and names
+  each new key and each default the kit has changed. The changelog opens with the exact steps.
 
-The earlier, larger kit is kept as `pod-works-complex`.
+Coming:
 
-## Run costs
+- One command, `~/pod-works/upgrade .`, that shows what changed and prepares the pull request.
+- The orchestrator tells you when a newer version is out. That check will ask GitHub for the
+  kit's public list of versions once a day and send nothing about you or your project. There is
+  no telemetry, and `update.check=off` in `pod.config` will turn it off.
 
-Each role report shows `cost_usd` as an API-price equivalent. Subscription billing is separate.
-Claude supplies its total. Codex estimates its total using standard input, cached input and output
-rates in `pod.config`. The output rate covers reasoning tokens. The estimate excludes cache-write
-surcharges. Missing usage or an unavailable price produces an `unknown` cost with a reason.
+## Learn more
 
-Run `./cost` from the project or batch root. Pass the paths of any story worktrees with additional
-reports. The summary adds the amounts as rounded to cents in each report and counts absent fields
-in older reports as `not recorded`. Claude's input count excludes cache reads and writes. Codex's
-input count includes cached input. Set `budget.<role>` in `pod.config` to receive a warning when
-a run's reported cost exceeds the threshold.
+- [The guide](GUIDE.md): every step, the settings, and what is in the kit.
+- [The changelog](CHANGELOG.md): what changed in each version.
+- [The tests](tests/README.md): how the kit is tested, including evals that run real roles.
 
-## Upgrading the kit
+## Feedback
 
-Each project carries its own copy of the kit. Upgrade between batches, on a kit-upgrade branch
-from an up-to-date `main`. First read the notes below for each version you pass. On Windows, run
-these steps in Git Bash.
-
-```
-git -C /path/to/pod-works pull
-git switch main && git pull && git switch -c kit-upgrade
-/path/to/pod-works/init . --force
-git diff pod.config
-git add -- $(./ci/test-lock.sh --kit-paths)
-git commit -m "Upgrade the pod-works kit" -m "Kit-change: upgrade"
-```
-
-`init . --force` replaces the kit files and keeps your `pod.config` settings. Your values stay, a
-key you commented out stays commented, and new keys arrive with the kit's defaults; `init` names
-them. Keys the kit's `pod.config` does not set move to a marked block at the end. Your own comment
-lines are dropped, because the kit's comments describe its keys. A default the kit has changed
-since does not reach you, so read `init`'s `kept yours:` lines: each shows your value and the kit's
-current one. Then check `git diff pod.config` before you commit.
-
-Commit only the kit paths; anything else `init` changed, such as `.gitattributes`, reaches `main`
-in its own project pull request. Push the branch and open a pull request into `main` for the
-founder to merge. If its `test-lock` check fails with "must contain only kit changes", the new kit
-added a kit path that the lock on `main` does not list yet. Put the new lock alone in a pull request
-for the founder to merge first, then re-run the upgrade's checks:
-
-```
-git switch -c kit-lock main
-git checkout kit-upgrade -- ci/test-lock.sh
-git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new kit paths"
-```
-
-To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
-configuration and workflows, and open a pull request into the batch.
-
-## Moving a project from the old lock
-
-GitHub runs `pull_request_target` workflows from the default branch, so the pull request that adds
-`.github/workflows/pod-lock.yml` reports no `test-lock` until it is merged. Take it in two steps:
-first merge a pull request that adds `pod-lock.yml` and keeps the old `test-lock` job in `pod.yml`
-(both report `test-lock`); then remove the old job with a `Kit-change:` commit.
-
-## Upgrading to v1.1
-
-For v1.1, set `release.deploy` to `no` or `yes` in `pod.config`. Add `Chosen stack:` and
-`Chosen host:` under `Chosen tier:` at the top of `docs/spec.md`.
-
-## Upgrading to v1.2
-
-Reviews gain a `founder` finding. The rules in `AGENTS.md` send findings about sign-in, one
-account reaching another's data, payments, migrations or secrets to the founder below the 30%
-bar and mark them `fix` above it.
-
-Plan to upgrade between batches.
-
-1. Copy the project's `release.*` lines from `pod.config` to a root-level `release.config`. Move
-   the commands and setup from your existing CI into `checks/test`, `checks/lint` and
-   `checks/types`. Merge these project files into `main` through a project pull request or
-   a batch. Keep the old configuration in place until the kit upgrade. If the current lock requires
-   kit-only pull requests and `./ci/test-lock.sh --kit-paths` omits `cost`, include the unchanged
-   v1.2 `cost` executable in the project pull request so the kit upgrade can adopt it.
-2. Run `/path/to/pod-works/init . --force` on a kit-upgrade branch to install the kit, including
-   `./cost`. Check `git diff pod.config` for your models and prices, and delete the kept
-   `release.*` and `fallback.*` lines at its end, which nothing reads now. Commit only the kit
-   changes with `Kit-change: upgrade to v1.2` in the commit body and open a pull request into
-   `main` for the founder to merge.
-3. If you need to sync an active batch, merge `main` into a branch off the batch, take its
-   kit, agent configuration and workflows, and open a pull request into the batch. For a
-   v1.1 batch, include `Kit-change: upgrade to v1.2` on the merge commit.
-
-On a fresh project, before the first batch lands, kit-only PRs cannot merge because the starter
-checks fail on `main`, and deploy workflows go to `main` by their own project PR after the batch.
-
-Run `run-role` from a trusted checkout. In a story worktree, use the absolute path to the batch's
-launcher. Use the launcher from the `main` checkout with `--base main` for roles that run before the batch exists. Set any active
-`fallback.<provider>=on` in the launcher's local `.pod/fallback`. Old `fallback.*` lines in
-`pod.config` are ignored. `init` adds the local switch to Git's
-exclude file. In other clones, add `/.pod/fallback` to the file named by
-`git rev-parse --git-path info/exclude`.
-
-## v1.3
-
-- Give every defect and bug story a severity and category. Data and security defects are critical. Broken deploys and core flows with no workaround are at least high. Visual and test-only defects are at most medium.
-- Fix critical and high defects during the batch. Review and QA pass with medium or low defects and the orchestrator files them in the backlog. Invalid locked-test changes still block review and must be put back. The two-round limit stays in place.
-- The orchestrator runs `./ci/severity-check.sh` just before batch review. It checks bug story fields and category bounds outside CI.
-- Locked-test changes need a `Why:` line with `Test-change:`. A put-back with `Restores:` is exempt. Pure additions to registries declared in the base's `pod.config` need no trailer. Review still checks the additions.
-- Web QA and web tests use Chromium only by default. The founder can widen one project setting shared by QA and CI.
-- Build in batches of four to six stories, with a smaller batch when fewer remain. Story QA covers each story's criteria. Batch QA runs the full regression before the batch pull request. At the merge stop, the founder chooses which open mockup differences to fix now.
-- Estimate build time in AI hours and give a cost range from the project's story history. Before any story merges, use 30 minutes to 2 hours per story and the prices in `pod.config`.
-- After the last batch merges, the completion message covers what users can do, what was checked, what it cost and any open bugs. It offers to start the app. Release is optional phase 2.
-- Ask for changes in plain words. After the last batch merges, feature work starts on a planning branch off `main`. During a batch, plan edits off the batch.
-- Ask for founder-only values at the spec choice. Accept "later" and ask again before release. The deploy config passes them through. Production refuses to start when a required value is missing.
-- `init` prints when to commit the kit, how to start a session and where to find this README. A session without an assigned role acts as the orchestrator and opens a new project with the welcome.
-- The kit uses the MIT licence.
-
-## v1.4
-
-- The orchestrator follows flow cards and resumes from a short local memory note. If the new note is absent, it also reads an old `.pod/handoff.md` for standing answers, pace and pending settings.
-- At either per-story pace, the orchestrator offers a demo after story QA and merge into the batch,
-  and again before the batch merge. Straight-through builds offer one demo before the final merge.
-  Recordings stay in `.pod/demo/`.
-- To install the flow cards and session-start hooks in an existing project, use the kit upgrade
-  process between batches. `init` preserves any existing `.claude/settings.local.json` and
-  `.codex/hooks.json`.
-
-## v1.5
-
-- New work uses the ids `STR-<n>` for stories, `BUG-<n>` for bugs, `REQ-<n>` for requirements and
-  `JRN-<n>` for journeys. Acceptance criteria stay `AC<n>`. Existing projects keep their `S-`, `B-`,
-  `R-` and `J-` ids: `run-role`, the test lock and the severity check accept both forms, and an old
-  story or bug id and its new form name the same lock.
-- A first mockup draws the main screen three ways that differ in layout, type and density. Before
-  the founder picks, the orchestrator screenshots them at 1280 and 390 wide (390 through an iframe
-  when the browser will not lay out that narrow), logs shared layouts, weak points and a main action
-  that needs scrolling on the phone, and reruns `prd` once to fix them.
-- Before the first spec run the orchestrator asks whether the founder already has a hosting
-  provider. With one, the spec designs for it and shows no hosting price. Without one, it offers a
-  recommendation within a monthly budget, with the monthly cost. If the founder declines, the app is
-  built production-ready and deployable on any host, with written deploy steps and no deploy. The
-  spec designs around a named host's limits and says when a choice is unusually expensive there.
-- `run-role` refuses a provider CLI found first on `PATH` in a temporary, project or launcher
-  directory, so a wrapper cannot add to role prompts. Set an absolute `bin.claude=` or `bin.codex=`
-  in `pod.config` to name the CLI. The orchestrator never changes how roles launch.
-
-## v1.6
-
-- Founder messages answer the founder's question first and end with one line, "Need from you:
-  <the question>", or with what runs next. "Nothing needed from you" is gone. Files to open are
-  plain full paths, never Markdown links.
-- Each stop card names the answer that closes it in a `Handoff:` line before `Next:`. When that
-  answer comes, the orchestrator saves it and its whole reply is "Saved. Type /clear, then:
-  continue." It starts the next stop only after the founder says continue, in any words. A design
-  direction pick does not close the PRD stop. The batch stop keeps its own merge handoff.
-- The stories stop asks the pace first, then the order and "build". Each pace says what it
-  delivers. Straight through has no planned stops while a batch builds and offers a demo at every
-  batch's end. Show me each story shares screenshots and keeps going. Pause after each story shows
-  how to try each story the founder can try and waits for "go on".
-- Before Story 0, the founder chooses a private or public GitHub repository: private needs a paid
-  plan for branch protection, public works on every plan.
-- The planning loops stop. With `prd-check` findings, `prd` and `prd-check` rerun once, and a second
-  time only for a critical or high finding (`prd-check` now rates each finding with `Severity:`).
-  Then the founder sees what is left, most serious first, and is asked "Which should I fix now?"; a
-  change the founder asks for restarts the count. The mockup check reruns at most twice. A
-  `spec-check` with findings gets one `spec` rerun and no second check. `run-role` warns when `prd`
-  follows three `prd-check` reports with changes in a row, or `spec-check` follows two.
-- When a story's CI fails, the orchestrator saves the failing job's log as
-  `.pod/reports/STR-<n>-ci-<UTC time>.md`; `build` and `fix` read the latest one.
-- The tier stop asks whether the founder has a tech stack in mind. The spec writes each tier in a
-  fixed shape (Simple: one app; Medium: a front end and a separate back-end API; Complex: services
-  split by product area, each owning its data) and starts with a table whose required
-  **Architecture** column names the style: monolith, layered; layered or feature folders;
-  domain-driven. A named stack is used in every tier; if it cannot be one app, Simple is not offered.
-  Capacity is realistic, and Complex names each service. If the founder picks other than the
-  recommendation, the orchestrator says what that adds and asks "Would you like to continue with
-  your preferred solution?"
-- The engineering section uses the framework's official or starter-template layout in the tier's
-  style, cites it and keeps entry points thin; `spec-check` flags an undefended departure.
-- Build estimates share one basis: 30 minutes to 2 AI hours per story, in the spec's tiers and at
-  the stories stop.
-- Role status is on by default. `run-role` writes a start line, a line about every
-  `status.interval` seconds (default 300) while the role runs, and a finish line with the verdict,
-  cost and report to the untracked `.pod/status/log`. The orchestrator starts each role in the
-  background and repeats `./run-role --wait`, which prints the next line not yet shown (waiting up to
-  100 seconds for one) or says no role is running, and relays each line; a run cut off before its
-  finish line writes `stopped before finishing`, `--wait` clears the lock of a run whose `run-role`
-  is gone with `stopped without a report`, and a second launch beside a live run in the same
-  worktree is refused. Set
-  `status.updates=off` in `pod.config` to turn the lines off. `init` adds `/.pod/status/` to Git's
-  exclude file; in an existing clone, add it yourself.
+Questions, bugs and ideas are welcome as
+[GitHub issues](https://github.com/ajpasco/pod-works/issues).
 
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The optional design guidance comes from
+[UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (MIT).

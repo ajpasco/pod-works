@@ -1,0 +1,230 @@
+# Changelog
+
+What changed in each version of pod-works, newest first, in plain words. Versions before 0.6.0
+were not published. They are listed because each one came out of a real test build.
+
+## How to update a project
+
+Each project carries its own copy of the kit. Plan to upgrade between batches, on a kit-upgrade
+branch from an up-to-date `main`. First read the notes below for each version you pass. On
+Windows, run these steps in Git Bash. If you cloned the kit somewhere other than `~/pod-works`,
+use that folder instead.
+
+```
+git -C ~/pod-works pull
+git switch main && git pull && git switch -c kit-upgrade
+~/pod-works/init . --force
+git diff pod.config
+git add -- $(./ci/test-lock.sh --kit-paths)
+git commit -m "Upgrade the pod-works kit" -m "Kit-change: upgrade"
+```
+
+`init . --force` replaces the kit files and keeps your `pod.config` settings. Your values stay, a
+key you commented out stays commented, and new keys arrive with the kit's defaults; `init` names
+them. Keys the kit's `pod.config` does not set move to a marked block at the end. Your own comment
+lines are dropped, because the kit's comments describe its keys. A default the kit has changed
+since does not reach you, so read `init`'s `kept yours:` lines: each shows your value and the kit's
+current one. Then check `git diff pod.config` before you commit.
+
+Commit only the kit paths; anything else `init` changed, such as `.gitattributes`, reaches `main`
+in its own project pull request. Push the branch and open a pull request into `main` for the
+founder to merge. If its `test-lock` check fails with "must contain only kit changes", the new kit
+added a kit path that the lock on `main` does not list yet. Put the new lock alone in a pull request
+for the founder to merge first, then re-run the upgrade's checks:
+
+```
+git switch -c kit-lock main
+git checkout kit-upgrade -- ci/test-lock.sh
+git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new kit paths"
+```
+
+To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
+configuration and workflows, and open a pull request into the batch.
+
+## 0.6.0 - unreleased
+
+The first public version.
+
+What changed for you:
+
+- **Answers first.** The orchestrator answers your question first and ends with one line, "Need
+  from you: ...", or with what runs next. Files to open are shown as plain full paths.
+- **A clean break after each decision.** When you give the answer that closes a stop, the
+  orchestrator saves it and asks you to type `/clear`, then `continue`. A fresh session picks up
+  from a short note.
+- **Planning reviews stop.** The PRD and its check rerun once, and a second time only for a
+  critical or high finding. Then you see what is left, most serious first, and are asked "Which
+  should I fix now?" The mockup check reruns at most twice. A spec check gets one rerun.
+- **The mockup is looked at before it is checked.** The orchestrator renders the mockup before
+  the PRD check, so the checker reads the screenshots too. A fix you would see lands in both the
+  PRD and the mockup, and a check with only low findings passes; the lows go on the bug list.
+  If you supply your own look, `./design-brief` is skipped.
+- **You choose how to follow the build.** Straight through, show me each story, or pause after
+  each story. Each says what it delivers.
+- **Private or public.** Before the first story you choose a private or public GitHub repository.
+  Private needs a paid GitHub plan for branch protection; public works on every plan.
+- **Your stack, three fixed shapes.** You can name a tech stack. Simple is one app, Medium is a
+  front end and a separate back-end API, Complex is services split by product area. If you pick
+  something other than the recommendation, the orchestrator says what that adds and asks whether
+  to continue with your choice.
+- **Status while a role works.** A line when it starts, about every five minutes, and when it
+  finishes with the verdict and cost. `status.updates=off` in `pod.config` turns them off.
+- **Coming back after a break.** A fresh session first checks whether a role is still running,
+  finished or stopped, and tells you, before it starts anything. A second launch beside a live
+  run is refused.
+- **Upgrades keep your settings.** `init . --force` keeps your `pod.config` values and the keys
+  you switched off, names each new key, and shows each default the kit has changed beside your
+  value.
+- **Windows without WSL.** Every kit command has a `.cmd` wrapper that runs it from Command Prompt
+  or PowerShell through Git for Windows.
+- **The mockup check names each design fault** it looked for, found or not.
+- **Failed checks reach the builder.** When a story's CI fails, the failing job's log is saved for
+  the next build or fix.
+- **One basis for estimates.** 30 minutes to 2 AI hours per story, everywhere.
+- **For people changing the kit:** evals that run one real role on a known fault, and an eval of
+  the orchestrator's stops. See [tests/README.md](tests/README.md).
+
+Updating to 0.6.0:
+
+- In an existing clone, add `/.pod/status/` to the file named by
+  `git rev-parse --git-path info/exclude`. `init` does this for new projects.
+- For a project installed before the Windows wrappers, first merge a kit-only pull request that
+  updates `ci/test-lock.sh` to list them, then add the wrappers in a second kit-only pull request.
+
+## 0.5 - 2026-12-06
+
+What changed for you:
+
+- **New ids.** New work uses `STR-<n>` for stories, `BUG-<n>` for bugs, `REQ-<n>` for requirements
+  and `JRN-<n>` for journeys. Existing projects keep their older ids; the kit accepts both.
+- **Three looks to choose from.** A first mockup draws the main screen three ways that differ in
+  layout, type and density. Before you pick, the orchestrator screenshots them at desktop and
+  phone widths and has the weak points fixed.
+- **A hosting question.** Before the technical plan, the orchestrator asks whether you already
+  have a hosting provider. If not, it offers a recommendation within a monthly budget. If you
+  decline, the app is built to deploy on any host, with written steps and no deploy.
+- **A safer launcher.** `run-role` refuses an AI command-line tool found in a temporary or
+  project folder, so nothing can quietly add to a role's prompt. Set `bin.claude=` or
+  `bin.codex=` in `pod.config` to name the tool.
+- **A guide in plain English**, `GUIDE.md`.
+
+## 0.4 - 2026-12-06
+
+What changed for you:
+
+- **Flow cards and a memory note.** The orchestrator follows one short card per stop and resumes
+  from a short local memory note. If the new note is absent, it also reads
+  an old `.pod/handoff.md` for standing answers, pace and pending settings.
+- **Demos.** At either per-story pace, the orchestrator offers a demo after a story's QA and
+  merge, and again before the batch merge. Straight-through builds offer one before the final
+  merge. Recordings stay in `.pod/demo/`.
+- **A session-start hook** for Claude Code and Codex shows the memory note when a session opens.
+
+Updating to 0.4: use the update steps between batches. `init` preserves any existing
+`.claude/settings.local.json` and `.codex/hooks.json`.
+
+## 0.3 - 2026-12-05
+
+What changed for you:
+
+- **Every bug has a severity and a category.** Data and security bugs are critical. Broken deploys
+  and core flows with no workaround are at least high. Visual and test-only bugs are at most
+  medium.
+- **Only critical and high bugs stop the build.** They are fixed during the batch. Review and QA
+  pass with medium or low bugs, and the orchestrator files those in the backlog. The two-round
+  limit stays.
+- **Chromium only by default** for web QA and web tests. You can widen it with one project
+  setting.
+- **Batches of four to six stories.** Story QA covers each story's own criteria. The full
+  regression runs once per batch, before the batch pull request. At the merge stop you choose
+  which open mockup differences to fix now.
+- **Estimates in AI hours**, with a cost range from the project's own story history.
+- **A completion message.** After the last batch merges it covers what users can do, what was
+  checked, what it cost and any open bugs, and offers to start the app. Release is an optional
+  second phase.
+- **Ask for changes in plain words.** After the last batch, feature work starts on a planning
+  branch off `main`.
+- **Values only you know** (a domain, a sender address) are asked for at the spec choice. "Later"
+  is accepted and asked again before release. Production refuses to start when a required value
+  is missing.
+- **Test changes must say why.** A change to a locked test needs a `Why:` line. Putting back a
+  test that review ruled invalid is exempt.
+- **A session with no role acts as the orchestrator** and opens a new project with the welcome.
+  `init` prints when to commit, how to start a session and where to read more.
+- **The MIT licence.**
+
+## 0.2 - 2026-12-03
+
+What changed for you:
+
+- **Findings that come to you.** Reviews gain a `founder` finding. The rules in `AGENTS.md` send
+  findings about sign-in, one account reaching another's data, payments, migrations or secrets to
+  the founder below the 30% bar and mark them `fix` above it.
+- **You see the mockup.** It is reviewed before it reaches you, and the stop repeats until you
+  approve the PRD and the mockup.
+- **Optional design guidance** for the first mockup, from `./design-brief`.
+- **Costs.** Every role report records its cost and tokens, and `./cost` shows the running total.
+- **Web search for the spec roles**, brief and with dated sources.
+- **The whole kit is locked.** A kit change reaches `main` only in a kit-only pull request that
+  you merge.
+- **A timed-out role is fully stopped**, along with everything it started.
+
+### Updating to 0.2
+
+Plan to upgrade between batches.
+
+1. Copy the project's `release.*` lines from `pod.config` to a root-level `release.config`. Move
+   the commands and setup from your existing CI into `checks/test`, `checks/lint` and
+   `checks/types`. Merge these project files into `main` through a project pull request or
+   a batch. Keep the old configuration in place until the kit upgrade. If the current lock requires
+   kit-only pull requests and `./ci/test-lock.sh --kit-paths` omits `cost`, include the unchanged
+   0.2 `cost` executable in the project pull request so the kit upgrade can adopt it.
+2. Follow the update steps at the top, which also install `./cost`. In `git diff pod.config`,
+   delete the kept `release.*` and `fallback.*` lines at its end, which nothing reads now. Put
+   `Kit-change: upgrade to 0.2` in the commit body.
+3. If you need to sync an active batch, merge `main` into a branch off the batch, take its
+   kit, agent configuration and workflows, and open a pull request into the batch. For a
+   0.1 batch, include `Kit-change: upgrade to 0.2` on the merge commit.
+
+On a fresh project, before the first batch lands, kit-only PRs cannot merge because the starter
+checks fail on `main`, and deploy workflows go to `main` by their own project PR after the batch.
+
+Run `run-role` from a trusted checkout. In a story worktree, use the absolute path to the batch's
+launcher. Use the launcher from the `main` checkout with `--base main` for roles that run before
+the batch exists. Set any active `fallback.<provider>=on` in the launcher's local `.pod/fallback`.
+Old `fallback.*` lines in `pod.config` are ignored. `init` adds the local switch to Git's exclude
+file. In other clones, add `/.pod/fallback` to the file named by
+`git rev-parse --git-path info/exclude`.
+
+## 0.1 - 2026-12-03
+
+The first kit (2026-11-30) and what its first test build changed.
+
+What changed for you:
+
+- **Five decisions.** You approve the PRD, pick a tier, approve the story order and say build,
+  merge the batch, and say release. Agents do the rest, each from one short prompt.
+- **Tests first, and locked.** A story's tests are committed before its code. The lock runs from
+  the base branch, so a pull request cannot change the lock that judges it. A change to a locked
+  test has to argue its case, and a reviewer rules on it.
+- **You pick the stack and the host**, and deploying is optional.
+- **The spec writes the engineering for the tier you chose**: a diagram, the code structure and
+  the practices for that stack.
+- **An orchestrator that asks, recommends, pauses and offers.** It gives a reason with every
+  recommendation, waits after each change you ask for, and offers to do setup rather than telling
+  you to.
+- **You choose how much of the build to see.**
+- **Each story reaches the batch by its own pull request**, and QA proves that CI blocks a bad
+  merge with a throwaway pull request.
+- **Story 0 writes a README** for your app, and later stories keep it true.
+
+### Updating to 0.1
+
+Set `release.deploy` to `no` or `yes` in `pod.config`. Add `Chosen stack:` and `Chosen host:`
+under `Chosen tier:` at the top of `docs/spec.md`.
+
+Moving a project from the old lock: GitHub runs `pull_request_target` workflows from the default
+branch, so the pull request that adds `.github/workflows/pod-lock.yml` reports no `test-lock`
+until it is merged. Take it in two steps: first merge a pull request that adds `pod-lock.yml` and
+keeps the old `test-lock` job in `pod.yml` (both report `test-lock`); then remove the old job
+with a `Kit-change:` commit.
