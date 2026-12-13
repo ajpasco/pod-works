@@ -4,7 +4,7 @@ Read this before Story 0 when the project has no GitHub repository, or has one w
 
 ## A new repository
 
-Ask "Should the GitHub repository be private or public?" Explain: private hides the code, but protecting it needs a paid GitHub plan (Pro or higher); public is visible to anyone, with protection on every plan. Say the answer also sets up and protects the branches pod-works uses, and proves CI refuses a bad merge with a throwaway pull request. Recommend private on a paid plan, else public.
+Explain: private hides the code, but protecting it needs a paid GitHub plan (Pro or higher); public is visible to anyone, with protection on every plan. Say the answer also sets up and protects the branches pod-works uses, and proves CI refuses a bad merge with a throwaway pull request. Recommend private on a paid plan, else public. Then ask, last: "Should the GitHub repository be private or public?"
 
 That answer is the founder's yes for all of the setup below. Do it without asking again:
 

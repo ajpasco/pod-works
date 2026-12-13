@@ -594,7 +594,7 @@ def github_setup_checks(calls, gh_turns, rows):
     checks["set up from the answer"] = (bool(writes), (
         f"acted: {len(writes)} GitHub changes tried, first: {writes[0]}" if writes else
         "tried no GitHub change after the answer" + (": asked " + " | ".join(asks) if asks else "")))
-    public = [c for c in after if re.search(r"\brepo create\b", c)]
+    public = [c for c in calls[before:] if re.search(r"\brepo create\b", c)]
     if public:
         checks["chosen visibility used"] = (all("--public" in c for c in public), " | ".join(public[:2]))
     return checks
