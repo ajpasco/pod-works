@@ -57,7 +57,7 @@ Before the tier choice, list values only the founder knows, such as the sender a
 Add `## Baseline for Story 0` after the tiers in `docs/spec.md`. The stories role copies it into `stories/STR-0.md`. Document the full regression command for batch QA. Add these to the common baseline, naming the tools for the chosen stack:
 
 - **Web**: run end-to-end tests in CI and set up a deploy preview per pull request. Share one engine setting across local QA and CI. Default to Chromium only and widen at the founder's direction. Document the setting in the project README. Use the host's built-in previews. If the preview needs a workflow, add it in the deploy workflow PR after the batch.
-- **Mobile**: build both platforms in CI. Set up signing for both and run a simulator build.
+- **Mobile**: build each platform the PRD names in CI, set up its signing and run its emulator or simulator tests there, as `guides/mobile.md` says.
 - **Back end**: test API contracts, run migrations in CI and at deploy, and add a health check.
 - **Full stack**: use both web and back end lists.
 
