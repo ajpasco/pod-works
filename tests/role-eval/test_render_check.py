@@ -61,6 +61,39 @@ def check(name, got, want):
         fails.append(f"{name}: got {got!r}, want {want!r}")
 
 
+def pixel(png, x, y):
+    """The RGB of one pixel of an 8-bit RGB or RGBA PNG, as Chromium writes them."""
+    import struct
+    import zlib
+    width, height, depth, kind = struct.unpack(">IIBB", png[16:26])
+    assert depth == 8 and kind in (2, 6), (depth, kind)
+    data, at = b"", 8
+    while at < len(png):
+        size, name = struct.unpack(">I4s", png[at:at + 8])
+        if name == b"IDAT":
+            data += png[at + 8:at + 8 + size]
+        at += 12 + size
+    raw, step = zlib.decompress(data), 3 if kind == 2 else 4
+    stride, prev, row = width * step, bytearray(width * step), None
+    for r in range(y + 1):
+        line = raw[r * (stride + 1):(r + 1) * (stride + 1)]
+        f, row = line[0], bytearray(line[1:])
+        for i in range(stride):
+            a = row[i - step] if i >= step else 0
+            b, c = prev[i], prev[i - step] if i >= step else 0
+            if f == 1:
+                row[i] = (row[i] + a) & 255
+            elif f == 2:
+                row[i] = (row[i] + b) & 255
+            elif f == 3:
+                row[i] = (row[i] + (a + b) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = row
+    return tuple(row[x * step:x * step + 3])
+
+
 def planted(html, before, add):
     assert before in html, before
     return html.replace(before, add + before, 1)
@@ -235,6 +268,23 @@ if browser:
     check("look reference: tiles at 390 and 1280", (code, [t for t in tiles if t.startswith("look-390-")][:1], [t for t in tiles if t.startswith("look-1280-")][:1]),
           (0, ["look-390-1.png"], ["look-1280-1.png"]))
     check("look reference: noted", any(n.startswith("look reference: look-390-1.png") for n in report["notes"]), True)
+    # The phone's first screens: each section's top 844px at 390, with a bar stuck to the bottom of a frame that
+    # hides its overflow drawn at the screen's foot, as a phone shows it; the folder's old ones are removed.
+    phone = scratch / "phone-first"
+    phone.mkdir()
+    (phone / "gone-390-first.png").write_bytes(b"stale")
+    rows = "".join(f'<li class="list-item"><span class="list-item-title">Row {n}</span></li>' for n in range(30))
+    docked = planted(planted(good, style, ".frame { overflow: hidden; } .bar { position: sticky; bottom: 0; padding: var(--space-3); "
+                                          "background: var(--color-primary); }\n"), "</body>",
+                     f'<section id="tall"><div class="frame"><ul class="list">{rows}</ul>'
+                     '<div class="bar"><button class="btn btn-primary">Add a row</button></div></div></section>\n')
+    code, _, report = run_args(page("phone-first", docked), "--phone-shots", phone)
+    sizes = {p.name: int.from_bytes(p.read_bytes()[20:24], "big") for p in phone.glob("*.png")}
+    check("phone first screens: one per section, the tall one 844px, old ones gone",
+          (code, sorted(sizes) == sorted(f"{s}-390-first.png" for s in report["sections"]), sizes.get("tall-390-first.png")),
+          (0, True, 844))
+    check("phone first screens: the docked bar is drawn at the screen's foot",
+          pixel((phone / "tall-390-first.png").read_bytes(), 4, 840), tuple(int(c) for c in (0, 112, 235)))
     # A page that breaks the collector with its own script is a render error: FAIL.
     code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))

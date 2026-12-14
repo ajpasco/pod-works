@@ -1,6 +1,6 @@
 """Render check: render a mockup in headless Chromium and check what the browser computed against its look. No model.
 
-    python3 -I render_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--chromium <path>]
+    python3 -I render_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--phone-shots <dir>] [--chromium <path>]
                                [--look-shots <dir> --preview <guides/design/preview.html>]
 
 The look's files are read from design/ beside the mockup (docs/design/tokens.json, tokens.css, components.css).
@@ -14,6 +14,8 @@ nothing runs off the side of the screen or is cut off sideways; no emoji stands 
 gradient or blur; nothing is requested from outside file: URLs and tokens.css and components.css are loaded.
 Spacing is reported, not failed.
 --shots saves a PNG of every section[id] at 390 and 1280 in light mode as <id>-<width>.png.
+--phone-shots saves the first 844px a phone shows of every section, light, bars docked to the bottom of the
+screen in place, as <id>-390-first.png, after removing the folder's old ones.
 --look-shots saves the look's own panel of the preview page, light, at 390 and 1280, as look-<width>-<n>.png,
 one PNG per screen height: the reference a design reviewer compares the mockup with.
 
@@ -37,6 +39,7 @@ import time
 from pathlib import Path
 
 WIDTHS = (390, 1280)
+PHONE = (390, 844)  # the phone's first screen, for --shots
 RENDERS = [(w, mode, False) for mode in ("light", "dark") for w in WIDTHS] + [(w, "light", True) for w in WIDTHS]
 COLOR_RX = re.compile(r"(?:rgba?|color|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)", re.I)
 OUTSIDE_OK = ("file:", "data:", "blob:", "about:")
@@ -374,7 +377,14 @@ def pin(mode):
             "for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish(); return t; } return null; })()")
 
 
-def render(browser, url, width, mode, script, fonts, shots):
+DOCK = ("(() => { for (const el of document.querySelectorAll('body *')) { const cs = getComputedStyle(el); "
+        "if (cs.position !== 'sticky' || cs.bottom === 'auto') continue; "
+        "for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const st = getComputedStyle(a); "
+        "if (['hidden', 'auto', 'scroll'].includes(st.overflowY) && a.scrollHeight <= a.clientHeight + 1) "
+        "a.style.setProperty('overflow', 'clip', 'important'); } } })()")
+
+
+def render(browser, url, width, mode, script, fonts, shots, phone=None):
     """Load the page once and return what the collector read, the requests it made and its section PNGs."""
     target = browser.call("Target.createTarget", {"url": "about:blank"})["targetId"]
     session = browser.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
@@ -417,6 +427,27 @@ def render(browser, url, width, mode, script, fonts, shots):
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
                     "x": box[0], "y": box[1], "width": box[2], "height": min(box[3], 16000), "scale": 1}}, session, timeout=120)
                 (shots / f"{sec['id']}-{width}.png").write_bytes(base64.b64decode(shot["data"]))
+        if phone is not None and width == PHONE[0]:
+            # The phone's first screen: each section's top in a window a phone's height, so a bar docked to the
+            # bottom of the screen sits where a phone shows it, over the content, not at the section's foot.
+            browser.call("Emulation.setDeviceMetricsOverride", {"width": PHONE[0], "height": PHONE[1], "deviceScaleFactor": 1,
+                                                                "mobile": False}, session)
+            # A mockup draws each screen in a frame that hides its overflow, which would hold a bar stuck to the
+            # bottom inside the frame; clip instead, so the bar docks to the screen as the drawn app's would.
+            browser.call("Runtime.evaluate", {"expression": DOCK, "returnByValue": True}, session)
+            for sec in data["sections"]:
+                if sec["w"] < 1 or sec["h"] < 1:
+                    continue
+                first = "(() => { const s = document.getElementById(%s); scrollTo(0, s.getBoundingClientRect().top + scrollY); " \
+                        "const r = s.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, " \
+                        "Math.min(r.height, innerHeight - Math.max(r.top, 0))]; })()"
+                box = browser.call("Runtime.evaluate", {"expression": first % json.dumps(sec["id"]), "returnByValue": True},
+                                   session)["result"]["value"]
+                if box[3] < 1:
+                    continue
+                shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False, "clip": {
+                    "x": box[0], "y": box[1], "width": box[2], "height": box[3], "scale": 1}}, session, timeout=120)
+                (phone / f"{sec['id']}-{width}-first.png").write_bytes(base64.b64decode(shot["data"]))
         with browser.cond:
             events = [e for e in browser.events if e.get("sessionId") == session]
             browser.events = [e for e in browser.events if e.get("sessionId") != session]
@@ -832,7 +863,7 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
 
 def main():
     args = sys.argv[1:]
-    opts = {"--json": None, "--shots": None, "--chromium": None, "--look-shots": None, "--preview": None}
+    opts = {"--json": None, "--shots": None, "--phone-shots": None, "--chromium": None, "--look-shots": None, "--preview": None}
     positional = []
     while args:
         a = args.pop(0)
@@ -847,19 +878,24 @@ def main():
     checker, sections, renders_done, error, not_checked, browser = None, [], [], None, False, None
     shots = Path(opts["--shots"]) if opts["--shots"] else None
     look_shots = Path(opts["--look-shots"]) if opts["--look-shots"] else None
+    phone = Path(opts["--phone-shots"]) if opts["--phone-shots"] else None
     try:
         if not mockup.is_file():
             raise RenderError(f"no mockup at {mockup}")
         look = Look(mockup.parent / "design")
         checker = Checker(look)
         browser = Browser(find_chromium(opts["--chromium"]))
-        for folder in (shots, look_shots):
+        for folder in (shots, look_shots, phone):
             if folder:
                 folder.mkdir(parents=True, exist_ok=True)
+        if phone:
+            for old in phone.glob("*-first.png"):
+                old.unlink()
         for width, mode, script in RENDERS:
             label = f"{width} {mode}" + (" script on" if script else "")
             data, events = render(browser, mockup.as_uri(), width, mode, script, look.fonts,
-                                  shots if (mode == "light" and not script) else None)
+                                  shots if (mode == "light" and not script) else None,
+                                  phone if (mode == "light" and not script) else None)
             if not data["elements"]:
                 raise RenderError(f"{label}: the page drew nothing")
             sections = data["sections"] if not sections else sections

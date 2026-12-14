@@ -93,7 +93,8 @@ out of its button or card, an emoji used as an icon, and a decorative gradient o
 `data-theme` is switched for each render, so its dark render is really dark. Spacing is reported, not failed.
 With no Chromium it fails closed; the grader counts that as no result. `tests/run.sh` runs its tests on a
 known-good page and planted faults; on CI without Chromium they skip and say why. `run-role` runs the same
-check after every `prd` run.
+check after every `prd` run, and saves each section's first 844px on a phone, docked bars in place, in
+`.pod/screenshots/phone/` for `design-check`.
 
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
 fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so

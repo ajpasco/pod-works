@@ -1322,7 +1322,8 @@ if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 mv -f "$scratch/report" "$report"
 # The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
 # renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
-# before any reviewer reads it. It also renders the look's preview as design-check's reference. Its
+# before any reviewer reads it. It also renders the look's preview as design-check's reference, and each
+# section's first screen on a phone, docked bars in place, for design-check's thumb-reach check. Its
 # failures go back to prd first: the next prd run is told to fix them (above).
 render_note=""
 if [[ $role == prd && -f docs/mockup.html && -f docs/design/tokens.json ]]; then
@@ -1331,7 +1332,8 @@ if [[ $role == prd && -f docs/mockup.html && -f docs/design/tokens.json ]]; then
     else
         render_code=0
         "${python[@]}" -I "$policy/guides/design/render_check.py" docs/mockup.html --json .pod/render-check.json \
-            --look-shots .pod/screenshots/look --preview "$policy/guides/design/preview.html" </dev/null >.pod/render-check.txt 2>&1 ||
+            --look-shots .pod/screenshots/look --preview "$policy/guides/design/preview.html" --phone-shots .pod/screenshots/phone \
+            </dev/null >.pod/render-check.txt 2>&1 ||
             render_code=$?
         case $render_code in
             0) render_note="render check: pass" ;;
