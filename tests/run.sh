@@ -25,18 +25,27 @@ expect() {
 new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
 ok() { printf "ok - %s\n" "$*"; }
 skip_python() { ok "$1 (skipped: python3 not found)"; }
+# Git for Windows' ps takes no -o, so there the checks below fall back to kill -0, and run-role, which
+# then cannot list processes, reaches only a role's process group.
+ps_lists=""
+if ps -o stat= -p "$$" >/dev/null 2>&1; then ps_lists=yes; fi
 # True when none of the PIDs given is running; a zombie has ended. False when ps cannot see this
 # shell, since then it could not see the others either.
 none_running() {
     local pid
+    if [[ -z $ps_lists ]]; then
+        for pid in "$@"; do if kill -0 "$pid" 2>/dev/null; then return 1; fi; done
+        return 0
+    fi
     ps -o stat= -p "$$" >/dev/null 2>&1 || return 1
     for pid in "$@"; do
         if ps -o stat= -p "$pid" 2>/dev/null | grep -qv "^Z"; then return 1; fi
     done
 }
-# A list of PIDs, each with its start time, for kill_listed.
+# A list of PIDs, each with its start time, for kill_listed. Without ps -o, the start time is "-".
 listed() {
     [[ -n $* ]] || return 0
+    if [[ -z $ps_lists ]]; then printf "%s -\n" "$@"; return; fi
     local IFS=,
     LC_ALL=C ps -o pid= -o lstart= -p "$*" 2>/dev/null | awk '{ s = $2; for (i = 3; i <= NF; i++) s = s " " $i; print $1, s }'
 }
@@ -44,6 +53,7 @@ listed() {
 kill_listed() {
     local pid start
     while read -r pid start; do
+        if [[ -n $pid && $start == - ]]; then kill -9 "$pid" 2>/dev/null || :; continue; fi
         if [[ -n $pid && $(LC_ALL=C ps -o lstart= -p "$pid" 2>/dev/null | awk '{ $1 = $1; print }') == "$start" ]]; then
             kill -9 "$pid" 2>/dev/null || :
         fi
@@ -835,9 +845,18 @@ chmod +x bin/*
 export PATH="$PWD/bin:$PATH" CALL_LOG="$PWD/provider.log"
 export FAKE_MODE="file" FAKE_VERDICT=auto FAKE_EXIT=0
 export CLAUDECODE=1
-# The fake provider can start a child in a session of its own (FAKE_SETSID), which needs perl.
-setsid_child=""
-if command -v perl >/dev/null; then setsid_child=yes; fi
+# The fake provider can start a child in a session of its own (FAKE_SETSID), which needs perl. run-role
+# reaches such a child only where ps lists processes, so without ps -o (Git for Windows) those checks
+# are skipped and say so.
+setsid_child="" session_skip=""
+session_reason="ps here cannot list processes with -o, so run-role reaches only the role's process group"
+if command -v perl >/dev/null; then
+    if [[ -n $ps_lists ]]; then
+        setsid_child=yes
+    else
+        session_skip=" (own-session part skipped: $session_reason)"
+    fi
+fi
 grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
 # The fakes live in a temporary directory, which run-role refuses unless pod.config names them.
@@ -1851,7 +1870,7 @@ if [[ -n $setsid_child ]]; then
     for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.setsid")" || break; /bin/sleep .05; done
     none_running "$(cat "$CALL_LOG.setsid")" || fail "timeout did not kill the provider's child in its own session"
 fi
-ok "run-role sends TERM on timeout, then kills a child that ignores TERM, in its own session too"
+ok "run-role sends TERM on timeout, then kills a child that ignores TERM, in its own session too$session_skip"
 
 rm -f "$CALL_LOG.term" "$CALL_LOG.child" "$CALL_LOG.survived"
 # Delay the watchdog's first grace poll past the child's write if the launcher leaves it running.
@@ -1899,6 +1918,8 @@ if [[ -n $setsid_child ]]; then
     else
         ok "a command the role detached ends with it (skipped: only Linux shows another process's environment)"
     fi
+elif [[ -n $session_skip ]]; then
+    ok "run-role ends a provider that ignores TERM and the commands it keeps starting (skipped: $session_reason)"
 fi
 # A role stopped at its time limit did not finish: its report is failed whatever it says, blocked and
 # changes included.
@@ -2130,7 +2151,9 @@ held_lock() {
 }
 
 rm -rf .pod/status
-FAKE_DELAY=3 ./run-role build STR-20 --base main >"$temp/first-run" 2>&1 &
+# The first role runs until the second launch is refused: on Windows a launch takes seconds to start.
+rm -f "$temp/first-go"
+FAKE_UNTIL="$temp/first-go" ./run-role build STR-20 --base main >"$temp/first-run" 2>&1 &
 first_run=$!
 until_true started "build for STR-20 (round 1)"
 held_lock
@@ -2138,6 +2161,7 @@ equal "$(ls -A ".pod/locks/$held.md.lock")" "$first_run"
 [[ -z $(ls -A ".pod/locks/$held.md.lock/$first_run") ]] || fail "the PID folder is not empty"
 expect 2 ./run-role build STR-21 --base main
 exact "$temp/output" "run-role: $held is still running in this worktree. Follow it with ./run-role --wait"
+touch "$temp/first-go"
 first_code=0
 wait "$first_run" || first_code=$?
 equal "$first_code" 0
@@ -2197,7 +2221,7 @@ equal "$(tail -n 1 .pod/status/log | cut -d " " -f 3-)" "build for STR-24 (round
 drain_wait
 contains "$temp/relayed" "build for STR-24 (round 1) stopped before finishing."
 lacks "$temp/relayed" "stopped without a report"
-ok "a stopped run writes stopped before finishing, removes its lock, and --wait relays the line"
+ok "a stopped run writes stopped before finishing, removes its lock, and --wait relays the line$session_skip"
 
 rm -rf .pod/status
 rm -f "$CALL_LOG.setsid"
@@ -2210,10 +2234,16 @@ orphaned_tree=$(process_tree "$orphaned_run")
 # shellcheck disable=SC2086 # one PID per word
 orphaned_list=$(listed $orphaned_tree)
 # Each part is seen running before the kill; with ps refused, the checks after it would pass on nothing.
-ps -o pid= -o pgid= -o command= -p "$(printf "%s" "$orphaned_tree" | tr "\n" ,)" >"$temp/orphaned-ps" 2>/dev/null || :
-grep -q "AGENTS\.md" "$temp/orphaned-ps" || fail "the provider was not seen running before the kill"
-grep -Eq "sleep 30$" "$temp/orphaned-ps" || fail "the provider's child was not seen running before the kill"
-grep -Eq "sleep 14400$" "$temp/orphaned-ps" || fail "the watchdog was not seen running before the kill"
+if [[ -n $ps_lists ]]; then
+    ps -o pid= -o pgid= -o command= -p "$(printf "%s" "$orphaned_tree" | tr "\n" ,)" >"$temp/orphaned-ps" 2>/dev/null || :
+    grep -q "AGENTS\.md" "$temp/orphaned-ps" || fail "the provider was not seen running before the kill"
+    grep -Eq "sleep 30$" "$temp/orphaned-ps" || fail "the provider's child was not seen running before the kill"
+    grep -Eq "sleep 14400$" "$temp/orphaned-ps" || fail "the watchdog was not seen running before the kill"
+else
+    orphaned_alive=0
+    for pid in $orphaned_tree; do if kill -0 "$pid" 2>/dev/null; then orphaned_alive=$((orphaned_alive + 1)); fi; done
+    ((orphaned_alive >= 3)) || fail "the run, its provider and watchdog were not seen running before the kill"
+fi
 if [[ -n $setsid_child ]]; then
     provider_group=$(awk '/AGENTS\.md/ { print $2; exit }' "$temp/orphaned-ps")
     child_group=$(awk -v pid="$(cat "$CALL_LOG.setsid")" '$1 == pid { print $2 }' "$temp/orphaned-ps")
@@ -2232,7 +2262,7 @@ cmp -s .pod/status/log "$temp/log-at-kill" || orphan_lines=1
 # shellcheck disable=SC2086 # one PID per word
 for ((tries = 0; tries < 100; tries++)); do ! none_running $orphaned_tree || break; /bin/sleep .05; done
 orphan_left=""
-for pid in $orphaned_tree; do none_running "$pid" || orphan_left+=$(ps -o command= -p "$pid" 2>/dev/null)$'\n'; done
+for pid in $orphaned_tree; do none_running "$pid" || orphan_left+=$(ps -o command= -p "$pid" 2>/dev/null || printf "PID %s" "$pid")$'\n'; done
 kill_listed "$orphaned_list"
 rm -rf .pod/locks/*.lock
 ((orphan_lines == 0)) || fail "the progress loop kept writing after run-role was killed"
@@ -2268,6 +2298,8 @@ if [[ -n $setsid_child ]]; then
     [[ $zombie_state == Z* ]] || fail "run-role was collected before its role was checked: ${zombie_state:-gone}"
     [[ -z $zombie_left ]] || fail "still running beside an uncollected, killed run-role: $zombie_left"
     ok "a killed run-role its caller has not collected still ends its role"
+elif [[ -n $session_skip ]]; then
+    ok "a killed run-role its caller has not collected still ends its role (skipped: $session_reason)"
 fi
 
 rm -rf .pod/status
@@ -2289,16 +2321,21 @@ ok "a lock with no PID folder counts as running for a minute, then --wait clears
 
 rm -rf .pod/status
 # PID 1 belongs to the system: signalling it is refused, as a Codex sandbox refuses a role it did not start.
-refused_lock=.pod/locks/STR-28-build-20000101T000000Z.md.lock
-mkdir -p "$refused_lock/1"
-touch -t 202001010000 "$refused_lock"
-expect 2 ./run-role build STR-29 --base main
-exact "$temp/output" "run-role: STR-28-build-20000101T000000Z is still running in this worktree. Follow it with ./run-role --wait"
-expect 0 ./run-role --wait 0
-equal "$(cat "$temp/output")" ""
-[[ -d $refused_lock/1 && ! -e .pod/status/log ]] || fail "--wait cleared a lock whose process refuses signals"
-rm -rf "$refused_lock"
-ok "a run whose process refuses signals counts as running: no second launch, and --wait keeps its lock"
+# Git for Windows has no PID 1 (kill -0 1 says no such process), so there the case is skipped.
+if [[ $(LC_ALL=C kill -0 1 2>&1) == *"not permitted"* ]]; then
+    refused_lock=.pod/locks/STR-28-build-20000101T000000Z.md.lock
+    mkdir -p "$refused_lock/1"
+    touch -t 202001010000 "$refused_lock"
+    expect 2 ./run-role build STR-29 --base main
+    exact "$temp/output" "run-role: STR-28-build-20000101T000000Z is still running in this worktree. Follow it with ./run-role --wait"
+    expect 0 ./run-role --wait 0
+    equal "$(cat "$temp/output")" ""
+    [[ -d $refused_lock/1 && ! -e .pod/status/log ]] || fail "--wait cleared a lock whose process refuses signals"
+    rm -rf "$refused_lock"
+    ok "a run whose process refuses signals counts as running: no second launch, and --wait keeps its lock"
+else
+    ok "a run whose process refuses signals counts as running (skipped: PID 1 here does not refuse signals)"
+fi
 
 # A local full-test run (--tests) starts on its own and returns at once, so no agent's command time
 # limit cuts a long suite off, and ending the caller's process group, as Codex ends a tool call's,
@@ -2474,8 +2511,16 @@ TEST_BYTES=1 expect 0 ./run-role --tests STR-30
 tests_report=$(tests_path "$temp/output")
 drain_wait
 exact "$tests_report" "after the byte"
-cp pod.config "$temp/pod.config.saved"
-printf 'status.updates=off\n' >>pod.config
+# --tests reads the committed pod.config, so each setting below is committed for its runs, leaving the
+# working copy as it is, and the committed file is put back after.
+committed_config=$(git rev-parse HEAD:pod.config)
+commit_config() {
+    local blob=$committed_config
+    if [[ -n $1 ]]; then blob=$({ git cat-file blob "$committed_config"; printf '%s\n' "$1"; } | git hash-object -w --stdin); fi
+    git update-index --cacheinfo "100644,$blob,pod.config"
+    git commit -qm "Set ${1:-the committed pod.config back}"
+}
+commit_config status.updates=off
 rm -rf .pod/status
 expect 0 ./run-role --tests STR-30
 tests_report=$(tests_path "$temp/output")
@@ -2483,11 +2528,11 @@ drain_wait
 equal "$(cat "$temp/relayed")" "run-role: no role is running."
 exact "$tests_report" "verdict: pass"
 [[ ! -e .pod/status/log ]] || fail "a tests run wrote status lines with status.updates=off"
-cp "$temp/pod.config.saved" pod.config
+commit_config ""
 ok "a --tests report records failures and skipped slow tests, bounds its output and removes likely secrets"
 
 # tests.minutes ends a hung run's whole process group (1 minute is 3 seconds with the fake sleep).
-printf 'tests.minutes=1\n' >>pod.config
+commit_config tests.minutes=1
 rm -f "$temp/tests-go" "$temp/tests-pid" "$temp/tests-child"
 expect 0 ./run-role --tests STR-30
 tests_report=$(tests_path "$temp/output")
@@ -2499,11 +2544,19 @@ exact "$tests_report" "verdict: failed"
 exact "$tests_report" "run-role: checks/test ran past its 1-minute limit (tests.minutes in pod.config) and was stopped."
 until_true gone "$(cat "$temp/tests-pid")"
 until_true gone "$(cat "$temp/tests-child")"
-cp "$temp/pod.config.saved" pod.config
-printf 'tests.minutes=0\n' >>pod.config
+commit_config tests.minutes=0
 expect 2 ./run-role --tests STR-30
 exact "$temp/output" "run-role: invalid tests.minutes in pod.config"
+commit_config ""
+# A setting only in the working copy does not count: the run keeps the committed 60 minutes.
+cp pod.config "$temp/pod.config.saved"
+printf 'tests.minutes=0\n' >>pod.config
+touch "$temp/tests-go"
+expect 0 ./run-role --tests STR-30
+drain_wait
+contains "$temp/relayed" "tests for STR-30 started: bash checks/test, time limit 60 min."
 cp "$temp/pod.config.saved" pod.config
+rm -f "$temp/tests-go"
 # A report that cannot be written is not announced as one, and no lock is left claiming a run.
 if [[ $(id -u) != 0 ]]; then
     expect 0 ./run-role --tests STR-30
@@ -2516,7 +2569,7 @@ if [[ $(id -u) != 0 ]]; then
     [[ -z $(ls -A .pod/locks) ]] || fail "a run whose report failed left its lock"
 fi
 rm -rf checks .pod/status
-ok "a --tests run past tests.minutes is ended and fails with exit 124, and an unwritten report is not announced"
+ok "a --tests run past tests.minutes is ended and fails with exit 124, reads only the committed pod.config, and an unwritten report is not announced"
 
 new_repo "$temp/target repo"
 target=$PWD
@@ -3381,6 +3434,18 @@ lacks "$kit/CHANGELOG.md" 'cannot open a window'
 lacks "$kit/tests/README.md" 'so no window opens'
 contains "$kit/tests/README.md" 'can still find the real one'
 contains "$kit/README.md" 'A command the full tests start in a session of their own can keep'
+contains "$kit/README.md" 'On Windows, Git Bash'"'"'s `ps` cannot list processes for the kit'
+contains "$kit/GUIDE.md" 'because Git Bash cannot list processes the way the kit needs'
+contains "$kit/GUIDE.md" 'Roles and `./run-role --tests` read the committed file'
+# Finish lines round to the nearest minute, at least 1 (a subshell, so SECONDS stays the suite's own).
+(
+    eval "$(grep '^minutes_since()' "$kit/run-role")"
+    SECONDS=1000
+    equal "$(minutes_since 878)" 2
+    equal "$(minutes_since 920)" 1
+    equal "$(minutes_since 1000)" 1
+    equal "$(minutes_since 820)" 3
+)
 contains "$kit/CHANGELOG.md" 'a tiny window between that check and the signal remains'
 contains "$kit/guides/spec.md" 'It reads that line each time it runs'
 contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `founder` findings'

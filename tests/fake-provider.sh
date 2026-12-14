@@ -86,6 +86,10 @@ if [[ -n ${FAKE_DETACH:-} ]]; then
     for ((n = 0; n < 40; n++)); do [[ ! -s $CALL_LOG.detached ]] || break; /bin/sleep .05; done
 fi
 [[ -z ${FAKE_DELAY:-} ]] || /bin/sleep "$FAKE_DELAY"
+# Run until the test creates this file (30 seconds at most): a launch's own start-up time varies.
+if [[ -n ${FAKE_UNTIL:-} ]]; then
+    for ((n = 0; n < 600; n++)); do [[ ! -e $FAKE_UNTIL ]] || break; /bin/sleep .05; done
+fi
 # A role that tidies up and deletes the launcher's report lock.
 if [[ -n ${FAKE_DELETE_LOCKS:-} ]]; then rm -rf -- "$FAKE_DELETE_LOCKS"/.pod/locks/* "$FAKE_DELETE_LOCKS"/.pod/reports/*.lock; fi
 case $FAKE_MODE in

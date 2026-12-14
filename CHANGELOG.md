@@ -118,12 +118,21 @@ What changed for you:
   puts in the role's environment; on macOS it can keep running. Just before each signal, `run-role`
   checks the process's number and start time, so a number the system has given to another process
   is passed over; a tiny window between that check and the signal remains. It says so when `ps` is
-  missing and only the role's process group can be ended. (#32)
+  missing and only the role's process group can be ended. (#32) Git for Windows' `ps` cannot list
+  processes this way, so on Windows a command a role starts in a session of its own can keep
+  running after the role ends; use WSL if that matters to you.
+- **Run times read right.** A finish line rounds to the nearest minute, at least 1: a run of 2
+  minutes and a few seconds says "finished in 2 min", not 3.
+- **`--tests` reads the committed settings.** `tests.minutes`, `status.updates` and
+  `status.interval` come from the `pod.config` committed in that worktree, so a change in your
+  working copy does not count until you commit it.
 - **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript` when a
   shell runs them by name, from a login shell too. A full path such as `/usr/bin/open`, or a lookup
   on a login shell's PATH that skips its functions (`env open`, say), can still find the real one.
   Codex role evals get no login shell, and the stops eval reports any window opener called. A
-  case's own `gh` stand-in answers in place of the seal's refusal. (#48)
+  case's own `gh` stand-in answers in place of the seal's refusal. (#48) Where `ps` takes no `-o`
+  (Git for Windows), `tests/run.sh` checks processes with `kill -0` and skips, by name, the checks
+  of a child in a session of its own, so the suite runs to the end on Windows.
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:
