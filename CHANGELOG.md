@@ -74,7 +74,8 @@ What changed for you:
   which the pre-commit hook refuses to commit. The hook also refuses an `Authorization: Basic`
   value and a password in a URL, unless its host is local or an example. A "Slow tests skipped" line
   counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run, and
-  whatever the tests leave running, such as an emulator, is ended when they finish.
+  whatever the tests leave running, such as an emulator, is ended when they finish. A role and a
+  test run started at the same moment cannot both run.
 - **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
   with `&`, `nohup` or `disown`, which Codex ends with the tool call.
 - **Four built-in looks, Clarity the default.** At the look question you see Clarity, Minimal,

@@ -26,8 +26,8 @@ lock_alive() {
 }
 # Status lines carry the local clock the founder sees on their screen, 12-hour as in "7:52 PM".
 clock() { local now; now=$(LC_ALL=C date +"%I:%M %p"); printf "%s" "${now#0}"; }
-# One run at a time in a worktree. Two launches at once can both pass this check, so each checks
-# again once it holds its own lock, and the lock name that sorts first wins.
+# One run at a time in a worktree. Launches pass the gate below one at a time; an older kit's does not,
+# so each also checks again once it holds its own lock, and the lock name that sorts first wins.
 refuse_running() {
     local held
     for held in .pod/locks/*.lock; do
@@ -39,11 +39,11 @@ refuse_running() {
         fi
     done
 }
-# Launches pass a gate one at a time, so two cannot both find the worktree free. It is held for a
-# moment and holds a folder named by its holder's process ID. A gate whose holder is gone (a launch
-# killed midway) is cleared at once, and any gate a minute old: one naming no holder, or a holder
-# whose number the system has given to another process.
-gate=.pod/locks/tests.gate held_gate=0
+# Launches, a role's and --tests alike, pass a gate one at a time, so two cannot both find the
+# worktree free. It is held for a moment and holds a folder named by its holder's process ID. A gate
+# whose holder is gone (a launch killed midway) is cleared at once, and any gate a minute old: one
+# naming no holder, or a holder whose number the system has given to another process.
+gate=.pod/locks/launch.gate held_gate=0
 take_gate() {
     local tries entry holder
     for ((tries = 0; ; tries++)); do
@@ -495,7 +495,7 @@ stop_all() {
         for pid in $heartbeat_pid $agent_pid $watchdog_pid; do wait "$pid" || :; done
     } 2>/dev/null
 }
-trap 'stop_all; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
+trap 'drop_gate; stop_all; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -731,6 +731,7 @@ case $provider in
 esac
 
 mkdir -p .pod/reports .pod/locks
+take_gate
 refuse_running
 # The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
 # folders, which Git never tracks, and a lock deleted mid-run does not fail a finished run.
@@ -751,6 +752,7 @@ while :; do
 done
 # On a refusal here, the exit trap removes this run's lock.
 refuse_running "$lock"
+drop_gate
 prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
 # Only a full role takes screenshots: Claude's read and write roles have file tools alone, and Codex's
 # keep to the same limits. Asked anyway, prd-check reported "no browser" although it had read the

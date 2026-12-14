@@ -2351,19 +2351,37 @@ touch "$temp/tests-go"
 /bin/sleep 0 &
 dead=$!
 { wait "$dead"; } 2>/dev/null || :
-mkdir -p ".pod/locks/tests.gate/$dead"
+mkdir -p ".pod/locks/launch.gate/$dead"
 gate_start=$SECONDS
 expect 0 ./run-role --tests STR-51
 ((SECONDS - gate_start < 10)) || fail "a killed launch's gate held --tests for $((SECONDS - gate_start)) s"
 drain_wait
 contains "$temp/relayed" "tests for STR-51 finished in "
-mkdir .pod/locks/tests.gate
-touch -t 202001010000 .pod/locks/tests.gate
+mkdir .pod/locks/launch.gate
+touch -t 202001010000 .pod/locks/launch.gate
 expect 0 ./run-role --tests STR-52
 drain_wait
 contains "$temp/relayed" "tests for STR-52 finished in "
-[[ ! -e .pod/locks/tests.gate ]] || fail "a launch left the gate"
+[[ ! -e .pod/locks/launch.gate ]] || fail "a launch left the gate"
 ok "a gate left by a killed launch is cleared at once, and one that names no holder after a minute"
+# Role launches pass the same gate as --tests, so a role and a test run started together cannot both
+# find the worktree free: while a live launch holds it, a role does not start; then it goes ahead.
+/bin/sleep 30 &
+holder=$!
+mkdir -p ".pod/locks/launch.gate/$holder"
+(code=0; ./run-role build STR-53 --base main >"$temp/gated" 2>&1 || code=$?; echo "exit $code" >>"$temp/gated") &
+gated=$!
+/bin/sleep 1
+if started "build for STR-53 (round 1)"; then fail "a role started while another launch held the gate"; fi
+[[ -z $(find .pod/locks -name '*.lock') ]] || fail "a role reserved a lock while another launch held the gate"
+rmdir ".pod/locks/launch.gate/$holder" .pod/locks/launch.gate
+wait "$gated"
+exact "$temp/gated" "exit 0"
+kill "$holder"
+{ wait "$holder"; } 2>/dev/null || :
+drain_wait
+contains "$temp/relayed" "build for STR-53 (round 1) finished in "
+ok "a role launch waits while another launch holds the gate, then starts"
 # Its status lines are on the local clock, like a role's (five hours west of UTC here).
 clock_before=$(west_clock)
 TZ=XYZ+5 TEST_EXIT=3 expect 0 ./run-role --tests STR-30
