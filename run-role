@@ -761,19 +761,57 @@ prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\
 if [[ $sandbox == full ]]; then
     prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
 fi
-if [[ $role == prd-check ]]; then
-    # The render counts only when every PNG is newer than the mockup and each of its design files;
+# render_covers <folder> <widths>: a PNG there names each section[id] of docs/mockup.html at each
+# width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
+# home-detail-390.png is not home's. With no section ID, any PNG 390 wide.
+render_covers() (
+    export LC_ALL=C
+    {
+        tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
+            sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
+    } | awk -v widths="$2" '
+        function named(s, t, edge,    p, at) {
+            at = 0
+            while ((p = index(substr(s, at + 1), t)) > 0) {
+                at += p
+                if ((at == 1 || substr(s, at - 1, 1) !~ edge) && substr(s, at + length(t), 1) !~ edge) return 1
+            }
+            return 0
+        }
+        BEGIN { nw = split(widths, w, " ") }
+        $0 == "--" { files = 1; next }
+        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
+        {
+            if (named($0, "390", "[0-9]")) any = 1
+            best = ""
+            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named($0, id[i], "[A-Za-z0-9]")) best = id[i]
+            if (best != "") for (j = 1; j <= nw; j++) if (named($0, w[j], "[0-9]")) seen[best SUBSEP w[j]] = 1
+        }
+        END {
+            if (!n) exit !any
+            for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
+        }'
+)
+if [[ $role == prd-check && -f docs/mockup.html ]]; then
+    # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
+    # is 1280 wide (a phone-only product), each newer than the mockup and each of its design files;
     # mockup-check empties the folder first, so an old capture cannot pass a changed screen.
-    shots=.pod/screenshots/prd
+    shots=.pod/screenshots/prd widths=390
+    if [[ -n $(find "$shots" -maxdepth 1 -name '*1280*.png' -print -quit 2>/dev/null || :) ]]; then widths="390 1280"; fi
     fresh=$(find "$shots" -maxdepth 1 -name '*.png' -print -quit 2>/dev/null || :)
     while [[ -n $fresh ]] && IFS= read -r -d '' input; do
         [[ -z $(find "$shots" -maxdepth 1 -name '*.png' ! -newer "$input" -print -quit) ]] || fresh=""
     done < <(find docs/mockup.html docs/design -type f -print0 2>/dev/null || :)
+    if [[ -n $fresh ]] && ! render_covers "$shots" "$widths"; then fresh=""; fi
     if [[ -n $fresh ]]; then
-        prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\": judge the screens from them; you take none."
+        prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\", every section at ${widths/ / and } wide: judge the screens from them; you take none."
     else
-        prompt="$prompt No screenshot in \"$prompt_project/$shots/\" is newer than the mockup and its design files: pass no rule that needs the render, and list each as one you could not check."
+        prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
     fi
+fi
+if [[ $role == prd-check ]]; then
     # A new look changes every screen, so a recheck after it covers them all.
     last_check=""
     for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || last_check=$past; done

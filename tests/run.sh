@@ -1440,9 +1440,9 @@ for planning_role in prd prd-check spec spec-check stories; do
     lacks "$CALL_LOG" "orchestrator's screenshots"
     lacks "$CALL_LOG" "changed after the last prd-check report"
     if [[ $planning_role == prd-check ]]; then
-        contains "$CALL_LOG" "is newer than the mockup and its design files: pass no rule that needs the render, and list each as one you could not check."
+        contains "$CALL_LOG" "newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
     else
-        lacks "$CALL_LOG" "is newer than the mockup and its design files"
+        lacks "$CALL_LOG" "newer than the mockup and its design files"
     fi
     if [[ $planning_role == spec ]]; then
         contains "$CALL_LOG" "Read the approved mockup, docs/mockup.html, and its design files in docs/design/ before writing stack rules."
@@ -1452,25 +1452,47 @@ for planning_role in prd prd-check spec spec-check stories; do
 done
 FAKE_MODE=final FAKE_VERDICT=pass
 ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
-# prd-check judges the orchestrator's render only when every PNG is newer than the mockup and each
-# design file, and is told to check every screen when the look changed after its last report.
+# prd-check judges the orchestrator's render only with a PNG of every section of the mockup at 390
+# wide, and at 1280 unless no capture is 1280 wide (a phone-only product), each newer than the mockup
+# and each design file. It is told to check every screen when the look changed after its last report,
+# and nothing about a render when the product has no mockup.
+cp docs/mockup.html "$temp/mockup.saved"
+printf '%s\n' '<section id="home">Home</section>' '<section id="home-detail">Detail</section>' \
+    '<SECTION class="screen"' "  ID='settings'>Settings</SECTION>" >docs/mockup.html
 mkdir -p .pod/screenshots/prd
-printf 'png\n' >.pod/screenshots/prd/home-390.png
 touch -t 202001010000 docs/mockup.html docs/design/tokens.css
-touch -t 202101010000 .pod/screenshots/prd/home-390.png
+shot() { printf 'png\n' >".pod/screenshots/prd/$1.png"; touch -t 202101010000 ".pod/screenshots/prd/$1.png"; }
+for name in home-detail-390 home-detail-1280 home-1280 settings-390 settings-1280; do shot "$name"; done
 expect 0 "$launcher" prd-check product --base review-base --provider claude
-contains "$CALL_LOG" "The rendered mockup is in the orchestrator's screenshots in"
-contains "$CALL_LOG" "/.pod/screenshots/prd/\": judge the screens from them; you take none."
-lacks "$CALL_LOG" "is newer than the mockup and its design files"
+contains "$CALL_LOG" "newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
+lacks "$CALL_LOG" "orchestrator's screenshots"
+shot home-390
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$CALL_LOG" "/.pod/screenshots/prd/\", every section at 390 and 1280 wide: judge the screens from them; you take none."
+lacks "$CALL_LOG" "pass no rule that needs the render"
 lacks "$CALL_LOG" "changed after the last prd-check report"
+rm .pod/screenshots/prd/settings-390.png
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$CALL_LOG" "pass no rule that needs the render"
+lacks "$CALL_LOG" "orchestrator's screenshots"
+shot settings-390
+rm .pod/screenshots/prd/*-1280.png
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$CALL_LOG" "/.pod/screenshots/prd/\", every section at 390 wide: judge the screens from them; you take none."
 touch -t 202201010000 docs/design/tokens.css
 expect 0 "$launcher" prd-check product --base review-base --provider claude
-contains "$CALL_LOG" "is newer than the mockup and its design files: pass no rule that needs the render"
+contains "$CALL_LOG" "pass no rule that needs the render"
 lacks "$CALL_LOG" "orchestrator's screenshots"
 touch -t 203001010000 docs/design/tokens.css
 expect 0 "$launcher" prd-check product --base review-base --provider claude
 contains "$CALL_LOG" "The look in docs/design/ changed after the last prd-check report: check every screen again."
 touch -t 202001010000 docs/design/tokens.css
+rm docs/mockup.html
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+lacks "$CALL_LOG" "orchestrator's screenshots"
+lacks "$CALL_LOG" "pass no rule that needs the render"
+cp "$temp/mockup.saved" docs/mockup.html
+touch -t 202001010000 docs/mockup.html
 rm -r .pod/screenshots/prd
 # Codex's read and write roles keep Claude's limits: told to start no browser, and asked for no
 # screenshots. Full roles, qa and fix above, are asked on both providers.
@@ -1482,7 +1504,7 @@ FAKE_MODE=final FAKE_VERDICT=pass
 expect 0 "$launcher" prd-check product --base review-base --provider codex
 lacks "$CALL_LOG" "Save screenshots in"
 contains "$CALL_LOG" "start no browser"
-ok "only full roles are asked for screenshots, and prd-check judges only a render newer than the mockup and its look"
+ok "only full roles are asked for screenshots, and prd-check judges only a render of every section and width newer than the mockup and its look"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.

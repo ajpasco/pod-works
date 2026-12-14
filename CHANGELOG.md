@@ -90,8 +90,9 @@ What changed for you:
 - **Nothing from another site.** The looks use the device's own fonts, the mockup loads no web
   font, script, stylesheet or image by URL, and the mockup check logs any outside request. (#45)
 - **The PRD check reads the render.** `prd-check` is told that the orchestrator's screenshots are
-  the rendered mockup, but only when they are newer than the mockup and its look; otherwise it
-  passes nothing that needs them. Only roles with full access are asked to save screenshots; asking
+  the rendered mockup, but only when they hold every section of the mockup at 390 and 1280 wide
+  (390 alone when nothing was captured at 1280, as for a phone-only product) and are newer than the
+  mockup and its look; otherwise it passes nothing that needs them. Only roles with full access are asked to save screenshots; asking
   the others made the checker report "no browser" although it had read the render. (#43)
 - **A failed run is not passed.** When Claude or Codex stops at its time limit, its report becomes
   `failed` whatever it says; when it exits with an error, a report that says `done` or `pass`
