@@ -55,5 +55,6 @@ Shared lists, teams, due dates, reminders, tags, attachments, mobile apps.
 
 - Idea (2026-12-06): I want a simple to-do app for me and a few friends. Each person signs up with an email and a password, adds tasks, ticks them off and sees what's left. You only ever see your own tasks. It's a web app for laptop and phone, and the data lives in a PostgreSQL database. Production-ready means it survives a restart without losing anything and keeps secrets out of the code.
 - Who can sign up: anyone with an email address.
+- Changing tasks (asked: "Should members be able to edit a task's title and delete a task?"): "Yes, both."
 - Look: "No brand, clean and simple." Use the design guidance; show three directions.
 - Direction: "Direction B, the compact one."
