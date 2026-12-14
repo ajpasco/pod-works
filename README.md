@@ -158,7 +158,13 @@ Quality is enforced by CI, branch protection and plain git hooks, not by long in
 
 You need git, the GitHub CLI (`gh`) signed in, and Claude Code or Codex signed in. It runs on
 macOS and on Windows with Git for Windows. On Linux the kit's own tests pass, but no full app has
-been built there yet. Using Codex? Before the commit line below, change `provider.default=claude`
+been built there yet.
+
+A team of agents uses far more than one chat: building a small to-do app's first three features used
+about $26 of usage at API prices. A higher-tier Claude or ChatGPT plan is recommended; on a $20 plan expect a run to
+pause at the usage limit and carry on after it resets (not yet tried on one).
+
+Using Codex? Before the commit line below, change `provider.default=claude`
 to `provider.default=codex` in the new `pod.config`; roles read the committed file.
 
 ```
