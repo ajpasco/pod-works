@@ -90,6 +90,10 @@ What changed for you:
   the rendered mockup, but only when they are newer than the mockup and its look; otherwise it
   passes nothing that needs them. Roles without a shell are no longer asked to save screenshots,
   which made the checker report "no browser" although it had read the render. (#43)
+- **A failed run is not passed.** When Claude or Codex exits with an error or stops at its time
+  limit, a report that says `done` or `pass` becomes `failed`, with a line naming the exit code. A
+  verdict that is not one of its role's own, such as a review's `done`, becomes `failed`, and a
+  review that rules a test change invalid says `changes`.
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:

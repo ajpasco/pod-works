@@ -51,11 +51,16 @@ if [[ $prompt =~ $diff_pattern ]]; then cp "${BASH_REMATCH[1]}" "$CALL_LOG.diff"
 report_pattern='Write your report to "([^"]+)" in the format'
 [[ $prompt =~ $report_pattern ]] || exit 3
 report=${BASH_REMATCH[1]}
+# auto: the verdict a role of its kind hands back when all is well.
+verdict=$FAKE_VERDICT
+if [[ $verdict == auto ]]; then
+    case ${POD_ROLE:-} in prd-check|spec-check|review|batch-review|qa) verdict=pass ;; *) verdict="done" ;; esac
+fi
 write_report() {
     [[ -z ${FAKE_LEAD:-} ]] || printf "%s\n" "$FAKE_LEAD"
     printf "role: incorrect\nstory: incorrect\nprovider: incorrect\nmodel: incorrect\neffort: incorrect\nsandbox: incorrect\nstarted: incorrect\nfinished: incorrect\nexit: 99\n"
     printf "tokens: incorrect\ncost_usd: incorrect\nturns: incorrect\n"
-    printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$FAKE_VERDICT"
+    printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$verdict"
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
 [[ -z ${FAKE_DELAY:-} ]] || /bin/sleep "$FAKE_DELAY"

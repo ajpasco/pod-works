@@ -793,7 +793,7 @@ cp "$kit/tests/fake-provider.sh" bin/codex
 cp "$kit/tests/fake-sleep.sh" bin/sleep
 chmod +x bin/*
 export PATH="$PWD/bin:$PATH" CALL_LOG="$PWD/provider.log"
-export FAKE_MODE="file" FAKE_VERDICT="done" FAKE_EXIT=0
+export FAKE_MODE="file" FAKE_VERDICT=auto FAKE_EXIT=0
 export CLAUDECODE=1
 grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
@@ -1070,7 +1070,7 @@ for provider in claude codex; do
     fi
     exact "$report_path" 'cost_usd: unknown (python3 not found)'
 done
-FAKE_MODE=file FAKE_VERDICT="done"
+FAKE_MODE=file FAKE_VERDICT=auto
 PATH="$PWD/bin:$no_python" run_role 0 build --provider claude
 exact "$report_path" 'verdict: done'
 exact "$report_path" 'cost_usd: unknown (python3 not found)'
@@ -1188,7 +1188,7 @@ ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null
 
 for provider in claude codex; do
     for full_role in qa fix; do
-        FAKE_MODE=file FAKE_VERDICT="done"
+        FAKE_MODE=file FAKE_VERDICT=auto
         run_role 0 "$full_role" --provider "$provider" --base batch/roles
         [[ ! -e ${report_path%.md}.diff ]] || fail "$full_role wrote a policy-only diff"
         project_root=$(git rev-parse --show-toplevel)
@@ -1314,7 +1314,7 @@ git commit -qam "Change candidate docs and story"
 for snapshot_role in build fix review qa; do
     case $snapshot_role in
         review) FAKE_MODE=final FAKE_VERDICT=pass ;;
-        *) FAKE_MODE=file FAKE_VERDICT="done" ;;
+        *) FAKE_MODE=file FAKE_VERDICT=auto ;;
     esac
     expect 0 "$launcher" "$snapshot_role" S-900 --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
@@ -1324,7 +1324,7 @@ for snapshot_role in build fix review qa; do
     contains "$CALL_LOG" "the mockup's design files in docs/design/"
     exact "$CALL_LOG.story" "founder story answer"
 done
-FAKE_MODE=file FAKE_VERDICT="done"
+FAKE_MODE=file FAKE_VERDICT=auto
 for qa_id in STR-900 BUG-900; do
     rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup"
     expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
@@ -1521,6 +1521,10 @@ exact "$report_path" "verdict: changes"
 lacks "$report_path" "run-role:"
 lacks "$report_path" "exit: 99"
 equal "$(grep -c '^---' "$report_path")" 1
+# With an invalid ruling, a verdict other than changes or failed is changes, done included.
+FAKE_VERDICT="done" run_role 1 review --base review-base --provider codex
+exact "$report_path" "verdict: changes"
+lacks "$report_path" "run-role:"
 FAKE_EXTRA=$(printf "test-change: %s valid the Why holds and correct code cannot pass it\ntest-change: %s valid the reason holds against the changed lines" "$justified" "${bare:0:7}")
 run_role 0 review --base review-base --provider codex
 exact "$report_path" "verdict: pass"
@@ -1552,6 +1556,29 @@ run_role 0 prd --provider claude
 lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
 ok "run-role hands the latest review's real code lines to build and fix"
+# A provider that exits nonzero fails the run whatever its report says, and keeps the report's body.
+FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXIT=1 run_role 1 build --provider claude
+exact "$report_path" "exit: 1"
+exact "$report_path" "verdict: failed"
+exact "$report_path" "exit: body is unchanged"
+exact "$report_path" "run-role: provider exit 1, so the verdict is failed"
+FAKE_MODE=file FAKE_VERDICT=pass FAKE_EXIT=1 run_role 1 qa --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: provider exit 1, so the verdict is failed"
+FAKE_MODE=file FAKE_VERDICT=changes FAKE_EXIT=1 run_role 1 qa --provider codex
+exact "$report_path" "verdict: changes"
+lacks "$report_path" "run-role:"
+# Each role hands back one of its own verdicts (AGENTS.md); another one is failed.
+FAKE_MODE=file FAKE_VERDICT=pass run_role 1 build --provider claude
+exact "$report_path" "verdict: failed"
+exact "$report_path" 'run-role: "pass" is not a build verdict (done, blocked or failed), so the verdict is failed'
+FAKE_MODE=file FAKE_VERDICT="done" run_role 1 qa --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" 'run-role: "done" is not a qa verdict (pass, changes, blocked or failed), so the verdict is failed'
+FAKE_MODE=file FAKE_VERDICT=blocked run_role 1 qa --provider claude
+exact "$report_path" "verdict: blocked"
+lacks "$report_path" "run-role:"
+ok "a nonzero provider exit fails a done or pass report, and a verdict outside its role's list is failed"
 FAKE_VERDICT=pass FAKE_MODE=final
 printf "test first, loosened again\n" >feature-test
 git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
@@ -1632,6 +1659,11 @@ for provider in claude codex; do
     lacks "$report_path" "No report written"
 done
 ok "run-role preserves nonempty read-only responses with malformed verdicts"
+FAKE_VERDICT="done"
+run_role 1 review --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" 'run-role: "done" is not a review verdict (pass, changes or failed), so the verdict is failed'
+ok "a review that hands back done is failed"
 FAKE_MODE=silent FAKE_EXIT=17
 run_role 1 review --provider codex
 exact "$report_path" "verdict: failed"

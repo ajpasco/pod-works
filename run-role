@@ -981,6 +981,15 @@ fi
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
+# Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
+case $role in
+    build|fix|prd|spec|stories|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
+    prd-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
+esac
+verdict=$(verdict_of "$scratch/report")
+notes=()
 # A review must rule on every Test-change commit, with its reasons:
 #   test-change: <hash> valid|invalid <why, five words or more>
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
@@ -1007,14 +1016,30 @@ if [[ $role == review ]] && ((${#changes[@]})); then
         esac
         ((why_words >= 5)) || problems+=("no why for the $short ruling")
     done
-    verdict=$(verdict_of "$scratch/report")
-    if ((${#problems[@]})); then verdict=failed
-    elif ((invalid)) && [[ $verdict == pass ]]; then verdict=changes
+    if ((${#problems[@]})); then
+        verdict=failed
+        notes=("${problems[@]/#/run-role: }")
+    elif ((invalid)) && [[ ${verdict%%[!a-z]*} != changes && ${verdict%%[!a-z]*} != failed ]]; then verdict=changes
     fi
+fi
+if [[ " $verdicts " != *" ${verdict%%[!a-z]*} "* ]]; then
+    notes+=("run-role: \"$verdict\" is not a $role verdict ($shown), so the verdict is failed")
+    verdict=failed
+fi
+# A provider that exits nonzero, or is stopped at its time limit, did not finish what its report claims.
+if [[ $code != 0 ]]; then
+    case ${verdict%%[!a-z]*} in
+        done|pass)
+            notes+=("run-role: provider exit $code, so the verdict is failed")
+            verdict=failed
+            ;;
+    esac
+fi
+if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
-    if ((${#problems[@]})); then printf "run-role: %s\n" "${problems[@]}" >>"$scratch/ruled"; fi
     mv -f "$scratch/ruled" "$scratch/report"
 fi
+if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 mv -f "$scratch/report" "$report"
 status_line "$status_name finished in $(((SECONDS - start_seconds + 59) / 60)) min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
 # shellcheck disable=SC2034 # read by the exit trap
