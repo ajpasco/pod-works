@@ -13,7 +13,7 @@ jobs:
           persist-credentials: false
       - run: >-
           shellcheck init run-role design-brief release hooks/pre-commit hooks/pre-push hooks/session-start ci/*.sh tests/*.sh
-          tests/lib/closed.sh tests/lib/bin/gh tests/stops-eval/run.sh tests/role-eval/run.sh tests/role-eval/cases/*/setup.sh
+          tests/lib/closed.sh tests/lib/bin/* tests/stops-eval/run.sh tests/role-eval/run.sh tests/role-eval/cases/*/setup.sh
 
   tests:
     needs: shellcheck

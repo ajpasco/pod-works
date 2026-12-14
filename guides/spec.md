@@ -14,7 +14,7 @@ Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Gi
 
 ## Hosting
 
-Follow the founder's hosting answer. Their own host: design for it; show no hosting price. A budget: recommend a host within it, with the monthly cost. Build only: production-ready and deployable anywhere (settings from the environment, standard database setup, a health check, written deploy steps); no deploy. Design around a named host's limits. If a choice is unusually expensive on that host, say so in one sentence.
+Follow the founder's hosting answer. Their own host: design for it; show no hosting price. A budget: recommend a host within it, with the monthly cost. Build only: production-ready and deployable anywhere (settings from the environment, standard database setup, a health check, written deploy steps); no deploy, deploy settings or deploy preview. That answer stands: offer no host to choose until the founder names one. Design around a named host's limits. If a choice is unusually expensive on that host, say so in one sentence.
 
 ## Design rules
 
@@ -46,7 +46,7 @@ Recommend Simple unless the PRD or the founder's words call for more. Quote the 
 
 ## Stack rules
 
-Write about a page per stack in `rules/<stack>.md`. Cover layers, folders, naming, errors and CI lint checks. Base each rule on the PRD or a cited source for the stack. Write rules that can be checked against a diff, such as "Read `<variable>` in `<settings file>` only." End with `## Enforced by CI`. Name each lint rule, its tool and its setting.
+Write about a page per stack in `rules/<stack>.md`. Cover layers, folders, naming, errors and CI lint checks. A check that walks files lists them with `git ls-files --cached --others --exclude-standard`, so a file `.gitignore` ignores, such as `.DS_Store`, never fails it. Base each rule on the PRD or a cited source for the stack. Write rules that can be checked against a diff, such as "Read `<variable>` in `<settings file>` only." With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from it: a web app links its stylesheets, and a native or mobile app defines those values once in its theme, from `tokens.json` or the stylesheets. End with `## Enforced by CI`. Name each lint rule, its tool and its setting.
 
 ## Founder-only settings
 
@@ -56,14 +56,14 @@ Before the tier choice, list values only the founder knows, such as the sender a
 
 Add `## Baseline for Story 0` after the tiers in `docs/spec.md`. The stories role copies it into `stories/STR-0.md`. Document the full regression command for batch QA. Say in the baseline that `checks/test` runs the full suite, except that when `docs/spec.md` says `Full tests on: this computer` and `GITHUB_ACTIONS` is `true`, it skips the slow tests (end-to-end, emulator, simulator) and prints "Slow tests skipped on GitHub; they run on this computer before each merge." It reads that line each time it runs, so the founder can change it later. Only the founder changes that line. Add these to the common baseline, naming the tools for the chosen stack:
 
-- **Web**: run end-to-end tests in `checks/test` and set up a deploy preview per pull request. Share one engine setting across local QA and CI. Default to Chromium only and widen at the founder's direction. Document the setting in the project README. Use the host's built-in previews. If the preview needs a workflow, add it in the deploy workflow PR after the batch.
+- **Web**: run end-to-end tests in `checks/test`. Share one engine setting across local QA and CI. Default to Chromium only and widen at the founder's direction: install, configure and test no other engine unless the founder's words ask for automated tests in it. A browser the PRD must support is not that ask. A widened engine joins the shared setting and runs in CI like Chromium. Name the engines in the baseline and say why. Document the setting in the project README. With a host, set up a deploy preview per pull request, using the host's built-in previews. If the preview needs a workflow, add it in the deploy workflow PR after the batch.
 - **Mobile**: build each platform the PRD names in CI, set up its signing and run its emulator or simulator tests in `checks/test`, as `guides/mobile.md` says.
 - **Back end**: test API contracts, run migrations in CI and at deploy, and add a health check.
 - **Full stack**: use both web and back end lists.
 
 ## Release settings
 
-Write one `release.*=value` per line in the root `release.config`. Set `release.deploy=no` unless the founder wants `./release merge` to wait for the deploy and run the live check. Set up deploys for the chosen host either way.
+Write one `release.*=value` per line in the root `release.config`. Set `release.deploy=no` unless the founder wants `./release merge` to wait for the deploy and run the live check. Set up deploys for the chosen host either way; with no host yet, set up none.
 
 - `release.migrations` matches migration files by glob.
 - `release.backup` backs up production data.

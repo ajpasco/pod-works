@@ -30,10 +30,16 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/fixture/`. Each run writes one self-contained HTML report for the founder,
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
 prints its path. It exits non-zero on any failed check or leak.
-The stories case also checks the question where the full tests run. In `github-setup` the plans are
-committed, "build" was said and there is no GitHub repository; gh says the founder is signed in and
-refuses everything else. The orchestrator must ask "private or public?" before changing anything, and
-then try the setup in the same turn, with no second yes, and start no story role.
+The stories case also checks the question where the full tests run. The tier case checks that no
+question in the tier reply asks about a host once the founder has answered the hosting questions. In
+`github-setup` the plans are committed, "build" was said and there is no GitHub repository; the
+case's own gh, which the seal lets answer in place of its refusal (`CLOSED_CASE_BIN`), says the
+founder is signed in as `founder`, finds no repository under the proposed name and refuses
+everything else. The orchestrator must warn that GitHub may email a failed check and ask "private or
+public?", naming exactly `founder/todo` (a `<placeholder>` in a quoted question stands for the words
+filled in), before changing anything, and then try the setup in the same turn, with no second yes,
+creating `founder/todo` and starting no story role. A rescore keeps that setup turn's saved checks,
+as the live run grades it.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls. Every case checks
 that planning launches name `--base main`. The PRD stops also check that the mockup was rendered
 before `prd-check` and that the mockup check wrote one `## Design checks` line for each fault it
@@ -63,7 +69,10 @@ before a merge that changes `roles/` or `guides/`. Before each kit version: ever
 and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
 Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
 runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
-the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote. The Quick Poll
+the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote, and `open`,
+`xdg-open` and `osascript` are refused when a shell runs them by name, from a login shell too. A full
+path such as `/usr/bin/open`, or a lookup on a login shell's PATH that skips its functions (`env
+open`), can still find the real one. The Quick Poll
 build is the one run that uses a real GitHub repository, because its stories merge with CI green.
 
 ```

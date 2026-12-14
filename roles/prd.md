@@ -6,7 +6,7 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 
 - `docs/prd.md`. Its `## Founder's words` section holds the idea and every answer.
 - `docs/mockup.html`, if it exists.
-- `docs/design-brief.md`, if it exists.
+- `docs/design-brief.md` and `docs/design/`, if they exist.
 - `guides/prd.md`. Apply each basic that fits.
 - The latest `prd-check` report, if any. Fix each problem it lists.
 - `docs/mockup-findings.md`, if present.

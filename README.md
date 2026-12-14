@@ -99,6 +99,12 @@ What still needs work, most important first:
 - **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.
 - **Phone apps.** One native Android app is being built. iOS has not been tried.
 - **Linux.** The kit's own tests pass, but no full app has been built there.
+- **Leftover processes.** On macOS, a command a role detaches, such as a dev server started in the
+  background, can keep running after the role ends; on Linux it ends with the role while it keeps
+  the role's environment mark. A command the full tests start in a session of their own can keep
+  running on both. On Windows, Git Bash's `ps` cannot list processes for the kit, so a command a
+  role starts in a session of its own, as Codex does with each shell command, can keep running
+  after the role ends; `run-role` says so when it starts. WSL does not have this limit.
 - **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
 - **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
   it into the rules the reviewers enforce.
@@ -152,7 +158,13 @@ Quality is enforced by CI, branch protection and plain git hooks, not by long in
 
 You need git, the GitHub CLI (`gh`) signed in, and Claude Code or Codex signed in. It runs on
 macOS and on Windows with Git for Windows. On Linux the kit's own tests pass, but no full app has
-been built there yet. Using Codex? Before the commit line below, change `provider.default=claude`
+been built there yet.
+
+A team of agents uses far more than one chat: building a small to-do app's first three features used
+about $26 of usage at API prices. A higher-tier Claude or ChatGPT plan is recommended; on a $20 plan expect a run to
+pause at the usage limit and carry on after it resets (not yet tried on one).
+
+Using Codex? Before the commit line below, change `provider.default=claude`
 to `provider.default=codex` in the new `pod.config`; roles read the committed file.
 
 ```

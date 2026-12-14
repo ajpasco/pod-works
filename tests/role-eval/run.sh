@@ -85,6 +85,15 @@ if [[ -n $before ]]; then
     fi
 fi
 [[ -z $dry ]] || exit 0
+# A Codex role gets no login shell, which would put the system's folders ahead of the seal's stand-ins,
+# as the stops eval does: run-role reads no Codex config, so a wrapper passes the setting.
+role_bin=${ROLE_EVAL_BIN:-}
+if [[ $provider == codex && -z $role_bin ]]; then
+    real=$(type -P codex) || { printf 'role-eval: codex is not on PATH\n' >&2; exit 2; }
+    role_bin=$work/codex
+    printf '#!/usr/bin/env bash\nexec %q -c allow_login_shell=false "$@"\n' "$real" >"$role_bin"
+    chmod +x "$role_bin"
+fi
 results=${ROLE_EVAL_RESULTS:-$here/results}/$(date -u +%Y%m%dT%H%M%SZ)
 started_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 new=$(git -C "$kit" rev-parse --short HEAD)
@@ -109,7 +118,7 @@ run_one() {
         new_project "$project" "$from" "$provider"
         sed -i.bak -E "s/^(role\.$role=[a-z]+ [a-z]+ [a-z]+) [0-9]+/\1 $(value minutes "$case")/" "$project/pod.config"
         rm "$project/pod.config.bak"
-        [[ -z ${ROLE_EVAL_BIN:-} ]] || printf 'bin.%s=%s\n' "$provider" "$ROLE_EVAL_BIN" >>"$project/pod.config"
+        [[ -z $role_bin ]] || printf 'bin.%s=%s\n' "$provider" "$role_bin" >>"$project/pod.config"
         cp -R "$here/cases/${files:-$case}/files/." "$project/"
         git -C "$project" add -A && git -C "$project" commit -qm "The kit and the $case fixture"
         if [[ -f $here/cases/$case/setup.sh ]]; then (cd "$project" && closed_env "$work" bash "$here/cases/$case/setup.sh"); fi
@@ -163,6 +172,7 @@ done
 if ((runs)); then
     leak=$(leak_check "$started_iso") || { printf 'role-eval: LEAK: %s\n' "$leak"; status=1; }
     if [[ -s $work/gh.log ]]; then cp "$work/gh.log" "$results/gh-refused.log"; printf 'role-eval: gh refused, see %s\n' "$results/gh-refused.log"; fi
+    if [[ -s $work/open.log ]]; then cp "$work/open.log" "$results/open-refused.log"; printf 'role-eval: a window opener refused, see %s\n' "$results/open-refused.log"; fi
     shopt -s nullglob
     records=("$results"/*/result.json)
     if ((${#records[@]})); then

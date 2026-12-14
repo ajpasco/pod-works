@@ -17,7 +17,7 @@ Then ask "Where should the full test suite run?"
 
 Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save both in memory. The founder can change either any time. Then ask "Do you approve this story order? Say build when you're ready."
 
-Story 0 fills `checks/test`, `checks/lint` and `checks/types`, including database or toolchain setup. Deliver deploy settings in Story 0.
+Story 0 fills `checks/test`, `checks/lint` and `checks/types`, including database or toolchain setup. With a chosen host, deliver deploy settings in Story 0.
 
 Handoff: after "build", record it, rewrite `.pod/memory/now.md` with `Flow: story-loop` and reply only "Saved. Type /clear, then: continue." with no role running. Put costs and recommendations in the message that asks. Begin `story-loop` only after the founder says continue, in any words.
 

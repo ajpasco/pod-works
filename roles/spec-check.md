@@ -24,7 +24,7 @@ After the pick, for the chosen tier only:
 6. The engineering section has the three parts the guide asks for. The diagram is in the guide's format and shows every part of the tier, and nothing else. Flag an undefended departure from the cited folder layout or the tier's style. Flag any section describing a stack the founder did not choose.
 7. Every layer, pattern and tool in the section and in `rules/` has a reason: a requirement, or a source listed with its date. List for removal any that has neither.
 8. Each line in `rules/<stack>.md` can be checked against a diff and agrees with the code structure, and the file says which rules CI enforces.
-9. The baseline for Story 0 fits the app type.
+9. STR-0's baseline fits the app type and the guide.
 
 ## Report
 

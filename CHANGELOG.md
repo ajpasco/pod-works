@@ -41,6 +41,121 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.1 - unreleased
+
+What changed for you:
+
+- **The repository question names the repository.** "Should the GitHub repository
+  `<account>/<folder>` be private or public?" One answer settles the name too; give another name
+  in the same answer if you want one. If that name is already taken, the orchestrator shows its
+  owner and whether it is private or public, and asks whether to use it or pick another name. It
+  pushes nothing to an existing repository on the visibility answer.
+- **A warning before the safety test's email.** Before the throwaway pull request that proves
+  GitHub refuses a bad merge, the orchestrator tells you GitHub may email you that its checks
+  failed, and that this email is the safety test.
+- **"No host yet" stands.** After you say there is no host yet, the tier question no longer asks
+  about hosting again, the spec offers no hosts to choose from, `docs/spec.md` records
+  `Chosen host: none yet`, Story 0 plans no deploy settings or deploy preview, and the release
+  step checks that `README.md` explains deploying.
+- **Status lines on your clock.** Role status lines show your local time, as in "7:52 PM", like
+  the rest of the screen, instead of UTC.
+- **`.DS_Store` is ignored.** `init` adds it to the project's `.gitignore`, and the spec guide
+  tells file-walking checks to skip ignored files, so a macOS Finder file no longer fails lint.
+- **Chromium only unless you ask.** The spec names its browser engines and why. It installs and
+  tests no engine past Chromium unless your words ask for automated tests in it; a browser the
+  product must support is not that ask. An engine you add runs in CI like Chromium. `spec-check`
+  holds Story 0's baseline to the guide, and a spec fix that changes the stack is checked again.
+- **Long local test runs finish (#33).** With `Full tests on: this computer`, the orchestrator
+  starts the full suite with `./run-role --tests`, which returns at once and runs `checks/test`
+  on its own, so neither Claude Code's command time limit nor the end of a Codex tool call cuts
+  an emulator suite off. Its start, progress and finish lines arrive like a role's. Its report,
+  `.pod/reports/<story>-ci-<time>.md`, holds the result and the output's last 200 lines with
+  likely secrets removed, passwords in URLs among them; the whole output stays in `.pod/status/`,
+  which the pre-commit hook refuses to commit. The hook also refuses an `Authorization: Basic`
+  value and a password in a URL, unless its host is local or an example. A "Slow tests skipped" line
+  counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run; then the
+  orchestrator reruns no role but asks you whether to raise that limit. When the tests finish,
+  everything still in their process group, such as an emulator, is ended; a command they start in a
+  session of its own can keep running. A role and a test run started at the same moment cannot
+  both run. At the batch stop, the orchestrator runs the suite this way before batch QA, which
+  counts that report as its regression run instead of running the suite inside its own command
+  time limit. `--tests` was tried with Claude, with Codex in its sandbox and with Codex without
+  it, as `GUIDE.md` says to start it, on a 4-minute suite that fails; an 11-minute suite that
+  passes, with Claude and sandboxed Codex only.
+- **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
+  with `&`, `nohup` or `disown`, which Codex ends with the tool call.
+- **Four built-in looks, Clarity the default.** At the look question you see Clarity, Minimal,
+  Steel and Volt side by side in `guides/design/preview.html`. The orchestrator recommends Clarity
+  unless your idea clearly fits another look's "Best for" line. You can still give your own brand
+  or ask for a design search with three directions; only a design search runs `./design-brief`. A
+  chosen look, or a different one you ask for at approval, is copied to `docs/design/`, and the
+  mockup, its check and the stack rules take every colour, font, type size, radius and shadow from
+  it. On a phone every look's buttons are capsules; on a desktop Clarity's have 12 px corners. On a
+  desktop Clarity's page is white with hairline groups; phones keep the grey grouped look. (#42)
+- **The mockup keeps to your words.** Anything else users might expect, such as editing, is listed
+  with the assumptions as a question and drawn only after you say yes. (#40)
+- **Nothing from another site.** The looks use the device's own fonts, the mockup loads no web
+  font, script, stylesheet or image by URL, and the mockup check logs any outside request. (#45)
+- **The PRD check reads the render.** `prd-check` is told that the orchestrator's screenshots are
+  the rendered mockup, but only when they hold every section of the mockup at 390 and 1280 wide
+  (390 alone when nothing was captured at 1280, as for a phone-only product) and are newer than the
+  mockup and its look; otherwise it passes nothing that needs them. Only roles with full access are asked to save screenshots; asking
+  the others made the checker report "no browser" although it had read the render. (#43)
+- **A failed run is not passed.** When Claude or Codex stops at its time limit, its report becomes
+  `failed` whatever it says; when it exits with an error, a report that says `done` or `pass`
+  becomes `failed`. A line names the exit code. A
+  verdict that is not one of its role's own, such as a review's `done`, becomes `failed`, and a
+  review that rules a test change invalid says `changes`.
+- **Codex roles keep to Claude's limits.** Every Codex role has goals, image generation and sleep
+  turned off. A Codex role that only reads or writes files also has no helper agents. Its prompt
+  tells it to use the shell only to read and search: no browser, server, install or test. That
+  limit is an instruction, not a sandbox rule. An older Codex that does not know the helper-agent
+  setting runs without it; if Codex cannot be asked, the setting stays. The mockup check never tries
+  another browser engine or a visible window. (#32)
+- **A role ends with its launcher.** When `run-role` is killed, stopped or times out, everything
+  still running under the role ends, including commands Codex runs in sessions of their own. A
+  command whose parent has already exited (a dev server the role started in the background, say,
+  or one still running when the role finishes) ends too on Linux while it keeps the mark `run-role`
+  puts in the role's environment; on macOS it can keep running. Just before each signal, `run-role`
+  checks the process's number and start time, so a number the system has given to another process
+  is passed over; a tiny window between that check and the signal remains. It says so when `ps` is
+  missing and only the role's process group can be ended. (#32) Git for Windows' `ps` cannot list
+  processes this way, so on Windows a command a role starts in a session of its own can keep
+  running after the role ends; use WSL if that matters to you.
+- **Time limits hold on Windows.** The Codex settings probe (10 seconds) and the `--kit-check`
+  lookup (15 seconds) are timed by the clock. They counted short sleeps, which take longer on
+  Windows: the 10-second probe could take 16 seconds or more.
+- **Run times read right.** A finish line rounds to the nearest minute, at least 1: a run of 2
+  minutes and a few seconds says "finished in 2 min", not 3.
+- **`--tests` reads the committed settings.** `tests.minutes`, `status.updates` and
+  `status.interval` come from the `pod.config` committed in that worktree, so a change in your
+  working copy does not count until you commit it.
+- **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript` when a
+  shell runs them by name, from a login shell too. A full path such as `/usr/bin/open`, or a lookup
+  on a login shell's PATH that skips its functions (`env open`, say), can still find the real one.
+  Codex role evals get no login shell, and the stops eval reports any window opener called. A
+  case's own `gh` stand-in answers in place of the seal's refusal. (#48) Where `ps` takes no `-o`
+  (Git for Windows), `tests/run.sh` checks processes with `kill -0` and skips, by name, the checks
+  of a child in a session of its own, so the suite runs to the end on Windows.
+
+Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
+committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:
+
+```
+git rm --cached --quiet --ignore-unmatch -- '*.DS_Store'
+```
+
+A project whose lint walks folders with `find` still sees the files on disk. Delete them
+(`find . -name .DS_Store -delete`) and ask for that check to list files with
+`git ls-files --cached --others --exclude-standard`, as a bug for the next batch.
+
+For kit maintainers: more than ten flow cards is now a warning in `tests/run.sh`, not a failure. The
+stops eval reads a `<placeholder>` in a card's quoted question as the words filled in, checks the
+proposed and created repository name and the email warning, and its tier case checks that a settled
+host is not asked again. A new role eval, `spec-check-engines`, holds the engine rule. The CHANGELOG
+check allows one `## X.Y.Z - unreleased` heading on top; every other version heading must be dated,
+and `ci/kit-version` matches the newest dated one.
+
 ## 0.6.0 - 2026-12-13
 
 The first public version.

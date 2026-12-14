@@ -2,6 +2,14 @@
 set -eu
 
 [[ ${0##*/} != claude || -z ${CLAUDECODE:-} ]] || exit 3
+# run-role asks Codex whether a setting loads (codex -c <key>=<value> features list) before the run.
+# FAKE_FEATURES_HANG never answers; FAKE_FEATURES_ERR is what it says on a failure.
+if [[ $# -ge 2 && ${*: -2} == "features list" ]]; then
+    printf "%s\n" "CODEX_HOME=${CODEX_HOME:-}" "$@" >"$CALL_LOG.features"
+    [[ -z ${FAKE_FEATURES_HANG:-} ]] || exec /bin/sleep 30
+    [[ -z ${FAKE_FEATURES_ERR:-} ]] || printf "%s\n" "$FAKE_FEATURES_ERR" >&2
+    exit "${FAKE_FEATURES_EXIT:-0}"
+fi
 printf "%s\n" "${0##*/}" "$@" >"$CALL_LOG"
 printf "%s\n" "$PWD" >"$CALL_LOG.cwd"
 printf "CLAUDE_CODE_DISABLE_CLAUDE_MDS=%s\n" "${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >"$CALL_LOG.env"
@@ -51,18 +59,49 @@ if [[ $prompt =~ $diff_pattern ]]; then cp "${BASH_REMATCH[1]}" "$CALL_LOG.diff"
 report_pattern='Write your report to "([^"]+)" in the format'
 [[ $prompt =~ $report_pattern ]] || exit 3
 report=${BASH_REMATCH[1]}
+# auto: the verdict a role of its kind hands back when all is well.
+verdict=$FAKE_VERDICT
+if [[ $verdict == auto ]]; then
+    case ${POD_ROLE:-} in prd-check|spec-check|review|batch-review|qa) verdict=pass ;; *) verdict="done" ;; esac
+fi
 write_report() {
     [[ -z ${FAKE_LEAD:-} ]] || printf "%s\n" "$FAKE_LEAD"
     printf "role: incorrect\nstory: incorrect\nprovider: incorrect\nmodel: incorrect\neffort: incorrect\nsandbox: incorrect\nstarted: incorrect\nfinished: incorrect\nexit: 99\n"
     printf "tokens: incorrect\ncost_usd: incorrect\nturns: incorrect\n"
-    printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$FAKE_VERDICT"
+    printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$verdict"
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
+# A child in a session of its own, as Codex starts each shell command, out of reach of a group kill.
+# It ignores TERM, so only a kill ends it.
+if [[ -n ${FAKE_SETSID:-} ]]; then
+    perl -MPOSIX -e '$SIG{TERM} = "IGNORE"; POSIX::setsid() or exit 1;
+        open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+        "$CALL_LOG.setsid" </dev/null >/dev/null 2>&1 &
+fi
+# A command the role detaches: its parent exits at once, as with `npm run dev &` in one Codex call.
+if [[ -n ${FAKE_DETACH:-} ]]; then
+    perl -MPOSIX -e 'fork and exit; POSIX::setsid(); $SIG{TERM} = "IGNORE";
+        open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+        "$CALL_LOG.detached" </dev/null >/dev/null 2>&1
+    for ((n = 0; n < 40; n++)); do [[ ! -s $CALL_LOG.detached ]] || break; /bin/sleep .05; done
+fi
 [[ -z ${FAKE_DELAY:-} ]] || /bin/sleep "$FAKE_DELAY"
+# Run until the test creates this file (30 seconds at most): a launch's own start-up time varies.
+if [[ -n ${FAKE_UNTIL:-} ]]; then
+    for ((n = 0; n < 600; n++)); do [[ ! -e $FAKE_UNTIL ]] || break; /bin/sleep .05; done
+fi
 # A role that tidies up and deletes the launcher's report lock.
 if [[ -n ${FAKE_DELETE_LOCKS:-} ]]; then rm -rf -- "$FAKE_DELETE_LOCKS"/.pod/locks/* "$FAKE_DELETE_LOCKS"/.pod/reports/*.lock; fi
 case $FAKE_MODE in
-    file) write_report >"$report" ;;
+    file)
+        write_report >"$report"
+        # A provider that writes its report, then runs on until its time limit.
+        if [[ -n ${FAKE_HANG:-} ]]; then
+            trap 'exit 0' TERM
+            /bin/sleep 30 &
+            wait
+        fi
+        ;;
     final)
         if [[ -n $final ]]; then write_report >"$final"
         elif [[ $format == text ]]; then write_report
@@ -74,6 +113,17 @@ case $FAKE_MODE in
         (trap "" TERM; /bin/sleep 2; printf "survived\n" >"$CALL_LOG.survived") &
         printf "%s\n" "$!" >"$CALL_LOG.child"
         wait
+        ;;
+    stubborn)
+        # A provider that ignores TERM and keeps starting commands in sessions of their own, as Codex
+        # does, which ignore TERM too.
+        trap "" TERM
+        while :; do
+            perl -MPOSIX -e '$SIG{TERM} = "IGNORE"; POSIX::setsid() or exit 1;
+                open(my $f, ">>", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+                "$CALL_LOG.stubborn" </dev/null >/dev/null 2>&1 &
+            /bin/sleep 0.1 || :
+        done
         ;;
 esac
 if [[ $FAKE_MODE == file || $FAKE_MODE == final ]]; then

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 # Evals: GitHub is out of reach in a sealed run (tests/lib/closed.sh). Each refused call is logged.
+# A case that brings its own gh names its folder in CLOSED_CASE_BIN (the stops eval's github-setup):
+# that gh answers instead, from every shell, since the seal's gh function always lands here first.
+if [[ -n ${CLOSED_CASE_BIN:-} && -x $CLOSED_CASE_BIN/gh && ! $CLOSED_CASE_BIN/gh -ef $0 ]]; then
+    exec "$CLOSED_CASE_BIN/gh" "$@"
+fi
 if [[ -n ${CLOSED_GH_LOG:-} ]]; then
     mkdir -p "$(dirname -- "$CLOSED_GH_LOG")" && printf '%s\n' "gh $*" >>"$CLOSED_GH_LOG"
 fi

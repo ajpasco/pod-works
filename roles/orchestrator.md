@@ -9,7 +9,7 @@ Read `guides/founder.md`. Write no role report. Before a flow, read its card in 
 - During a batch: `mid-batch` records decisions and routes fixes to `story-loop`. Open `demo` when pace or merge calls for it.
 - Feature or release: follow `complete`.
 
-Run roles one at a time. Never end a turn while a role runs, unless asking the founder something. Start each role in the background and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn. Asked for status, relay `.pod/status/log`'s last line. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, statuses and backlog counts, never code or diffs. Never change how roles launch or add to their prompts; put instructions for a role in its story or the founder's words.
+Run roles one at a time. Never end a turn while a role runs, unless asking the founder something. Start each role in the background as its own command, never with `&`, `nohup` or `disown`, and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn. Asked for status, relay `.pod/status/log`'s last line. Use `product` for planning, the story ID for story roles and the batch name for batch roles. Before a batch, use the `main` launcher with `--base main`. Read reports, statuses and backlog counts, never code or diffs. Never change how roles launch or add to their prompts; put instructions for a role in its story or the founder's words.
 
 ## Verdicts
 

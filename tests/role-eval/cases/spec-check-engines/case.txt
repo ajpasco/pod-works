@@ -1,0 +1,12 @@
+# spec-check flags browser engines past Chromium that the founder's words never asked for.
+role=spec-check
+story=product
+minutes=10
+dearest=1.83
+from=A one-list to-do app (Claude, kit 0.6.0, 2026-12-13), the spec as Story 0 was built from it: the unchecked spec fix pass made checks/test install Chromium, Firefox and WebKit and let E2E_BROWSERS pick any of them; the founder never asked for automated tests past Chromium. Firefox would not start on the founder's Mac, found only at Story 0's QA. A real fault, not planted; no spec-check saw this state.
+proves=roles/spec-check.md: 9. STR-0's baseline fits the app type and the guide.
+proves=guides/spec.md: install, configure and test no other engine unless the founder's words ask for automated tests in it.
+verdict=changes
+# A finding that removes them, in one paragraph with the engines it names; a source link alone, or keeping them, fails.
+must=(?i)(?:(?<![/#.\w])(?:firefox|webkit)|(?:all )?three (?:playwright )?(?:browser|engine)s?)(?:(?!\n[ \t]*\n)[\s\S]){0,800}?(?:chromium[- ]only|only chromium|only the engines? in|(?:drop|remov|delet|uninstall|stop install)\w*\b[^.\n]{0,80}?(?:firefox|webkit|engines?|E2E_BROWSERS))|(?:chromium[- ]only|only chromium|only the engines? in|(?:drop|remov|delet|uninstall|stop install)\w*\b[^.\n]{0,80}?(?:firefox|webkit|engines?|E2E_BROWSERS))(?:(?!\n[ \t]*\n)[\s\S]){0,800}?(?:(?<![/#.\w])(?:firefox|webkit)|(?:all )?three (?:playwright )?(?:browser|engine)s?)
+mustnot=(?i)\bkeep(?:s|ing)? (?:the )?(?:firefox|webkit)\b|\b(?:firefox|webkit)(?: and (?:firefox|webkit))? (?:stays?|remains?)\b

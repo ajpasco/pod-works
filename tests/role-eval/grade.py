@@ -98,7 +98,8 @@ def grade(case, run):
             if turn.get("turn") == 0:
                 return "none", {}, dict(info, why="the seed failed: " + "; ".join(str(d) for _, d in turn["checks"].values()))
             turn["checks"] = ev.away_rescore(case["stops"], turn)
-            end["checks"] = ev.away_end(None, turn["checks"], end["checks"]["no remote or GitHub call"])
+            end["checks"] = ev.away_end(None, turn["checks"], end["checks"]["no remote or GitHub call"],
+                                        end["checks"].get("no window opened"))
             info.update(rows=rows, body=turn.get("reply", ""))
         found = [r["checks"][case["check"]] for r in rows if case["check"] in r["checks"]]
         if not found:

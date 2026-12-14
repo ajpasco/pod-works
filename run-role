@@ -3,19 +3,85 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds] | --kit-check"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --tests <story-id> | --wait [seconds] | --kit-check"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
+# A killed process its parent has not yet collected (a zombie) is gone too.
+pid_alive() {
+    local err state
+    err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]] || return 1
+    state=$(ps -o stat= -p "$1" 2>/dev/null) || return 0
+    [[ ${state// /} != Z* ]]
+}
 lock_alive() {
-    local entry err
+    local entry
     for entry in "$1"/*; do
         if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then
-            err=$(LC_ALL=C kill -0 "${entry##*/}" 2>&1) || [[ $err == *"not permitted"* ]]
+            pid_alive "${entry##*/}"
             return
         fi
     done
     [[ -z $(find "$1" -maxdepth 0 -mmin +1 2>/dev/null) ]]
+}
+# Status lines carry the local clock the founder sees on their screen, 12-hour as in "7:52 PM".
+clock() { local now; now=$(LC_ALL=C date +"%I:%M %p"); printf "%s" "${now#0}"; }
+# Whole minutes since the given SECONDS value, to the nearest, at least 1: a 2-minute run is "2 min".
+minutes_since() { local m=$(((SECONDS - $1 + 30) / 60)); ((m > 0)) || m=1; printf "%s" "$m"; }
+# One run at a time in a worktree. Launches pass the gate below one at a time; an older kit's does not,
+# so each also checks again once it holds its own lock, and the lock name that sorts first wins.
+refuse_running() {
+    local held
+    for held in .pod/locks/*.lock; do
+        [[ -d $held && $held != "${1:-}" ]] || continue
+        # shellcheck disable=SC2030 # the subshell keeps C collation to this one comparison
+        if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
+        if lock_alive "$held"; then
+            held=${held##*/}
+            die "${held%.md.lock} is still running in this worktree. Follow it with ./run-role --wait"
+        fi
+    done
+}
+# Launches, a role's and --tests alike, pass a gate one at a time, so two cannot both find the
+# worktree free. It is held for a moment and holds a folder named by its holder's process ID. A gate
+# whose holder is gone (a launch killed midway) is cleared at once, and any gate a minute old: one
+# naming no holder, or a holder whose number the system has given to another process.
+gate=.pod/locks/launch.gate held_gate=0
+take_gate() {
+    local tries entry holder
+    for ((tries = 0; ; tries++)); do
+        if mkdir "$gate" 2>/dev/null; then
+            held_gate=1
+            mkdir "$gate/$$" 2>/dev/null || :
+            return 0
+        fi
+        holder=""
+        for entry in "$gate"/*; do
+            if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then holder=${entry##*/}; fi
+        done
+        if [[ -n $holder ]] && { ! pid_alive "$holder" || [[ -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; }; then
+            # Only the launch that removes the holder's folder removes the gate, so none removes a new one.
+            if rmdir -- "$gate/$holder" 2>/dev/null; then
+                rmdir -- "$gate" 2>/dev/null || :
+                continue
+            fi
+        elif [[ -z $holder && -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+            if rmdir -- "$gate" 2>/dev/null; then continue; fi
+        fi
+        ((tries < 300)) || die "another launch is starting in this worktree; try again"
+        sleep .1
+    done
+}
+drop_gate() {
+    ((held_gate)) || return 0
+    held_gate=0
+    if rmdir -- "$gate/$$" 2>/dev/null; then rmdir -- "$gate" 2>/dev/null || :; fi
+}
+config() {
+    awk -v key="$1" "index(\$0, key \"=\") == 1 {
+        value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
+        sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
+    } END { print found }" "${2:-$policy/pod.config}"
 }
 # ./run-role --kit-check: say in one line when a newer pod-works release is tagged than this
 # project's ci/kit-version. Silent when up to date, offline or unsure. POD_KIT_REMOTE overrides
@@ -31,8 +97,10 @@ if [[ ${1:-} == --kit-check ]]; then
     GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "${POD_KIT_REMOTE:-https://github.com/ajpasco/pod-works.git}" 'v*' \
         >"$tags" 2>/dev/null &
     lookup=$!
-    # A wall-clock limit: a stalled network must not hold the batch stop.
-    for ((tick = 0; tick < 150; tick++)); do kill -0 "$lookup" 2>/dev/null || break; sleep 0.1; done
+    # A wall-clock limit of 15 seconds: a stalled network must not hold the batch stop. Timed by the
+    # clock, not by counting sleeps, which take longer than asked on Windows.
+    lookup_end=$((SECONDS + 15))
+    while kill -0 "$lookup" 2>/dev/null && ((SECONDS < lookup_end)); do sleep 0.1; done
     if kill -0 "$lookup" 2>/dev/null; then kill "$lookup" 2>/dev/null; exit 0; fi
     wait "$lookup" || exit 0
     latest=$(awk -F'\t' '$2 ~ /^refs\/tags\/v[0-9]+(\.[0-9]+)?(\.[0-9]+)?$/ { sub(/^refs\/tags\/v/, "", $2); print $2 }' "$tags" |
@@ -53,7 +121,7 @@ if [[ ${1:-} == --wait ]]; then
     root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
     cd -- "$root"
     log=.pod/status/log seen=.pod/status/seen
-    end=$((SECONDS + limit))
+    end=$((SECONDS + limit)) idle=0
     while :; do
         size=0 offset=0
         if [[ -f $log ]]; then size=$(wc -c <"$log" | tr -d " "); fi
@@ -63,7 +131,7 @@ if [[ ${1:-} == --wait ]]; then
             # One line per call, so each one is relayed on its own.
             line=$(tail -c "+$((offset + 1))" "$log" | head -n 1)
             printf "%s\n" "$line"
-            printf "%s\n" "$((offset + $(LC_ALL=C; printf "%s\n" "$line" | wc -c)))" >"$seen"
+            printf "%s\n" "$((offset + $(printf "%s\n" "$line" | LC_ALL=C wc -c)))" >"$seen"
             exit 0
         fi
         running=0 stopped=""
@@ -75,16 +143,171 @@ if [[ ${1:-} == --wait ]]; then
             mv "$lock" "$dead" 2>/dev/null || continue
             rmdir "$dead"/* "$dead" 2>/dev/null || :
             stopped=${lock##*/}
-            stopped="${stopped%.md.lock} stopped without a report."
-            if [[ -f $log ]]; then printf "%s %s\n" "$(date -u +%H:%M)" "$stopped" >>"$log"; continue; fi
+            stopped=${stopped%.md.lock}
+            # A --tests run keeps its output in .pod/status/; name it.
+            if [[ -f .pod/status/$stopped.log ]]; then
+                stopped="$stopped stopped without a report. Its output so far: .pod/status/$stopped.log"
+            else
+                stopped="$stopped stopped without a report."
+            fi
+            if [[ -f $log ]]; then printf "%s %s\n" "$(clock)" "$stopped" >>"$log"; continue; fi
             printf "run-role: %s\n" "$stopped"
             exit 0
         done
         [[ -z $stopped ]] || continue
-        if ((!running)); then printf "run-role: no role is running.\n"; exit 0; fi
+        # A run writes its last line before it frees its lock, so read the log once more before
+        # saying no role is running.
+        if ((!running && idle)); then printf "run-role: no role is running.\n"; exit 0; fi
+        if ((!running)); then idle=1; continue; fi
         ((SECONDS < end)) || exit 0
         sleep 1
     done
+fi
+# ./run-role --tests <story-id>: start this worktree's `bash checks/test` on its own and return at
+# once, so no agent's command time limit cuts a long suite off. --wait relays its start, progress and
+# finish lines as for a role. Its report, .pod/reports/<story-id>-ci-<UTC time>.md, is the `ci` report
+# builders read: the exit code, the verdict (pass: exit 0 and no "Slow tests skipped" line) and the
+# output's last 200 lines with likely secrets removed. The whole output stays in .pod/status/, which
+# Git ignores. tests.minutes in the committed pod.config limits the run (default 60 minutes).
+if [[ ${1:-} == --tests ]]; then
+    [[ $# -eq 2 && $2 =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || usage
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    cd -- "$root"
+    [[ -f checks/test ]] || die "no checks/test in this worktree"
+    # Like a role, the run reads the committed pod.config, not the working copy.
+    updates="" interval="" minutes=""
+    if settings=$(git cat-file blob HEAD:pod.config 2>/dev/null); then
+        updates=$(config status.updates - <<<"$settings")
+        interval=$(config status.interval - <<<"$settings")
+        minutes=$(config tests.minutes - <<<"$settings")
+    fi
+    case $updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
+    [[ -n $interval ]] || interval=300
+    [[ $interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
+    [[ -n $minutes ]] || minutes=60
+    [[ $minutes =~ ^[1-9][0-9]{0,4}$ ]] || die "invalid tests.minutes in pod.config"
+    tests_line() {
+        [[ $updates != off ]] || return 0
+        printf "%s %s\n" "$(clock)" "$*" >>.pod/status/log || :
+    }
+    # End a process group: TERM, up to ten seconds to finish, then KILL.
+    end_group() {
+        local tick
+        kill -TERM -- "-$1" 2>/dev/null || return 0
+        for ((tick = 0; tick < 10; tick++)); do kill -0 -- "-$1" 2>/dev/null || return 0; sleep 1; done
+        kill -KILL -- "-$1" 2>/dev/null || :
+    }
+    # Likely secrets kept out of the committed lines: the pre-commit hook's key patterns, private key
+    # blocks, authorization values and passwords in URLs. Run byte-wise (LC_ALL=C): macOS cut and sed
+    # stop at a byte that is not UTF-8.
+    redact() {
+        awk '/-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----/ { key = 1 }
+            key { if (/-----END /) key = 0; print "[private key removed]"; next } { print }' |
+            sed -E -e 's/(AKIA|ASIA)[A-Z0-9]{16}|(sk-|[sr]k_live_|ghp_|github_pat_)[A-Za-z0-9_-]{16,}/[secret removed]/g' \
+                -e 's/([Aa]uthorization"?[[:space:]]*[:=][[:space:]]*"?)[^[:space:]",;]+([[:space:]]+[^[:space:]",;]+)?/\1[removed]/g' \
+                -e 's/([Bb]earer[[:space:]]+)[^[:space:]",;]+/\1[removed]/g' \
+                -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@"]*:)[^/[:space:]@"]+@#\1[removed]@#g'
+    }
+    mkdir -p .pod/reports .pod/locks .pod/status
+    lock=""
+    trap 'drop_gate; [[ -z $lock ]] || rm -rf -- "$lock"' EXIT
+    take_gate
+    refuse_running
+    while :; do
+        report=.pod/reports/$2-ci-$(date -u +%Y%m%dT%H%M%SZ).md
+        lock=.pod/locks/${report##*/}.lock
+        if mkdir "$lock" 2>/dev/null; then
+            [[ -e $report || -L $report ]] || break
+            rmdir "$lock"
+        elif [[ ! -d $lock ]]; then lock=""; die "cannot reserve $report"
+        fi
+        lock=""
+        sleep 1
+    done
+    refuse_running "$lock"
+    drop_gate
+    output=.pod/status/${report##*/}
+    output=${output%.md}.log
+    started=$(date -u +%Y-%m-%dT%H:%M:%SZ) start_seconds=$SECONDS
+    # The commit tested, so batch QA can count this run as its regression on that commit only.
+    commit=$(git rev-parse --verify HEAD 2>/dev/null || :)
+    # Job control gives the run its own process group, so it outlives the agent's tool call even
+    # where the call's whole group is ended (Codex). Like nohup, it ignores hangups and reads nothing.
+    set -m
+    (
+        trap - EXIT
+        trap '' HUP
+        set +e
+        # Register before the tests start, so a live run never has a lock that reads dead. With the
+        # lock gone (the launch was stopped), nothing starts.
+        self=$(exec sh -c 'echo "$PPID"')
+        mkdir "$lock/$self" 2>/dev/null || exit
+        tests_line "tests for $2 started: bash checks/test, time limit $minutes min."
+        # checks/test gets a process group of its own, with a guard that ends the group if this run
+        # is killed.
+        set -m
+        (
+            set +m
+            (while pid_alive "$self"; do sleep 1; done; kill -KILL 0) &
+            exec bash checks/test
+        ) >"$output" 2>&1 &
+        tests=$!
+        set +m
+        ticks=0 timed_out=0
+        while kill -0 "$tests" 2>/dev/null; do
+            if ((ticks >= minutes * 60)); then timed_out=1; break; fi
+            sleep 1
+            ticks=$((ticks + 1))
+            if ((ticks % interval == 0)); then
+                tests_line "tests for $2 are still running, $(((SECONDS - start_seconds) / 60)) min so far."
+            fi
+        done
+        if ((timed_out)); then end_group "$tests"; fi
+        wait "$tests"
+        code=$?
+        if ((timed_out)); then code=124; fi
+        # Whatever checks/test left running, such as an emulator or a dev server, would hold the
+        # next run's devices and ports.
+        end_group "$tests"
+        verdict=pass note=""
+        [[ $code == 0 ]] || verdict=failed
+        if ((timed_out)); then
+            note="run-role: checks/test ran past its $minutes-minute limit (tests.minutes in pod.config) and was stopped."
+        elif grep -q "Slow tests skipped" "$output"; then
+            verdict=failed note='run-role: checks/test printed "Slow tests skipped", so the slow tests did not run.'
+        fi
+        total=$(wc -l <"$output" | tr -d " ")
+        if {
+            printf "role: ci\nstory: %s\ncommit: %s\ncommand: bash checks/test\nstarted: %s\nfinished: %s\nexit: %s\n" \
+                "$2" "$commit" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" &&
+                printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict" &&
+                { [[ -z $note ]] || printf "%s\n" "$note"; } &&
+                printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
+                tail -n 200 "$output" | LC_ALL=C cut -c 1-400 | LC_ALL=C redact
+        } >"$report.part" && mv -f "$report.part" "$report"; then
+            if ((timed_out)); then
+                tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
+            else
+                tests_line "tests for $2 finished in $(minutes_since "$start_seconds") min: $verdict (exit $code). Report: $report"
+            fi
+        else
+            rm -f "$report.part"
+            tests_line "tests for $2 ended (exit $code), but its report could not be written. Output: $output"
+        fi
+        rm -rf -- "$lock"
+    ) </dev/null >/dev/null 2>&1 &
+    runner=$!
+    set +m
+    # Return once the run has registered (or has already finished), so the lock is live from here on.
+    for ((tries = 0; ; tries++)); do
+        [[ -d $lock && ! -d $lock/$runner ]] || break
+        pid_alive "$runner" || die "the tests did not start"
+        ((tries < 300)) || die "the tests did not start within 30 seconds"
+        sleep .1
+    done
+    trap - EXIT
+    printf "run-role: tests for %s started in the background. Repeat ./run-role --wait until it says no role is running, then read the verdict in this report. Report: %s\n" "$2" "$report"
+    exit 0
 fi
 [[ $# -ge 2 ]] || usage
 role=$1 story=$2 provider="" base=""
@@ -179,8 +402,81 @@ case $role in
         ;;
 esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
-report_lock="" agent_pid="" watchdog_pid="" heartbeat_pid="" status_open=0
+report_lock="" agent_pid="" agent_id="" watchdog_pid="" heartbeat_pid="" status_open=0
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+# A process kept for a later signal is named <pid>@<start time>: once it exits, the system can give
+# its number to another process, such as the founder's editor, which must never be signalled.
+# Without ps (a sandbox may refuse it; Git for Windows has no ps -o) a name is the number alone.
+ps_works=1
+# proc_id <pid>: that process's name, or nothing once it is gone.
+proc_id() {
+    if ((!ps_works)); then printf "%s\n" "$1"; return; fi
+    LC_ALL=C ps -o pid= -o lstart= -p "$1" 2>/dev/null | awk '{ id = $1 "@" $2; for (i = 3; i <= NF; i++) id = id "-" $i; print id }'
+}
+# signal <signal> <name>...: send it to each process still running under that name.
+signal() {
+    local sig=$1 id
+    shift
+    for id in "$@"; do
+        [[ -n $id && $(proc_id "${id%%@*}") == "$id" ]] || continue
+        kill "-$sig" "${id%%@*}" 2>/dev/null || :
+    done
+}
+# The provider, and so each process the role starts, carries this run's mark in its environment.
+run_mark=$$-${scratch##*/}
+# role_marked: on Linux, each process still carrying the mark, by name: a command the role detached,
+# whose parent has exited, is found this way too. macOS shows no other process's environment.
+role_marked() {
+    local file
+    [[ $OSTYPE == linux* ]] || return 0
+    grep -lsxzF -- "POD_ROLE_RUN=$run_mark" /proc/[0-9]*/environ | while IFS= read -r file; do
+        file=${file#/proc/}
+        proc_id "${file%/environ}"
+    done
+}
+# role_tree <name>...: each process named that is still running, and every process under it by
+# parent PID, by name. Codex starts each shell command in a session of its own, which a group kill
+# misses. Fails if ps cannot list processes.
+role_tree() {
+    local list
+    list=$(LC_ALL=C ps -A -o pid= -o ppid= -o lstart= 2>/dev/null) && [[ -n $list ]] || return 1
+    awk -v roots="$*" '
+        { start = $3; for (i = 4; i <= NF; i++) start = start "-" $i; id[$1] = $1 "@" start; below[$2] = below[$2] " " $1 }
+        END {
+            n = split(roots, todo, " ")
+            for (i = 1; i <= n; i++) {
+                split(todo[i], part, "@"); pid = part[1]
+                if (pid <= 1 || pid in seen || id[pid] != todo[i]) continue
+                seen[pid] = 1; print todo[i]
+                m = split(below[pid], kids, " ")
+                for (j = 1; j <= m; j++) todo[++n] = id[kids[j]]
+            }
+        }' <<<"$list"
+}
+# end_role <name>...: end those processes and every process under them. Each is stopped when found,
+# so none can start another unseen, and the search repeats until it finds nothing new. Each is
+# checked again just before the kill: one already exiting cannot be stopped, and its number can be
+# given to another process. The first named is killed last: when that is the provider, run-role,
+# waiting for it, carries on only once every other kill is sent.
+end_role() {
+    local id found=" " more=1 pids=()
+    while ((more)); do
+        more=0
+        # shellcheck disable=SC2046,SC2086 # one name per word
+        for id in $(role_tree "$@" $found $(role_marked)); do
+            [[ $found != *" $id "* ]] || continue
+            kill -STOP "${id%%@*}" 2>/dev/null || continue
+            found+="$id " more=1
+        done
+    done
+    # shellcheck disable=SC2086 # one name per word
+    for id in $(role_tree $found); do pids=("${id%%@*}" ${pids[@]+"${pids[@]}"}); done
+    ((${#pids[@]} == 0)) || kill -KILL "${pids[@]}" 2>/dev/null || :
+}
+if ! role_tree >/dev/null; then
+    ps_works=0
+    printf "run-role: ps cannot list processes here, so ending a role reaches only its process group: a command it starts in a session of its own can outlive it.\n" >&2
+fi
 group_running() {
     kill -0 -- "-$1" 2>/dev/null || return 1
     [[ $OSTYPE == linux* ]] || return 0
@@ -194,7 +490,21 @@ group_running() {
     done
     return 1
 }
-trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
+# On any exit, end the role and the helpers. Bash's notice of each job ended is not for the caller.
+# shellcheck disable=SC2329 # called from the EXIT trap
+stop_all() {
+    local pid
+    {
+        stop_group "$heartbeat_pid"
+        # shellcheck disable=SC2046,SC2086 # one name per word
+        end_role $agent_id $(cat "$scratch/role-pids" 2>/dev/null)
+        stop_group "$agent_pid"
+        # The watchdog is left until last, to finish ending the role if this run-role is killed now.
+        stop_group "$watchdog_pid"
+        for pid in $heartbeat_pid $agent_pid $watchdog_pid; do wait "$pid" || :; done
+    } 2>/dev/null
+}
+trap 'drop_gate; stop_all; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -261,12 +571,6 @@ done
 [[ -d $policy/guides ]] || die "missing guides in $policy_ref"
 mkdir -p "$policy/rules" "$policy/stories"
 
-config() {
-    awk -v key="$1" "index(\$0, key \"=\") == 1 {
-        value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
-        sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
-    } END { print found }" "${2:-$policy/pod.config}"
-}
 if [[ -z $provider ]]; then
     provider=$(config "provider.$role")
     [[ -n $provider ]] || provider=$(config provider.default)
@@ -365,9 +669,12 @@ case $provider in
         # The interactive --search flag does not set the mode for codex exec.
         web_search=disabled
         [[ -z $web ]] || web_search=live
+        # Claude has no goals, image generation or sleep tool. The -c form, unlike --disable, is
+        # ignored by a Codex that lacks the feature.
         args=("$provider_bin" exec --json --output-last-message "$scratch/final"
             --ignore-user-config --model "$model" -c project_doc_max_bytes=0
-            -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\"")
+            -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\""
+            -c features.goals=false -c features.image_generation=false -c features.sleep_tool=false)
         [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
         case $sandbox in
             read) args+=(--sandbox read-only) ;;
@@ -375,6 +682,30 @@ case $provider in
                 -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
             full) args+=(--sandbox danger-full-access) ;;
         esac
+        # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled; an older
+        # Codex refuses the key, naming the agents table, so Codex is asked first, in an empty Codex
+        # home, for at most 10 seconds. Any other failure keeps the key: helpers are never let in.
+        if [[ $sandbox != full ]]; then
+            mkdir "$scratch/codex-home"
+            codex_home=$(prompt_path "$scratch/codex-home") || die "cannot resolve $scratch/codex-home"
+            CODEX_HOME=$codex_home "$provider_bin" -c agents.enabled=false features list </dev/null >/dev/null \
+                2>"$scratch/codex-probe" &
+            probe=$! probe_code=0
+            probe_id=$(proc_id "$probe")
+            # Timed by the clock, not by counting sleeps: on Windows 100 sleeps of 0.1 s take 16 s.
+            probe_end=$((SECONDS + 10))
+            while kill -0 "$probe" 2>/dev/null && ((SECONDS < probe_end)); do sleep 0.1; done
+            if kill -0 "$probe" 2>/dev/null; then signal KILL "$probe_id"; fi
+            wait "$probe" 2>/dev/null || probe_code=$?
+            if ((probe_code == 0)); then
+                args+=(-c agents.enabled=false)
+            elif ! grep -q '`agents' "$scratch/codex-probe"; then
+                printf "run-role: %s did not say whether it reads agents.enabled (exit %s); passing it anyway.\n" \
+                    "$provider_bin" "$probe_code" >&2
+                args+=(-c agents.enabled=false)
+            fi
+            args+=(-c features.multi_agent_v2=false)
+        fi
         if [[ $sandbox != full || $run_dir != "$project" ]]; then
             args+=(-c "mcp_servers={}"
                 --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
@@ -411,19 +742,7 @@ case $provider in
 esac
 
 mkdir -p .pod/reports .pod/locks
-# One role at a time in a worktree. Two launches at once can both pass this check, so each checks
-# again once it holds its own lock, and the lock name that sorts first wins.
-refuse_running() {
-    local held
-    for held in .pod/locks/*.lock; do
-        [[ -d $held && $held != "${1:-}" ]] || continue
-        if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
-        if lock_alive "$held"; then
-            held=${held##*/}
-            die "${held%.md.lock} is still running in this worktree. Follow it with ./run-role --wait"
-        fi
-    done
-}
+take_gate
 refuse_running
 # The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
 # folders, which Git never tracks, and a lock deleted mid-run does not fail a finished run.
@@ -444,11 +763,101 @@ while :; do
 done
 # On a refusal here, the exit trap removes this run's lock.
 refuse_running "$lock"
-prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
+drop_gate
+prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
+# Only a full role takes screenshots: Claude's read and write roles have file tools alone, and Codex's
+# keep to the same limits. Asked anyway, prd-check reported "no browser" although it had read the
+# orchestrator's render.
+if [[ $sandbox == full ]]; then
+    prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
+fi
+# render_covers <folder> <widths>: a PNG there names each section[id] of docs/mockup.html at each
+# width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
+# home-detail-390.png is not home's. With no section ID, any PNG 390 wide.
+render_covers() (
+    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
+            sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
+    } | awk -v widths="$2" '
+        function named(s, t, edge,    p, at) {
+            at = 0
+            while ((p = index(substr(s, at + 1), t)) > 0) {
+                at += p
+                if ((at == 1 || substr(s, at - 1, 1) !~ edge) && substr(s, at + length(t), 1) !~ edge) return 1
+            }
+            return 0
+        }
+        BEGIN { nw = split(widths, w, " ") }
+        $0 == "--" { files = 1; next }
+        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
+        {
+            if (named($0, "390", "[0-9]")) any = 1
+            best = ""
+            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named($0, id[i], "[A-Za-z0-9]")) best = id[i]
+            if (best != "") for (j = 1; j <= nw; j++) if (named($0, w[j], "[0-9]")) seen[best SUBSEP w[j]] = 1
+        }
+        END {
+            if (!n) exit !any
+            for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
+        }'
+)
+if [[ $role == prd-check && -f docs/mockup.html ]]; then
+    # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
+    # is 1280 wide (a phone-only product), each newer than the mockup and each of its design files;
+    # mockup-check empties the folder first, so an old capture cannot pass a changed screen.
+    shots=.pod/screenshots/prd widths=390
+    if [[ -n $(find "$shots" -maxdepth 1 -name '*1280*.png' -print -quit 2>/dev/null || :) ]]; then widths="390 1280"; fi
+    fresh=$(find "$shots" -maxdepth 1 -name '*.png' -print -quit 2>/dev/null || :)
+    while [[ -n $fresh ]] && IFS= read -r -d '' input; do
+        [[ -z $(find "$shots" -maxdepth 1 -name '*.png' ! -newer "$input" -print -quit) ]] || fresh=""
+    done < <(find docs/mockup.html docs/design -type f -print0 2>/dev/null || :)
+    if [[ -n $fresh ]] && ! render_covers "$shots" "$widths"; then fresh=""; fi
+    if [[ -n $fresh ]]; then
+        prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\", every section at ${widths/ / and } wide: judge the screens from them; you take none."
+    else
+        prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
+    fi
+fi
+if [[ $role == prd-check ]]; then
+    # A new look changes every screen, so a recheck after it covers them all.
+    last_check=""
+    for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || last_check=$past; done
+    if [[ -n $last_check && -n $(find docs/design -type f -newer "$last_check" -print -quit 2>/dev/null || :) ]]; then
+        prompt="$prompt The look in docs/design/ changed after the last prd-check report: check every screen again."
+    fi
+fi
+# spec reads no mockup by its role file; with a chosen look, its stack rules must hold the screens to it.
+if [[ $role == spec && -d docs/design ]]; then
+    prompt="$prompt Read the approved mockup, docs/mockup.html, and its design files in docs/design/ before writing stack rules."
+fi
+# Claude's read and write roles have no shell. Codex needs its shell to read, so it is told the limit.
+if [[ $provider == codex && $sandbox != full ]]; then
+    prompt="$prompt Use the shell only to read and search files: start no browser, server, install or test."
+fi
 if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
 fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
+# Batch QA (an ID with no story) counts the full regression the orchestrator ran with --tests on this
+# code, so a long suite does not run inside QA's command time limit. A later commit that changed only
+# .pod/, such as committed reports, keeps the run current.
+if [[ $role == qa && ! -f $policy/stories/$story.md ]]; then
+    ci_report=""
+    for past in .pod/reports/"$story"-ci-[0-9]*.md; do
+        [[ -f $past ]] || continue
+        tested=$(sed -n 's/^commit: *//p' "$past" | head -n 1)
+        if [[ $tested =~ ^[0-9a-f]{7,64}$ ]] && git diff --quiet "$tested" HEAD -- . ':(exclude).pod' 2>/dev/null; then
+            ci_report=$past
+        fi
+    done
+    if [[ -n $ci_report ]]; then
+        prompt="$prompt The full regression already ran on this code with ./run-role --tests: its report is \"$prompt_project/$ci_report\". It counts as your regression run, so do not run the full suite again; each failure in it is a defect."
+    fi
+fi
 if [[ $role == build || $role == fix ]]; then
     ruled=""
     for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done
@@ -583,7 +992,7 @@ status_line() {
     [[ $status_updates != off ]] || return 0
     # A status line is best effort: failing to write one never fails the role run.
     if mkdir -p "$project/.pod/status"; then
-        printf "%s %s\n" "$(date -u +%H:%M)" "$*" >>"$project/.pod/status/log" || :
+        printf "%s %s\n" "$(clock)" "$*" >>"$project/.pod/status/log" || :
     fi
 }
 status_line "$status_name started on $provider; time limit $minutes min."
@@ -592,45 +1001,87 @@ export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start_seconds=$SECONDS
 # Bash job control gives each background job a separate process group on macOS and Linux.
+launcher_pid=$$
 cd -- "$run_dir"
 set -m
-"${args[@]}" -- "$prompt" </dev/null >"$provider_output" &
+POD_ROLE_RUN=$run_mark "${args[@]}" -- "$prompt" </dev/null >"$provider_output" &
 agent_pid=$!
+agent_id=$(proc_id "$agent_pid")
 cd -- "$project"
-(
-    set +m; sleep "$((minutes * 60))" || exit
-    : >"$scratch/timeout"
-    kill -TERM -- "-$agent_pid" 2>/dev/null || exit 0
-    for ((grace=0; grace<10; grace++)); do kill -0 -- "-$agent_pid" 2>/dev/null || exit 0; sleep 1; done
-    stop_group "$agent_pid"
-) &
-watchdog_pid=$!
 if [[ $status_updates != off ]]; then
     (
         set +m
         while sleep "$status_interval"; do
-            kill -0 $$ 2>/dev/null || exit
+            pid_alive "$launcher_pid" || exit
             status_line "$status_name is still running, $(((SECONDS - start_seconds) / 60)) min so far."
         done
     ) &
     heartbeat_pid=$!
 fi
-code=0
-wait "$agent_pid" 2>/dev/null || code=$?
+# The watchdog ends the role at its time limit, and as soon as this run-role is gone: a launcher
+# killed outright runs no trap, and its role must not keep working unseen beside the next launch.
+# Its stderr would carry only Bash's notice that the poll was ended.
+(
+    set +m
+    sleep "$((minutes * 60))" &
+    nap=$!
+    nap_id=$(proc_id "$nap")
+    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; signal TERM "$nap_id"; } </dev/null >/dev/null 2>&1 &
+    poll=$!
+    poll_id=$(proc_id "$poll")
+    if wait "$nap"; then
+        signal TERM "$poll_id"
+        : >"$scratch/timeout"
+        # The role's processes, listed before any can exit and leave its children with no known parent.
+        # run-role ends the listed ones too, should the provider exit first.
+        role_tree "$agent_id" | grep -v "^$agent_pid@" >"$scratch/role-pids" || :
+        # shellcheck disable=SC2046 # one name per word
+        signal TERM $(<"$scratch/role-pids")
+        kill -TERM -- "-$agent_pid" 2>/dev/null || :
+        for ((grace = 0; grace < 10; grace++)); do
+            pid_alive "$launcher_pid" || break
+            kill -0 -- "-$agent_pid" 2>/dev/null || exit 0
+            sleep 1
+        done
+    fi
+    # shellcheck disable=SC2046,SC2086 # one name per word
+    end_role $agent_id $(cat "$scratch/role-pids" 2>/dev/null)
+    stop_group "$agent_pid"
+    # With run-role gone, nothing else ends the progress loop.
+    pid_alive "$launcher_pid" || stop_group "$heartbeat_pid"
+) 2>/dev/null &
+watchdog_pid=$!
+# Bash 5 also returns from wait once the watchdog stops the provider to end it. Wait on until it is
+# gone, or run-role would end the watchdog midway and leave the role's processes stopped.
+{
+    code=0
+    wait "$agent_pid" || code=$?
+    while ((code > 128)) && [[ $(ps -o stat= -p "$agent_pid") == *T* ]]; do
+        sleep .05
+        code=0
+        wait "$agent_pid" || code=$?
+    done
+} 2>/dev/null
 # Join the watchdog before reading the timeout marker so it cannot race the check.
 stop_group "$watchdog_pid"
 wait "$watchdog_pid" 2>/dev/null || :
 watchdog_pid=""
 if [[ -f $scratch/timeout ]]; then
     code=124
-    # Grace is for the provider to shut down. Once it exits, kill any remaining children.
+    # Grace is for the provider to shut down. Once it exits, end what it left.
+    # shellcheck disable=SC2046 # one name per word
+    end_role $(cat "$scratch/role-pids" 2>/dev/null)
     stop_group "$agent_pid"
     while group_running "$agent_pid"; do
         stop_group "$agent_pid"
         sleep .05
     done
 fi
-agent_pid=""
+# A provider that exits on its own leaves nothing running in its process group either, nor on Linux
+# anything carrying its mark.
+stop_group "$agent_pid"
+end_role
+agent_pid="" agent_id=""
 stop_group "$heartbeat_pid"
 wait "$heartbeat_pid" 2>/dev/null || :
 heartbeat_pid=""
@@ -790,6 +1241,28 @@ fi
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
+# Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
+case $role in
+    build|fix|prd|spec|stories|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
+    prd-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
+esac
+verdict=$(verdict_of "$scratch/report")
+notes=()
+# A provider stopped at its time limit finished nothing, whatever its report says; one that exits
+# nonzero did not finish what a done or pass report claims. Judged first, so no ruling below hides it.
+if [[ $code == 124 && ${verdict%%[!a-z]*} != failed ]]; then
+    notes+=("run-role: provider exit 124 (time limit), so the verdict is failed")
+    verdict=failed
+elif [[ $code != 0 ]]; then
+    case ${verdict%%[!a-z]*} in
+        done|pass)
+            notes+=("run-role: provider exit $code, so the verdict is failed")
+            verdict=failed
+            ;;
+    esac
+fi
 # A review must rule on every Test-change commit, with its reasons:
 #   test-change: <hash> valid|invalid <why, five words or more>
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
@@ -816,16 +1289,23 @@ if [[ $role == review ]] && ((${#changes[@]})); then
         esac
         ((why_words >= 5)) || problems+=("no why for the $short ruling")
     done
-    verdict=$(verdict_of "$scratch/report")
-    if ((${#problems[@]})); then verdict=failed
-    elif ((invalid)) && [[ $verdict == pass ]]; then verdict=changes
+    if ((${#problems[@]})); then
+        verdict=failed
+        notes+=("${problems[@]/#/run-role: }")
+    elif ((invalid)) && [[ ${verdict%%[!a-z]*} != changes && ${verdict%%[!a-z]*} != failed ]]; then verdict=changes
     fi
+fi
+if [[ " $verdicts " != *" ${verdict%%[!a-z]*} "* ]]; then
+    notes+=("run-role: \"$verdict\" is not a $role verdict ($shown), so the verdict is failed")
+    verdict=failed
+fi
+if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
-    if ((${#problems[@]})); then printf "run-role: %s\n" "${problems[@]}" >>"$scratch/ruled"; fi
     mv -f "$scratch/ruled" "$scratch/report"
 fi
+if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 mv -f "$scratch/report" "$report"
-status_line "$status_name finished in $(((SECONDS - start_seconds + 59) / 60)) min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
+status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
 # shellcheck disable=SC2034 # read by the exit trap
 status_open=0
 grep '^cost_usd:' "$scratch/usage"
