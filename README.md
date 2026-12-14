@@ -99,6 +99,8 @@ What still needs work, most important first:
 - **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.
 - **Phone apps.** One native Android app is being built. iOS has not been tried.
 - **Linux.** The kit's own tests pass, but no full app has been built there.
+- **Leftover processes on macOS.** A command a role detaches, such as a dev server started in the
+  background, can keep running after the role ends. On Linux it ends with the role.
 - **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
 - **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
   it into the rules the reviewers enforce.

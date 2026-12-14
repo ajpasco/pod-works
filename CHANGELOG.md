@@ -95,14 +95,20 @@ What changed for you:
   verdict that is not one of its role's own, such as a review's `done`, becomes `failed`, and a
   review that rules a test change invalid says `changes`.
 - **Codex roles keep to Claude's limits.** Every Codex role has goals, image generation and sleep
-  turned off. A Codex role that only reads or writes files also has no helper agents, and uses its
-  shell only to read and search: no browser, server, install or test. An older Codex that does not
-  know the helper-agent setting runs without it. The mockup check never tries another browser
-  engine or a visible window. (#32)
+  turned off. A Codex role that only reads or writes files also has no helper agents. Its prompt
+  tells it to use the shell only to read and search: no browser, server, install or test. That
+  limit is an instruction, not a sandbox rule. An older Codex that does not know the helper-agent
+  setting runs without it; if Codex cannot be asked, the setting stays. The mockup check never tries
+  another browser engine or a visible window. (#32)
 - **A role ends with its launcher.** When `run-role` is killed, stopped or times out, everything
-  the role started ends too, including commands Codex runs in sessions of their own. (#32)
-- **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript`, so it
-  cannot open a window on the screen of the machine running it. (#48)
+  still running under the role ends, including commands Codex runs in sessions of their own. A
+  command whose parent has already exited (a dev server the role started in the background, say,
+  or one still running when the role finishes) ends too on Linux, but on macOS it can keep running.
+  `run-role` never signals a process whose number the system has since given to another, and says
+  so when `ps` is missing and only the role's process group can be ended. (#32)
+- **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript`, from a
+  login shell too, so it cannot open a window on the screen of the machine running it. Codex role
+  evals get no login shell, and the stops eval reports any window opener called. (#48)
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:
