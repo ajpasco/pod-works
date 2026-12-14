@@ -94,6 +94,13 @@ What changed for you:
   limit, a report that says `done` or `pass` becomes `failed`, with a line naming the exit code. A
   verdict that is not one of its role's own, such as a review's `done`, becomes `failed`, and a
   review that rules a test change invalid says `changes`.
+- **Codex roles keep to Claude's limits.** Every Codex role has goals, image generation and sleep
+  turned off. A Codex role that only reads or writes files also has no helper agents, and uses its
+  shell only to read and search: no browser, server, install or test. An older Codex that does not
+  know the helper-agent setting runs without it. The mockup check never tries another browser
+  engine or a visible window. (#32)
+- **A role ends with its launcher.** When `run-role` is killed, stopped or times out, everything
+  the role started ends too, including commands Codex runs in sessions of their own. (#32)
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:

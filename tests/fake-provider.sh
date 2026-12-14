@@ -2,6 +2,11 @@
 set -eu
 
 [[ ${0##*/} != claude || -z ${CLAUDECODE:-} ]] || exit 3
+# run-role asks Codex whether a setting loads (codex -c <key>=<value> features list) before the run.
+if [[ $# -ge 2 && ${*: -2} == "features list" ]]; then
+    printf "%s\n" "CODEX_HOME=${CODEX_HOME:-}" "$@" >"$CALL_LOG.features"
+    exit "${FAKE_FEATURES_EXIT:-0}"
+fi
 printf "%s\n" "${0##*/}" "$@" >"$CALL_LOG"
 printf "%s\n" "$PWD" >"$CALL_LOG.cwd"
 printf "CLAUDE_CODE_DISABLE_CLAUDE_MDS=%s\n" "${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >"$CALL_LOG.env"
@@ -63,6 +68,13 @@ write_report() {
     printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$verdict"
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
+# A child in a session of its own, as Codex starts each shell command, out of reach of a group kill.
+# It ignores TERM, so only a kill ends it.
+if [[ -n ${FAKE_SETSID:-} ]]; then
+    perl -MPOSIX -e '$SIG{TERM} = "IGNORE"; POSIX::setsid() or exit 1;
+        open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+        "$CALL_LOG.setsid" </dev/null >/dev/null 2>&1 &
+fi
 [[ -z ${FAKE_DELAY:-} ]] || /bin/sleep "$FAKE_DELAY"
 # A role that tidies up and deletes the launcher's report lock.
 if [[ -n ${FAKE_DELETE_LOCKS:-} ]]; then rm -rf -- "$FAKE_DELETE_LOCKS"/.pod/locks/* "$FAKE_DELETE_LOCKS"/.pod/reports/*.lock; fi

@@ -366,6 +366,40 @@ esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
 report_lock="" agent_pid="" watchdog_pid="" heartbeat_pid="" status_open=0
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
+# tree_of <skip> <pid>...: each live process given and every process under it, by parent PID, leaving
+# out the tree under <skip>. Codex starts each shell command in a session of its own, which a group
+# kill misses. Without ps (a sandbox may refuse it) the list is empty.
+tree_of() {
+    local skip=$1
+    shift
+    ps -A -o pid= -o ppid= 2>/dev/null | awk -v roots="$*" -v skip="$skip" '
+        { alive[$1] = 1; below[$2] = below[$2] " " $1 }
+        END {
+            n = split(roots, todo, " ")
+            for (i = 1; i <= n; i++) {
+                pid = todo[i]
+                if (pid <= 1 || pid == skip || !(pid in alive) || pid in seen) continue
+                seen[pid] = 1; print pid
+                m = split(below[pid], kids, " ")
+                for (j = 1; j <= m; j++) todo[++n] = kids[j]
+            }
+        }'
+}
+# end_role <skip> <pid>...: kill those trees. Each process is stopped when found, so none can start
+# another unseen, and the search repeats until it finds nothing new.
+end_role() {
+    local pid found=" " more=1
+    while ((more)); do
+        more=0
+        for pid in $(tree_of "$@"); do
+            [[ $found != *" $pid "* ]] || continue
+            kill -STOP "$pid" 2>/dev/null || :
+            found+="$pid " more=1
+        done
+    done
+    # shellcheck disable=SC2086 # one PID per word
+    [[ $found == " " ]] || kill -KILL $found 2>/dev/null || :
+}
 group_running() {
     kill -0 -- "-$1" 2>/dev/null || return 1
     [[ $OSTYPE == linux* ]] || return 0
@@ -379,7 +413,8 @@ group_running() {
     done
     return 1
 }
-trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
+# The guard is left until last, to finish ending the role if this run-role is killed during the trap.
+trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; end_role "$(cat "$scratch/guard" 2>/dev/null)" "$agent_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -557,8 +592,16 @@ case $provider in
                 -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
             full) args+=(--sandbox danger-full-access) ;;
         esac
-        # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled.
-        [[ $sandbox == full ]] || args+=(-c agents.enabled=false -c features.multi_agent_v2=false)
+        # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled; an older
+        # Codex refuses the key, so it is passed only if it loads, tried in an empty Codex home.
+        if [[ $sandbox != full ]]; then
+            mkdir "$scratch/codex-home"
+            codex_home=$(prompt_path "$scratch/codex-home") || die "cannot resolve $scratch/codex-home"
+            if CODEX_HOME=$codex_home "$provider_bin" -c agents.enabled=false features list </dev/null >/dev/null 2>&1; then
+                args+=(-c agents.enabled=false)
+            fi
+            args+=(-c features.multi_agent_v2=false)
+        fi
         if [[ $sandbox != full || $run_dir != "$project" ]]; then
             args+=(-c "mcp_servers={}"
                 --disable apps --disable browser_use --disable computer_use --disable plugins --disable hooks)
@@ -796,26 +839,50 @@ export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start_seconds=$SECONDS
 # Bash job control gives each background job a separate process group on macOS and Linux.
-# A guard shares the agent's group and ends it once this run-role is gone: a launcher killed
-# outright runs no trap, and its role must not keep working unseen beside the next launch.
+# A guard under the provider ends the role's whole tree once this run-role is gone: a launcher
+# killed outright runs no trap, and its role must not keep working unseen beside the next launch.
 launcher_pid=$$
 cd -- "$run_dir"
 set -m
 (
     set +m
-    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; kill -KILL 0; } </dev/null >/dev/null 2>&1 &
+    # This subshell's PID, which exec keeps for the provider. Bash 3.2 has no BASHPID.
+    agent=$(exec /bin/sh -c 'echo "$PPID"')
+    {
+        guard=$(exec /bin/sh -c 'echo "$PPID"')
+        while pid_alive "$launcher_pid"; do /bin/sleep 1; done
+        end_role "$guard" "$agent"
+        kill -KILL 0
+    } </dev/null >/dev/null 2>&1 &
     printf "%s\n" "$!" >"$scratch/guard"
     exec "${args[@]}" -- "$prompt"
 ) </dev/null >"$provider_output" &
 agent_pid=$!
 cd -- "$project"
+# The watchdog. Its stderr would carry only Bash's notice that the poll was ended.
 (
-    set +m; sleep "$((minutes * 60))" || exit
+    set +m
+    sleep "$((minutes * 60))" &
+    nap=$!
+    # The nap, and so the watchdog, ends once run-role is gone. Left behind, the watchdog would
+    # hold the caller's output open and could signal a process group whose number was reused.
+    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; kill "$nap"; } </dev/null >/dev/null 2>&1 &
+    poll=$!
+    wait "$nap" || exit 0
+    kill "$poll" 2>/dev/null || :
     : >"$scratch/timeout"
+    # The role's processes, listed before any can exit and leave its children with no known parent.
+    # run-role ends the listed ones too, since it ends this watchdog once the provider exits.
+    tree_of "" "$agent_pid" | grep -vxF -- "$agent_pid" >"$scratch/role-pids" || :
+    role_pids=$(<"$scratch/role-pids")
+    # shellcheck disable=SC2086 # one PID per word
+    [[ -z $role_pids ]] || kill -TERM $role_pids 2>/dev/null || :
     kill -TERM -- "-$agent_pid" 2>/dev/null || exit 0
     for ((grace=0; grace<10; grace++)); do kill -0 -- "-$agent_pid" 2>/dev/null || exit 0; sleep 1; done
+    # shellcheck disable=SC2086 # one PID per word
+    end_role "" "$agent_pid" $role_pids
     stop_group "$agent_pid"
-) &
+) 2>/dev/null &
 watchdog_pid=$!
 if [[ $status_updates != off ]]; then
     (
@@ -837,12 +904,16 @@ watchdog_pid=""
 if [[ -f $scratch/timeout ]]; then
     code=124
     # Grace is for the provider to shut down. Once it exits, kill any remaining children.
+    # shellcheck disable=SC2046 # one PID per word
+    end_role "" $(cat "$scratch/role-pids" 2>/dev/null)
     stop_group "$agent_pid"
     while group_running "$agent_pid"; do
         stop_group "$agent_pid"
         sleep .05
     done
 fi
+# A provider that exits on its own leaves nothing running in its process group either.
+stop_group "$agent_pid"
 agent_pid=""
 stop_group "$heartbeat_pid"
 wait "$heartbeat_pid" 2>/dev/null || :

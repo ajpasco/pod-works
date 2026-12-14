@@ -25,6 +25,13 @@ expect() {
 new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
 ok() { printf "ok - %s\n" "$*"; }
 skip_python() { ok "$1 (skipped: python3 not found)"; }
+# True when none of the PIDs given is running; a zombie has ended.
+none_running() {
+    local pid
+    for pid in "$@"; do
+        if ps -o stat= -p "$pid" 2>/dev/null | grep -qv "^Z"; then return 1; fi
+    done
+}
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
@@ -795,6 +802,9 @@ chmod +x bin/*
 export PATH="$PWD/bin:$PATH" CALL_LOG="$PWD/provider.log"
 export FAKE_MODE="file" FAKE_VERDICT=auto FAKE_EXIT=0
 export CLAUDECODE=1
+# The fake provider can start a child in a session of its own (FAKE_SETSID), which needs perl.
+setsid_child=""
+if command -v perl >/dev/null; then setsid_child=yes; fi
 grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
 # The fakes live in a temporary directory, which run-role refuses unless pod.config names them.
@@ -830,7 +840,7 @@ run_role() {
     run_number=$((run_number + 1))
     story_id=S-$run_number
     printf "story fixture\n" >"stories/$story_id.md"
-    rm -f "$CALL_LOG.devnull"
+    rm -f "$CALL_LOG.devnull" "$CALL_LOG.features"
     printf "stdin must not reach provider\n" >run-input
     invoke_role "$root" "$role_name" "$story_id" "$@" <run-input >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
     cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
@@ -1148,6 +1158,7 @@ for provider in claude codex; do
                     lacks "$CALL_LOG" --dangerously-skip-permissions
                 fi
                 lacks "$CALL_LOG" "Use the shell only to read and search files"
+                [[ ! -e $CALL_LOG.features ]] || fail "run-role asked Claude for Codex features"
                 case $sandbox in
                     read) exact "$CALL_LOG" Read,Glob,Grep; exact "$CALL_LOG" plan ;;
                     write) exact "$CALL_LOG" Read,Glob,Grep,Edit,Write; exact "$CALL_LOG" acceptEdits ;;
@@ -1173,9 +1184,18 @@ for provider in claude codex; do
                     exact "$CALL_LOG" agents.enabled=false
                     exact "$CALL_LOG" features.multi_agent_v2=false
                     contains "$CALL_LOG" "Use the shell only to read and search files: start no browser, server, install or test."
+                    # The key is tried first, in an empty Codex home of run-role's own.
+                    exact "$CALL_LOG.features" agents.enabled=false
+                    grep -Eqx 'CODEX_HOME=.+/codex-home' "$CALL_LOG.features" || fail "the agents.enabled probe used no Codex home of its own"
+                    if [[ $level == low ]]; then
+                        FAKE_FEATURES_EXIT=1 run_role 0 build --provider codex
+                        lacks "$CALL_LOG" agents.enabled=false
+                        exact "$CALL_LOG" features.multi_agent_v2=false
+                    fi
                 else
                     lacks "$CALL_LOG" agents.enabled=false
                     lacks "$CALL_LOG" "Use the shell only to read and search files"
+                    [[ ! -e $CALL_LOG.features ]] || fail "run-role probed Codex features for a full role"
                 fi
                 case $sandbox in
                     read) exact "$CALL_LOG" read-only; exact "$CALL_LOG" --output-last-message ;;
@@ -1192,7 +1212,7 @@ for provider in claude codex; do
         done
     done
 done
-ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null"
+ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null; a Codex that refuses agents.enabled runs without it"
 
 for provider in claude codex; do
     for full_role in qa fix; do
@@ -1711,7 +1731,8 @@ ok "run-role normalizes all owned fields and returns exit codes 0, 1 and 2"
 printf "role.build=strong medium full 1  # use the short test timeout\n" >>pod.config
 trust_config
 FAKE_MODE=sleeper FAKE_EXIT=0
-run_role 1 build
+rm -f "$CALL_LOG.setsid"
+FAKE_SETSID=$setsid_child run_role 1 build
 exact "$report_path" "exit: 124"
 exact "$report_path" "verdict: failed"
 if command -v python3 >/dev/null; then
@@ -1725,7 +1746,12 @@ fi
 exact "$CALL_LOG.term" TERM
 /bin/sleep 2
 [[ ! -e $CALL_LOG.survived ]] || fail "timeout did not kill the provider child group"
-ok "run-role sends TERM on timeout, then kills a child that ignores TERM"
+if [[ -n $setsid_child ]]; then
+    [[ -s $CALL_LOG.setsid ]] || fail "fake did not start its child in a session of its own"
+    for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.setsid")" || break; /bin/sleep .05; done
+    none_running "$(cat "$CALL_LOG.setsid")" || fail "timeout did not kill the provider's child in its own session"
+fi
+ok "run-role sends TERM on timeout, then kills a child that ignores TERM, in its own session too"
 
 rm -f "$CALL_LOG.term" "$CALL_LOG.child" "$CALL_LOG.survived"
 # Delay the watchdog's first grace poll past the child's write if the launcher leaves it running.
@@ -1991,16 +2017,24 @@ expect 0 ./run-role build STR-23 --base main
 ok "--wait reports a killed run once as stopped without a report and clears its lock for the next launch"
 
 rm -rf .pod/status
-FAKE_DELAY=30 ./run-role build STR-24 --base main >/dev/null 2>&1 &
+rm -f "$CALL_LOG.setsid"
+FAKE_SETSID=$setsid_child FAKE_DELAY=30 ./run-role build STR-24 --base main >/dev/null 2>&1 &
 stopped_run=$!
 until_true started "build for STR-24 (round 1)"
 until_true grep -Fq "build for STR-24 (round 1) is still running" .pod/status/log
+[[ -z $setsid_child ]] || until_true test -s "$CALL_LOG.setsid"
 stopped_tree=$(process_tree "$stopped_run")
 kill -TERM "$stopped_run"
 stopped_code=0
 wait "$stopped_run" || stopped_code=$?
+stopped_left=0
+if [[ -n $setsid_child ]]; then
+    for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.setsid")" || break; /bin/sleep .05; done
+    none_running "$(cat "$CALL_LOG.setsid")" || stopped_left=1
+fi
 # shellcheck disable=SC2086 # one PID per word
 kill -9 $stopped_tree 2>/dev/null || :
+((stopped_left == 0)) || fail "a child in its own session outlived a stopped run-role"
 equal "$stopped_code" 143
 # Each line starts with the local clock, as in "7:52 PM".
 equal "$(tail -n 1 .pod/status/log | cut -d " " -f 3-)" "build for STR-24 (round 1) stopped before finishing."
@@ -2011,11 +2045,23 @@ lacks "$temp/relayed" "stopped without a report"
 ok "a stopped run writes stopped before finishing, removes its lock, and --wait relays the line"
 
 rm -rf .pod/status
-FAKE_DELAY=30 ./run-role build STR-25 --base main >/dev/null 2>&1 &
+rm -f "$CALL_LOG.setsid"
+FAKE_SETSID=$setsid_child FAKE_DELAY=30 ./run-role build STR-25 --base main >/dev/null 2>&1 &
 orphaned_run=$!
 until_true started "build for STR-25 (round 1)"
 until_true grep -Fq "build for STR-25 (round 1) is still running" .pod/status/log
+[[ -z $setsid_child ]] || until_true test -s "$CALL_LOG.setsid"
 orphaned_tree=$(process_tree "$orphaned_run")
+# Each part is seen running before the kill; with ps refused, the checks after it would pass on nothing.
+ps -o pid= -o pgid= -o command= -p "$(printf "%s" "$orphaned_tree" | tr "\n" ,)" >"$temp/orphaned-ps" 2>/dev/null || :
+grep -q "AGENTS\.md" "$temp/orphaned-ps" || fail "the provider was not seen running before the kill"
+grep -Eq "sleep 30$" "$temp/orphaned-ps" || fail "the provider's child was not seen running before the kill"
+grep -Eq "sleep 14400$" "$temp/orphaned-ps" || fail "the watchdog was not seen running before the kill"
+if [[ -n $setsid_child ]]; then
+    provider_group=$(awk '/AGENTS\.md/ { print $2; exit }' "$temp/orphaned-ps")
+    child_group=$(awk -v pid="$(cat "$CALL_LOG.setsid")" '$1 == pid { print $2 }' "$temp/orphaned-ps")
+    [[ -n $child_group && $child_group != "$provider_group" ]] || fail "the child was not seen in a process group of its own"
+fi
 kill -9 "$orphaned_run"
 { wait "$orphaned_run"; } 2>/dev/null || :
 # A line already on its way may land; after that, status.interval=1 (0.05 s here) passes 20 times.
@@ -2024,23 +2070,18 @@ cp .pod/status/log "$temp/log-at-kill"
 /bin/sleep 1
 orphan_lines=0
 cmp -s .pod/status/log "$temp/log-at-kill" || orphan_lines=1
-# The role (the fake provider and its 30-second sleep) must end with its launcher.
-role_alive() {
-    local pid
-    for pid in $orphaned_tree; do
-        ps -o command= -p "$pid" 2>/dev/null | grep -Eq 'AGENTS\.md|sleep 30$' && return 0
-    done
-    return 1
-}
-for ((tries = 0; tries < 100; tries++)); do role_alive || break; /bin/sleep .05; done
-orphan_role=0
-role_alive && orphan_role=1
+# Everything run-role started ends with it: the role, its child in another session, the watchdog
+# and the progress loop.
+# shellcheck disable=SC2086 # one PID per word
+for ((tries = 0; tries < 100; tries++)); do ! none_running $orphaned_tree || break; /bin/sleep .05; done
+orphan_left=""
+for pid in $orphaned_tree; do none_running "$pid" || orphan_left+=$(ps -o command= -p "$pid" 2>/dev/null)$'\n'; done
 # shellcheck disable=SC2086 # one PID per word
 kill -9 $orphaned_tree 2>/dev/null || :
 rm -rf .pod/locks/*.lock
 ((orphan_lines == 0)) || fail "the progress loop kept writing after run-role was killed"
-((orphan_role == 0)) || fail "the role kept running after its run-role was killed"
-ok "the progress loop and the role both stop once their run-role is gone"
+[[ -z $orphan_left ]] || fail "still running after their run-role was killed: $orphan_left"
+ok "the role, its child in another session, the watchdog and the progress loop all stop once their run-role is gone"
 
 rm -rf .pod/status
 old_lock=.pod/locks/STR-26-build-20000101T000000Z.md.lock
