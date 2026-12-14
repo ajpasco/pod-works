@@ -647,7 +647,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|spec-check|review|batch-review|qa|fix)
+    prd-check|design-check|spec-check|review|batch-review|qa|fix)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -805,7 +805,7 @@ render_covers() (
             for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
         }'
 )
-if [[ $role == prd-check && -f docs/mockup.html ]]; then
+if [[ ( $role == prd-check || $role == design-check ) && -f docs/mockup.html ]]; then
     # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
     # is 1280 wide (a phone-only product), each newer than the mockup and each of its design files;
     # mockup-check empties the folder first, so an old capture cannot pass a changed screen.
@@ -818,9 +818,16 @@ if [[ $role == prd-check && -f docs/mockup.html ]]; then
     if [[ -n $fresh ]] && ! render_covers "$shots" "$widths"; then fresh=""; fi
     if [[ -n $fresh ]]; then
         prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\", every section at ${widths/ / and } wide: judge the screens from them; you take none."
+    elif [[ $role == design-check ]]; then
+        prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): you judge only the render, so hand back failed."
     else
         prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
     fi
+fi
+# The render check runs after each prd run (below); the next prd run fixes what it found before anything else.
+if [[ $role == prd && -f .pod/render-check.txt && -f docs/mockup.html && ! docs/mockup.html -nt .pod/render-check.txt ]] &&
+    head -n 1 .pod/render-check.txt | grep -q '^render-check: FAIL [^(]'; then
+    prompt="$prompt The render check failed on the mockup you drew last: first fix each failure in \"$prompt_project/.pod/render-check.txt\", taking values from docs/design/ only."
 fi
 if [[ $role == prd-check ]]; then
     # A new look changes every screen, so a recheck after it covers them all.
@@ -942,6 +949,14 @@ if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
 verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
+# design-check's sure medium findings get one prd fix: the run after a changes report on this mockup is told.
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    looked=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do [[ ! -f $past ]] || looked=$past; done
+    if [[ -n $looked && $looked -nt docs/mockup.html && $(verdict_of "$looked") == changes ]]; then
+        prompt="$prompt Fix each sure medium finding in the latest design-check report, \"$prompt_project/$looked\", where its screenshot shows it."
+    fi
+fi
 if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
     completed_rounds=0
     attempted_next_round=0
@@ -1244,7 +1259,7 @@ fi
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
     build|fix|prd|spec|stories|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
-    prd-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    prd-check|design-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
     qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac
@@ -1305,9 +1320,32 @@ if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
 fi
 if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 mv -f "$scratch/report" "$report"
+# The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
+# renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
+# before any reviewer reads it. It also renders the look's preview as design-check's reference. Its
+# failures go back to prd first: the next prd run is told to fix them (above).
+render_note=""
+if [[ $role == prd && -f docs/mockup.html && -f docs/design/tokens.json ]]; then
+    if [[ -n $telemetry_unavailable ]]; then
+        render_note="render check: not run ($telemetry_unavailable)"
+    else
+        render_code=0
+        "${python[@]}" -I "$policy/guides/design/render_check.py" docs/mockup.html --json .pod/render-check.json \
+            --look-shots .pod/screenshots/look --preview "$policy/guides/design/preview.html" </dev/null >.pod/render-check.txt 2>&1 ||
+            render_code=$?
+        case $render_code in
+            0) render_note="render check: pass" ;;
+            1) render_note="render check: FAIL, $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL [^:]*: //; s/; [0-9]* sections;.*//' | cut -c1-200), listed in .pod/render-check.txt. Run prd again before any check: it is told to fix them." ;;
+            *) render_note="render check: not run: $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL (not checked) //' | cut -c1-200)" ;;
+        esac
+    fi
+    printf "%s\n" "$render_note" >>"$report"
+    status_line "$render_note"
+fi
 status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
 # shellcheck disable=SC2034 # read by the exit trap
 status_open=0
 grep '^cost_usd:' "$scratch/usage"
+[[ -z $render_note ]] || printf "%s\n" "$render_note"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

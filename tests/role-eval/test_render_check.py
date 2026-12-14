@@ -75,7 +75,7 @@ app.chmod(0o755)
 code, text, _ = run(page("full-app", good), {"CLARITY_CHROMIUM": str(app)})
 check("a full browser app is not started: exit 2, FAIL", (code, "not a headless shell" in text), (2, True))
 code, text, _ = run(page("bad-tokens", good, tokens_json="{not json"))
-check("unreadable tokens.json: exit 1, FAIL", (code, text.startswith("clarity-check: FAIL"), "unreadable token file" in text), (1, True, True))
+check("unreadable tokens.json: exit 1, FAIL", (code, text.startswith("render-check: FAIL"), "unreadable token file" in text), (1, True, True))
 missing = scratch / "missing" / "docs" / "mockup.html"
 missing.parent.mkdir(parents=True)
 code, text, _ = run(missing)
@@ -116,7 +116,7 @@ except cc.NotChecked as reason:
     if not ci:
         fails.append(f"no Chromium here, so the rendered checks cannot run: {reason}")
     else:
-        print(f"clarity check: rendered checks skipped on CI: {reason}")
+        print(f"render check: rendered checks skipped on CI: {reason}")
 
 if browser:
     # The known-good page: Clarity's own parts, light and dark, 390 and 1280, script off and on.
@@ -240,4 +240,4 @@ shutil.rmtree(scratch)
 if fails:
     print("\n".join(fails))
     sys.exit(1)
-print("clarity check: all checks passed" + ("" if browser else " (rendered checks skipped on CI)"))
+print("render check: all checks passed" + ("" if browser else " (rendered checks skipped on CI)"))

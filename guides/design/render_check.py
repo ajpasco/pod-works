@@ -246,7 +246,7 @@ def find_chromium(given):
 
 class Browser:
     def __init__(self, path):
-        self.profile = tempfile.mkdtemp(prefix="clarity-check.")
+        self.profile = tempfile.mkdtemp(prefix="render-check.")
         r1, w1 = os.pipe()
         r2, w2 = os.pipe()
 
@@ -807,10 +807,10 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
     failures = list(checker.failures.values()) if checker else []
     if error:
         verdict = "FAIL (not checked)" if not_checked else "FAIL"
-        lines.append(f"clarity-check: {verdict} {mockup}: {error}")
+        lines.append(f"render-check: {verdict} {mockup}: {error}")
     else:
         verdict = "FAIL" if failures else "PASS"
-        lines.append(f"clarity-check: {verdict} {mockup}: {len(failures)} failures; {len(sections)} sections; renders: {', '.join(renders_done)}")
+        lines.append(f"render-check: {verdict} {mockup}: {len(failures)} failures; {len(sections)} sections; renders: {', '.join(renders_done)}")
         for rule in rules:
             found = [f for f in failures if f["rule"] == rule]
             lines.append(f"  {rule}: {'FAIL ' + str(len(found)) if found else 'pass'}")
