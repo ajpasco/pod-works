@@ -96,8 +96,10 @@ if [[ ${1:-} == --kit-check ]]; then
     GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "${POD_KIT_REMOTE:-https://github.com/ajpasco/pod-works.git}" 'v*' \
         >"$tags" 2>/dev/null &
     lookup=$!
-    # A wall-clock limit: a stalled network must not hold the batch stop.
-    for ((tick = 0; tick < 150; tick++)); do kill -0 "$lookup" 2>/dev/null || break; sleep 0.1; done
+    # A wall-clock limit of 15 seconds: a stalled network must not hold the batch stop. Timed by the
+    # clock, not by counting sleeps, which take longer than asked on Windows.
+    lookup_end=$((SECONDS + 15))
+    while kill -0 "$lookup" 2>/dev/null && ((SECONDS < lookup_end)); do sleep 0.1; done
     if kill -0 "$lookup" 2>/dev/null; then kill "$lookup" 2>/dev/null; exit 0; fi
     wait "$lookup" || exit 0
     latest=$(awk -F'\t' '$2 ~ /^refs\/tags\/v[0-9]+(\.[0-9]+)?(\.[0-9]+)?$/ { sub(/^refs\/tags\/v/, "", $2); print $2 }' "$tags" |
@@ -689,8 +691,10 @@ case $provider in
                 2>"$scratch/codex-probe" &
             probe=$! probe_code=0
             probe_id=$(proc_id "$probe")
-            for ((tick = 0; tick < 100; tick++)); do kill -0 "$probe" 2>/dev/null || break; sleep 0.1; done
-            ((tick < 100)) || signal KILL "$probe_id"
+            # Timed by the clock, not by counting sleeps: on Windows 100 sleeps of 0.1 s take 16 s.
+            probe_end=$((SECONDS + 10))
+            while kill -0 "$probe" 2>/dev/null && ((SECONDS < probe_end)); do sleep 0.1; done
+            if kill -0 "$probe" 2>/dev/null; then signal KILL "$probe_id"; fi
             wait "$probe" 2>/dev/null || probe_code=$?
             if ((probe_code == 0)); then
                 args+=(-c agents.enabled=false)

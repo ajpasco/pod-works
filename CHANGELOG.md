@@ -121,6 +121,9 @@ What changed for you:
   missing and only the role's process group can be ended. (#32) Git for Windows' `ps` cannot list
   processes this way, so on Windows a command a role starts in a session of its own can keep
   running after the role ends; use WSL if that matters to you.
+- **Time limits hold on Windows.** The Codex settings probe (10 seconds) and the `--kit-check`
+  lookup (15 seconds) are timed by the clock. They counted short sleeps, which take longer on
+  Windows: the 10-second probe could take 16 seconds or more.
 - **Run times read right.** A finish line rounds to the nearest minute, at least 1: a run of 2
   minutes and a few seconds says "finished in 2 min", not 3.
 - **`--tests` reads the committed settings.** `tests.minutes`, `status.updates` and
