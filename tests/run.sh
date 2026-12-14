@@ -1358,21 +1358,50 @@ for planning_role in prd prd-check spec spec-check stories; do
     expect 0 "$launcher" "$planning_role" product --base review-base --provider claude
     [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens ]] || fail "$planning_role received snapshotted docs"
     contains "$CALL_LOG" "The project worktree is"
-    # A read-only checker cannot save screenshots; prd-check is pointed at the orchestrator's render.
-    case $planning_role in
-        *-check) lacks "$CALL_LOG" "Save screenshots in" ;;
-        *) contains "$CALL_LOG" "Save screenshots in" ;;
-    esac
+    # Claude's planning roles have file tools only, so none is asked to save screenshots. With no
+    # render yet, prd-check is told it has none; spec is pointed at the chosen look.
+    lacks "$CALL_LOG" "Save screenshots in"
+    lacks "$CALL_LOG" "orchestrator's screenshots"
+    lacks "$CALL_LOG" "changed after the last prd-check report"
     if [[ $planning_role == prd-check ]]; then
-        contains "$CALL_LOG" "The rendered mockup is in the orchestrator's screenshots in"
-        contains "$CALL_LOG" "/.pod/screenshots/prd/\": judge the screens from them; you take none."
+        contains "$CALL_LOG" "is newer than the mockup and its design files: pass no rule that needs the render, and list each as one you could not check."
     else
-        lacks "$CALL_LOG" "orchestrator's screenshots"
+        lacks "$CALL_LOG" "is newer than the mockup and its design files"
+    fi
+    if [[ $planning_role == spec ]]; then
+        contains "$CALL_LOG" "Read the approved mockup, docs/mockup.html, and its design files in docs/design/ before writing stack rules."
+    else
+        lacks "$CALL_LOG" "Read the approved mockup"
     fi
 done
 FAKE_MODE=final FAKE_VERDICT=pass
 ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
-ok "read-only checkers are not asked to save screenshots, and prd-check is pointed at the orchestrator's render"
+# prd-check judges the orchestrator's render only when every PNG is newer than the mockup and each
+# design file, and is told to check every screen when the look changed after its last report.
+mkdir -p .pod/screenshots/prd
+printf 'png\n' >.pod/screenshots/prd/home-390.png
+touch -t 202001010000 docs/mockup.html docs/design/tokens.css
+touch -t 202101010000 .pod/screenshots/prd/home-390.png
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$CALL_LOG" "The rendered mockup is in the orchestrator's screenshots in"
+contains "$CALL_LOG" "/.pod/screenshots/prd/\": judge the screens from them; you take none."
+lacks "$CALL_LOG" "is newer than the mockup and its design files"
+lacks "$CALL_LOG" "changed after the last prd-check report"
+touch -t 202201010000 docs/design/tokens.css
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$CALL_LOG" "is newer than the mockup and its design files: pass no rule that needs the render"
+lacks "$CALL_LOG" "orchestrator's screenshots"
+touch -t 203001010000 docs/design/tokens.css
+expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$CALL_LOG" "The look in docs/design/ changed after the last prd-check report: check every screen again."
+touch -t 202001010000 docs/design/tokens.css
+rm -r .pod/screenshots/prd
+# A Codex writer has a shell and may take screenshots; a Claude writer, above, has none.
+FAKE_MODE=file FAKE_VERDICT="done"
+expect 0 "$launcher" prd product --base review-base --provider codex
+contains "$CALL_LOG" "Save screenshots in"
+FAKE_MODE=final FAKE_VERDICT=pass
+ok "only roles with a shell are asked for screenshots, and prd-check judges only a render newer than the mockup and its look"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.
@@ -2777,20 +2806,29 @@ for look in clarity minimal steel volt; do
     contains "$kit/guides/design/$look/tokens.css" 'nothing is downloaded'
     contains "$kit/guides/design/$look/tokens.css" 'No stylesheet to load.'
     contains "$kit/guides/design/preview.html" "data-ds=\"$look\""
+    contains "$kit/guides/design/$look/tokens.css" "This look's scale replaces any rule that allows fewer sizes."
+    contains "$kit/guides/design/$look/components.css" '.sidenav { display: flex; flex-direction: column; gap: var(--space-2); }'
+    contains "$kit/guides/design/$look/components.css" '.tabs { display: flex; gap: var(--space-2); border-bottom: var(--divider); }'
+    awk '/^\.tabbar \{/, /\}/' "$kit/guides/design/$look/components.css" | grep -q 'gap: var(--space-2);' ||
+        fail "$look: tab bar targets are not 8px apart"
 done
+contains "$kit/guides/design/clarity/components.css" '.btn-secondary:hover { border-color: transparent; background: var(--color-selected); }'
 contains "$kit/guides/design/clarity/tokens.css" ' * Best for: Most apps, and the default'
 if grep -rnE 'https?:|@import|url\(' "$kit/guides/design"; then fail "a look or the preview loads something from another site"; fi
 contains "$kit/guides/flows/prd-stop.md" 'Before the first mockup, share `guides/design/preview.html` and ask:'
 contains "$kit/guides/flows/prd-stop.md" '> Which look should I use: one of these, your brand or look, or a design search?'
 contains "$kit/guides/flows/prd-stop.md" 'Recommend Clarity unless another look'"'"'s `Best for:` clearly fits better.'
 contains "$kit/guides/flows/prd-stop.md" 'Copy and commit a chosen look'"'"'s `guides/design/<look>/*` to `docs/design/`.'
+contains "$kit/guides/flows/prd-stop.md" "under \`## Founder's words\`; copy and commit a new look likewise."
+contains "$kit/guides/flows/prd-stop.md" 'After a design search, screenshot the first `prd` run'"'"'s three directions'
 contains "$kit/roles/prd.md" '`docs/design-brief.md` and `docs/design/`, if they exist.'
 contains "$kit/roles/prd-check.md" '`docs/design-brief.md`, `docs/design/`, `docs/mockup-findings.md`'
-contains "$kit/guides/prd.md" 'link its stylesheets from the mockup (`design/tokens.css`, then `design/components.css`)'
+contains "$kit/guides/prd.md" 'link its stylesheets from the mockup (for a built-in look, `design/tokens.css`, then `design/components.css`) and follow the rules written in its files, which win over this guide'"'"'s type rules.'
 contains "$kit/guides/prd.md" 'Take every colour, font, type size, radius and shadow from them; write none of your own.'
 contains "$kit/guides/prd.md" 'Load nothing from another site: no web fonts, scripts, stylesheets or images by URL.'
-contains "$kit/guides/flows/mockup-check.md" 'Log any request to another site as a finding.'
-contains "$kit/guides/spec.md" 'With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from its stylesheets.'
+contains "$kit/guides/flows/mockup-check.md" 'Log any request to another site as a finding, on this load and on one with JavaScript enabled.'
+contains "$kit/guides/flows/mockup-check.md" '3. Empty `.pod/screenshots/prd/`, then capture each `section[id]` at each width in it.'
+contains "$kit/guides/spec.md" 'With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from it: a web app links its stylesheets, and a native or mobile app defines those values once in its theme'
 ok "four looks ship with a preview, Clarity is recommended by default, and a chosen look and no outside loads bind the mockup"
 
 contains "$kit/guides/prd.md" 'Write and draw only what the founder'"'"'s words ask for and the basics below.'
@@ -2916,11 +2954,11 @@ contains "$kit/guides/prd.md" 'It shows one example of each kind of state the re
 contains "$kit/guides/flows/prd-stop.md" 'Show the PRD, its size and what changed.'
 ok "the PRD loop renders before the check, fixes both files, rechecks earlier findings and passes on lows"
 
-contains "$kit/guides/flows/prd-stop.md" 'unless the founder says skip or supplied a look, such as `docs/design/`.'
+contains "$kit/guides/flows/prd-stop.md" 'Run `./design-brief` only for a design search, with a quoted two- to five-word query'
 contains "$kit/roles/prd-check.md" 'Check contrast, alt text, keyboard focus, accessible names, 44px touch targets'
 contains "$kit/roles/prd-check.md" 'With a brief or design files, also check'
 contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`.'
-ok "a supplied look skips the design brief, and accessibility is checked with or without one"
+ok "only a design search runs the design brief, and accessibility is checked with or without one"
 
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
 contains "$kit/guides/founder.md" 'Answer what the founder asked first. Put a question for them last, on its own line: "Need from you: <question>". Otherwise end with what runs next.'

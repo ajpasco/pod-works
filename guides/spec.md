@@ -46,7 +46,7 @@ Recommend Simple unless the PRD or the founder's words call for more. Quote the 
 
 ## Stack rules
 
-Write about a page per stack in `rules/<stack>.md`. Cover layers, folders, naming, errors and CI lint checks. A check that walks files lists them with `git ls-files --cached --others --exclude-standard`, so a file `.gitignore` ignores, such as `.DS_Store`, never fails it. Base each rule on the PRD or a cited source for the stack. Write rules that can be checked against a diff, such as "Read `<variable>` in `<settings file>` only." With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from its stylesheets. End with `## Enforced by CI`. Name each lint rule, its tool and its setting.
+Write about a page per stack in `rules/<stack>.md`. Cover layers, folders, naming, errors and CI lint checks. A check that walks files lists them with `git ls-files --cached --others --exclude-standard`, so a file `.gitignore` ignores, such as `.DS_Store`, never fails it. Base each rule on the PRD or a cited source for the stack. Write rules that can be checked against a diff, such as "Read `<variable>` in `<settings file>` only." With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from it: a web app links its stylesheets, and a native or mobile app defines those values once in its theme, from `tokens.json` or the stylesheets. End with `## Enforced by CI`. Name each lint rule, its tool and its setting.
 
 ## Founder-only settings
 

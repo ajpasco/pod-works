@@ -122,7 +122,7 @@ It then draws the full clickable mockup in that look, checks it at phone and des
 
 You get the description (`docs/prd.md`), the mockup (`docs/mockup.html`; open it in a browser), screenshots at both widths (phone width only for a phone-only app), and the assumptions it made. If its checks left anything, it lists it, most serious first, and asks **"Which should I fix now?"** Low findings go on the bug list.
 
-Ask for any change in plain words. When you're happy, say so clearly, for example:
+Ask for any change in plain words. Ask for another look and its files replace those in `docs/design/`, and every screen is checked again. When you're happy, say so clearly, for example:
 
 > I approve the PRD and the mockup.
 

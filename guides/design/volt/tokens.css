@@ -7,6 +7,10 @@
  *   The device's own typeface: Everything. It comes with the device and is not shipped with the kit; nothing is downloaded.
  *   No stylesheet to load.
  *
+ * Type:
+ *   Use only these sizes: --text-xs, --text-sm, --text-md, --text-lg, --text-xl, --text-2xl, and --hero-size for one big number.
+ *   A screen may use all 7 of them. This look's scale replaces any rule that allows fewer sizes.
+ *
  * Contrast, WCAG 2.2 AA (44 pairs checked in each mode; text needs 4.5:1, control edges and focus 3:1):
  *   light: lowest passing text pair 5.85:1 (on-danger on danger); lowest passing control pair 3.50:1 (line-strong on surface-2)
  *   dark: lowest passing text pair 6.67:1 (on-danger on danger); lowest passing control pair 3.63:1 (line-strong on surface-2)

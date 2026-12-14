@@ -607,10 +607,35 @@ done
 # On a refusal here, the exit trap removes this run's lock.
 refuse_running "$lock"
 prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
-# A read-only role has no browser and writes no file. Asked to save screenshots, prd-check reported
-# "no browser" although it had read the orchestrator's render; so it is pointed at that render instead.
-[[ $sandbox == read ]] || prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
-[[ $role != prd-check ]] || prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/.pod/screenshots/prd/\": judge the screens from them; you take none."
+# Only a role with a shell can take screenshots: Claude's read and write roles have file tools alone.
+# Asked anyway, prd-check reported "no browser" although it had read the orchestrator's render.
+if [[ $sandbox == full || ($sandbox == write && $provider == codex) ]]; then
+    prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
+fi
+if [[ $role == prd-check ]]; then
+    # The render counts only when every PNG is newer than the mockup and each of its design files;
+    # mockup-check empties the folder first, so an old capture cannot pass a changed screen.
+    shots=.pod/screenshots/prd
+    fresh=$(find "$shots" -maxdepth 1 -name '*.png' -print -quit 2>/dev/null || :)
+    while [[ -n $fresh ]] && IFS= read -r -d '' input; do
+        [[ -z $(find "$shots" -maxdepth 1 -name '*.png' ! -newer "$input" -print -quit) ]] || fresh=""
+    done < <(find docs/mockup.html docs/design -type f -print0 2>/dev/null || :)
+    if [[ -n $fresh ]]; then
+        prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\": judge the screens from them; you take none."
+    else
+        prompt="$prompt No screenshot in \"$prompt_project/$shots/\" is newer than the mockup and its design files: pass no rule that needs the render, and list each as one you could not check."
+    fi
+    # A new look changes every screen, so a recheck after it covers them all.
+    last_check=""
+    for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || last_check=$past; done
+    if [[ -n $last_check && -n $(find docs/design -type f -newer "$last_check" -print -quit 2>/dev/null || :) ]]; then
+        prompt="$prompt The look in docs/design/ changed after the last prd-check report: check every screen again."
+    fi
+fi
+# spec reads no mockup by its role file; with a chosen look, its stack rules must hold the screens to it.
+if [[ $role == spec && -d docs/design ]]; then
+    prompt="$prompt Read the approved mockup, docs/mockup.html, and its design files in docs/design/ before writing stack rules."
+fi
 if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
 fi

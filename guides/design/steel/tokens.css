@@ -8,6 +8,10 @@
  *   The device's own monospaced typeface: Figures and technical text. It comes with the device and is not shipped with the kit; nothing is downloaded.
  *   No stylesheet to load.
  *
+ * Type:
+ *   Use only these sizes: --text-xs, --text-sm, --text-md, --text-lg, --text-xl, --text-2xl, and --hero-size for one big number.
+ *   A screen may use all 7 of them. This look's scale replaces any rule that allows fewer sizes.
+ *
  * Contrast, WCAG 2.2 AA (46 pairs checked in each mode; text needs 4.5:1, control edges and focus 3:1):
  *   light: lowest passing text pair 4.50:1 (ink-faint on selected); lowest passing control pair 4.65:1 (line-strong on surface-2)
  *   dark: lowest passing text pair 4.52:1 (ink-faint on selected); lowest passing control pair 4.85:1 (line-strong on surface-2)

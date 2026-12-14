@@ -25,7 +25,7 @@ Every product needs these. The founder need not ask for them, and they do not co
 
 ## The mockup
 
-- With `docs/design/`, link its stylesheets from the mockup (`design/tokens.css`, then `design/components.css`) and follow the rules at the top of `tokens.css`, which win over this guide's type rules. Take every colour, font, type size, radius and shadow from them; write none of your own. Otherwise use `docs/design-brief.md` for the visual direction when it exists. Follow the founder's brand choices.
+- With `docs/design/`, link its stylesheets from the mockup (for a built-in look, `design/tokens.css`, then `design/components.css`) and follow the rules written in its files, which win over this guide's type rules. Take every colour, font, type size, radius and shadow from them; write none of your own. Otherwise use `docs/design-brief.md` for the visual direction when it exists. Follow the founder's brand choices.
 - Load nothing from another site: no web fonts, scripts, stylesheets or images by URL. Use the device's fonts, or font files in `docs/design/`.
 - Make it look like a product consumers would pay for, next to the best apps in its category. At the top of the mockup, name two or three of those apps without links and say what you take from each.
 - Finish each screen: one focal point, one inline-SVG icon set, avatars or initials for people, images or styled placeholders for things.
