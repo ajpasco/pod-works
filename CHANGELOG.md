@@ -74,11 +74,14 @@ What changed for you:
   which the pre-commit hook refuses to commit. The hook also refuses an `Authorization: Basic`
   value and a password in a URL, unless its host is local or an example. A "Slow tests skipped" line
   counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run; then the
-  orchestrator reruns no role but asks you whether to raise that limit. Whatever the tests leave
-  running, such as an emulator, is ended when they finish. A role and a
-  test run started at the same moment cannot both run. At the batch stop, the orchestrator runs the
-  suite this way before batch QA, which counts that report as its regression run instead of running
-  the suite inside its own command time limit.
+  orchestrator reruns no role but asks you whether to raise that limit. When the tests finish,
+  everything still in their process group, such as an emulator, is ended; a command they start in a
+  session of its own can keep running. A role and a test run started at the same moment cannot
+  both run. At the batch stop, the orchestrator runs the suite this way before batch QA, which
+  counts that report as its regression run instead of running the suite inside its own command
+  time limit. `--tests` was tried with Claude, with Codex in its sandbox and with Codex without
+  it, as `GUIDE.md` says to start it, on a 4-minute suite that fails; an 11-minute suite that
+  passes, with Claude and sandboxed Codex only.
 - **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
   with `&`, `nohup` or `disown`, which Codex ends with the tool call.
 - **Four built-in looks, Clarity the default.** At the look question you see Clarity, Minimal,
@@ -111,12 +114,16 @@ What changed for you:
 - **A role ends with its launcher.** When `run-role` is killed, stopped or times out, everything
   still running under the role ends, including commands Codex runs in sessions of their own. A
   command whose parent has already exited (a dev server the role started in the background, say,
-  or one still running when the role finishes) ends too on Linux, but on macOS it can keep running.
-  `run-role` never signals a process whose number the system has since given to another, and says
-  so when `ps` is missing and only the role's process group can be ended. (#32)
-- **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript`, from a
-  login shell too, so it cannot open a window on the screen of the machine running it. Codex role
-  evals get no login shell, and the stops eval reports any window opener called. (#48)
+  or one still running when the role finishes) ends too on Linux while it keeps the mark `run-role`
+  puts in the role's environment; on macOS it can keep running. Just before each signal, `run-role`
+  checks the process's number and start time, so a number the system has given to another process
+  is passed over; a tiny window between that check and the signal remains. It says so when `ps` is
+  missing and only the role's process group can be ended. (#32)
+- **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript` when a
+  shell runs them by name, from a login shell too. A full path such as `/usr/bin/open`, or a lookup
+  on a login shell's PATH that skips its functions (`env open`, say), can still find the real one.
+  Codex role evals get no login shell, and the stops eval reports any window opener called. A
+  case's own `gh` stand-in answers in place of the seal's refusal. (#48)
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:
