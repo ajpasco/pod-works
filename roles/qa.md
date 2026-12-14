@@ -21,7 +21,7 @@ Test the story as a separate agent.
 
 ## Before the batch pull request
 
-For a batch ID there is no story. Use a fresh `batch/<name>` clone. Follow `README.md` exactly for setup, sample data, start, tests, lint and type-check. Run the full regression once, counting the README test step if it runs it. Failed or missing steps are defects.
+For a batch ID there is no story. Use a fresh `batch/<name>` clone. Follow `README.md` exactly for setup, sample data, start, tests, lint and type-check. Run the full regression once; a README test step or `--tests` report that ran it counts. Failed or missing steps are defects.
 
 ## Write
 

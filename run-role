@@ -223,6 +223,8 @@ if [[ ${1:-} == --tests ]]; then
     output=.pod/status/${report##*/}
     output=${output%.md}.log
     started=$(date -u +%Y-%m-%dT%H:%M:%SZ) start_seconds=$SECONDS
+    # The commit tested, so batch QA can count this run as its regression on that commit only.
+    commit=$(git rev-parse --verify HEAD 2>/dev/null || :)
     # Job control gives the run its own process group, so it outlives the agent's tool call even
     # where the call's whole group is ended (Codex). Like nohup, it ignores hangups and reads nothing.
     set -m
@@ -270,8 +272,8 @@ if [[ ${1:-} == --tests ]]; then
         fi
         total=$(wc -l <"$output" | tr -d " ")
         if {
-            printf "role: ci\nstory: %s\ncommand: bash checks/test\nstarted: %s\nfinished: %s\nexit: %s\n" \
-                "$2" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" &&
+            printf "role: ci\nstory: %s\ncommit: %s\ncommand: bash checks/test\nstarted: %s\nfinished: %s\nexit: %s\n" \
+                "$2" "$commit" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" &&
                 printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict" &&
                 { [[ -z $note ]] || printf "%s\n" "$note"; } &&
                 printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
@@ -831,6 +833,22 @@ if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
 fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
+# Batch QA (an ID with no story) counts the full regression the orchestrator ran with --tests on this
+# code, so a long suite does not run inside QA's command time limit. A later commit that changed only
+# .pod/, such as committed reports, keeps the run current.
+if [[ $role == qa && ! -f $policy/stories/$story.md ]]; then
+    ci_report=""
+    for past in .pod/reports/"$story"-ci-[0-9]*.md; do
+        [[ -f $past ]] || continue
+        tested=$(sed -n 's/^commit: *//p' "$past" | head -n 1)
+        if [[ $tested =~ ^[0-9a-f]{7,64}$ ]] && git diff --quiet "$tested" HEAD -- . ':(exclude).pod' 2>/dev/null; then
+            ci_report=$past
+        fi
+    done
+    if [[ -n $ci_report ]]; then
+        prompt="$prompt The full regression already ran on this code with ./run-role --tests: its report is \"$prompt_project/$ci_report\". It counts as your regression run, so do not run the full suite again; each failure in it is a defect."
+    fi
+fi
 if [[ $role == build || $role == fix ]]; then
     ruled=""
     for past in .pod/reports/"$story"-review-*.md; do [[ ! -f $past ]] || ruled=$past; done

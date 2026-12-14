@@ -76,7 +76,9 @@ What changed for you:
   counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run; then the
   orchestrator reruns no role but asks you whether to raise that limit. Whatever the tests leave
   running, such as an emulator, is ended when they finish. A role and a
-  test run started at the same moment cannot both run.
+  test run started at the same moment cannot both run. At the batch stop, the orchestrator runs the
+  suite this way before batch QA, which counts that report as its regression run instead of running
+  the suite inside its own command time limit.
 - **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
   with `&`, `nohup` or `disown`, which Codex ends with the tool call.
 - **Four built-in looks, Clarity the default.** At the look question you see Clarity, Minimal,

@@ -1409,6 +1409,26 @@ done
 rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens"
 expect 0 "$launcher" qa all --base review-base --provider claude
 [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens ]] || fail "qa all received snapshotted docs"
+# Batch QA counts the orchestrator's --tests report for this very commit as its regression run.
+mkdir -p .pod/reports
+printf 'role: ci\ncommit: %s\nverdict: pass\n' "$(git rev-parse HEAD)" >.pod/reports/all-ci-20000101T000000Z.md
+printf 'role: ci\ncommit: %s\nverdict: pass\n' "$(git rev-parse HEAD^)" >.pod/reports/all-ci-20000101T000001Z.md
+expect 0 "$launcher" qa all --base review-base --provider claude
+contains "$CALL_LOG" "/.pod/reports/all-ci-20000101T000000Z.md\". It counts as your regression run, so do not run the full suite again; each failure in it is a defect."
+# A later commit that changes nothing outside .pod/, such as committed reports, keeps it current.
+git commit -q --allow-empty -m "Record reports"
+expect 0 "$launcher" qa all --base review-base --provider claude
+contains "$CALL_LOG" "/.pod/reports/all-ci-20000101T000000Z.md\". It counts as your regression run"
+git reset -q --hard HEAD^
+rm .pod/reports/all-ci-20000101T000000Z.md
+expect 0 "$launcher" qa all --base review-base --provider claude
+lacks "$CALL_LOG" "It counts as your regression run"
+printf 'role: ci\ncommit: %s\nverdict: pass\n' "$(git rev-parse HEAD)" >.pod/reports/S-900-ci-20000101T000000Z.md
+expect 0 "$launcher" qa S-900 --base review-base --provider claude
+lacks "$CALL_LOG" "It counts as your regression run"
+rm .pod/reports/*-ci-2000*.md
+contains "$kit/roles/qa.md" 'Run the full regression once; a README test step or `--tests` report that ran it counts.'
+contains "$kit/guides/flows/batch-stop.md" 'first run `./run-role --tests <batch name>` and wait for its report, which batch `qa` then uses.'
 git -C "$temp/trusted roles" merge -q --ff-only review-base
 printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
@@ -2331,7 +2351,9 @@ contains "$temp/relayed" "tests for STR-30 are still running"
 contains "$temp/relayed" "tests for STR-30 finished in "
 contains "$temp/relayed" " min: pass (exit 0). Report: $tests_report"
 lacks "$temp/relayed" "stopped without a report"
-for line in "role: ci" "story: STR-30" "exit: 0" "cost_usd: 0.00" "verdict: pass" "suite output"; do exact "$tests_report" "$line"; done
+for line in "role: ci" "story: STR-30" "commit: $(git rev-parse HEAD)" "exit: 0" "cost_usd: 0.00" "verdict: pass" "suite output"; do
+    exact "$tests_report" "$line"
+done
 contains "$tests_report" "All of it: .pod/status/$held.log"
 exact ".pod/status/$held.log" "suite output"
 [[ -z $(ls -A .pod/locks) ]] || fail "a tests run left its lock"
@@ -3346,7 +3368,7 @@ lacks "$kit/README.md" 'branch protection the orchestrator offers'
 contains "$kit/GUIDE.md" '## How the branches work'
 contains "$kit/GUIDE.md" 'A batch does the job of `develop`'
 contains "$kit/README.md" '(GUIDE.md#how-the-branches-work)'
-contains "$kit/guides/flows/batch-stop.md" 'run `./run-role --tests <batch name>` in the batch worktree at the pull request'"'"'s head unless batch QA ran on that commit. Keep the report path it prints, repeat `./run-role --wait` until it says no role is running, and that report'"'"'s `verdict:` line must say `pass`.'
+contains "$kit/guides/flows/batch-stop.md" 'run `./run-role --tests <batch name>` in the batch worktree at the pull request'"'"'s head unless the last report'"'"'s `commit:` line is that head. Keep the report path it prints, repeat `./run-role --wait` until it says no role is running, and that report'"'"'s `verdict:` line must say `pass`.'
 lacks "$kit/guides/flows/story-loop.md" 'bash checks/test'
 lacks "$kit/guides/flows/batch-stop.md" 'bash checks/test'
 # A run stopped at tests.minutes is not a code failure: no paid rerun, and the founder hears of the limit.
