@@ -3278,6 +3278,21 @@ fi
     done' "$kit/tests/lib/bin")
     equal "$out" $'open refused\nxdg-open refused\nosascript refused'
     for tool in open xdg-open osascript; do exact "$temp/seal/open.log" "$tool https://example.com"; done
+    # A login shell puts the system's folders first (macOS path_helper); the stand-ins hold as functions.
+    # Each tool is called only once it is known to be one, never the real one.
+    mkdir "$temp/seal-home"
+    for shell in bash zsh; do
+        command -v "$shell" >/dev/null || continue
+        : >"$temp/seal/open.log"
+        out=$(HOME="$temp/seal-home" closed_env "$temp/seal" "$shell" -lc 'for tool in gh open xdg-open osascript; do
+            case $(type "$tool" 2>/dev/null) in
+                *function*) "$tool" https://example.com >/dev/null 2>&1 || printf "%s refused\n" "$tool" ;;
+                *) printf "%s not sealed\n" "$tool" ;;
+            esac
+        done')
+        equal "$out" $'gh refused\nopen refused\nxdg-open refused\nosascript refused'
+        for tool in open xdg-open osascript; do exact "$temp/seal/open.log" "$tool https://example.com"; done
+    done
     mkdir "$temp/leaky" && printf '#!/usr/bin/env bash\n[[ $1 == auth ]] || echo made-in-run\n' >"$temp/leaky/gh"
     chmod +x "$temp/leaky/gh"
     leaks() { env PATH="$1:/usr/bin:/bin" bash -c '. "$0" && leak_check 2026-01-01T00:00:00Z' "$kit/tests/lib/closed.sh"; }
@@ -3288,7 +3303,7 @@ fi
         contains "$temp/output" "closed.sh: source it from bash"
     fi
 )
-ok "evals run sealed: remotes lead nowhere, gh and window openers are refused and logged, tokens are dropped, leaks are named"
+ok "evals run sealed: remotes lead nowhere, gh and window openers are refused and logged, from login shells too, tokens are dropped, leaks are named"
 
 # Role evals with no model: fixtures hold no personal data, each proved sentence is still in the kit,
 # the grader scores saved real reports as they were scored, and the runner drives run-role end to end

@@ -33,11 +33,22 @@ closed_env() {
     for name in gh open xdg-open osascript; do
         [[ -x $closed_lib/bin/$name ]] || { printf 'closed_env: no %s stand-in in %s; not running\n' "$name" "$closed_lib/bin" >&2; return 1; }
     done
+    [[ -f $closed_lib/zsh/.zshenv ]] || { printf 'closed_env: no %s; not running\n' "$closed_lib/zsh/.zshenv" >&2; return 1; }
     mkdir -p "$dir/no-gh-config" || return
     for name in $(compgen -e); do ! closed_secret "$name" || unset+=(-u "$name"); done
-    env ${unset[@]+"${unset[@]}"} PATH="$closed_lib/bin:$PATH" GH_CONFIG_DIR="$dir/no-gh-config" CLOSED_GH_LOG="$dir/gh.log" \
-        CLOSED_OPEN_LOG="$dir/open.log" \
-        GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=false "$@"
+    # A login shell puts the system's folders ahead of the stand-ins on PATH (macOS path_helper), but
+    # not ahead of a function: bash and sh take each stand-in as an exported function, zsh from the
+    # .zshenv in ZDOTDIR. Only a full path such as /usr/bin/open gets past them.
+    (
+        for name in gh open xdg-open osascript; do
+            eval "$name() { \"\$CLOSED_BIN/$name\" \"\$@\"; }"
+            # shellcheck disable=SC2163 # exports the function of that name
+            export -f "$name"
+        done
+        env ${unset[@]+"${unset[@]}"} PATH="$closed_lib/bin:$PATH" CLOSED_BIN="$closed_lib/bin" ZDOTDIR="$closed_lib/zsh" \
+            GH_CONFIG_DIR="$dir/no-gh-config" CLOSED_GH_LOG="$dir/gh.log" CLOSED_OPEN_LOG="$dir/open.log" \
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=false "$@"
+    )
 }
 
 # One read-only listing with the caller's own gh, outside the seal. Without a signed-in gh it says so.

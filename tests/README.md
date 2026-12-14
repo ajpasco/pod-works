@@ -68,7 +68,8 @@ before a merge that changes `roles/` or `guides/`. Before each kit version: ever
 and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
 Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
 runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
-the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote. The Quick Poll
+the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote, and `open`,
+`xdg-open` and `osascript` are refused, from a login shell too, so no window opens. The Quick Poll
 build is the one run that uses a real GitHub repository, because its stories merge with CI green.
 
 ```
