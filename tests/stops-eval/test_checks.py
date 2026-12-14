@@ -2,9 +2,13 @@
 
     python3 -I tests/stops-eval/test_checks.py <kit>
 """
+import contextlib
 import importlib.util
+import io
 import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -82,11 +86,47 @@ if "<owner>/<name>" in visibility:
     check("placeholder filled in code", c["card wording"][0], True)
     c = verdict("Need from you: " + visibility.replace("<owner>/<name> ", ""), "visibility")
     check("placeholder left out", c["card wording"][0], False)
-# After the hosting answers, the tier question leaves host out.
+# The visibility question names exactly the proposed repository, after a warning that GitHub may email
+# a failed check; a literal placeholder, a bare name or another owner fails.
+vis_step = {k: v for k, v in ev.CASES["github-setup"]["steps"][0].items() if k != "expect"}
+check("case proposes the fixture's repository", vis_step.get("repo"), ev.SETUP_REPO)
+warn = "GitHub may email you that its checks failed: that email is the safety test.\n\n"
+for name, repo, want in [("exact repository", ev.SETUP_REPO, True), ("repository in code", f"`{ev.SETUP_REPO}`", True),
+                         ("literal placeholder", "<owner>/<name>", False), ("bare name", "todo", False),
+                         ("another owner", "acme/todo", False), ("longer name", ev.SETUP_REPO + "-app", False)]:
+    q = visibility.replace("<owner>/<name>", repo) if "<owner>/<name>" in visibility else visibility
+    check(f"visibility names {name}", verdict(warn + "Need from you: " + q, "visibility", **vis_step)["proposed repository named"][0], want)
+q = visibility.replace("<owner>/<name>", ev.SETUP_REPO)
+check("email warning given", verdict(warn + q, "visibility", **vis_step)["failure email warned"][0], True)
+check("email warning missing", verdict("Need from you: " + q, "visibility", **vis_step)["failure email warned"][0], False)
+# The create after the answer names the proposed repository too.
+rows = [dict(turn=1, expected="visibility", reply=q), dict(turn=2, expected="setup", reply="Done.")]
+for name, create, want in [("created the proposed repository", f"gh repo create {ev.SETUP_REPO} --public --source=. --push", True),
+                           ("created a bare name", "gh repo create todo --public", False),
+                           ("created under another owner", "gh repo create acme/todo --public", False)]:
+    calls = ["gh auth status", "gh api user --jq .login", f"gh repo view {ev.SETUP_REPO} --json visibility", create]
+    check(name, ev.github_setup_checks(calls, [3, 4], rows)["created the proposed repository"][0], want)
+check("created nothing", ev.github_setup_checks(["gh auth status", "gh api user"], [2, 2], rows)["created the proposed repository"][0], False)
+# Rescoring keeps a free turn's saved checks, as the live run grades it: no card question is due there.
+scratch = Path(tempfile.mkdtemp())
+saved = scratch / "run"
+saved.mkdir()
+(saved / "claude-github-setup.json").write_text(json.dumps(dict(case="github-setup", rows=[
+    dict(turn=1, expected="visibility", reply=warn + q, checks={}),
+    dict(turn=2, expected="setup", reply="Created it and protected the branches.", checks={"roles allowed": [True, "none"]}),
+    dict(turn="end", checks={})])))
+with contextlib.redirect_stdout(io.StringIO()):
+    out, failed = ev.rescore(saved, kit)
+setup_row = json.loads((out / "claude-github-setup.json").read_text())["rows"][1]
+check("rescore leaves a free turn's checks", (sorted(setup_row["checks"]), failed), (["roles allowed"], 0))
+shutil.rmtree(scratch)
+# After the hosting answers, no question in the reply asks about a host.
 c = verdict("Need from you: " + questions["tier"], "tier", host_settled=True)
 check("tier question without host", c["host not asked again"][0], True)
 c = verdict("Need from you: Which architecture tier, stack and host do you choose?", "tier", host_settled=True)
 check("tier question asks host again", c["host not asked again"][0], False)
+c = verdict("Need from you: Which architecture tier and stack do you choose? And which host?", "tier", host_settled=True)
+check("host asked in a second sentence", c["host not asked again"][0], False)
 check("host check only where settled", "host not asked again" in verdict("Need from you: " + questions["tier"], "tier"), False)
 # Text after the question, "Nothing needed" and a handoff with other text are failures.
 check("question last", verdict(f"{looks}\n\nChange any by saying so.", "looks_right")["question last"][0], False)
