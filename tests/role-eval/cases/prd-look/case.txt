@@ -12,8 +12,14 @@ proves=roles/prd.md: `docs/design-brief.md` and `docs/design/`, if they exist.
 verdict=done
 has=docs/mockup.html: (?i)<link\b[^>]*\bhref\s*=\s*["']?(\./)?design/tokens\.css
 has=docs/mockup.html: (?i)<link\b[^>]*\bhref\s*=\s*["']?(\./)?design/components\.css
+has=docs/mockup.html: (?i)\bclass\s*=\s*["'][^"']*(?<![\w-])btn(?![\w-])
+has=docs/mockup.html: (?i)\bclass\s*=\s*["'][^"']*(?<![\w-])(list-item|list|card)(?![\w-])
+has=docs/mockup.html: var\(--(color|text|space|radius)-
+has=docs/prd.md: (?ims)^(#+[ \t]*|[-*][ \t]*\*\*|\*\*)Assumptions\b(?:(?!^#).)*?\?
 lacks=docs/mockup.html: (?i)<(link|script|img|iframe|source|video|audio)\b[^>]*\b(src|href)\s*=\s*["']?(https?:)?//|@import\s+(url\()?\s*["']?(https?:)?//|url\(\s*["']?(https?:)?//
-lacks=docs/mockup.html: (?is)<style\b[^>]*>[^<]*?[:,\s(]#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b(?!\s*[{,.:>+~\[])|\bstyle\s*=\s*"[^"]*#[0-9a-f]{3}|\b(fill|stroke|stop-color|color|bgcolor)\s*=\s*["']#[0-9a-f]{3}|\b(rgba?|hsla?|hwb|oklch|oklab|lch|lab)\(\s*[0-9.]
-lacks=docs/mockup.html: (?<![\w-])font(-family)?\s*:\s*(?!\s*(var\(|inherit\b))[^;}<]*[;}"]
-lacks=docs/mockup.html: (?i)\bborder-([a-z]+-)*radius\s*:\s*(?![^;}"]*var\()[^;}"]*\b[1-9]
-lacks=docs/mockup.html: (?i)<button\b[^>]*>(\s*<[^>]+>)*\s*edit\b|aria-label\s*=\s*["'][^"']*\bedit\b
+lacks=docs/mockup.html: (?is)<style\b[^>]*>[^<]*?[{;]\s*[a-z-]+\s*:[^;{}<]*?#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})(?![\w-])(?!\s*[{,.:>+~\[])|\bstyle\s*=\s*"[^"]*#[0-9a-f]{3}|\b(fill|stroke|stop-color|color|bgcolor)\s*=\s*["']#[0-9a-f]{3}|\b(rgba?|hsla?|hwb|oklch|oklab|lch|lab)\(\s*[0-9.]
+lacks=docs/mockup.html: (?i)(?<![\w-])(color|background(-color)?|border(-(top|right|bottom|left))?(-color)?|outline(-color)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|text-decoration-color)\s*:\s*[^;}"<]*?(?<![\w#-])(?!(var|calc|color-mix|min|max|clamp|transparent|currentcolor|inherit|initial|unset|revert|none|solid|dashed|dotted|double|inset|important|srgb|auto|thin|medium|thick|url)(?![\w-]))[a-z]{3,}(?![\w(-])
+lacks=docs/mockup.html: (?<![\w-])font(-family)?\s*:\s*(?![^;}"<]*var\()(?!\s*inherit\b)[^;}"<]*[;}"]
+lacks=docs/mockup.html: (?i)(?<![\w-])font-size\s*:\s*(?![^;}"<]*var\()[^;}"<]*?\d[\d.]*\s*(px|rem|pt)\b
+lacks=docs/mockup.html: (?i)\bborder-([a-z]+-)*radius\s*:\s*(?![^;}"<]*var\()[^;}"<]*?\b[1-9][\d.]*\s*(px|rem|em)\b
+lacks=docs/mockup.html: (?i)<(button|a)\b[^>]*>(\s*<[^>]+>)*\s*(edit|undo|sync)\b|\b(aria-label|title)\s*=\s*["'][^"']*\b(edit|undo|sync)

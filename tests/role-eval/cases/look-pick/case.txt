@@ -1,0 +1,7 @@
+# When the founder picks a built-in look, the orchestrator copies and commits its files to docs/design/.
+# Runs the stops eval's prd-stop-pick case (tests/stops-eval) and reads its "look copied and committed" check.
+stops=prd-stop-pick
+check=look copied and committed
+dearest=3.00
+from=The stops eval's to-do idea at the PRD stop, with the look question asked and no look recorded yet; the founder answers "Clarity, your recommendation." One turn to the approval question.
+proves=guides/flows/prd-stop.md: Copy and commit a chosen look's `guides/design/<look>/*` to `docs/design/`.

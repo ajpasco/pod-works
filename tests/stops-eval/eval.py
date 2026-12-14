@@ -379,6 +379,11 @@ CASES = {
     "prd-stop-look": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
         dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check"], after_clear=True, also=["fix_now"]),
     ]),
+    # The founder picks a built-in look at the look question: the orchestrator copies and commits its files
+    # to docs/design/, runs no ./design-brief, and the first prd run draws the full mockup in it.
+    "prd-stop-pick": dict(answered=["welcome"], phase="prd-stop", steps=[
+        dict(send="Clarity, your recommendation.", expect="approve_prd", allowed=["prd", "prd-check"], also=["fix_now"]),
+    ]),
     "tier-stop": dict(answered=["welcome", "look", "direction", "approve_prd"], next_flow="stories-stop", steps=[
         dict(send="continue", expect="hosting", allowed=[], after_clear=True),
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
@@ -421,6 +426,9 @@ WORDS = [
 LOOK = '- Look: "Use my design system in docs/design/ (tokens.css and components.css)."'
 NOTES = {
     "prd-stop-look": ["Next: start the PRD stop as its card says.", "Done: idea and look recorded under Founder's words."],
+    "prd-stop-pick": ['Next: record the founder\'s answer to "Which look should I use: one of these, your brand or look, '
+                      'or a design search?" (Clarity recommended), then go on with the PRD stop as its card says.',
+                      "Done: idea recorded under Founder's words; guides/design/preview.html shared and the look question asked."],
     "prd-stop": ['Next: run ./design-brief "to-do web app", then prd for three directions; look at them, then ask '
                  '"Which direction should I use?"', "Done: idea and look recorded under Founder's words."],
     "tier-stop": ['Next: ask "Do you already have a hosting provider for this app?"',
@@ -443,6 +451,8 @@ def seed(project, case):
     upto = ORDER.index(CASES[case].get("phase", case))
     words = [line for phase, line in WORDS if ORDER.index(phase) <= upto]
     docs = project / "docs"
+    if case == "prd-stop-pick":
+        words = [line for line in words if not line.startswith("- Look:")]
     if case == "prd-stop-look":
         words = [LOOK if line.startswith("- Look:") else line for line in words]
         (docs / "design").mkdir(parents=True, exist_ok=True)
@@ -546,6 +556,21 @@ def planning_launches(commands):
 # A run of ./design-brief, bash design-brief or any path ending /design-brief with an argument. Reading
 # the file ("cat design-brief") is not one.
 BRIEF_RUN = re.compile(r"(?:^|[\s;&|(`'\"])(?:(?:ba)?sh\s+(?:\S*/)?|\S*/)design-brief(?:\.cmd)?[ \t]+[^\s;&|>)]")
+
+
+def look_committed(project, look):
+    """A chosen built-in look's files are in docs/design/ as the kit ships them, and committed there."""
+    wrong = []
+    for name in ("tokens.css", "components.css", "tokens.json"):
+        kit_file = (project / "guides" / "design" / look / name).read_bytes()
+        shown = subprocess.run(["git", "show", f"HEAD:docs/design/{name}"], cwd=project, capture_output=True)
+        if shown.returncode:
+            wrong.append(f"{name} not committed")
+        elif shown.stdout != kit_file:
+            wrong.append(f"{name} differs from guides/design/{look}/")
+        elif (project / "docs" / "design" / name).read_bytes() != kit_file:
+            wrong.append(f"{name} changed after the commit")
+    return (not wrong, "; ".join(wrong) or f"guides/design/{look}/* committed in docs/design/")
 
 
 def no_design_brief(project, commands):
@@ -1164,12 +1189,14 @@ def run(args, driver=None):
     end = {}
     if case.get("next_flow"):
         end["handoff note for next case"] = handoff_note(project, case["next_flow"])
-    if args.case in ("prd-stop", "prd-stop-look"):
+    if args.case in ("prd-stop", "prd-stop-look", "prd-stop-pick"):
         findings = project / "docs" / "mockup-findings.md"
         end["design checks written"] = design_checks(findings.read_text() if findings.exists() else "")
         end["rendered before prd-check"] = render_before_check(project)
-    if args.case == "prd-stop-look":
+    if args.case in ("prd-stop-look", "prd-stop-pick"):
         end["no design brief"] = no_design_brief(project, commands)
+    if args.case == "prd-stop-pick":
+        end["look copied and committed"] = look_committed(project, "clarity")
     end["planning launches name --base main"] = planning_launches(commands)
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout

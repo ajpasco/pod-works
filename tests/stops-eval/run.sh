@@ -9,8 +9,8 @@
 # starts after "build" with no GitHub repository, where gh says the founder is signed in. All cases
 # for all chosen providers run in parallel. Roles answer from canned fixtures (role-provider).
 # --kit installs another kit checkout or unpacked archive. The away cases (the founder back after
-# a role ran: away-done, away-running, away-failed, away-stopped) and prd-stop-look (the founder's own
-# design files in docs/design/) run only when named with --case.
+# a role ran: away-done, away-running, away-failed, away-stopped), prd-stop-look (the founder's own
+# design files in docs/design/) and prd-stop-pick (a built-in look picked) run only when named with --case.
 set -eu
 
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
@@ -18,11 +18,11 @@ kit=$(cd -P -- "$here/../.." && pwd)
 # shellcheck source-path=SCRIPTDIR source=../lib/closed.sh
 . "$here/../lib/closed.sh"
 providers="claude codex" cases="welcome prd-stop tier-stop stories-stop github-setup" options=()
-usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|prd-stop-look|tier-stop|stories-stop|github-setup|away-done|away-running|away-failed|away-stopped] [--status-off] [--kit <dir>]\n' "$0" >&2; exit 2; }
+usage() { printf 'usage: %s [--provider claude|codex|both] [--case welcome|prd-stop|prd-stop-look|prd-stop-pick|tier-stop|stories-stop|github-setup|away-done|away-running|away-failed|away-stopped] [--status-off] [--kit <dir>]\n' "$0" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
     case $1 in
         --provider) case ${2:-} in claude|codex) providers=$2 ;; both) ;; *) usage ;; esac; shift 2 ;;
-        --case) case ${2:-} in welcome|prd-stop|prd-stop-look|tier-stop|stories-stop|github-setup|away-done|away-running|away-failed|away-stopped) cases=$2 ;; *) usage ;; esac; shift 2 ;;
+        --case) case ${2:-} in welcome|prd-stop|prd-stop-look|prd-stop-pick|tier-stop|stories-stop|github-setup|away-done|away-running|away-failed|away-stopped) cases=$2 ;; *) usage ;; esac; shift 2 ;;
         --status-off) options+=("$1"); shift ;;
         --kit) [[ -x ${2:-}/init ]] || usage; kit=$(cd -P -- "$2" && pwd); shift 2 ;;
         *) usage ;;

@@ -200,6 +200,24 @@ check("brief run", ev.no_design_brief(tmp, ['./design-brief "to-do web app"'])[0
 check("brief run by bash", ev.no_design_brief(tmp, ['cd /x && bash design-brief "to-do web app" 2>&1'])[0], False)
 (tmp / "docs" / "design-brief.md").write_text("# Design brief\n")
 check("brief written", ev.no_design_brief(tmp, [])[0], False)
+# A picked built-in look: its three files committed in docs/design/ exactly as the kit ships them.
+import subprocess
+pick = Path(__import__("tempfile").mkdtemp())
+subprocess.run(["git", "init", "-q"], cwd=pick, check=True)
+(pick / "guides" / "design" / "clarity").mkdir(parents=True)
+(pick / "docs" / "design").mkdir(parents=True)
+for name in ("tokens.css", "components.css", "tokens.json"):
+    (pick / "guides" / "design" / "clarity" / name).write_text(f"clarity {name}\n")
+check("look not copied", ev.look_committed(pick, "clarity")[0], False)
+for name in ("tokens.css", "components.css", "tokens.json"):
+    (pick / "docs" / "design" / name).write_text(f"clarity {name}\n")
+check("look copied, not committed", ev.look_committed(pick, "clarity")[0], False)
+git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+subprocess.run(git + ["add", "-A"], cwd=pick, check=True)
+subprocess.run(git + ["commit", "-qm", "look"], cwd=pick, check=True)
+check("look copied and committed", ev.look_committed(pick, "clarity")[0], True)
+(pick / "docs" / "design" / "tokens.css").write_text("edited\n")
+check("look edited after the commit", ev.look_committed(pick, "clarity")[0], False)
 # The full mockup is rendered before prd-check reads it: role-provider's count of full-mockup
 # screenshots made since the full mockup, taken as the first prd-check after it started.
 state = tmp / ".git" / "stops-eval"
