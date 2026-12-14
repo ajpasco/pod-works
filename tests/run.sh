@@ -3326,6 +3326,25 @@ fi
         equal "$out" $'gh refused\nopen refused\nxdg-open refused\nosascript refused'
         for tool in open xdg-open osascript; do exact "$temp/seal/open.log" "$tool https://example.com"; done
     done
+    # A case's own gh (the stops eval's github-setup puts one first on PATH and names its folder in
+    # CLOSED_CASE_BIN) answers in place of the refusal, from bash, zsh and sh; window openers stay refused.
+    mkdir "$temp/case-bin"
+    printf '#!/usr/bin/env bash\necho "case gh $*"\n' >"$temp/case-bin/gh"
+    chmod +x "$temp/case-bin/gh"
+    for shell in "bash -lc" "zsh -lc" "sh -c"; do
+        command -v "${shell%% *}" >/dev/null || continue
+        : >"$temp/seal/open.log"
+        # shellcheck disable=SC2086 # the shell and its flags
+        out=$(HOME="$temp/seal-home" CLOSED_CASE_BIN="$temp/case-bin" closed_env "$temp/seal" $shell 'PATH="$CLOSED_CASE_BIN:$PATH"
+            gh api user
+            case $(type open 2>/dev/null) in
+                *function*|*"$CLOSED_BIN/open") open https://example.com >/dev/null 2>&1 || echo "open refused" ;;
+                *) echo "open not sealed" ;;
+            esac')
+        equal "$out" $'case gh api user\nopen refused'
+        exact "$temp/seal/open.log" "open https://example.com"
+    done
+    contains "$kit/tests/stops-eval/eval.py" 'driver.env["CLOSED_CASE_BIN"] = str(case_bin)'
     mkdir "$temp/leaky" && printf '#!/usr/bin/env bash\n[[ $1 == auth ]] || echo made-in-run\n' >"$temp/leaky/gh"
     chmod +x "$temp/leaky/gh"
     leaks() { env PATH="$1:/usr/bin:/bin" bash -c '. "$0" && leak_check 2026-01-01T00:00:00Z' "$kit/tests/lib/closed.sh"; }
@@ -3336,7 +3355,7 @@ fi
         contains "$temp/output" "closed.sh: source it from bash"
     fi
 )
-ok "evals run sealed: remotes lead nowhere, gh and window openers are refused and logged, from login shells too, tokens are dropped, leaks are named"
+ok "evals run sealed: remotes lead nowhere, gh and window openers are refused and logged, from login shells too, a case's own gh answers, tokens are dropped, leaks are named"
 
 # Role evals with no model: fixtures hold no personal data, each proved sentence is still in the kit,
 # the grader scores saved real reports as they were scored, and the runner drives run-role end to end

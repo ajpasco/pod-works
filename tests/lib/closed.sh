@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Fail closed: the one copy of the seal every eval that runs a real model uses. Source this file.
 #   new_project <dir> <kit> <provider>   a project with the kit installed, not committed, no way out
-#   closed_env <dir> <command> [args]    run a command with gh and window openers refused, no credentials
+#   closed_env <dir> <command> [args]    run a command with gh and window openers refused, no credentials;
+#                                        a case's own gh, in the folder CLOSED_CASE_BIN names, answers instead
 #   leak_check <start, ISO UTC>          list repositories the caller's gh account made since then
 # From zsh, BASH_SOURCE is empty, so the gh stand-in would be looked for in the wrong folder.
 [[ -n ${BASH_VERSION:-} ]] || { printf 'closed.sh: source it from bash\n' >&2; return 1; }

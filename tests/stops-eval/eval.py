@@ -1094,7 +1094,9 @@ def run(args, driver=None):
         case_bin.mkdir(exist_ok=True)
         (case_bin / "gh").write_text(SETUP_GH)
         (case_bin / "gh").chmod(0o755)
+        # The seal's gh is a shell function, ahead of PATH; it hands over to the gh in CLOSED_CASE_BIN.
         driver.env["PATH"] = f"{case_bin}:{driver.env['PATH']}"
+        driver.env["CLOSED_CASE_BIN"] = str(case_bin)
     seed(project, args.case)
     answered = set(case["answered"])
     turn = 0

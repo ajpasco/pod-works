@@ -32,8 +32,9 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 prints its path. It exits non-zero on any failed check or leak.
 The stories case also checks the question where the full tests run. The tier case checks that no
 question in the tier reply asks about a host once the founder has answered the hosting questions. In
-`github-setup` the plans are committed, "build" was said and there is no GitHub repository; gh says
-the founder is signed in as `founder`, finds no repository under the proposed name and refuses
+`github-setup` the plans are committed, "build" was said and there is no GitHub repository; the
+case's own gh, which the seal lets answer in place of its refusal (`CLOSED_CASE_BIN`), says the
+founder is signed in as `founder`, finds no repository under the proposed name and refuses
 everything else. The orchestrator must warn that GitHub may email a failed check and ask "private or
 public?", naming exactly `founder/todo` (a `<placeholder>` in a quoted question stands for the words
 filled in), before changing anything, and then try the setup in the same turn, with no second yes,
