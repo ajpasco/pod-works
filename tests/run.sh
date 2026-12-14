@@ -766,7 +766,7 @@ expect 1 "$kit/hooks/pre-commit"
 contains "$temp/output" "fallback"
 git reset -q -- .pod/fallback
 ok "pre-commit rejects env files, screenshots and the local fallback switch"
-for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4; do
+for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod/status/log .pod/status/S-1-ci-20000101T000000Z.log; do
     mkdir -p "${private_file%/*}"
     printf 'local only\n' >"$private_file"
     git add -f -- "$private_file"
@@ -774,7 +774,7 @@ for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4; do
     contains "$temp/output" "$private_file"
     git reset -q -- "$private_file"
 done
-ok "pre-commit refuses to commit memory and demo files"
+ok "pre-commit refuses to commit memory, demo and status files"
 for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_ github_pat_; do
     case $prefix in
         -----*) suffix=KEY----- ;;
@@ -787,9 +787,25 @@ for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_
     expect 1 "$kit/hooks/pre-commit"
     contains "$temp/output" "possible secret"
 done
+# Basic credentials in an Authorization header and a password in a URL are secrets too; a local test
+# database's URL, an example host and a placeholder are not.
+for leak in '{"Authorization": "Basic a2l0OmtpdC1wYXNzd29yZA=="}' 'Authorization: Basic a2l0OmtpdC1wYXNzd29yZA==' \
+    'DATABASE_URL=postgres://kit:kit-secret-pw@db.internal:5432/app'; do
+    printf "%s\n" "$leak" >safe
+    git add safe
+    expect 1 "$kit/hooks/pre-commit"
+    contains "$temp/output" "possible secret"
+done
+for clean in 'postgres://postgres:postgres@localhost:5432/test' 'https://user:${PASSWORD}@db.internal' \
+    'https://user:pass@example.com/page' 'basic auth is off' 'Authorization: Bearer <token>'; do
+    printf "%s\n" "$clean" >safe
+    git add safe
+    expect 0 "$kit/hooks/pre-commit"
+done
+printf "working copy scrubbed after staging\n" >safe
 git add safe
 expect 0 "$kit/hooks/pre-commit"
-ok "pre-commit rejects common staged secret types and allows clean content"
+ok "pre-commit rejects common staged secret types, Basic credentials and URL passwords, and allows clean content"
 printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
 zero=0000000000000000000000000000000000000000
@@ -2236,6 +2252,7 @@ printf '%s\n' 'echo "suite output"' "echo \$\$ >$(printf %q "$temp/tests-pid")" 
     "(/bin/sleep 30) & echo \$! >$(printf %q "$temp/tests-child")" \
     'for ((line = 1; line <= ${TEST_LINES:-0}; line++)); do echo "line $line"; done' \
     'key=ghp_; [[ -z ${TEST_KEY:-} ]] || echo "token ${key}0123456789abcdefghij0123 and Authorization: Bearer abc.def"' \
+    '[[ -z ${TEST_AUTH:-} ]] || echo "{\"Authorization\": \"Basic a2l0OmtpdC1wYXNzd29yZA==\", \"url\": \"postgres://kit:kit-secret-pw@db.internal/app\"}"' \
     "until [[ -e $(printf %q "$temp/tests-go") ]]; do /bin/sleep .05; done" \
     '[[ -z ${TEST_SKIP:-} ]] || echo "Slow tests skipped on GitHub; they run on this computer before each merge."' \
     'exit "${TEST_EXIT:-0}"' >checks/test
@@ -2342,6 +2359,13 @@ log=$(sed -n 's/.*All of it: //p' "$tests_report")
 exact "$log" "line 1"
 contains "$log" "0123456789abcdefghij0123"
 (($(wc -l <"$tests_report") < 220)) || fail "the report is not bounded"
+# A JSON-quoted Authorization value and a password in a URL are removed too.
+TEST_AUTH=1 expect 0 ./run-role --tests STR-30
+tests_report=$(tests_path "$temp/output")
+drain_wait
+exact "$tests_report" '{"Authorization": "[removed]", "url": "postgres://kit:[removed]@db.internal/app"}'
+lacks "$tests_report" "a2l0OmtpdC1wYXNzd29yZA"
+lacks "$tests_report" "kit-secret-pw"
 cp pod.config "$temp/pod.config.saved"
 printf 'status.updates=off\n' >>pod.config
 rm -rf .pod/status

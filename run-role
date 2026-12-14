@@ -157,13 +157,14 @@ if [[ ${1:-} == --tests ]]; then
         kill -KILL -- "-$1" 2>/dev/null || :
     }
     # Likely secrets kept out of the committed lines: the pre-commit hook's key patterns, private key
-    # blocks and authorization values.
+    # blocks, authorization values and passwords in URLs.
     redact() {
         awk '/-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----/ { key = 1 }
             key { if (/-----END /) key = 0; print "[private key removed]"; next } { print }' |
             sed -E -e 's/(AKIA|ASIA)[A-Z0-9]{16}|(sk-|[sr]k_live_|ghp_|github_pat_)[A-Za-z0-9_-]{16,}/[secret removed]/g' \
-                -e 's/([Aa]uthorization"?[[:space:]]*[:=][[:space:]]*)[^[:space:]",;]+([[:space:]]+[^[:space:]",;]+)?/\1[removed]/g' \
-                -e 's/([Bb]earer[[:space:]]+)[^[:space:]",;]+/\1[removed]/g'
+                -e 's/([Aa]uthorization"?[[:space:]]*[:=][[:space:]]*"?)[^[:space:]",;]+([[:space:]]+[^[:space:]",;]+)?/\1[removed]/g' \
+                -e 's/([Bb]earer[[:space:]]+)[^[:space:]",;]+/\1[removed]/g' \
+                -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@"]*:)[^/[:space:]@"]+@#\1[removed]@#g'
     }
     mkdir -p .pod/reports .pod/locks .pod/status
     # Launches pass this gate one at a time, so two cannot both find the worktree free. It is held

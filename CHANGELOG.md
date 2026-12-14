@@ -70,7 +70,9 @@ What changed for you:
   on its own, so neither Claude Code's command time limit nor the end of a Codex tool call cuts
   an emulator suite off. Its start, progress and finish lines arrive like a role's. Its report,
   `.pod/reports/<story>-ci-<time>.md`, holds the result and the output's last 200 lines with
-  likely secrets removed; the whole output stays in `.pod/status/`. A "Slow tests skipped" line
+  likely secrets removed, passwords in URLs among them; the whole output stays in `.pod/status/`,
+  which the pre-commit hook refuses to commit. The hook also refuses an `Authorization: Basic`
+  value and a password in a URL, unless its host is local or an example. A "Slow tests skipped" line
   counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run, and
   whatever the tests leave running, such as an emulator, is ended when they finish.
 - **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
