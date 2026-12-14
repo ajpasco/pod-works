@@ -262,6 +262,19 @@
     }
     return null;
   };
+  // The box a text is drawn on: the nearest block or inline-block with a background or a border, within three levels.
+  const drawnBox = (el) => {
+    let a = el;
+    for (let i = 0; a && i < 3 && a !== document.body; i++, a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.display === "inline" || cs.display === "contents") continue;
+      const bg = cs.backgroundColor.match(/[\d.]+/g);
+      const painted = (bg && (bg.length < 4 || Number(bg[3]) > 0)) || cs.backgroundImage !== "none" ||
+        ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none");
+      if (painted) return { r: a.getBoundingClientRect(), el: a };
+    }
+    return null;
+  };
   const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const flagged = new Set();
   for (let n = textWalker.nextNode(); n; n = textWalker.nextNode()) {
@@ -285,6 +298,15 @@
       flagged.add(el);
       overflow.push({ sel: label(el), text, kind: "text off the screen", value: `${Math.round(left)}px to ${Math.round(right)}px`,
         allowed: `inside the ${vw}px window` });
+    } else {
+      // Text wider than the button, chip or card it is drawn on spills past its edges, where it can vanish into
+      // the page or run under its neighbour.
+      const box = drawnBox(el);
+      if (box && (right > box.r.right + 2 || left < box.r.left - 2)) {
+        flagged.add(el);
+        overflow.push({ sel: label(el), text, kind: "text out of its box", value: `${Math.round(right - left)}px of text on a ${Math.round(box.r.width)}px box (${label(box.el)})`,
+          allowed: "text that wraps or ends in an ellipsis inside its box" });
+      }
     }
   }
   const theme = document.documentElement.getAttribute("data-theme");

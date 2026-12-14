@@ -197,6 +197,11 @@ if browser:
         "page wider than the window": (planted(good, style, ".navbar { min-width: 480px; }\n"), "overflow", "page width", "390", "page"),
         "text cut off at 390": (planted(good, style, "#list > p.t-muted { white-space: nowrap; overflow: hidden; max-width: 6em; }\n"),
                                 "overflow", "text cut off", "390", "#list p.t-muted.t-small"),
+        "text out of its button at 1280": (planted(planted(good, style, "#list .spill { display: flex; gap: var(--space-2); max-width: 180px; } "
+                                                           "#list .spill .btn-primary { flex: 1; }\n"), row,
+                                                   '<div class="spill"><button class="btn btn-primary">Mark everything as returned</button>'
+                                                   '<button class="btn btn-secondary">Edit</button></div>\n    '),
+                                           "overflow", "text out of its box", "1280", "#list button.btn.btn-primary"),
         "emoji as an icon": (good.replace('<button class="btn btn-ghost">Clear done</button>', '<button class="btn btn-ghost">\U0001F5D1 Clear done</button>'),
                              "emoji icon", "text", "1280", "#list button.btn.btn-ghost"),
         "decorative gradient": (planted(good, style, "#form .card { background-image: linear-gradient(135deg, var(--color-primary), var(--color-accent)); }\n"),

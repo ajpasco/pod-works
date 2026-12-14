@@ -88,11 +88,12 @@ and 1280, light and dark, every computed colour, font, type size, line height, r
 the look's own values in `docs/design/tokens.json`, text and field edges must pass AA contrast, buttons keep
 the desktop corner and are capsules on a phone, a group's rows keep its side padding, and nothing loads from
 another site. It also fails what a design reviewer would otherwise judge by eye: at 390 a link, button or field
-under 44px or two side by side closer than 8px, a page wider than the window or text cut off sideways, an emoji
-used as an icon, and a decorative gradient or blur. A page that pins `data-theme` is switched for each render,
-so its dark render is really dark. Spacing is reported, not failed. With no Chromium it fails closed; the
-grader counts that as no result. `tests/run.sh` runs its tests on a known-good page and planted faults; on CI
-without Chromium they skip and say why. `run-role` runs the same check after every `prd` run.
+under 44px or two side by side closer than 8px, a page wider than the window, text cut off sideways or spilling
+out of its button or card, an emoji used as an icon, and a decorative gradient or blur. A page that pins
+`data-theme` is switched for each render, so its dark render is really dark. Spacing is reported, not failed.
+With no Chromium it fails closed; the grader counts that as no result. `tests/run.sh` runs its tests on a
+known-good page and planted faults; on CI without Chromium they skip and say why. `run-role` runs the same
+check after every `prd` run.
 
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
 fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
