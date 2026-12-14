@@ -725,9 +725,10 @@ done
 # On a refusal here, the exit trap removes this run's lock.
 refuse_running "$lock"
 prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
-# Only a role with a shell can take screenshots: Claude's read and write roles have file tools alone.
-# Asked anyway, prd-check reported "no browser" although it had read the orchestrator's render.
-if [[ $sandbox == full || ($sandbox == write && $provider == codex) ]]; then
+# Only a full role takes screenshots: Claude's read and write roles have file tools alone, and Codex's
+# keep to the same limits. Asked anyway, prd-check reported "no browser" although it had read the
+# orchestrator's render.
+if [[ $sandbox == full ]]; then
     prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
 fi
 if [[ $role == prd-check ]]; then

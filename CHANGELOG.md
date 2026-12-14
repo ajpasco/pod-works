@@ -88,8 +88,8 @@ What changed for you:
   font, script, stylesheet or image by URL, and the mockup check logs any outside request. (#45)
 - **The PRD check reads the render.** `prd-check` is told that the orchestrator's screenshots are
   the rendered mockup, but only when they are newer than the mockup and its look; otherwise it
-  passes nothing that needs them. Roles without a shell are no longer asked to save screenshots,
-  which made the checker report "no browser" although it had read the render. (#43)
+  passes nothing that needs them. Only roles with full access are asked to save screenshots; asking
+  the others made the checker report "no browser" although it had read the render. (#43)
 - **A failed run is not passed.** When Claude or Codex exits with an error or stops at its time
   limit, a report that says `done` or `pass` becomes `failed`, with a line naming the exit code. A
   verdict that is not one of its role's own, such as a review's `done`, becomes `failed`, and a

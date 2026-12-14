@@ -1456,12 +1456,17 @@ expect 0 "$launcher" prd-check product --base review-base --provider claude
 contains "$CALL_LOG" "The look in docs/design/ changed after the last prd-check report: check every screen again."
 touch -t 202001010000 docs/design/tokens.css
 rm -r .pod/screenshots/prd
-# A Codex writer has a shell and may take screenshots; a Claude writer, above, has none.
+# Codex's read and write roles keep Claude's limits: told to start no browser, and asked for no
+# screenshots. Full roles, qa and fix above, are asked on both providers.
 FAKE_MODE=file FAKE_VERDICT="done"
 expect 0 "$launcher" prd product --base review-base --provider codex
-contains "$CALL_LOG" "Save screenshots in"
+lacks "$CALL_LOG" "Save screenshots in"
+contains "$CALL_LOG" "start no browser"
 FAKE_MODE=final FAKE_VERDICT=pass
-ok "only roles with a shell are asked for screenshots, and prd-check judges only a render newer than the mockup and its look"
+expect 0 "$launcher" prd-check product --base review-base --provider codex
+lacks "$CALL_LOG" "Save screenshots in"
+contains "$CALL_LOG" "start no browser"
+ok "only full roles are asked for screenshots, and prd-check judges only a render newer than the mockup and its look"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.
