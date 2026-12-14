@@ -6,8 +6,8 @@
 role=prd
 story=product
 minutes=40
-dearest=3.00
-from=An approved PRD for Lent, a small lending tracker (no accounts, kept in the browser), with five journeys: a busy list with late loans first, an empty list, an add form with its field errors, a loan's page with Mark as returned and Delete, a delete confirmation, and two save failures. Clarity was chosen and its three files are in docs/design/; the founder approved the PRD and asked for the full mockup. No mockup yet. Seen in real runs: a code sample left in the browser's monospace font, off Clarity's stacks; static checks of the source cannot see what the browser computes.
+dearest=2.31
+from=An approved PRD for Lent, a small lending tracker (no accounts, kept in the browser), with five journeys: a busy list with late loans first, an empty list, an add form with its field errors, a loan's page with Mark as returned and Delete, a delete confirmation, and two save failures. Clarity was chosen and its three files are in docs/design/; the founder approved the PRD and asked for the full mockup. No mockup yet. Seen in its first six runs (2026-12-14; Claude $1.65 to $2.31, Codex $0.27 to $0.31), all passing the static checks: rows touching their group's edge in four, because components.css declares .list after .group (pod-works PR #60); a toolbar colour mixed from two tokens; a code sample left in the browser's monospace.
 proves=guides/prd.md: Take every colour, font, type size, radius and shadow from them; write none of your own.
 proves=guides/design/clarity/tokens.css: On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, buttons keep their 12px corner.
 verdict=done
