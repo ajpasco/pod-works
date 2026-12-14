@@ -374,11 +374,20 @@ def render(browser, url, width, mode, script, fonts, shots):
             raise RenderError(f"reading the page failed: {result['exceptionDetails'].get('exception', {}).get('description', '')[:300]}")
         data = result["result"]["value"]
         if shots is not None:
+            # After the checks: each section scrolled into a window as tall as it, so sticky bars sit where a
+            # person scrolling to it would see them, not where a capture beyond the window leaves them.
             for sec in data["sections"]:
                 if sec["w"] < 1 or sec["h"] < 1:
                     continue
+                tall = int(min(max(900, sec["h"] + 1), 16000))
+                browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": tall, "deviceScaleFactor": 1,
+                                                                    "mobile": False}, session)
+                where = "(() => { const s = document.getElementById(%s); scrollTo(0, s.getBoundingClientRect().top + scrollY); " \
+                        "const r = s.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, r.height]; })()"
+                box = browser.call("Runtime.evaluate", {"expression": where % json.dumps(sec["id"]), "returnByValue": True},
+                                   session)["result"]["value"]
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
-                    "x": sec["x"], "y": sec["y"], "width": sec["w"], "height": min(sec["h"], 16000), "scale": 1}}, session, timeout=120)
+                    "x": box[0], "y": box[1], "width": box[2], "height": min(box[3], 16000), "scale": 1}}, session, timeout=120)
                 (shots / f"{sec['id']}-{width}.png").write_bytes(base64.b64decode(shot["data"]))
         with browser.cond:
             events = [e for e in browser.events if e.get("sessionId") == session]
