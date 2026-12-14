@@ -2345,6 +2345,25 @@ drain_wait
 ok "a --tests launch frees its caller's pipe, registers first, is ended with its run, and one launch wins"
 
 touch "$temp/tests-go"
+# A gate left by a killed launch is cleared at once, since its holder is gone; one that names no
+# holder, after a minute. The holder here ends on its own: a child killed before it starts its command
+# can run this shell's exit trap, which removes the suite's folder.
+/bin/sleep 0 &
+dead=$!
+{ wait "$dead"; } 2>/dev/null || :
+mkdir -p ".pod/locks/tests.gate/$dead"
+gate_start=$SECONDS
+expect 0 ./run-role --tests STR-51
+((SECONDS - gate_start < 10)) || fail "a killed launch's gate held --tests for $((SECONDS - gate_start)) s"
+drain_wait
+contains "$temp/relayed" "tests for STR-51 finished in "
+mkdir .pod/locks/tests.gate
+touch -t 202001010000 .pod/locks/tests.gate
+expect 0 ./run-role --tests STR-52
+drain_wait
+contains "$temp/relayed" "tests for STR-52 finished in "
+[[ ! -e .pod/locks/tests.gate ]] || fail "a launch left the gate"
+ok "a gate left by a killed launch is cleared at once, and one that names no holder after a minute"
 # Its status lines are on the local clock, like a role's (five hours west of UTC here).
 clock_before=$(west_clock)
 TZ=XYZ+5 TEST_EXIT=3 expect 0 ./run-role --tests STR-30

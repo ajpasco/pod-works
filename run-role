@@ -39,6 +39,41 @@ refuse_running() {
         fi
     done
 }
+# Launches pass a gate one at a time, so two cannot both find the worktree free. It is held for a
+# moment and holds a folder named by its holder's process ID. A gate whose holder is gone (a launch
+# killed midway) is cleared at once, and any gate a minute old: one naming no holder, or a holder
+# whose number the system has given to another process.
+gate=.pod/locks/tests.gate held_gate=0
+take_gate() {
+    local tries entry holder
+    for ((tries = 0; ; tries++)); do
+        if mkdir "$gate" 2>/dev/null; then
+            held_gate=1
+            mkdir "$gate/$$" 2>/dev/null || :
+            return 0
+        fi
+        holder=""
+        for entry in "$gate"/*; do
+            if [[ -d $entry && ${entry##*/} =~ ^[0-9]+$ ]]; then holder=${entry##*/}; fi
+        done
+        if [[ -n $holder ]] && { ! pid_alive "$holder" || [[ -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; }; then
+            # Only the launch that removes the holder's folder removes the gate, so none removes a new one.
+            if rmdir -- "$gate/$holder" 2>/dev/null; then
+                rmdir -- "$gate" 2>/dev/null || :
+                continue
+            fi
+        elif [[ -z $holder && -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+            if rmdir -- "$gate" 2>/dev/null; then continue; fi
+        fi
+        ((tries < 300)) || die "another launch is starting in this worktree; try again"
+        sleep .1
+    done
+}
+drop_gate() {
+    ((held_gate)) || return 0
+    held_gate=0
+    if rmdir -- "$gate/$$" 2>/dev/null; then rmdir -- "$gate" 2>/dev/null || :; fi
+}
 config() {
     awk -v key="$1" "index(\$0, key \"=\") == 1 {
         value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
@@ -167,16 +202,9 @@ if [[ ${1:-} == --tests ]]; then
                 -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@"]*:)[^/[:space:]@"]+@#\1[removed]@#g'
     }
     mkdir -p .pod/reports .pod/locks .pod/status
-    # Launches pass this gate one at a time, so two cannot both find the worktree free. It is held
-    # for a moment; a gate a minute old was left by a launch that was killed.
-    gate=.pod/locks/tests.gate lock="" held_gate=0
-    trap '((!held_gate)) || rmdir -- "$gate"; [[ -z $lock ]] || rm -rf -- "$lock"' EXIT
-    for ((tries = 0; ; tries++)); do
-        if mkdir "$gate" 2>/dev/null; then held_gate=1; break; fi
-        if [[ -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then rmdir -- "$gate" 2>/dev/null; continue; fi
-        ((tries < 300)) || die "another --tests launch is starting in this worktree; try again"
-        sleep .1
-    done
+    lock=""
+    trap 'drop_gate; [[ -z $lock ]] || rm -rf -- "$lock"' EXIT
+    take_gate
     refuse_running
     while :; do
         report=.pod/reports/$2-ci-$(date -u +%Y%m%dT%H%M%SZ).md
@@ -190,9 +218,7 @@ if [[ ${1:-} == --tests ]]; then
         sleep 1
     done
     refuse_running "$lock"
-    rmdir -- "$gate"
-    # shellcheck disable=SC2034 # read by the exit trap
-    held_gate=0
+    drop_gate
     output=.pod/status/${report##*/}
     output=${output%.md}.log
     started=$(date -u +%Y-%m-%dT%H:%M:%SZ) start_seconds=$SECONDS
