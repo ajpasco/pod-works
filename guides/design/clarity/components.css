@@ -606,6 +606,8 @@ select.input {
 .empty-icon { background: var(--color-accent); color: var(--color-link); }
 .chip-accent { background: var(--color-primary); color: var(--color-on-primary); }
 .list-item[aria-current] { border-radius: var(--radius-md); }
+/* A group's edge: a hairline on a desktop, none on a phone. */
+.group { border: var(--group-border); }
 @media (prefers-reduced-transparency: reduce) {
   .tabbar { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

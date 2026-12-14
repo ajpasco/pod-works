@@ -14,14 +14,16 @@
  * Contrast, WCAG 2.2 AA (44 pairs checked in each mode; text needs 4.5:1, control edges and focus 3:1):
  *   light: lowest passing text pair 4.64:1 (on-primary on primary); lowest passing control pair 3.30:1 (line-strong on surface-2)
  *   dark: lowest passing text pair 4.86:1 (on-primary on primary); lowest passing control pair 3.50:1 (primary on surface)
+ *   light on a phone: lowest passing text pair 4.64:1 (on-primary on primary); lowest passing control pair 3.30:1 (line-strong on surface-2)
  *   Every pair and its ratio is listed in tokens.json under meta.contrast.
  *
  * How to use it:
- *   1. A screen opens with a large title. Rows that belong together sit in one grouped list on the grey ground.
- *   2. Icon buttons are circles. One filled button per screen; the rest are tinted or plain.
- *   3. Translucency is for the tab bar and toolbars only, never behind body text or fields.
- *   4. The blue is deep enough for white labels to pass AA. Do not lighten it.
- *   5. On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, buttons keep their 12px corner.
+ *   1. A screen opens with a large title. Rows that belong together sit in one grouped list.
+ *   2. On a phone the ground is grey and groups and cards have no border. On a desktop the page is white, the sidebar stays light grey, and groups and cards keep the white surface with a hairline in --color-line. Dark mode keeps its colours on both; its groups and cards take the same hairline on a desktop.
+ *   3. Icon buttons are circles. One filled button per screen; the rest are tinted or plain.
+ *   4. Translucency is for the tab bar and toolbars only, never behind body text or fields.
+ *   5. The blue is deep enough for white labels to pass AA. Do not lighten it.
+ *   6. On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, buttons keep their 12px corner.
  *
  * Dark mode follows the device. To force a mode, set data-theme="light" or data-theme="dark" on <html>.
  * Lead mode: light. Show this look in that mode first.
@@ -29,7 +31,7 @@
  */
 :root {
   color-scheme: light;
-  --color-ground: #F2F2F7;
+  --color-ground: #FFFFFF;
   --color-surface: #FFFFFF;
   --color-surface-2: #E5E5EA;
   --color-sidebar: #EAEAEF;
@@ -164,7 +166,7 @@
   --input-radius: var(--radius-md);
   --input-border-width: var(--border-width);
   /* Parts: cards */
-  --card-border: 0 solid transparent;
+  --card-border: 1px solid var(--color-line);
   --card-radius: var(--radius-lg);
   --card-shadow: none;
   --card-pad: var(--space-4);
@@ -188,6 +190,7 @@
   --group-bg: var(--color-surface);
   --group-radius: var(--radius-lg);
   --group-pad: var(--space-4);
+  --group-border: 1px solid var(--color-line);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -269,6 +272,9 @@
 /* On a phone */
 @media (max-width: 640px) {
   :root {
+    --color-ground: #F2F2F7;
+    --card-border: 0 solid transparent;
+    --group-border: 0 solid transparent;
     --btn-radius: var(--radius-button-touch);
     --btn-icon-radius: var(--radius-button-touch);
   }

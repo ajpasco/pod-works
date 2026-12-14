@@ -209,7 +209,7 @@ body.rv {
 <style>
 /* The looks: each system's own tokens.css and components.css, with every selector limited to [data-ds="name"]. */
 [data-ds="clarity"]{color-scheme: light;
---color-ground: #F2F2F7;
+--color-ground: #FFFFFF;
 --color-surface: #FFFFFF;
 --color-surface-2: #E5E5EA;
 --color-sidebar: #EAEAEF;
@@ -343,7 +343,7 @@ body.rv {
 --input-radius: var(--radius-md);
 --input-border-width: var(--border-width);
 /* Parts: cards */
---card-border: 0 solid transparent;
+--card-border: 1px solid var(--color-line);
 --card-radius: var(--radius-lg);
 --card-shadow: none;
 --card-pad: var(--space-4);
@@ -366,7 +366,8 @@ body.rv {
 /* Parts: a group of rows that belong together */
 --group-bg: var(--color-surface);
 --group-radius: var(--radius-lg);
---group-pad: var(--space-4);}
+--group-pad: var(--space-4);
+--group-border: 1px solid var(--color-line);}
 [data-ds="clarity"][data-mode="dark"]{color-scheme: dark;
 --color-ground: #000000;
 --color-surface: #1C1C1E;
@@ -401,8 +402,11 @@ body.rv {
 --shadow-1: none;
 --shadow-2: 0 8px 28px rgb(0 0 0 / 0.5);
 --shadow-3: 0 20px 56px rgb(0 0 0 / 0.6);}
-[data-ds="clarity"][data-form="phone"]{--btn-radius: var(--radius-button-touch);
+[data-ds="clarity"][data-form="phone"]{--card-border: 0 solid transparent;
+--group-border: 0 solid transparent;
+--btn-radius: var(--radius-button-touch);
 --btn-icon-radius: var(--radius-button-touch);}
+[data-ds="clarity"][data-form="phone"][data-mode="light"]{--color-ground: #F2F2F7;}
 [data-ds="clarity"] *,[data-ds="clarity"] *::before,[data-ds="clarity"] *::after{box-sizing: border-box;}
 [data-ds="clarity"]{margin: 0; background: var(--color-ground); color: var(--color-ink); font-family: var(--font-text); font-size: var(--text-md); font-weight: var(--font-weight-regular); line-height: var(--leading-body); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;}
 [data-ds="clarity"] h1,[data-ds="clarity"] h2,[data-ds="clarity"] h3,[data-ds="clarity"] h4,[data-ds="clarity"] p{margin: 0;}
@@ -464,9 +468,9 @@ body.rv {
 [data-ds="clarity"] .band :focus-visible{outline-color: var(--color-on-accent);}
 [data-ds="clarity"] .band .btn-ghost{color: inherit;}
 [data-ds="clarity"] .band .btn-ghost:hover{background: color-mix(in srgb, currentColor 12%, transparent);}
+[data-ds="clarity"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="clarity"] .group{padding-inline: var(--group-pad); border-radius: var(--group-radius); background: var(--group-bg);}
 [data-ds="clarity"] .group .list-item{padding-inline: 0;}
-[data-ds="clarity"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="clarity"] .list-item{display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--size-target) + var(--space-3)); padding: var(--space-2) var(--space-4); border-bottom: var(--divider);}
 [data-ds="clarity"] .list-item:last-child{border-bottom: 0;}
 [data-ds="clarity"] .list-item.is-done{color: var(--color-ink-muted);}
@@ -549,6 +553,7 @@ body.rv {
 [data-ds="clarity"] .empty-icon{background: var(--color-accent); color: var(--color-link);}
 [data-ds="clarity"] .chip-accent{background: var(--color-primary); color: var(--color-on-primary);}
 [data-ds="clarity"] .list-item[aria-current]{border-radius: var(--radius-md);}
+[data-ds="clarity"] .group{border: var(--group-border);}
 @media (prefers-reduced-transparency: reduce){[data-ds="clarity"] .tabbar{background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none;}}
 @media (prefers-reduced-motion: reduce){[data-ds="clarity"] *,[data-ds="clarity"] *::before,[data-ds="clarity"] *::after{animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;}
 [data-ds="clarity"] .btn:hover,[data-ds="clarity"] .btn:active{transform: none;}}
@@ -811,9 +816,9 @@ body.rv {
 [data-ds="minimal"] .band :focus-visible{outline-color: var(--color-on-accent);}
 [data-ds="minimal"] .band .btn-ghost{color: inherit;}
 [data-ds="minimal"] .band .btn-ghost:hover{background: color-mix(in srgb, currentColor 12%, transparent);}
+[data-ds="minimal"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="minimal"] .group{padding-inline: var(--group-pad); border-radius: var(--group-radius); background: var(--group-bg);}
 [data-ds="minimal"] .group .list-item{padding-inline: 0;}
-[data-ds="minimal"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="minimal"] .list-item{display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--size-target) + var(--space-3)); padding: var(--space-2) var(--space-4); border-bottom: var(--divider);}
 [data-ds="minimal"] .list-item:last-child{border-bottom: 0;}
 [data-ds="minimal"] .list-item.is-done{color: var(--color-ink-muted);}
@@ -1153,9 +1158,9 @@ body.rv {
 [data-ds="steel"] .band :focus-visible{outline-color: var(--color-on-accent);}
 [data-ds="steel"] .band .btn-ghost{color: inherit;}
 [data-ds="steel"] .band .btn-ghost:hover{background: color-mix(in srgb, currentColor 12%, transparent);}
+[data-ds="steel"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="steel"] .group{padding-inline: var(--group-pad); border-radius: var(--group-radius); background: var(--group-bg);}
 [data-ds="steel"] .group .list-item{padding-inline: 0;}
-[data-ds="steel"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="steel"] .list-item{display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--size-target) + var(--space-3)); padding: var(--space-2) var(--space-4); border-bottom: var(--divider);}
 [data-ds="steel"] .list-item:last-child{border-bottom: 0;}
 [data-ds="steel"] .list-item.is-done{color: var(--color-ink-muted);}
@@ -1494,9 +1499,9 @@ body.rv {
 [data-ds="volt"] .band :focus-visible{outline-color: var(--color-on-accent);}
 [data-ds="volt"] .band .btn-ghost{color: inherit;}
 [data-ds="volt"] .band .btn-ghost:hover{background: color-mix(in srgb, currentColor 12%, transparent);}
+[data-ds="volt"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="volt"] .group{padding-inline: var(--group-pad); border-radius: var(--group-radius); background: var(--group-bg);}
 [data-ds="volt"] .group .list-item{padding-inline: 0;}
-[data-ds="volt"] .list{margin: 0; padding: 0; list-style: none;}
 [data-ds="volt"] .list-item{display: flex; align-items: center; gap: var(--space-3); min-height: calc(var(--size-target) + var(--space-3)); padding: var(--space-2) var(--space-4); border-bottom: var(--divider);}
 [data-ds="volt"] .list-item:last-child{border-bottom: 0;}
 [data-ds="volt"] .list-item.is-done{color: var(--color-ink-muted);}
@@ -1898,10 +1903,10 @@ body.rv {
     
     <h4 class="rv-h4">Fonts</h4>
     <ul class="rv-fonts"><li><span class="rv-font-sample" style="font-family:-apple-system, BlinkMacSystemFont, system-ui, &quot;Segoe UI&quot;, Roboto, &quot;Helvetica Neue&quot;, Arial, sans-serif">The device's own typeface 0123</span><span class="rv-fine">Everything. It comes with the device and is not shipped with the kit.</span></li></ul>
-    <h4 class="rv-h4">Its rules</h4><ol class="rv-rules"><li>A screen opens with a large title. Rows that belong together sit in one grouped list on the grey ground.</li><li>Icon buttons are circles. One filled button per screen; the rest are tinted or plain.</li><li>Translucency is for the tab bar and toolbars only, never behind body text or fields.</li><li>The blue is deep enough for white labels to pass AA. Do not lighten it.</li><li>On a phone, buttons are capsules and icon buttons are circles (<code class="rv-nowrap">--radius-button-touch</code>). On a desktop, buttons keep their 12px corner.</li></ol>
+    <h4 class="rv-h4">Its rules</h4><ol class="rv-rules"><li>A screen opens with a large title. Rows that belong together sit in one grouped list.</li><li>On a phone the ground is grey and groups and cards have no border. On a desktop the page is white, the sidebar stays light grey, and groups and cards keep the white surface with a hairline in <code class="rv-nowrap">--color-line</code>. Dark mode keeps its colours on both; its groups and cards take the same hairline on a desktop.</li><li>Icon buttons are circles. One filled button per screen; the rest are tinted or plain.</li><li>Translucency is for the tab bar and toolbars only, never behind body text or fields.</li><li>The blue is deep enough for white labels to pass AA. Do not lighten it.</li><li>On a phone, buttons are capsules and icon buttons are circles (<code class="rv-nowrap">--radius-button-touch</code>). On a desktop, buttons keep their 12px corner.</li></ol>
     <div class="rv-seg" role="group" aria-label="Mode for this look"><button type="button" data-set-mode="light" aria-pressed="true">Light</button><button type="button" data-set-mode="dark" aria-pressed="false">Dark</button></div>
   </div>
-  <div class="rv-facts-side"><div class="rv-when-light"><h4 class="rv-h4">Palette, light</h4><ul class="rv-swatches"><li><span class="rv-sw" style="background:#F2F2F7"></span><span class="rv-sw-name">Ground</span><code>#F2F2F7</code></li><li><span class="rv-sw" style="background:#FFFFFF"></span><span class="rv-sw-name">Surface</span><code>#FFFFFF</code></li><li><span class="rv-sw" style="background:#E5E5EA"></span><span class="rv-sw-name">Hover</span><code>#E5E5EA</code></li><li><span class="rv-sw" style="background:#DDE9FB"></span><span class="rv-sw-name">Selected</span><code>#DDE9FB</code></li><li><span class="rv-sw" style="background:#000000"></span><span class="rv-sw-name">Ink</span><code>#000000</code></li><li><span class="rv-sw" style="background:#5C5C63"></span><span class="rv-sw-name">Quiet ink</span><code>#5C5C63</code></li><li><span class="rv-sw" style="background:#5C5C63"></span><span class="rv-sw-name">Faint ink</span><code>#5C5C63</code></li><li><span class="rv-sw" style="background:#0070EB"></span><span class="rv-sw-name">Action</span><code>#0070EB</code></li><li><span class="rv-sw" style="background:#DDE9FB"></span><span class="rv-sw-name">Band</span><code>#DDE9FB</code></li><li><span class="rv-sw" style="background:#D12B20"></span><span class="rv-sw-name">Danger</span><code>#D12B20</code></li></ul><h4 class="rv-h4">Contrast, light</h4><table class="rv-ratios"><tbody><tr><td>Text on the ground</td><td class="rv-num">18.81:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Quiet text, its worst case</td><td class="rv-num">5.28:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Faint text on the ground</td><td class="rv-num">5.94:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Label on the main button</td><td class="rv-num">4.64:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Text on the band</td><td class="rv-num">17.12:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Link on the ground</td><td class="rv-num">5.36:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Field border</td><td class="rv-num">4.14:1</td><td class="rv-need">needs 3</td></tr><tr><td>Focus ring</td><td class="rv-num">4.16:1</td><td class="rv-need">needs 3</td></tr></tbody></table><p class="rv-fine">44 pairs checked in this mode, 0 below AA. Lowest passing text pair 4.64:1 (label on the main button); lowest passing control pair 3.30:1 (field border on a sunken surface).</p></div><div class="rv-when-dark"><h4 class="rv-h4">Palette, dark</h4><ul class="rv-swatches"><li><span class="rv-sw" style="background:#000000"></span><span class="rv-sw-name">Ground</span><code>#000000</code></li><li><span class="rv-sw" style="background:#1C1C1E"></span><span class="rv-sw-name">Surface</span><code>#1C1C1E</code></li><li><span class="rv-sw" style="background:#2C2C2E"></span><span class="rv-sw-name">Hover</span><code>#2C2C2E</code></li><li><span class="rv-sw" style="background:#15315A"></span><span class="rv-sw-name">Selected</span><code>#15315A</code></li><li><span class="rv-sw" style="background:#FFFFFF"></span><span class="rv-sw-name">Ink</span><code>#FFFFFF</code></li><li><span class="rv-sw" style="background:#A8A8B0"></span><span class="rv-sw-name">Quiet ink</span><code>#A8A8B0</code></li><li><span class="rv-sw" style="background:#A8A8B0"></span><span class="rv-sw-name">Faint ink</span><code>#A8A8B0</code></li><li><span class="rv-sw" style="background:#0A6FDC"></span><span class="rv-sw-name">Action</span><code>#0A6FDC</code></li><li><span class="rv-sw" style="background:#15315A"></span><span class="rv-sw-name">Band</span><code>#15315A</code></li><li><span class="rv-sw" style="background:#FF6961"></span><span class="rv-sw-name">Danger</span><code>#FF6961</code></li></ul><h4 class="rv-h4">Contrast, dark</h4><table class="rv-ratios"><tbody><tr><td>Text on the ground</td><td class="rv-num">21.00:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Quiet text, its worst case</td><td class="rv-num">5.90:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Faint text on the ground</td><td class="rv-num">8.89:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Label on the main button</td><td class="rv-num">4.86:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Text on the band</td><td class="rv-num">12.97:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Link on the ground</td><td class="rv-num">9.44:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Field border</td><td class="rv-num">4.64:1</td><td class="rv-need">needs 3</td></tr><tr><td>Focus ring</td><td class="rv-num">9.44:1</td><td class="rv-need">needs 3</td></tr></tbody></table><p class="rv-fine">44 pairs checked in this mode, 0 below AA. Lowest passing text pair 4.86:1 (label on the main button); lowest passing control pair 3.50:1 (main button against a surface).</p></div></div>
+  <div class="rv-facts-side"><div class="rv-when-light"><h4 class="rv-h4">Palette, light</h4><ul class="rv-swatches"><li><span class="rv-sw" style="background:#FFFFFF"></span><span class="rv-sw-name">Ground, desktop</span><code>#FFFFFF</code></li><li><span class="rv-sw" style="background:#FFFFFF"></span><span class="rv-sw-name">Surface</span><code>#FFFFFF</code></li><li><span class="rv-sw" style="background:#E5E5EA"></span><span class="rv-sw-name">Hover</span><code>#E5E5EA</code></li><li><span class="rv-sw" style="background:#DDE9FB"></span><span class="rv-sw-name">Selected</span><code>#DDE9FB</code></li><li><span class="rv-sw" style="background:#000000"></span><span class="rv-sw-name">Ink</span><code>#000000</code></li><li><span class="rv-sw" style="background:#5C5C63"></span><span class="rv-sw-name">Quiet ink</span><code>#5C5C63</code></li><li><span class="rv-sw" style="background:#5C5C63"></span><span class="rv-sw-name">Faint ink</span><code>#5C5C63</code></li><li><span class="rv-sw" style="background:#0070EB"></span><span class="rv-sw-name">Action</span><code>#0070EB</code></li><li><span class="rv-sw" style="background:#DDE9FB"></span><span class="rv-sw-name">Band</span><code>#DDE9FB</code></li><li><span class="rv-sw" style="background:#D12B20"></span><span class="rv-sw-name">Danger</span><code>#D12B20</code></li><li><span class="rv-sw" style="background:#F2F2F7"></span><span class="rv-sw-name">Ground, phone</span><code>#F2F2F7</code></li></ul><h4 class="rv-h4">Contrast, light</h4><table class="rv-ratios"><tbody><tr><td>Text on the ground</td><td class="rv-num">21.00:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Quiet text, its worst case</td><td class="rv-num">5.28:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Faint text on the ground</td><td class="rv-num">6.63:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Label on the main button</td><td class="rv-num">4.64:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Text on the band</td><td class="rv-num">17.12:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Link on the ground</td><td class="rv-num">5.98:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Field border</td><td class="rv-num">4.14:1</td><td class="rv-need">needs 3</td></tr><tr><td>Focus ring</td><td class="rv-num">4.64:1</td><td class="rv-need">needs 3</td></tr></tbody></table><p class="rv-fine">44 pairs checked in this mode, 0 below AA. Lowest passing text pair 4.64:1 (label on the main button); lowest passing control pair 3.30:1 (field border on a sunken surface).</p><p class="rv-fine">With a phone's colours: 44 pairs, 0 below AA. Lowest passing text pair 4.64:1 (label on the main button); lowest passing control pair 3.30:1 (field border on a sunken surface).</p></div><div class="rv-when-dark"><h4 class="rv-h4">Palette, dark</h4><ul class="rv-swatches"><li><span class="rv-sw" style="background:#000000"></span><span class="rv-sw-name">Ground</span><code>#000000</code></li><li><span class="rv-sw" style="background:#1C1C1E"></span><span class="rv-sw-name">Surface</span><code>#1C1C1E</code></li><li><span class="rv-sw" style="background:#2C2C2E"></span><span class="rv-sw-name">Hover</span><code>#2C2C2E</code></li><li><span class="rv-sw" style="background:#15315A"></span><span class="rv-sw-name">Selected</span><code>#15315A</code></li><li><span class="rv-sw" style="background:#FFFFFF"></span><span class="rv-sw-name">Ink</span><code>#FFFFFF</code></li><li><span class="rv-sw" style="background:#A8A8B0"></span><span class="rv-sw-name">Quiet ink</span><code>#A8A8B0</code></li><li><span class="rv-sw" style="background:#A8A8B0"></span><span class="rv-sw-name">Faint ink</span><code>#A8A8B0</code></li><li><span class="rv-sw" style="background:#0A6FDC"></span><span class="rv-sw-name">Action</span><code>#0A6FDC</code></li><li><span class="rv-sw" style="background:#15315A"></span><span class="rv-sw-name">Band</span><code>#15315A</code></li><li><span class="rv-sw" style="background:#FF6961"></span><span class="rv-sw-name">Danger</span><code>#FF6961</code></li></ul><h4 class="rv-h4">Contrast, dark</h4><table class="rv-ratios"><tbody><tr><td>Text on the ground</td><td class="rv-num">21.00:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Quiet text, its worst case</td><td class="rv-num">5.90:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Faint text on the ground</td><td class="rv-num">8.89:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Label on the main button</td><td class="rv-num">4.86:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Text on the band</td><td class="rv-num">12.97:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Link on the ground</td><td class="rv-num">9.44:1</td><td class="rv-need">needs 4.5</td></tr><tr><td>Field border</td><td class="rv-num">4.64:1</td><td class="rv-need">needs 3</td></tr><tr><td>Focus ring</td><td class="rv-num">9.44:1</td><td class="rv-need">needs 3</td></tr></tbody></table><p class="rv-fine">44 pairs checked in this mode, 0 below AA. Lowest passing text pair 4.86:1 (label on the main button); lowest passing control pair 3.50:1 (main button against a surface).</p></div></div>
 </div>
   <h4 class="rv-h4 rv-h4-wide">On a phone</h4>
   <div class="rv-screens">
