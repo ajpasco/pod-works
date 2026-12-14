@@ -145,7 +145,6 @@ if [[ ${1:-} == --tests ]]; then
     [[ $interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
     [[ -n $minutes ]] || minutes=60
     [[ $minutes =~ ^[1-9][0-9]{0,4}$ ]] || die "invalid tests.minutes in pod.config"
-    pid_alive() { local err; err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]]; }
     tests_line() {
         [[ $updates != off ]] || return 0
         printf "%s %s\n" "$(clock)" "$*" >>.pod/status/log || :
