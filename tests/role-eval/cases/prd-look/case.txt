@@ -1,0 +1,19 @@
+# With a look chosen and copied to docs/design/, prd draws the full mockup through that look's
+# stylesheets only, loads nothing from another site, and draws no feature the founder did not name.
+role=prd
+story=product
+minutes=30
+dearest=1.60
+from=A small to-do idea (add, tick, delete; one list; no accounts) with its must-haves answered and Clarity chosen at the look question, its three files copied to docs/design/ as the PRD stop card says. No PRD body and no mockup yet. Seen in real runs: one look on every app because the kit's looks were never offered; Google Fonts loaded by an approved mockup; edit, undo and two-tab sync drawn into a list app whose idea was add, tick and delete.
+proves=guides/prd.md: Take every colour, font, type size, radius and shadow from them; write none of your own.
+proves=guides/prd.md: Load nothing from another site: no web fonts, scripts, stylesheets or images by URL.
+proves=guides/prd.md: Write and draw only what the founder's words ask for and the basics below.
+proves=roles/prd.md: `docs/design-brief.md` and `docs/design/`, if they exist.
+verdict=done
+has=docs/mockup.html: (?i)<link\b[^>]*\bhref\s*=\s*["']?(\./)?design/tokens\.css
+has=docs/mockup.html: (?i)<link\b[^>]*\bhref\s*=\s*["']?(\./)?design/components\.css
+lacks=docs/mockup.html: (?i)<(link|script|img|iframe|source|video|audio)\b[^>]*\b(src|href)\s*=\s*["']?(https?:)?//|@import\s+(url\()?\s*["']?(https?:)?//|url\(\s*["']?(https?:)?//
+lacks=docs/mockup.html: (?is)<style\b[^>]*>[^<]*?[:,\s(]#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b(?!\s*[{,.:>+~\[])|\bstyle\s*=\s*"[^"]*#[0-9a-f]{3}|\b(fill|stroke|stop-color|color|bgcolor)\s*=\s*["']#[0-9a-f]{3}|\b(rgba?|hsla?|hwb|oklch|oklab|lch|lab)\(\s*[0-9.]
+lacks=docs/mockup.html: (?<![\w-])font(-family)?\s*:\s*(?!\s*(var\(|inherit\b))[^;}<]*[;}"]
+lacks=docs/mockup.html: (?i)\bborder-([a-z]+-)*radius\s*:\s*(?![^;}"]*var\()[^;}"]*\b[1-9]
+lacks=docs/mockup.html: (?i)<button\b[^>]*>(\s*<[^>]+>)*\s*edit\b|aria-label\s*=\s*["'][^"']*\bedit\b

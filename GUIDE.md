@@ -106,11 +106,17 @@ The orchestrator then asks a few questions, one at a time: how people sign in, w
 
 ## Step 2: the look
 
-It asks whether you have a brand, colours or an app whose look you like. If not, it uses open-source [design guidance](#optional-mockup-design-guidance) and shows you **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
+It shows you four built-in looks side by side on one page, `guides/design/preview.html`, and asks which look to use. **Clarity** is the default: calm and spacious, at home on a phone. It recommends another only when your idea clearly fits it: **Minimal** for internal tools and data-heavy screens, **Steel** for developer and business tools used all day, **Volt** for sport apps and timers. Answer with a name, or "your recommendation".
+
+You can answer instead with your own brand or a look you describe (colours, fonts or an app whose look you like), or ask for a design search: open-source [design guidance](#optional-mockup-design-guidance) for apps like yours and **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
+
+A chosen look's files (`tokens.css`, `components.css`, `tokens.json`) are copied to `docs/design/`, and the mockup and the built app take every colour, font, type size and corner from them. The looks use your device's own fonts: the mockup loads nothing from another site.
 
 Have design files of your own (colours, fonts, stylesheets)? Put them in `docs/design/`, commit them and say so when it asks; it then skips the design guidance, and builders get them with the approved mockup.
 
-It then draws the full clickable mockup in that direction, checks it at phone and desktop widths (phone width only for a phone-only app), and fixes the weakest parts before showing you.
+The mockup shows what you asked for and nothing more. Anything else users might expect, such as editing an item, is listed with the assumptions as a question for you, and is added only if you say yes.
+
+It then draws the full clickable mockup in that look, checks it at phone and desktop widths (phone width only for a phone-only app), and fixes the weakest parts before showing you.
 
 ## Step 3: approve the description and mockup (decision 1)
 
@@ -259,7 +265,7 @@ Settings live in `pod.config`. Roles read the committed file, not your working c
 
 `./design-brief` uses UI UX Pro Max (MIT), pinned to `eceaaca451febd5d6928f7edde90809ad20d7831` in `pod.config`. Give it a quoted, two- to five-word query naming the product type and platform from the PRD. For example, run `./design-brief "volunteer shift scheduling web app"`. The skill runs locally and the kit records the query and recommendations in `docs/design-brief.md`. The founder can override its recommendations. [UI UX Pro Max source](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
 
-The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. Later runs reuse the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an external directory for the pinned checkout. Update by deliberately changing `design.skill_commit` to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed when the founder skips guidance or Python 3 or the download is unavailable. When the founder gives no look, the first mockup shows three directions for the core screen.
+The first run fetches that commit into `~/.pod-works/ui-ux-pro-max/<commit>`. Later runs reuse the cached checkout offline. Leave `design.skill_dir` empty for that default or set it to an external directory for the pinned checkout. Update by deliberately changing `design.skill_commit` to a reviewed full commit SHA and using a checkout for that pin. The PRD workflow can proceed when the founder skips guidance or Python 3 or the download is unavailable. When the founder asks for a design search, the first mockup shows three directions for the core screen.
 
 ### Run costs
 

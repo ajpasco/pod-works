@@ -2,6 +2,10 @@
 
 Every product needs these. The founder need not ask for them, and they do not count as added features. Write each that fits into the requirements and the mockup. Say why under **Assumptions** for any left out.
 
+## Keep to the founder's words
+
+- Write and draw only what the founder's words ask for and the basics below. List anything else users might expect, such as editing, undo or syncing open tabs, under **Assumptions** as a question with your recommendation: "Editing a to-do is not included. Add it?" Add it only after the founder says yes.
+
 ## Forms
 
 - Each field says: required or optional, the longest value it takes, the format it must have, and the message shown when it is empty or wrong.
@@ -9,7 +13,7 @@ Every product needs these. The founder need not ask for them, and they do not co
 
 ## What users create
 
-- A user who can create a thing can also change it and delete it, unless the founder said no. Say what happens to other people it affects.
+- If users create things and the founder's words do not say whether they can change or delete them, ask under **Assumptions**, as above. Say what happens to other people a change or deletion affects.
 
 ## Failures
 
@@ -21,7 +25,8 @@ Every product needs these. The founder need not ask for them, and they do not co
 
 ## The mockup
 
-- Use `docs/design-brief.md` for the visual direction when it exists. Follow the founder's brand choices.
+- With `docs/design/`, link its stylesheets from the mockup (`design/tokens.css`, then `design/components.css`) and follow the rules at the top of `tokens.css`, which win over this guide's type rules. Take every colour, font, type size, radius and shadow from them; write none of your own. Otherwise use `docs/design-brief.md` for the visual direction when it exists. Follow the founder's brand choices.
+- Load nothing from another site: no web fonts, scripts, stylesheets or images by URL. Use the device's fonts, or font files in `docs/design/`.
 - Make it look like a product consumers would pay for, next to the best apps in its category. At the top of the mockup, name two or three of those apps without links and say what you take from each.
 - Finish each screen: one focal point, one inline-SVG icon set, avatars or initials for people, images or styled placeholders for things.
 - Use one typeface by default and at most four sizes. Use spacing on a 4/8-pixel scale, text contrast of at least 4.5:1, and touch targets at least 44 pixels in each dimension. Colours are named once and reused on every screen.

@@ -75,6 +75,19 @@ What changed for you:
   whatever the tests leave running, such as an emulator, is ended when they finish.
 - **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
   with `&`, `nohup` or `disown`, which Codex ends with the tool call.
+- **Four built-in looks, Clarity the default.** At the look question you see Clarity, Minimal,
+  Steel and Volt side by side in `guides/design/preview.html`. The orchestrator recommends Clarity
+  unless your idea clearly fits another look's "Best for" line. You can still give your own brand
+  or ask for a design search with three directions. A chosen look is copied to `docs/design/`, and
+  the mockup, its check and the stack rules take every colour, font, type size, radius and shadow
+  from it. (#42)
+- **The mockup keeps to your words.** Anything else users might expect, such as editing, is listed
+  with the assumptions as a question and drawn only after you say yes. (#40)
+- **Nothing from another site.** The looks use the device's own fonts, the mockup loads no web
+  font, script, stylesheet or image by URL, and the mockup check logs any outside request. (#45)
+- **The PRD check reads the render.** `prd-check` is told that the orchestrator's screenshots are
+  the rendered mockup. Read-only checkers are no longer asked to save screenshots, which made them
+  report "no browser" although they had read the render. (#43)
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:

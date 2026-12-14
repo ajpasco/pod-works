@@ -1358,9 +1358,21 @@ for planning_role in prd prd-check spec spec-check stories; do
     expect 0 "$launcher" "$planning_role" product --base review-base --provider claude
     [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens ]] || fail "$planning_role received snapshotted docs"
     contains "$CALL_LOG" "The project worktree is"
+    # A read-only checker cannot save screenshots; prd-check is pointed at the orchestrator's render.
+    case $planning_role in
+        *-check) lacks "$CALL_LOG" "Save screenshots in" ;;
+        *) contains "$CALL_LOG" "Save screenshots in" ;;
+    esac
+    if [[ $planning_role == prd-check ]]; then
+        contains "$CALL_LOG" "The rendered mockup is in the orchestrator's screenshots in"
+        contains "$CALL_LOG" "/.pod/screenshots/prd/\": judge the screens from them; you take none."
+    else
+        lacks "$CALL_LOG" "orchestrator's screenshots"
+    fi
 done
 FAKE_MODE=final FAKE_VERDICT=pass
 ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
+ok "read-only checkers are not asked to save screenshots, and prd-check is pointed at the orchestrator's render"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.
@@ -2181,6 +2193,9 @@ ok "init copies a partial set of roles, preserves files by default, ignores .DS_
 
 new_repo "$temp/real-kit-install"
 expect 0 "$kit/init" "$PWD"
+for file in guides/design/preview.html guides/design/{clarity,minimal,steel,volt}/{tokens.css,components.css,tokens.json}; do
+    cmp -s "$kit/$file" "$file" || fail "init did not copy $file"
+done
 cmp "$kit/templates/pod.yml" .github/workflows/pod.yml
 for check in test lint types; do
     contains .github/workflows/pod.yml "run: bash checks/$check"
@@ -2197,7 +2212,7 @@ expect 0 "$kit/init" "$PWD" --force
 expect 0 "$kit/init" "$PWD"
 expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
-ok "init installs the three failing check starters and force leaves project scripts alone"
+ok "init installs the four looks and the three failing check starters, and force leaves project scripts alone"
 
 for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json; do
     git check-ignore -q -- "$local_path" || fail "init did not exclude $local_path"
@@ -2751,6 +2766,37 @@ ok "the planning roles use the optional design brief and show it at the PRD stop
 lacks "$kit/guides/prd.md" "one accent colour"
 contains "$kit/guides/prd.md" "Colours are named once and reused on every screen."
 ok "the mockup guide leaves the palette to the designer"
+
+# Four built-in looks in guides/design/, Clarity the default, with a preview page for the look question.
+# They use the device's fonts and load nothing from another site; a chosen look holds prd and prd-check.
+for look in clarity minimal steel volt; do
+    for file in tokens.css components.css tokens.json; do
+        [[ -s $kit/guides/design/$look/$file ]] || fail "missing guides/design/$look/$file"
+    done
+    contains "$kit/guides/design/$look/tokens.css" ' * Best for: '
+    contains "$kit/guides/design/$look/tokens.css" 'nothing is downloaded'
+    contains "$kit/guides/design/$look/tokens.css" 'No stylesheet to load.'
+    contains "$kit/guides/design/preview.html" "data-ds=\"$look\""
+done
+contains "$kit/guides/design/clarity/tokens.css" ' * Best for: Most apps, and the default'
+if grep -rnE 'https?:|@import|url\(' "$kit/guides/design"; then fail "a look or the preview loads something from another site"; fi
+contains "$kit/guides/flows/prd-stop.md" 'Before the first mockup, share `guides/design/preview.html` and ask:'
+contains "$kit/guides/flows/prd-stop.md" '> Which look should I use: one of these, your brand or look, or a design search?'
+contains "$kit/guides/flows/prd-stop.md" 'Recommend Clarity unless another look'"'"'s `Best for:` clearly fits better.'
+contains "$kit/guides/flows/prd-stop.md" 'Copy and commit a chosen look'"'"'s `guides/design/<look>/*` to `docs/design/`.'
+contains "$kit/roles/prd.md" '`docs/design-brief.md` and `docs/design/`, if they exist.'
+contains "$kit/roles/prd-check.md" '`docs/design-brief.md`, `docs/design/`, `docs/mockup-findings.md`'
+contains "$kit/guides/prd.md" 'link its stylesheets from the mockup (`design/tokens.css`, then `design/components.css`)'
+contains "$kit/guides/prd.md" 'Take every colour, font, type size, radius and shadow from them; write none of your own.'
+contains "$kit/guides/prd.md" 'Load nothing from another site: no web fonts, scripts, stylesheets or images by URL.'
+contains "$kit/guides/flows/mockup-check.md" 'Log any request to another site as a finding.'
+contains "$kit/guides/spec.md" 'With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from its stylesheets.'
+ok "four looks ship with a preview, Clarity is recommended by default, and a chosen look and no outside loads bind the mockup"
+
+contains "$kit/guides/prd.md" 'Write and draw only what the founder'"'"'s words ask for and the basics below.'
+contains "$kit/guides/prd.md" 'as a question with your recommendation: "Editing a to-do is not included. Add it?" Add it only after the founder says yes.'
+lacks "$kit/guides/prd.md" 'can also change it and delete it, unless the founder said no'
+ok "the PRD keeps to the founder's words and offers anything more as a question"
 
 contains "$kit/roles/orchestrator.md" "After two rounds, stop"
 contains "$kit/guides/flows/story-loop.md" "When both pass"

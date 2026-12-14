@@ -606,7 +606,11 @@ while :; do
 done
 # On a refusal here, the exit trap removes this run's lock.
 refuse_running "$lock"
-prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there. Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
+prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
+# A read-only role has no browser and writes no file. Asked to save screenshots, prd-check reported
+# "no browser" although it had read the orchestrator's render; so it is pointed at that render instead.
+[[ $sandbox == read ]] || prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
+[[ $role != prd-check ]] || prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/.pod/screenshots/prd/\": judge the screens from them; you take none."
 if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
 fi

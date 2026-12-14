@@ -1,10 +1,10 @@
 # PRD stop
 
-Before the first mockup, ask:
+Before the first mockup, share `guides/design/preview.html` and ask:
 
-> Do you have a brand, colours, or an app whose look you like? If not, before I draw the screens, I recommend open-source design guidance for apps like yours, and I'll show you three directions to pick from.
+> Which look should I use: one of these, your brand or look, or a design search?
 
-Record the answer under `## Founder's words`. Run `./design-brief` unless the founder says skip or supplied a look, such as `docs/design/`. Use a quoted two- to five-word query naming the product type and platform. The founder's brand choices override the design guidance.
+Recommend Clarity unless another look's `Best for:` clearly fits better. Record the answer under `## Founder's words`. Copy and commit a chosen look's `guides/design/<look>/*` to `docs/design/`. Run `./design-brief` unless the founder says skip or supplied a look, such as `docs/design/`. Use a quoted two- to five-word query naming the product type and platform. The founder's brand choices override the design guidance.
 
 With no look given, screenshot the first `prd` run's three directions as `mockup-check` does and look at them. Log in `docs/mockup-findings.md` any two that share a layout, each one's weakest points beside the apps it names, and a main action that needs scrolling on the phone. With findings, rerun `prd` once and clear them. Then show the directions and ask "Which direction should I use?" Record the pick under `## Founder's words` then draw the full mockup: the pick does not end the stop.
 

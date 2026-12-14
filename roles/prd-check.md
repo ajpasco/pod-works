@@ -5,7 +5,7 @@ You check the PRD as a fresh agent.
 ## Read
 
 - `docs/prd.md`, including `## Founder's words`.
-- `docs/mockup.html`, `docs/design-brief.md`, `docs/mockup-findings.md` and `.pod/screenshots/prd/`, if present.
+- `docs/mockup.html`, `docs/design-brief.md`, `docs/design/`, `docs/mockup-findings.md` and `.pod/screenshots/prd/`, if present.
 - `guides/prd.md`.
 - The latest `prd-check` and `prd` reports.
 
