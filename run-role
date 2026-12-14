@@ -1156,6 +1156,19 @@ case $role in
 esac
 verdict=$(verdict_of "$scratch/report")
 notes=()
+# A provider stopped at its time limit finished nothing, whatever its report says; one that exits
+# nonzero did not finish what a done or pass report claims. Judged first, so no ruling below hides it.
+if [[ $code == 124 && ${verdict%%[!a-z]*} != failed ]]; then
+    notes+=("run-role: provider exit 124 (time limit), so the verdict is failed")
+    verdict=failed
+elif [[ $code != 0 ]]; then
+    case ${verdict%%[!a-z]*} in
+        done|pass)
+            notes+=("run-role: provider exit $code, so the verdict is failed")
+            verdict=failed
+            ;;
+    esac
+fi
 # A review must rule on every Test-change commit, with its reasons:
 #   test-change: <hash> valid|invalid <why, five words or more>
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
@@ -1184,22 +1197,13 @@ if [[ $role == review ]] && ((${#changes[@]})); then
     done
     if ((${#problems[@]})); then
         verdict=failed
-        notes=("${problems[@]/#/run-role: }")
+        notes+=("${problems[@]/#/run-role: }")
     elif ((invalid)) && [[ ${verdict%%[!a-z]*} != changes && ${verdict%%[!a-z]*} != failed ]]; then verdict=changes
     fi
 fi
 if [[ " $verdicts " != *" ${verdict%%[!a-z]*} "* ]]; then
     notes+=("run-role: \"$verdict\" is not a $role verdict ($shown), so the verdict is failed")
     verdict=failed
-fi
-# A provider that exits nonzero, or is stopped at its time limit, did not finish what its report claims.
-if [[ $code != 0 ]]; then
-    case ${verdict%%[!a-z]*} in
-        done|pass)
-            notes+=("run-role: provider exit $code, so the verdict is failed")
-            verdict=failed
-            ;;
-    esac
 fi
 if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"

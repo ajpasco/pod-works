@@ -92,8 +92,9 @@ What changed for you:
   the rendered mockup, but only when they are newer than the mockup and its look; otherwise it
   passes nothing that needs them. Only roles with full access are asked to save screenshots; asking
   the others made the checker report "no browser" although it had read the render. (#43)
-- **A failed run is not passed.** When Claude or Codex exits with an error or stops at its time
-  limit, a report that says `done` or `pass` becomes `failed`, with a line naming the exit code. A
+- **A failed run is not passed.** When Claude or Codex stops at its time limit, its report becomes
+  `failed` whatever it says; when it exits with an error, a report that says `done` or `pass`
+  becomes `failed`. A line names the exit code. A
   verdict that is not one of its role's own, such as a review's `done`, becomes `failed`, and a
   review that rules a test change invalid says `changes`.
 - **Codex roles keep to Claude's limits.** Every Codex role has goals, image generation and sleep

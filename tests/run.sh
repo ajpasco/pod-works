@@ -1606,6 +1606,11 @@ equal "$(grep -c '^---' "$report_path")" 1
 FAKE_VERDICT="done" run_role 1 review --base review-base --provider codex
 exact "$report_path" "verdict: changes"
 lacks "$report_path" "run-role:"
+# The provider's exit is judged first: a review that exits nonzero is failed, not changes. A read-only
+# role keeps no final message after a nonzero exit, so this one writes its report file itself.
+FAKE_MODE=file FAKE_EXIT=1 run_role 1 review --base review-base --provider codex
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: provider exit 1, so the verdict is failed"
 FAKE_EXTRA=$(printf "test-change: %s valid the Why holds and correct code cannot pass it\ntest-change: %s valid the reason holds against the changed lines" "$justified" "${bare:0:7}")
 run_role 0 review --base review-base --provider codex
 exact "$report_path" "verdict: pass"
@@ -1853,6 +1858,22 @@ if [[ -n $setsid_child ]]; then
         ok "a command the role detached ends with it (skipped: only Linux shows another process's environment)"
     fi
 fi
+# A role stopped at its time limit did not finish: its report is failed whatever it says, blocked and
+# changes included.
+printf "role.qa=strong medium full 1\n" >>pod.config
+trust_config
+FAKE_MODE=file FAKE_VERDICT=blocked FAKE_HANG=yes run_role 1 build
+exact "$report_path" "exit: 124"
+exact "$report_path" "verdict: failed"
+exact "$report_path" "exit: body is unchanged"
+exact "$report_path" "run-role: provider exit 124 (time limit), so the verdict is failed"
+FAKE_MODE=file FAKE_VERDICT=changes FAKE_HANG=yes run_role 1 qa --provider claude
+exact "$report_path" "exit: 124"
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: provider exit 124 (time limit), so the verdict is failed"
+grep -v '^role.qa=strong medium full 1$' pod.config >"$temp/pod.config.qa" && mv "$temp/pod.config.qa" pod.config
+trust_config
+ok "a role stopped at its time limit is failed whatever its report says"
 
 if command -v python3 >/dev/null; then
     new_repo "$temp/cost batch"

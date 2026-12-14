@@ -89,7 +89,15 @@ fi
 # A role that tidies up and deletes the launcher's report lock.
 if [[ -n ${FAKE_DELETE_LOCKS:-} ]]; then rm -rf -- "$FAKE_DELETE_LOCKS"/.pod/locks/* "$FAKE_DELETE_LOCKS"/.pod/reports/*.lock; fi
 case $FAKE_MODE in
-    file) write_report >"$report" ;;
+    file)
+        write_report >"$report"
+        # A provider that writes its report, then runs on until its time limit.
+        if [[ -n ${FAKE_HANG:-} ]]; then
+            trap 'exit 0' TERM
+            /bin/sleep 30 &
+            wait
+        fi
+        ;;
     final)
         if [[ -n $final ]]; then write_report >"$final"
         elif [[ $format == text ]]; then write_report
