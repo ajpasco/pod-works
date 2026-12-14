@@ -155,7 +155,7 @@ It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a use
 Then it asks where the full test suite should run:
 
 - **On GitHub, for every pull request**: the strongest check. GitHub's runners are free for a public repository; a private one draws on a limited free monthly allowance.
-- **On this computer, before each merge**: GitHub runs only the quick checks, and the orchestrator runs the full suite here before it merges each story. Recommended when the tests start a phone emulator and the repository is private, so long emulator runs do not use up your GitHub allowance.
+- **On this computer, before each merge**: GitHub runs only the quick checks, and the orchestrator runs the full suite here before it merges each story. Recommended when the tests start a phone emulator and the repository is private, so long emulator runs do not use up your GitHub allowance. A run that goes past `tests.minutes` in `pod.config` (60 minutes by default) is stopped, and the orchestrator asks you before raising that limit.
 
 You can change either answer later. Then it asks you to approve the order. If you agree:
 

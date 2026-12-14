@@ -73,8 +73,9 @@ What changed for you:
   likely secrets removed, passwords in URLs among them; the whole output stays in `.pod/status/`,
   which the pre-commit hook refuses to commit. The hook also refuses an `Authorization: Basic`
   value and a password in a URL, unless its host is local or an example. A "Slow tests skipped" line
-  counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run, and
-  whatever the tests leave running, such as an emulator, is ended when they finish. A role and a
+  counts as a failure. `tests.minutes` in `pod.config` (default 60) stops a hung run; then the
+  orchestrator reruns no role but asks you whether to raise that limit. Whatever the tests leave
+  running, such as an emulator, is ended when they finish. A role and a
   test run started at the same moment cannot both run.
 - **Roles keep running on Codex.** The orchestrator starts each role as its own command, never
   with `&`, `nohup` or `disown`, which Codex ends with the tool call.
