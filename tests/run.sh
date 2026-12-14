@@ -1890,9 +1890,10 @@ process_tree() {
 }
 # Relay --wait lines into $temp/relayed until it says no role is running.
 drain_wait() {
-    local tries
+    # A time budget, not a count: on Linux 400 calls of --wait 0 can pass before a run ends.
+    local deadline=$((SECONDS + 60))
     : >"$temp/relayed"
-    for ((tries = 0; tries < 400; tries++)); do
+    while ((SECONDS < deadline)); do
         expect 0 ./run-role --wait 0
         cat "$temp/output" >>"$temp/relayed"
         if grep -Fxq "run-role: no role is running." "$temp/output"; then return 0; fi
