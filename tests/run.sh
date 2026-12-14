@@ -2274,6 +2274,7 @@ printf '%s\n' 'echo "suite output"' "echo \$\$ >$(printf %q "$temp/tests-pid")" 
     'for ((line = 1; line <= ${TEST_LINES:-0}; line++)); do echo "line $line"; done' \
     'key=ghp_; [[ -z ${TEST_KEY:-} ]] || echo "token ${key}0123456789abcdefghij0123 and Authorization: Bearer abc.def"' \
     '[[ -z ${TEST_AUTH:-} ]] || echo "{\"Authorization\": \"Basic a2l0OmtpdC1wYXNzd29yZA==\", \"url\": \"postgres://kit:kit-secret-pw@db.internal/app\"}"' \
+    '[[ -z ${TEST_BYTES:-} ]] || printf "bad \377 byte\nafter the byte\n"' \
     "until [[ -e $(printf %q "$temp/tests-go") ]]; do /bin/sleep .05; done" \
     '[[ -z ${TEST_SKIP:-} ]] || echo "Slow tests skipped on GitHub; they run on this computer before each merge."' \
     'exit "${TEST_EXIT:-0}"' >checks/test
@@ -2424,6 +2425,11 @@ drain_wait
 exact "$tests_report" '{"Authorization": "[removed]", "url": "postgres://kit:[removed]@db.internal/app"}'
 lacks "$tests_report" "a2l0OmtpdC1wYXNzd29yZA"
 lacks "$tests_report" "kit-secret-pw"
+# A byte that is not UTF-8 cuts no line from the report (macOS cut and sed stop at one).
+TEST_BYTES=1 expect 0 ./run-role --tests STR-30
+tests_report=$(tests_path "$temp/output")
+drain_wait
+exact "$tests_report" "after the byte"
 cp pod.config "$temp/pod.config.saved"
 printf 'status.updates=off\n' >>pod.config
 rm -rf .pod/status

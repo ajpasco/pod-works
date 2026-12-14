@@ -192,7 +192,8 @@ if [[ ${1:-} == --tests ]]; then
         kill -KILL -- "-$1" 2>/dev/null || :
     }
     # Likely secrets kept out of the committed lines: the pre-commit hook's key patterns, private key
-    # blocks, authorization values and passwords in URLs.
+    # blocks, authorization values and passwords in URLs. Run byte-wise (LC_ALL=C): macOS cut and sed
+    # stop at a byte that is not UTF-8.
     redact() {
         awk '/-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----/ { key = 1 }
             key { if (/-----END /) key = 0; print "[private key removed]"; next } { print }' |
@@ -274,7 +275,7 @@ if [[ ${1:-} == --tests ]]; then
                 printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict" &&
                 { [[ -z $note ]] || printf "%s\n" "$note"; } &&
                 printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
-                tail -n 200 "$output" | cut -c 1-400 | redact
+                tail -n 200 "$output" | LC_ALL=C cut -c 1-400 | LC_ALL=C redact
         } >"$report.part" && mv -f "$report.part" "$report"; then
             if ((timed_out)); then
                 tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
