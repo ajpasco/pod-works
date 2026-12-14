@@ -163,6 +163,7 @@ done
 if ((runs)); then
     leak=$(leak_check "$started_iso") || { printf 'role-eval: LEAK: %s\n' "$leak"; status=1; }
     if [[ -s $work/gh.log ]]; then cp "$work/gh.log" "$results/gh-refused.log"; printf 'role-eval: gh refused, see %s\n' "$results/gh-refused.log"; fi
+    if [[ -s $work/open.log ]]; then cp "$work/open.log" "$results/open-refused.log"; printf 'role-eval: a window opener refused, see %s\n' "$results/open-refused.log"; fi
     shopt -s nullglob
     records=("$results"/*/result.json)
     if ((${#records[@]})); then

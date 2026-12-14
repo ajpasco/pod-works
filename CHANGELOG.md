@@ -101,6 +101,8 @@ What changed for you:
   engine or a visible window. (#32)
 - **A role ends with its launcher.** When `run-role` is killed, stopped or times out, everything
   the role started ends too, including commands Codex runs in sessions of their own. (#32)
+- **For people changing the kit:** a sealed eval refuses `open`, `xdg-open` and `osascript`, so it
+  cannot open a window on the screen of the machine running it. (#48)
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:

@@ -3172,6 +3172,13 @@ fi
         'printf "%s " "${GH_TOKEN-none}" "${ANTHROPIC_API_KEY-none}" "${SSH_AUTH_SOCK-none}" "${HOMEBREW_GITHUB_API_TOKEN-none}"; gh repo create app 2>/dev/null || printf refused')
     equal "$out" "none none none none refused"
     exact "$temp/seal/gh.log" "gh repo create app"
+    # Each window opener is called only once it is known to be the stand-in, never the real one.
+    out=$(closed_env "$temp/seal" bash -c 'for tool in open xdg-open osascript; do
+        if [[ $(type -P "$tool") -ef $0/$tool ]]; then "$tool" https://example.com 2>/dev/null || printf "%s refused\n" "$tool"
+        else printf "%s not sealed\n" "$tool"; fi
+    done' "$kit/tests/lib/bin")
+    equal "$out" $'open refused\nxdg-open refused\nosascript refused'
+    for tool in open xdg-open osascript; do exact "$temp/seal/open.log" "$tool https://example.com"; done
     mkdir "$temp/leaky" && printf '#!/usr/bin/env bash\n[[ $1 == auth ]] || echo made-in-run\n' >"$temp/leaky/gh"
     chmod +x "$temp/leaky/gh"
     leaks() { env PATH="$1:/usr/bin:/bin" bash -c '. "$0" && leak_check 2026-01-01T00:00:00Z' "$kit/tests/lib/closed.sh"; }
@@ -3182,7 +3189,7 @@ fi
         contains "$temp/output" "closed.sh: source it from bash"
     fi
 )
-ok "evals run sealed: remotes lead nowhere, gh is refused and logged, tokens are dropped, leaks are named"
+ok "evals run sealed: remotes lead nowhere, gh and window openers are refused and logged, tokens are dropped, leaks are named"
 
 # Role evals with no model: fixtures hold no personal data, each proved sentence is still in the kit,
 # the grader scores saved real reports as they were scored, and the runner drives run-role end to end

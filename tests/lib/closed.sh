@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Fail closed: the one copy of the seal every eval that runs a real model uses. Source this file.
 #   new_project <dir> <kit> <provider>   a project with the kit installed, not committed, no way out
-#   closed_env <dir> <command> [args]    run a command with gh refused and no credentials
+#   closed_env <dir> <command> [args]    run a command with gh and window openers refused, no credentials
 #   leak_check <start, ISO UTC>          list repositories the caller's gh account made since then
 # From zsh, BASH_SOURCE is empty, so the gh stand-in would be looked for in the wrong folder.
 [[ -n ${BASH_VERSION:-} ]] || { printf 'closed.sh: source it from bash\n' >&2; return 1; }
@@ -29,10 +29,14 @@ new_project() {
 closed_env() {
     local dir=$1 unset=() name
     shift
-    [[ -x $closed_lib/bin/gh ]] || { printf 'closed_env: no gh stand-in in %s; not running\n' "$closed_lib/bin" >&2; return 1; }
+    # open, xdg-open and osascript would put a window or a browser on the screen of the machine running it.
+    for name in gh open xdg-open osascript; do
+        [[ -x $closed_lib/bin/$name ]] || { printf 'closed_env: no %s stand-in in %s; not running\n' "$name" "$closed_lib/bin" >&2; return 1; }
+    done
     mkdir -p "$dir/no-gh-config" || return
     for name in $(compgen -e); do ! closed_secret "$name" || unset+=(-u "$name"); done
     env ${unset[@]+"${unset[@]}"} PATH="$closed_lib/bin:$PATH" GH_CONFIG_DIR="$dir/no-gh-config" CLOSED_GH_LOG="$dir/gh.log" \
+        CLOSED_OPEN_LOG="$dir/open.log" \
         GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND=false "$@"
 }
 

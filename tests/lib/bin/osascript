@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Evals: a sealed run (tests/lib/closed.sh) opens no window on the machine running it. open, xdg-open
+# and osascript are each this same script. Each refused call is logged.
+if [[ -n ${CLOSED_OPEN_LOG:-} ]]; then
+    mkdir -p "$(dirname -- "$CLOSED_OPEN_LOG")" && printf '%s\n' "${0##*/} $*" >>"$CLOSED_OPEN_LOG"
+fi
+printf '%s: no windows in this environment\n' "${0##*/}" >&2
+exit 1
