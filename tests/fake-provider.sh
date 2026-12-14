@@ -3,8 +3,11 @@ set -eu
 
 [[ ${0##*/} != claude || -z ${CLAUDECODE:-} ]] || exit 3
 # run-role asks Codex whether a setting loads (codex -c <key>=<value> features list) before the run.
+# FAKE_FEATURES_HANG never answers; FAKE_FEATURES_ERR is what it says on a failure.
 if [[ $# -ge 2 && ${*: -2} == "features list" ]]; then
     printf "%s\n" "CODEX_HOME=${CODEX_HOME:-}" "$@" >"$CALL_LOG.features"
+    [[ -z ${FAKE_FEATURES_HANG:-} ]] || exec /bin/sleep 30
+    [[ -z ${FAKE_FEATURES_ERR:-} ]] || printf "%s\n" "$FAKE_FEATURES_ERR" >&2
     exit "${FAKE_FEATURES_EXIT:-0}"
 fi
 printf "%s\n" "${0##*/}" "$@" >"$CALL_LOG"
@@ -75,6 +78,13 @@ if [[ -n ${FAKE_SETSID:-} ]]; then
         open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
         "$CALL_LOG.setsid" </dev/null >/dev/null 2>&1 &
 fi
+# A command the role detaches: its parent exits at once, as with `npm run dev &` in one Codex call.
+if [[ -n ${FAKE_DETACH:-} ]]; then
+    perl -MPOSIX -e 'fork and exit; POSIX::setsid(); $SIG{TERM} = "IGNORE";
+        open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+        "$CALL_LOG.detached" </dev/null >/dev/null 2>&1
+    for ((n = 0; n < 40; n++)); do [[ ! -s $CALL_LOG.detached ]] || break; /bin/sleep .05; done
+fi
 [[ -z ${FAKE_DELAY:-} ]] || /bin/sleep "$FAKE_DELAY"
 # A role that tidies up and deletes the launcher's report lock.
 if [[ -n ${FAKE_DELETE_LOCKS:-} ]]; then rm -rf -- "$FAKE_DELETE_LOCKS"/.pod/locks/* "$FAKE_DELETE_LOCKS"/.pod/reports/*.lock; fi
@@ -91,6 +101,17 @@ case $FAKE_MODE in
         (trap "" TERM; /bin/sleep 2; printf "survived\n" >"$CALL_LOG.survived") &
         printf "%s\n" "$!" >"$CALL_LOG.child"
         wait
+        ;;
+    stubborn)
+        # A provider that ignores TERM and keeps starting commands in sessions of their own, as Codex
+        # does, which ignore TERM too.
+        trap "" TERM
+        while :; do
+            perl -MPOSIX -e '$SIG{TERM} = "IGNORE"; POSIX::setsid() or exit 1;
+                open(my $f, ">>", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+                "$CALL_LOG.stubborn" </dev/null >/dev/null 2>&1 &
+            /bin/sleep 0.1 || :
+        done
         ;;
 esac
 if [[ $FAKE_MODE == file || $FAKE_MODE == final ]]; then

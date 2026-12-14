@@ -25,9 +25,11 @@ expect() {
 new_repo() { mkdir "$1"; cd "$1"; git init -q -b main; git commit -qm baseline --allow-empty; }
 ok() { printf "ok - %s\n" "$*"; }
 skip_python() { ok "$1 (skipped: python3 not found)"; }
-# True when none of the PIDs given is running; a zombie has ended.
+# True when none of the PIDs given is running; a zombie has ended. False when ps cannot see this
+# shell, since then it could not see the others either.
 none_running() {
     local pid
+    ps -o stat= -p "$$" >/dev/null 2>&1 || return 1
     for pid in "$@"; do
         if ps -o stat= -p "$pid" 2>/dev/null | grep -qv "^Z"; then return 1; fi
     done
@@ -1187,10 +1189,25 @@ for provider in claude codex; do
                     # The key is tried first, in an empty Codex home of run-role's own.
                     exact "$CALL_LOG.features" agents.enabled=false
                     grep -Eqx 'CODEX_HOME=.+/codex-home' "$CALL_LOG.features" || fail "the agents.enabled probe used no Codex home of its own"
+                    lacks "$temp/output" "agents.enabled"
                     if [[ $level == low ]]; then
-                        FAKE_FEATURES_EXIT=1 run_role 0 build --provider codex
+                        # A Codex without the key refuses it in its agents table; any other failure keeps it.
+                        FAKE_FEATURES_EXIT=1 FAKE_FEATURES_ERR=$'invalid type: boolean `false`, expected struct AgentRoleToml\n    in `agents`' \
+                            run_role 0 build --provider codex
                         lacks "$CALL_LOG" agents.enabled=false
                         exact "$CALL_LOG" features.multi_agent_v2=false
+                        lacks "$temp/output" "agents.enabled"
+                        FAKE_FEATURES_EXIT=1 FAKE_FEATURES_ERR="CODEX_HOME points to a path that does not exist" \
+                            run_role 0 build --provider codex
+                        exact "$CALL_LOG" agents.enabled=false
+                        contains "$temp/output" "did not say whether it reads agents.enabled (exit 1); passing it anyway."
+                        if [[ $sandbox == read ]]; then
+                            probe_start=$SECONDS
+                            FAKE_FEATURES_HANG=yes run_role 0 build --provider codex
+                            exact "$CALL_LOG" agents.enabled=false
+                            contains "$temp/output" "did not say whether it reads agents.enabled (exit 137)"
+                            ((SECONDS - probe_start < 30)) || fail "run-role waited for a Codex that never answered"
+                        fi
                     fi
                 else
                     lacks "$CALL_LOG" agents.enabled=false
@@ -1212,7 +1229,7 @@ for provider in claude codex; do
         done
     done
 done
-ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null; a Codex that refuses agents.enabled runs without it"
+ok "run-role maps all 30 provider/effort/sandbox combinations and uses /dev/null; a Codex without agents.enabled runs without it, and a probe that fails or hangs keeps it"
 
 for provider in claude codex; do
     for full_role in qa fix; do
@@ -1762,6 +1779,45 @@ exact "$CALL_LOG.term" TERM
 [[ ! -e $CALL_LOG.survived ]] || fail "provider child ran during slow timeout cleanup"
 ok "run-role kills remaining children when the timed-out provider exits during grace"
 
+# A provider that ignores TERM is stopped, then killed, with the commands it keeps starting in other
+# sessions. run-role waits for that to finish: Bash 5 returned from wait once the provider was stopped,
+# and the watchdog was ended midway, leaving commands stopped for good.
+if [[ -n $setsid_child ]]; then
+    rm -f "$CALL_LOG.stubborn" "$CALL_LOG.detached"
+    FAKE_MODE=stubborn FAKE_DETACH=yes run_role 1 build
+    exact "$report_path" "exit: 124"
+    [[ -s $CALL_LOG.stubborn ]] || fail "fake did not start commands in sessions of their own"
+    # shellcheck disable=SC2046 # one PID per word
+    for ((tries = 0; tries < 100; tries++)); do ! none_running $(cat "$CALL_LOG.stubborn") || break; /bin/sleep .05; done
+    # shellcheck disable=SC2046 # one PID per word
+    none_running $(cat "$CALL_LOG.stubborn") ||
+        fail "left after the time limit: $(ps -o pid= -o ppid= -o stat= -p "$(paste -sd, "$CALL_LOG.stubborn")")"
+    ok "run-role ends a provider that ignores TERM and the commands it keeps starting, leaving none stopped"
+    # A command the role detached, whose parent has exited, is found on Linux by the mark in its
+    # environment, at the time limit and after a role that ends on its own. macOS shows no other
+    # process's environment, so there it can outlive the role.
+    detached_ends=""
+    [[ $OSTYPE != linux* ]] || detached_ends=yes
+    for detached_exit in 1 0; do
+        if ((detached_exit == 0)); then
+            rm -f "$CALL_LOG.detached"
+            FAKE_MODE=file FAKE_VERDICT="done" FAKE_DETACH=yes run_role 0 build
+        fi
+        [[ -s $CALL_LOG.detached ]] || fail "fake did not detach a command"
+        detached=$(listed "$(cat "$CALL_LOG.detached")")
+        if [[ -n $detached_ends ]]; then
+            for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.detached")" || break; /bin/sleep .05; done
+            none_running "$(cat "$CALL_LOG.detached")" || { kill_listed "$detached"; fail "a detached command outlived its role"; }
+        fi
+        kill_listed "$detached"
+    done
+    if [[ -n $detached_ends ]]; then
+        ok "a command the role detached ends with it, at the time limit and when the role ends on its own"
+    else
+        ok "a command the role detached ends with it (skipped: only Linux shows another process's environment)"
+    fi
+fi
+
 if command -v python3 >/dev/null; then
     new_repo "$temp/cost batch"
     mkdir -p .pod/reports
@@ -1947,6 +2003,17 @@ until_true() {
     fail "timed out waiting for: $*"
 }
 started() { [[ -f .pod/status/log ]] && grep -Fq "$1 started on" .pod/status/log; }
+# A list of PIDs, each with its start time, for kill_listed.
+listed() { [[ -z $* ]] || LC_ALL=C ps -o pid= -o lstart= -p "$(printf "%s," "$@")" 2>/dev/null | awk '{ s = $2; for (i = 3; i <= NF; i++) s = s " " $i; print $1, s }'; }
+# Kill each process listed that still has its start time: an ended one's number may be another's now.
+kill_listed() {
+    local pid start
+    while read -r pid start; do
+        if [[ -n $pid && $(LC_ALL=C ps -o lstart= -p "$pid" 2>/dev/null | awk '{ $1 = $1; print }') == "$start" ]]; then
+            kill -9 "$pid" 2>/dev/null || :
+        fi
+    done <<<"$1"
+}
 # A PID and every process under it, from one process list.
 process_tree() {
     ps -ef | awk -v root="$1" '{ parent[$2] = $3 } END {
@@ -2023,7 +2090,8 @@ stopped_run=$!
 until_true started "build for STR-24 (round 1)"
 until_true grep -Fq "build for STR-24 (round 1) is still running" .pod/status/log
 [[ -z $setsid_child ]] || until_true test -s "$CALL_LOG.setsid"
-stopped_tree=$(process_tree "$stopped_run")
+# shellcheck disable=SC2046 # one PID per word
+stopped_tree=$(listed $(process_tree "$stopped_run"))
 kill -TERM "$stopped_run"
 stopped_code=0
 wait "$stopped_run" || stopped_code=$?
@@ -2032,8 +2100,7 @@ if [[ -n $setsid_child ]]; then
     for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.setsid")" || break; /bin/sleep .05; done
     none_running "$(cat "$CALL_LOG.setsid")" || stopped_left=1
 fi
-# shellcheck disable=SC2086 # one PID per word
-kill -9 $stopped_tree 2>/dev/null || :
+kill_listed "$stopped_tree"
 ((stopped_left == 0)) || fail "a child in its own session outlived a stopped run-role"
 equal "$stopped_code" 143
 # Each line starts with the local clock, as in "7:52 PM".
@@ -2052,6 +2119,8 @@ until_true started "build for STR-25 (round 1)"
 until_true grep -Fq "build for STR-25 (round 1) is still running" .pod/status/log
 [[ -z $setsid_child ]] || until_true test -s "$CALL_LOG.setsid"
 orphaned_tree=$(process_tree "$orphaned_run")
+# shellcheck disable=SC2086 # one PID per word
+orphaned_list=$(listed $orphaned_tree)
 # Each part is seen running before the kill; with ps refused, the checks after it would pass on nothing.
 ps -o pid= -o pgid= -o command= -p "$(printf "%s" "$orphaned_tree" | tr "\n" ,)" >"$temp/orphaned-ps" 2>/dev/null || :
 grep -q "AGENTS\.md" "$temp/orphaned-ps" || fail "the provider was not seen running before the kill"
@@ -2076,12 +2145,42 @@ cmp -s .pod/status/log "$temp/log-at-kill" || orphan_lines=1
 for ((tries = 0; tries < 100; tries++)); do ! none_running $orphaned_tree || break; /bin/sleep .05; done
 orphan_left=""
 for pid in $orphaned_tree; do none_running "$pid" || orphan_left+=$(ps -o command= -p "$pid" 2>/dev/null)$'\n'; done
-# shellcheck disable=SC2086 # one PID per word
-kill -9 $orphaned_tree 2>/dev/null || :
+kill_listed "$orphaned_list"
 rm -rf .pod/locks/*.lock
 ((orphan_lines == 0)) || fail "the progress loop kept writing after run-role was killed"
 [[ -z $orphan_left ]] || fail "still running after their run-role was killed: $orphan_left"
 ok "the role, its child in another session, the watchdog and the progress loop all stop once their run-role is gone"
+
+# A killed run-role its caller has not yet collected (a zombie: kill -0 still finds it) is gone all the
+# same. perl starts it and never collects it, as a caller reading output before it reaps may not.
+if [[ -n $setsid_child ]]; then
+    rm -rf .pod/status
+    rm -f "$CALL_LOG.setsid"
+    FAKE_SETSID=$setsid_child FAKE_DELAY=30 perl -e 'defined(my $pid = fork) or exit 1;
+        if (!$pid) { open(STDOUT, ">", "/dev/null"); open(STDERR, ">", "/dev/null"); exec @ARGV or exit 127 }
+        print "$pid\n"; close STDOUT; sleep 20' ./run-role build STR-28 --base main >"$temp/zombie-run" 2>/dev/null &
+    zombie_parent=$!
+    until_true test -s "$temp/zombie-run"
+    zombie_run=$(cat "$temp/zombie-run")
+    until_true started "build for STR-28 (round 1)"
+    until_true test -s "$CALL_LOG.setsid"
+    zombie_tree=$(process_tree "$zombie_run")
+    # shellcheck disable=SC2086 # one PID per word
+    zombie_list=$(listed $zombie_tree)
+    kill -9 "$zombie_run"
+    # shellcheck disable=SC2086 # one PID per word
+    for ((tries = 0; tries < 100; tries++)); do ! none_running $zombie_tree || break; /bin/sleep .05; done
+    zombie_left=""
+    for pid in $zombie_tree; do none_running "$pid" || zombie_left+=$(ps -o command= -p "$pid" 2>/dev/null)$'\n'; done
+    zombie_state=$(ps -o stat= -p "$zombie_run" 2>/dev/null) || :
+    kill_listed "$zombie_list"
+    kill "$zombie_parent" 2>/dev/null || :
+    { wait "$zombie_parent"; } 2>/dev/null || :
+    rm -rf .pod/locks/*.lock
+    [[ $zombie_state == Z* ]] || fail "run-role was collected before its role was checked: ${zombie_state:-gone}"
+    [[ -z $zombie_left ]] || fail "still running beside an uncollected, killed run-role: $zombie_left"
+    ok "a killed run-role its caller has not collected still ends its role"
+fi
 
 rm -rf .pod/status
 old_lock=.pod/locks/STR-26-build-20000101T000000Z.md.lock

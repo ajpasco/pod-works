@@ -7,9 +7,12 @@ usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
+# A killed process its parent has not yet collected (a zombie) is gone too.
 pid_alive() {
-    local err
-    err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]]
+    local err state
+    err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]] || return 1
+    state=$(ps -o stat= -p "$1" 2>/dev/null) || return 0
+    [[ ${state// /} != Z* ]]
 }
 lock_alive() {
     local entry
@@ -364,42 +367,81 @@ case $role in
         ;;
 esac
 scratch=$(mktemp -d) || die "cannot create scratch directory"
-report_lock="" agent_pid="" watchdog_pid="" heartbeat_pid="" status_open=0
+report_lock="" agent_pid="" agent_id="" watchdog_pid="" heartbeat_pid="" status_open=0
 stop_group() { [[ -z $1 ]] || kill -KILL -- "-$1" 2>/dev/null || :; }
-# tree_of <skip> <pid>...: each live process given and every process under it, by parent PID, leaving
-# out the tree under <skip>. Codex starts each shell command in a session of its own, which a group
-# kill misses. Without ps (a sandbox may refuse it) the list is empty.
-tree_of() {
-    local skip=$1
+# A process kept for a later signal is named <pid>@<start time>: once it exits, the system can give
+# its number to another process, such as the founder's editor, which must never be signalled.
+# Without ps (a sandbox may refuse it; Git for Windows has no ps -o) a name is the number alone.
+ps_works=1
+# proc_id <pid>: that process's name, or nothing once it is gone.
+proc_id() {
+    if ((!ps_works)); then printf "%s\n" "$1"; return; fi
+    LC_ALL=C ps -o pid= -o lstart= -p "$1" 2>/dev/null | awk '{ id = $1 "@" $2; for (i = 3; i <= NF; i++) id = id "-" $i; print id }'
+}
+# signal <signal> <name>...: send it to each process still running under that name.
+signal() {
+    local sig=$1 id
     shift
-    ps -A -o pid= -o ppid= 2>/dev/null | awk -v roots="$*" -v skip="$skip" '
-        { alive[$1] = 1; below[$2] = below[$2] " " $1 }
+    for id in "$@"; do
+        [[ -n $id && $(proc_id "${id%%@*}") == "$id" ]] || continue
+        kill "-$sig" "${id%%@*}" 2>/dev/null || :
+    done
+}
+# The provider, and so each process the role starts, carries this run's mark in its environment.
+run_mark=$$-${scratch##*/}
+# role_marked: on Linux, each process still carrying the mark, by name: a command the role detached,
+# whose parent has exited, is found this way too. macOS shows no other process's environment.
+role_marked() {
+    local file
+    [[ $OSTYPE == linux* ]] || return 0
+    grep -lsxzF -- "POD_ROLE_RUN=$run_mark" /proc/[0-9]*/environ | while IFS= read -r file; do
+        file=${file#/proc/}
+        proc_id "${file%/environ}"
+    done
+}
+# role_tree <name>...: each process named that is still running, and every process under it by
+# parent PID, by name. Codex starts each shell command in a session of its own, which a group kill
+# misses. Fails if ps cannot list processes.
+role_tree() {
+    local list
+    list=$(LC_ALL=C ps -A -o pid= -o ppid= -o lstart= 2>/dev/null) && [[ -n $list ]] || return 1
+    awk -v roots="$*" '
+        { start = $3; for (i = 4; i <= NF; i++) start = start "-" $i; id[$1] = $1 "@" start; below[$2] = below[$2] " " $1 }
         END {
             n = split(roots, todo, " ")
             for (i = 1; i <= n; i++) {
-                pid = todo[i]
-                if (pid <= 1 || pid == skip || !(pid in alive) || pid in seen) continue
-                seen[pid] = 1; print pid
+                split(todo[i], part, "@"); pid = part[1]
+                if (pid <= 1 || pid in seen || id[pid] != todo[i]) continue
+                seen[pid] = 1; print todo[i]
                 m = split(below[pid], kids, " ")
-                for (j = 1; j <= m; j++) todo[++n] = kids[j]
+                for (j = 1; j <= m; j++) todo[++n] = id[kids[j]]
             }
-        }'
+        }' <<<"$list"
 }
-# end_role <skip> <pid>...: kill those trees. Each process is stopped when found, so none can start
-# another unseen, and the search repeats until it finds nothing new.
+# end_role <name>...: end those processes and every process under them. Each is stopped when found,
+# so none can start another unseen, and the search repeats until it finds nothing new. Each is
+# checked again just before the kill: one already exiting cannot be stopped, and its number can be
+# given to another process. The first named is killed last: when that is the provider, run-role,
+# waiting for it, carries on only once every other kill is sent.
 end_role() {
-    local pid found=" " more=1
+    local id found=" " more=1 pids=()
     while ((more)); do
         more=0
-        for pid in $(tree_of "$@"); do
-            [[ $found != *" $pid "* ]] || continue
-            kill -STOP "$pid" 2>/dev/null || :
-            found+="$pid " more=1
+        # shellcheck disable=SC2046,SC2086 # one name per word
+        for id in $(role_tree "$@" $found $(role_marked)); do
+            [[ $found != *" $id "* ]] || continue
+            kill -STOP "${id%%@*}" 2>/dev/null || continue
+            found+="$id " more=1
         done
     done
-    # shellcheck disable=SC2086 # one PID per word
-    [[ $found == " " ]] || kill -KILL $found 2>/dev/null || :
+    # shellcheck disable=SC2086 # one name per word
+    for id in $(role_tree $found); do pids=("${id%%@*}" ${pids[@]+"${pids[@]}"}); done
+    ((${#pids[@]} == 0)) || kill -KILL "${pids[@]}" 2>/dev/null || :
 }
+if ! role_tree >/dev/null; then
+    ps_works=0
+    printf "run-role: ps cannot list processes here, so ending a role reaches only its process group: a command it starts in a session of its own can outlive it.\n" >&2
+fi
 group_running() {
     kill -0 -- "-$1" 2>/dev/null || return 1
     [[ $OSTYPE == linux* ]] || return 0
@@ -413,8 +455,21 @@ group_running() {
     done
     return 1
 }
-# The guard is left until last, to finish ending the role if this run-role is killed during the trap.
-trap 'stop_group "$heartbeat_pid"; stop_group "$watchdog_pid"; end_role "$(cat "$scratch/guard" 2>/dev/null)" "$agent_pid"; stop_group "$agent_pid"; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
+# On any exit, end the role and the helpers. Bash's notice of each job ended is not for the caller.
+# shellcheck disable=SC2329 # called from the EXIT trap
+stop_all() {
+    local pid
+    {
+        stop_group "$heartbeat_pid"
+        # shellcheck disable=SC2046,SC2086 # one name per word
+        end_role $agent_id $(cat "$scratch/role-pids" 2>/dev/null)
+        stop_group "$agent_pid"
+        # The watchdog is left until last, to finish ending the role if this run-role is killed now.
+        stop_group "$watchdog_pid"
+        for pid in $heartbeat_pid $agent_pid $watchdog_pid; do wait "$pid" || :; done
+    } 2>/dev/null
+}
+trap 'stop_all; rm -rf "$scratch"; if ((status_open)); then status_line "$status_name stopped before finishing."; fi; if [[ -n $report_lock ]]; then rmdir "$report_lock/$$" "$report_lock" 2>/dev/null || :; fi' EXIT
 trap "exit 130" INT
 trap "exit 143" TERM HUP
 
@@ -593,11 +648,23 @@ case $provider in
             full) args+=(--sandbox danger-full-access) ;;
         esac
         # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled; an older
-        # Codex refuses the key, so it is passed only if it loads, tried in an empty Codex home.
+        # Codex refuses the key, naming the agents table, so Codex is asked first, in an empty Codex
+        # home, for at most 10 seconds. Any other failure keeps the key: helpers are never let in.
         if [[ $sandbox != full ]]; then
             mkdir "$scratch/codex-home"
             codex_home=$(prompt_path "$scratch/codex-home") || die "cannot resolve $scratch/codex-home"
-            if CODEX_HOME=$codex_home "$provider_bin" -c agents.enabled=false features list </dev/null >/dev/null 2>&1; then
+            CODEX_HOME=$codex_home "$provider_bin" -c agents.enabled=false features list </dev/null >/dev/null \
+                2>"$scratch/codex-probe" &
+            probe=$! probe_code=0
+            probe_id=$(proc_id "$probe")
+            for ((tick = 0; tick < 100; tick++)); do kill -0 "$probe" 2>/dev/null || break; sleep 0.1; done
+            ((tick < 100)) || signal KILL "$probe_id"
+            wait "$probe" 2>/dev/null || probe_code=$?
+            if ((probe_code == 0)); then
+                args+=(-c agents.enabled=false)
+            elif ! grep -q '`agents' "$scratch/codex-probe"; then
+                printf "run-role: %s did not say whether it reads agents.enabled (exit %s); passing it anyway.\n" \
+                    "$provider_bin" "$probe_code" >&2
                 args+=(-c agents.enabled=false)
             fi
             args+=(-c features.multi_agent_v2=false)
@@ -839,82 +906,87 @@ export POD_ROLE=$role
 started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start_seconds=$SECONDS
 # Bash job control gives each background job a separate process group on macOS and Linux.
-# A guard under the provider ends the role's whole tree once this run-role is gone: a launcher
-# killed outright runs no trap, and its role must not keep working unseen beside the next launch.
 launcher_pid=$$
 cd -- "$run_dir"
 set -m
-(
-    set +m
-    # This subshell's PID, which exec keeps for the provider. Bash 3.2 has no BASHPID.
-    agent=$(exec /bin/sh -c 'echo "$PPID"')
-    {
-        guard=$(exec /bin/sh -c 'echo "$PPID"')
-        while pid_alive "$launcher_pid"; do /bin/sleep 1; done
-        end_role "$guard" "$agent"
-        kill -KILL 0
-    } </dev/null >/dev/null 2>&1 &
-    printf "%s\n" "$!" >"$scratch/guard"
-    exec "${args[@]}" -- "$prompt"
-) </dev/null >"$provider_output" &
+POD_ROLE_RUN=$run_mark "${args[@]}" -- "$prompt" </dev/null >"$provider_output" &
 agent_pid=$!
+agent_id=$(proc_id "$agent_pid")
 cd -- "$project"
-# The watchdog. Its stderr would carry only Bash's notice that the poll was ended.
-(
-    set +m
-    sleep "$((minutes * 60))" &
-    nap=$!
-    # The nap, and so the watchdog, ends once run-role is gone. Left behind, the watchdog would
-    # hold the caller's output open and could signal a process group whose number was reused.
-    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; kill "$nap"; } </dev/null >/dev/null 2>&1 &
-    poll=$!
-    wait "$nap" || exit 0
-    kill "$poll" 2>/dev/null || :
-    : >"$scratch/timeout"
-    # The role's processes, listed before any can exit and leave its children with no known parent.
-    # run-role ends the listed ones too, since it ends this watchdog once the provider exits.
-    tree_of "" "$agent_pid" | grep -vxF -- "$agent_pid" >"$scratch/role-pids" || :
-    role_pids=$(<"$scratch/role-pids")
-    # shellcheck disable=SC2086 # one PID per word
-    [[ -z $role_pids ]] || kill -TERM $role_pids 2>/dev/null || :
-    kill -TERM -- "-$agent_pid" 2>/dev/null || exit 0
-    for ((grace=0; grace<10; grace++)); do kill -0 -- "-$agent_pid" 2>/dev/null || exit 0; sleep 1; done
-    # shellcheck disable=SC2086 # one PID per word
-    end_role "" "$agent_pid" $role_pids
-    stop_group "$agent_pid"
-) 2>/dev/null &
-watchdog_pid=$!
 if [[ $status_updates != off ]]; then
     (
         set +m
         while sleep "$status_interval"; do
-            kill -0 $$ 2>/dev/null || exit
+            pid_alive "$launcher_pid" || exit
             status_line "$status_name is still running, $(((SECONDS - start_seconds) / 60)) min so far."
         done
     ) &
     heartbeat_pid=$!
 fi
-code=0
-wait "$agent_pid" 2>/dev/null || code=$?
-kill -KILL "$(cat "$scratch/guard" 2>/dev/null)" 2>/dev/null || :
+# The watchdog ends the role at its time limit, and as soon as this run-role is gone: a launcher
+# killed outright runs no trap, and its role must not keep working unseen beside the next launch.
+# Its stderr would carry only Bash's notice that the poll was ended.
+(
+    set +m
+    sleep "$((minutes * 60))" &
+    nap=$!
+    nap_id=$(proc_id "$nap")
+    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; signal TERM "$nap_id"; } </dev/null >/dev/null 2>&1 &
+    poll=$!
+    poll_id=$(proc_id "$poll")
+    if wait "$nap"; then
+        signal TERM "$poll_id"
+        : >"$scratch/timeout"
+        # The role's processes, listed before any can exit and leave its children with no known parent.
+        # run-role ends the listed ones too, should the provider exit first.
+        role_tree "$agent_id" | grep -v "^$agent_pid@" >"$scratch/role-pids" || :
+        # shellcheck disable=SC2046 # one name per word
+        signal TERM $(<"$scratch/role-pids")
+        kill -TERM -- "-$agent_pid" 2>/dev/null || :
+        for ((grace = 0; grace < 10; grace++)); do
+            pid_alive "$launcher_pid" || break
+            kill -0 -- "-$agent_pid" 2>/dev/null || exit 0
+            sleep 1
+        done
+    fi
+    # shellcheck disable=SC2046,SC2086 # one name per word
+    end_role $agent_id $(cat "$scratch/role-pids" 2>/dev/null)
+    stop_group "$agent_pid"
+    # With run-role gone, nothing else ends the progress loop.
+    pid_alive "$launcher_pid" || stop_group "$heartbeat_pid"
+) 2>/dev/null &
+watchdog_pid=$!
+# Bash 5 also returns from wait once the watchdog stops the provider to end it. Wait on until it is
+# gone, or run-role would end the watchdog midway and leave the role's processes stopped.
+{
+    code=0
+    wait "$agent_pid" || code=$?
+    while ((code > 128)) && [[ $(ps -o stat= -p "$agent_pid") == *T* ]]; do
+        sleep .05
+        code=0
+        wait "$agent_pid" || code=$?
+    done
+} 2>/dev/null
 # Join the watchdog before reading the timeout marker so it cannot race the check.
 stop_group "$watchdog_pid"
 wait "$watchdog_pid" 2>/dev/null || :
 watchdog_pid=""
 if [[ -f $scratch/timeout ]]; then
     code=124
-    # Grace is for the provider to shut down. Once it exits, kill any remaining children.
-    # shellcheck disable=SC2046 # one PID per word
-    end_role "" $(cat "$scratch/role-pids" 2>/dev/null)
+    # Grace is for the provider to shut down. Once it exits, end what it left.
+    # shellcheck disable=SC2046 # one name per word
+    end_role $(cat "$scratch/role-pids" 2>/dev/null)
     stop_group "$agent_pid"
     while group_running "$agent_pid"; do
         stop_group "$agent_pid"
         sleep .05
     done
 fi
-# A provider that exits on its own leaves nothing running in its process group either.
+# A provider that exits on its own leaves nothing running in its process group either, nor on Linux
+# anything carrying its mark.
 stop_group "$agent_pid"
-agent_pid=""
+end_role
+agent_pid="" agent_id=""
 stop_group "$heartbeat_pid"
 wait "$heartbeat_pid" 2>/dev/null || :
 heartbeat_pid=""
