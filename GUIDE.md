@@ -86,7 +86,7 @@ Treat them like an engineer working on your machine: use a computer and accounts
 Now open the AI in that folder:
 
 - **Claude:** run `claude`. When it asks **"Do you trust this folder?"**, select **Yes, I trust this folder**, then press Enter. It may open on **No, exit**, with a warning about the kit's start-up hook; pressing Enter there quits. Claude asks before it runs a command; when it asks about `./run-role`, `git` or `gh`, choose the option that stops it asking again for that command, or it will pause at every step.
-- **Codex:** run `codex --dangerously-bypass-approvals-and-sandbox`. (A sandboxed Codex can't start the role sessions.) Choose **Trust and continue**, then **Trust all and continue** when it asks about hooks.
+- **Codex:** run `codex --dangerously-bypass-approvals-and-sandbox`. (A sandboxed Codex can't start the role sessions, and on Linux it ends a long local test run when the command that started it returns.) Choose **Trust and continue**, then **Trust all and continue** when it asks about hooks.
 
 Type:
 

@@ -1980,7 +1980,8 @@ ok "a run whose process refuses signals counts as running: no second launch, and
 
 # A local full-test run (--tests) starts on its own and returns at once, so no agent's command time
 # limit cuts a long suite off, and ending the caller's process group, as Codex ends a tool call's,
-# leaves it running. --wait relays it like a role; its report holds the exit code, verdict and output.
+# leaves it running. --wait relays it like a role; its report holds the exit code, the verdict and the
+# output's last lines, and the whole output stays in .pod/status/.
 rm -rf .pod/status
 expect 2 ./run-role --tests
 expect 2 ./run-role --tests STR-30 extra
@@ -1988,9 +1989,16 @@ expect 2 ./run-role --tests ../STR-30
 expect 2 ./run-role --tests STR-30
 exact "$temp/output" "run-role: no checks/test in this worktree"
 mkdir checks
-printf '%s\n' 'echo "suite output"' "until [[ -e $(printf %q "$temp/tests-go") ]]; do /bin/sleep .05; done" \
+printf '%s\n' 'echo "suite output"' "echo \$\$ >$(printf %q "$temp/tests-pid")" \
+    "(/bin/sleep 30) & echo \$! >$(printf %q "$temp/tests-child")" \
+    'for ((line = 1; line <= ${TEST_LINES:-0}; line++)); do echo "line $line"; done' \
+    'key=ghp_; [[ -z ${TEST_KEY:-} ]] || echo "token ${key}0123456789abcdefghij0123 and Authorization: Bearer abc.def"' \
+    "until [[ -e $(printf %q "$temp/tests-go") ]]; do /bin/sleep .05; done" \
     '[[ -z ${TEST_SKIP:-} ]] || echo "Slow tests skipped on GitHub; they run on this computer before each merge."' \
     'exit "${TEST_EXIT:-0}"' >checks/test
+gone() { ! kill -0 "$1" 2>/dev/null; }
+tests_path() { sed -n 's/.* Report: //p' "$1"; }
+rm -f "$temp/tests-go" "$temp/tests-pid" "$temp/tests-child"
 set -m
 { ./run-role --tests STR-30 >"$temp/tests-start" 2>&1; /bin/sleep 30; } &
 caller=$!
@@ -1998,52 +2006,134 @@ set +m
 until_true grep -Fq "started in the background" "$temp/tests-start"
 held_lock
 [[ $held == STR-30-ci-* ]] || fail "unexpected tests lock $held"
-tests_report=$(sed -n 's/.* Report: //p' "$temp/tests-start")
+tests_report=$(tests_path "$temp/tests-start")
 equal "$tests_report" ".pod/reports/$held.md"
+runner=$(ls -A ".pod/locks/$held.md.lock")
+if ! [[ $runner =~ ^[0-9]+$ ]] || ! kill -0 "$runner"; then fail "the run did not register before --tests returned"; fi
 kill -9 -- "-$caller"
 { wait "$caller"; } 2>/dev/null || :
 expect 2 ./run-role build STR-31 --base main
 exact "$temp/output" "run-role: $held is still running in this worktree. Follow it with ./run-role --wait"
 expect 2 ./run-role --tests STR-31
 exact "$temp/output" "run-role: $held is still running in this worktree. Follow it with ./run-role --wait"
+until_true grep -Fq "tests for STR-30 are still running" .pod/status/log
+# Like nohup: a hangup reaches every process of the run and ends none of them.
+# shellcheck disable=SC2046 # one PID per word
+kill -HUP $(process_tree "$runner") 2>/dev/null || :
 touch "$temp/tests-go"
 drain_wait
-contains "$temp/relayed" "tests for STR-30 started: bash checks/test."
+contains "$temp/relayed" "tests for STR-30 started: bash checks/test, time limit 60 min."
+contains "$temp/relayed" "tests for STR-30 are still running"
 contains "$temp/relayed" "tests for STR-30 finished in "
 contains "$temp/relayed" " min: pass (exit 0). Report: $tests_report"
 lacks "$temp/relayed" "stopped without a report"
 for line in "role: ci" "story: STR-30" "exit: 0" "cost_usd: 0.00" "verdict: pass" "suite output"; do exact "$tests_report" "$line"; done
-[[ -z $(ls -A .pod/locks) && -z $(find .pod/status -name '*.log') ]] || fail "a tests run left its lock or live output"
+contains "$tests_report" "All of it: .pod/status/$held.log"
+exact ".pod/status/$held.log" "suite output"
+[[ -z $(ls -A .pod/locks) ]] || fail "a tests run left its lock"
+until_true gone "$(cat "$temp/tests-child")"
+ok "run-role --tests runs checks/test apart from its caller, ignores hangups, and --wait relays its pass"
+
+# A launch holds no pipe of its caller's, so a caller reading its output gets it at once.
+rm -f "$temp/tests-go" "$temp/tests-pid"
+(./run-role --tests STR-30 | cat >"$temp/piped") &
+piped=$!
+until_true gone "$piped"
+contains "$temp/piped" "started in the background"
+held_lock
+until_true test -s "$temp/tests-pid"
+# Killed alone, the run's shell takes checks/test with it, and --wait names the output it left.
+kill -9 "$(ls -A ".pod/locks/$held.md.lock")"
+until_true gone "$(cat "$temp/tests-pid")"
+drain_wait
+contains "$temp/relayed" " $held stopped without a report. Its output so far: .pod/status/$held.log"
+# Many launches at once, with different ids: one runs and every other one is refused.
+rm -f "$temp/tests-pid"
+for ((launch = 0; launch < 12; launch++)); do
+    (code=0; ./run-role --tests "STR-$((40 + launch))" >"$temp/launch-$launch" 2>&1 || code=$?; echo "exit $code" >>"$temp/launch-$launch") &
+done
+wait
+equal "$(grep -l "started in the background" "$temp"/launch-* | wc -l | tr -d " ")" 1
+equal "$(grep -l "is still running in this worktree" "$temp"/launch-* | wc -l | tr -d " ")" 11
+equal "$(grep -l "^exit 2$" "$temp"/launch-* | wc -l | tr -d " ")" 11
+held_lock
+until_true test -s "$temp/tests-pid"
+kill -9 "$(ls -A ".pod/locks/$held.md.lock")"
+until_true gone "$(cat "$temp/tests-pid")"
+drain_wait
+ok "a --tests launch frees its caller's pipe, registers first, is ended with its run, and one launch wins"
+
+touch "$temp/tests-go"
 TEST_EXIT=3 expect 0 ./run-role --tests STR-30
-tests_report=$(sed -n 's/.* Report: //p' "$temp/output")
+tests_report=$(tests_path "$temp/output")
 drain_wait
 contains "$temp/relayed" " min: failed (exit 3). Report: $tests_report"
 exact "$tests_report" "exit: 3"
 exact "$tests_report" "verdict: failed"
 TEST_SKIP=1 expect 0 ./run-role --tests STR-30
-tests_report=$(sed -n 's/.* Report: //p' "$temp/output")
+tests_report=$(tests_path "$temp/output")
 drain_wait
 contains "$temp/relayed" " min: failed (exit 0). Report: $tests_report"
 exact "$tests_report" "verdict: failed"
 exact "$tests_report" 'run-role: checks/test printed "Slow tests skipped", so the slow tests did not run.'
+# The committed report keeps the last 200 lines with likely secrets removed; the whole log keeps all.
+TEST_LINES=1000 TEST_KEY=1 expect 0 ./run-role --tests STR-30
+tests_report=$(tests_path "$temp/output")
+drain_wait
+exact "$tests_report" "line 1000"
+exact "$tests_report" "line 802"
+if grep -Fxq "line 801" "$tests_report"; then fail "the report kept more than the last 200 lines"; fi
+contains "$tests_report" "Output: the last 200 of its 1002 lines at most, likely secrets removed."
+exact "$tests_report" "token [secret removed] and Authorization: [removed]"
+lacks "$tests_report" "0123456789abcdefghij0123"
+lacks "$tests_report" "abc.def"
+log=$(sed -n 's/.*All of it: //p' "$tests_report")
+exact "$log" "line 1"
+contains "$log" "0123456789abcdefghij0123"
+(($(wc -l <"$tests_report") < 220)) || fail "the report is not bounded"
 cp pod.config "$temp/pod.config.saved"
 printf 'status.updates=off\n' >>pod.config
 rm -rf .pod/status
 expect 0 ./run-role --tests STR-30
-tests_report=$(sed -n 's/.* Report: //p' "$temp/output")
+tests_report=$(tests_path "$temp/output")
 drain_wait
 equal "$(cat "$temp/relayed")" "run-role: no role is running."
 exact "$tests_report" "verdict: pass"
 [[ ! -e .pod/status/log ]] || fail "a tests run wrote status lines with status.updates=off"
 cp "$temp/pod.config.saved" pod.config
-rm -f "$temp/tests-go"
+ok "a --tests report records failures and skipped slow tests, bounds its output and removes likely secrets"
+
+# tests.minutes ends a hung run's whole process group (1 minute is 3 seconds with the fake sleep).
+printf 'tests.minutes=1\n' >>pod.config
+rm -f "$temp/tests-go" "$temp/tests-pid" "$temp/tests-child"
 expect 0 ./run-role --tests STR-30
-held_lock
-kill -9 -- "-$(ls -A ".pod/locks/$held.md.lock")"
+tests_report=$(tests_path "$temp/output")
 drain_wait
-contains "$temp/relayed" " $held stopped without a report."
+contains "$temp/relayed" "tests for STR-30 started: bash checks/test, time limit 1 min."
+contains "$temp/relayed" "tests for STR-30 stopped at its 1-min time limit: failed (exit 124). Report: $tests_report"
+exact "$tests_report" "exit: 124"
+exact "$tests_report" "verdict: failed"
+exact "$tests_report" "run-role: checks/test ran past its 1-minute limit (tests.minutes in pod.config) and was stopped."
+until_true gone "$(cat "$temp/tests-pid")"
+until_true gone "$(cat "$temp/tests-child")"
+cp "$temp/pod.config.saved" pod.config
+printf 'tests.minutes=0\n' >>pod.config
+expect 2 ./run-role --tests STR-30
+exact "$temp/output" "run-role: invalid tests.minutes in pod.config"
+cp "$temp/pod.config.saved" pod.config
+# A report that cannot be written is not announced as one, and no lock is left claiming a run.
+if [[ $(id -u) != 0 ]]; then
+    expect 0 ./run-role --tests STR-30
+    chmod a-w .pod/reports
+    touch "$temp/tests-go"
+    drain_wait
+    chmod u+w .pod/reports
+    contains "$temp/relayed" "tests for STR-30 ended (exit 0), but its report could not be written. Output: .pod/status/STR-30-ci-"
+    lacks "$temp/relayed" "Report: "
+    [[ -z $(ls -A .pod/locks) ]] || fail "a run whose report failed left its lock"
+fi
 rm -rf checks .pod/status
-ok "run-role --tests runs checks/test apart from its caller, and --wait relays its pass or failure"
+ok "a --tests run past tests.minutes is ended and fails with exit 124, and an unwritten report is not announced"
 
 new_repo "$temp/target repo"
 target=$PWD
@@ -2408,11 +2498,13 @@ expect 0 "$kit/release" merge
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
 
+# The orchestrator has 10 more words, for starting roles in a way Codex keeps running.
 for role in "$kit"/roles/*.md; do
-    words=$(wc -w <"$role" | tr -d " ")
-    (( words <= 400 )) || fail "$role has $words words, over 400"
+    words=$(wc -w <"$role" | tr -d " ") cap=400
+    [[ ${role##*/} != orchestrator.md ]] || cap=410
+    (( words <= cap )) || fail "$role has $words words, over $cap"
 done
-ok "every role file is 400 words or fewer"
+ok "every role file is 400 words or fewer, the orchestrator 410"
 
 cards=("$kit"/guides/flows/*.md)
 # Ten flow cards is a guide, not a gate: more print a warning and the suite still passes.
@@ -2422,7 +2514,7 @@ for card in "${cards[@]}"; do
     (( $(wc -w <"$card") <= 330 )) || fail "$card exceeds 330 words"
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
-(( standing_words <= 1700 )) || fail "orchestrator has $standing_words standing words, over 1700"
+(( standing_words <= 1710 )) || fail "orchestrator has $standing_words standing words, over 1710"
 kit_words=$(
     {
         cat "$kit/AGENTS.md" "$kit/CLAUDE.md"
@@ -2719,7 +2811,7 @@ contains "$kit/guides/spec.md" 'A check that walks files lists them with `git ls
 ok "the stack rules keep ignored files such as .DS_Store out of file-walking checks"
 
 # v1.6
-contains "$kit/roles/orchestrator.md" 'Start each role in the background and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn.'
+contains "$kit/roles/orchestrator.md" 'Start each role in the background as its own command, never with `&`, `nohup` or `disown`, and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn.'
 contains "$kit/pod.config" 'status.updates=on'
 contains "$kit/GUIDE.md" 'status.updates=off'
 ok "the orchestrator relays role status lines while a role runs, on by default"
@@ -2839,7 +2931,7 @@ tests_at=$(grep -n 'Where should the full test suite run?' "$kit/guides/flows/st
     fail "stories-stop asks where the full tests run outside the pace and the order"
 contains "$kit/guides/flows/stories-stop.md" 'Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`.'
 contains "$kit/guides/spec.md" 'when `docs/spec.md` says `Full tests on: this computer` and `GITHUB_ACTIONS` is `true`, it skips the slow tests'
-contains "$kit/guides/flows/story-loop.md" 'run `<batch path>/run-role --tests STR-<n>` there. It returns at once: repeat `./run-role --wait` until it says no role is running, and the report it names must say `verdict: pass`. Merge with a merge commit after it and CI pass.'
+contains "$kit/guides/flows/story-loop.md" 'run `<batch path>/run-role --tests STR-<n>` there and keep the report path it prints. Repeat `./run-role --wait` until it says no role is running; that report'"'"'s `verdict:` line must say `pass`. Merge with a merge commit after it and CI pass.'
 contains "$kit/guides/flows/stories-stop.md" 'Save both in memory.'
 lacks "$kit/guides/flows/stories-stop.md" 'or a browser'
 contains "$kit/guides/spec.md" 'Say in the baseline that `checks/test` runs the full suite'
@@ -2849,7 +2941,7 @@ lacks "$kit/README.md" 'branch protection the orchestrator offers'
 contains "$kit/GUIDE.md" '## How the branches work'
 contains "$kit/GUIDE.md" 'A batch does the job of `develop`'
 contains "$kit/README.md" '(GUIDE.md#how-the-branches-work)'
-contains "$kit/guides/flows/batch-stop.md" 'run `./run-role --tests <batch name>` in the batch worktree at the pull request'"'"'s head unless batch QA ran on that commit. It returns at once: repeat `./run-role --wait` until it says no role is running, and the report it names must say `verdict: pass`.'
+contains "$kit/guides/flows/batch-stop.md" 'run `./run-role --tests <batch name>` in the batch worktree at the pull request'"'"'s head unless batch QA ran on that commit. Keep the report path it prints, repeat `./run-role --wait` until it says no role is running, and that report'"'"'s `verdict:` line must say `pass`.'
 lacks "$kit/guides/flows/story-loop.md" 'bash checks/test'
 lacks "$kit/guides/flows/batch-stop.md" 'bash checks/test'
 contains "$kit/guides/spec.md" 'It reads that line each time it runs'

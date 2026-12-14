@@ -74,7 +74,7 @@ if [[ ${1:-} == --wait ]]; then
     root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
     cd -- "$root"
     log=.pod/status/log seen=.pod/status/seen
-    end=$((SECONDS + limit))
+    end=$((SECONDS + limit)) idle=0
     while :; do
         size=0 offset=0
         if [[ -f $log ]]; then size=$(wc -c <"$log" | tr -d " "); fi
@@ -96,40 +96,80 @@ if [[ ${1:-} == --wait ]]; then
             mv "$lock" "$dead" 2>/dev/null || continue
             rmdir "$dead"/* "$dead" 2>/dev/null || :
             stopped=${lock##*/}
-            stopped="${stopped%.md.lock} stopped without a report."
+            stopped=${stopped%.md.lock}
+            # A --tests run keeps its output in .pod/status/; name it.
+            if [[ -f .pod/status/$stopped.log ]]; then
+                stopped="$stopped stopped without a report. Its output so far: .pod/status/$stopped.log"
+            else
+                stopped="$stopped stopped without a report."
+            fi
             if [[ -f $log ]]; then printf "%s %s\n" "$(clock)" "$stopped" >>"$log"; continue; fi
             printf "run-role: %s\n" "$stopped"
             exit 0
         done
         [[ -z $stopped ]] || continue
-        if ((!running)); then printf "run-role: no role is running.\n"; exit 0; fi
+        # A run writes its last line before it frees its lock, so read the log once more before
+        # saying no role is running.
+        if ((!running && idle)); then printf "run-role: no role is running.\n"; exit 0; fi
+        if ((!running)); then idle=1; continue; fi
         ((SECONDS < end)) || exit 0
         sleep 1
     done
 fi
 # ./run-role --tests <story-id>: start this worktree's `bash checks/test` on its own and return at
 # once, so no agent's command time limit cuts a long suite off. --wait relays its start, progress and
-# finish lines as for a role. Its report, .pod/reports/<story-id>-ci-<UTC time>.md, the one builders
-# read, gets the exit code, the output and the verdict: pass for exit 0 with no "Slow tests skipped"
-# line, otherwise failed. No model runs, so it costs nothing.
+# finish lines as for a role. Its report, .pod/reports/<story-id>-ci-<UTC time>.md, is the `ci` report
+# builders read: the exit code, the verdict (pass: exit 0 and no "Slow tests skipped" line) and the
+# output's last 200 lines with likely secrets removed. The whole output stays in .pod/status/, which
+# Git ignores. tests.minutes in pod.config limits the run (default 60 minutes).
 if [[ ${1:-} == --tests ]]; then
     [[ $# -eq 2 && $2 =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || usage
     root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
     cd -- "$root"
     [[ -f checks/test ]] || die "no checks/test in this worktree"
-    updates="" interval=""
+    updates="" interval="" minutes=""
     if [[ -f pod.config ]]; then
         updates=$(config status.updates pod.config)
         interval=$(config status.interval pod.config)
+        minutes=$(config tests.minutes pod.config)
     fi
     case $updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
     [[ -n $interval ]] || interval=300
     [[ $interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
+    [[ -n $minutes ]] || minutes=60
+    [[ $minutes =~ ^[1-9][0-9]{0,4}$ ]] || die "invalid tests.minutes in pod.config"
+    pid_alive() { local err; err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]]; }
     tests_line() {
         [[ $updates != off ]] || return 0
         printf "%s %s\n" "$(date -u +%H:%M)" "$*" >>.pod/status/log || :
     }
+    # End a process group: TERM, up to ten seconds to finish, then KILL.
+    end_group() {
+        local tick
+        kill -TERM -- "-$1" 2>/dev/null || return 0
+        for ((tick = 0; tick < 10; tick++)); do kill -0 -- "-$1" 2>/dev/null || return 0; sleep 1; done
+        kill -KILL -- "-$1" 2>/dev/null || :
+    }
+    # Likely secrets kept out of the committed lines: the pre-commit hook's key patterns, private key
+    # blocks and authorization values.
+    redact() {
+        awk '/-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----/ { key = 1 }
+            key { if (/-----END /) key = 0; print "[private key removed]"; next } { print }' |
+            sed -E -e 's/(AKIA|ASIA)[A-Z0-9]{16}|(sk-|[sr]k_live_|ghp_|github_pat_)[A-Za-z0-9_-]{16,}/[secret removed]/g' \
+                -e 's/([Aa]uthorization"?[[:space:]]*[:=][[:space:]]*)[^[:space:]",;]+([[:space:]]+[^[:space:]",;]+)?/\1[removed]/g' \
+                -e 's/([Bb]earer[[:space:]]+)[^[:space:]",;]+/\1[removed]/g'
+    }
     mkdir -p .pod/reports .pod/locks .pod/status
+    # Launches pass this gate one at a time, so two cannot both find the worktree free. It is held
+    # for a moment; a gate a minute old was left by a launch that was killed.
+    gate=.pod/locks/tests.gate lock="" held_gate=0
+    trap '((!held_gate)) || rmdir -- "$gate"; [[ -z $lock ]] || rm -rf -- "$lock"' EXIT
+    for ((tries = 0; ; tries++)); do
+        if mkdir "$gate" 2>/dev/null; then held_gate=1; break; fi
+        if [[ -n $(find "$gate" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then rmdir -- "$gate" 2>/dev/null; continue; fi
+        ((tries < 300)) || die "another --tests launch is starting in this worktree; try again"
+        sleep .1
+    done
     refuse_running
     while :; do
         report=.pod/reports/$2-ci-$(date -u +%Y%m%dT%H%M%SZ).md
@@ -137,52 +177,94 @@ if [[ ${1:-} == --tests ]]; then
         if mkdir "$lock" 2>/dev/null; then
             [[ -e $report || -L $report ]] || break
             rmdir "$lock"
-        elif [[ ! -d $lock ]]; then die "cannot reserve $report"
+        elif [[ ! -d $lock ]]; then lock=""; die "cannot reserve $report"
         fi
+        lock=""
         sleep 1
     done
-    trap 'rm -rf -- "$lock"' EXIT
     refuse_running "$lock"
+    rmdir -- "$gate"
+    # shellcheck disable=SC2034 # read by the exit trap
+    held_gate=0
     output=.pod/status/${report##*/}
     output=${output%.md}.log
     started=$(date -u +%Y-%m-%dT%H:%M:%SZ) start_seconds=$SECONDS
-    tests_line "tests for $2 started: bash checks/test."
     # Job control gives the run its own process group, so it outlives the agent's tool call even
     # where the call's whole group is ended (Codex). Like nohup, it ignores hangups and reads nothing.
     set -m
     (
         trap - EXIT
         trap '' HUP
-        set +e +m
-        heartbeat=""
-        if [[ $updates != off ]]; then
-            (
-                while sleep "$interval"; do
-                    lock_alive "$lock" || exit
-                    tests_line "tests for $2 are still running, $(((SECONDS - start_seconds) / 60)) min so far."
-                done
-            ) &
-            heartbeat=$!
-        fi
-        code=0
-        bash checks/test >"$output" 2>&1 || code=$?
-        [[ -z $heartbeat ]] || kill "$heartbeat" 2>/dev/null
-        verdict=pass skipped=""
+        set +e
+        # Register before the tests start, so a live run never has a lock that reads dead. With the
+        # lock gone (the launch was stopped), nothing starts.
+        self=$(exec sh -c 'echo "$PPID"')
+        mkdir "$lock/$self" 2>/dev/null || exit
+        tests_line "tests for $2 started: bash checks/test, time limit $minutes min."
+        # checks/test gets a process group of its own, with a guard that ends the group if this run
+        # is killed.
+        set -m
+        (
+            set +m
+            (while pid_alive "$self"; do sleep 1; done; kill -KILL 0) &
+            exec bash checks/test
+        ) >"$output" 2>&1 &
+        tests=$!
+        set +m
+        ticks=0 timed_out=0
+        while kill -0 "$tests" 2>/dev/null; do
+            if ((ticks >= minutes * 60)); then timed_out=1; break; fi
+            sleep 1
+            ticks=$((ticks + 1))
+            if ((ticks % interval == 0)); then
+                tests_line "tests for $2 are still running, $(((SECONDS - start_seconds) / 60)) min so far."
+            fi
+        done
+        if ((timed_out)); then end_group "$tests"; fi
+        wait "$tests"
+        code=$?
+        if ((timed_out)); then code=124; fi
+        # Whatever checks/test left running, such as an emulator or a dev server, would hold the
+        # next run's devices and ports.
+        end_group "$tests"
+        verdict=pass note=""
         [[ $code == 0 ]] || verdict=failed
-        if grep -q "Slow tests skipped" "$output"; then verdict=failed skipped=1; fi
-        {
+        if ((timed_out)); then
+            note="run-role: checks/test ran past its $minutes-minute limit (tests.minutes in pod.config) and was stopped."
+        elif grep -q "Slow tests skipped" "$output"; then
+            verdict=failed note='run-role: checks/test printed "Slow tests skipped", so the slow tests did not run.'
+        fi
+        total=$(wc -l <"$output" | tr -d " ")
+        if {
             printf "role: ci\nstory: %s\ncommand: bash checks/test\nstarted: %s\nfinished: %s\nexit: %s\n" \
-                "$2" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code"
-            printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict"
-            [[ -z $skipped ]] || printf 'run-role: checks/test printed "Slow tests skipped", so the slow tests did not run.\n'
-            cat "$output"
-        } >"$report.part" && mv -f "$report.part" "$report" && rm -f "$output"
-        tests_line "tests for $2 finished in $(((SECONDS - start_seconds + 59) / 60)) min: $verdict (exit $code). Report: $report"
+                "$2" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" &&
+                printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict" &&
+                { [[ -z $note ]] || printf "%s\n" "$note"; } &&
+                printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
+                tail -n 200 "$output" | cut -c 1-400 | redact
+        } >"$report.part" && mv -f "$report.part" "$report"; then
+            if ((timed_out)); then
+                tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
+            else
+                tests_line "tests for $2 finished in $(((SECONDS - start_seconds + 59) / 60)) min: $verdict (exit $code). Report: $report"
+            fi
+        else
+            rm -f "$report.part"
+            tests_line "tests for $2 ended (exit $code), but its report could not be written. Output: $output"
+        fi
         rm -rf -- "$lock"
     ) </dev/null >/dev/null 2>&1 &
-    mkdir "$lock/$!" 2>/dev/null || :
+    runner=$!
+    set +m
+    # Return once the run has registered (or has already finished), so the lock is live from here on.
+    for ((tries = 0; ; tries++)); do
+        [[ -d $lock && ! -d $lock/$runner ]] || break
+        pid_alive "$runner" || die "the tests did not start"
+        ((tries < 300)) || die "the tests did not start within 30 seconds"
+        sleep .1
+    done
     trap - EXIT
-    printf "run-role: tests for %s started in the background. Follow them with ./run-role --wait. Report: %s\n" "$2" "$report"
+    printf "run-role: tests for %s started in the background. Repeat ./run-role --wait until it says no role is running, then read the verdict in this report. Report: %s\n" "$2" "$report"
     exit 0
 fi
 [[ $# -ge 2 ]] || usage
