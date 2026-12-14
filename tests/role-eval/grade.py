@@ -6,7 +6,7 @@
     python3 -I grade.py verdict <before passes> <after passes>  PROVED, ALREADY HELD or NOT PROVED
 
 run exits 0 pass, 1 fail, 2 expected failure, 3 no result, 4 usage limit, 5 expected failure that passed.
-A case with clarity=<mockup> also renders that mockup with clarity_check.py (its report, JSON and section PNGs
+A case with clarity=<mockup> also renders that mockup with render_check.py (its report, JSON and section PNGs
 go in the run directory); a checker that could not run (no Chromium) is no result, never a pass.
 """
 import importlib.util
@@ -47,8 +47,8 @@ def named_files(case):
 
 
 def clarity(case, run):
-    """Render the collected mockup with clarity_check.py: (passed, detail), or None when it could not be checked."""
-    out = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent / "clarity_check.py"),
+    """Render the collected mockup with render_check.py: (passed, detail), or None when it could not be checked."""
+    out = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent.parent.parent / "guides" / "design" / "render_check.py"),
                           str(run / "files" / case["clarity"]), "--json", str(run / "clarity.json"), "--shots", str(run / "shots")],
                          capture_output=True, text=True, timeout=900)
     (run / "clarity.txt").write_text(out.stdout + out.stderr)

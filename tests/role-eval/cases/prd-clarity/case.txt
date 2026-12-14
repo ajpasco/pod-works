@@ -1,5 +1,5 @@
 # With an approved PRD and Clarity in docs/design/, prd draws the full mockup, and its render meets Clarity:
-# tests/role-eval/clarity_check.py renders docs/mockup.html at 390 and 1280, light and dark, and checks every
+# guides/design/render_check.py renders docs/mockup.html at 390 and 1280, light and dark, and checks every
 # colour, font, type size, line height, radius, shadow and contrast the browser computed against the look's
 # tokens.json, the buttons' 12px desktop corner and phone capsule, and that nothing loads from another site.
 # setup.sh copies the kit's current Clarity files, so a change to the look is drawn and checked here.

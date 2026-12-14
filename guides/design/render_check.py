@@ -1,14 +1,21 @@
-"""Clarity conformance: render a mockup in headless Chromium and check what the browser computed. No model.
+"""Render check: render a mockup in headless Chromium and check what the browser computed against its look. No model.
 
-    python3 -I clarity_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--chromium <path>]
+    python3 -I render_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--chromium <path>]
+                               [--look-shots <dir> --preview <guides/design/preview.html>]
 
 The look's files are read from design/ beside the mockup (docs/design/tokens.json, tokens.css, components.css).
 The page is rendered 390 and 1280 wide, light and dark, with script off as mockup-check renders it, and again
-light with script on. Every visible element's computed colours, font, type size, line height, corner radius and
-shadow must be Clarity's for that mode; text and control edges must meet WCAG AA contrast on the colours drawn;
-.btn keeps the desktop corner at 1280 and is a capsule at 390; icon buttons are circles; nothing is requested
-from outside file:// and tokens.css and components.css are loaded. Spacing is reported, not failed.
+light with script on. A page that pins data-theme on <html> is switched to each render's mode, so its dark
+render is really dark. Every visible element's computed colours, font, type size, line height, corner radius and
+shadow must be the look's for that mode (its phone values up to the phone width); text and control edges must
+meet WCAG AA contrast on the colours drawn; .btn keeps the desktop corner at 1280 and is a capsule at 390; icon
+buttons are circles; at 390 every link, button and field is at least 44px each way with 8px between targets;
+nothing runs off the side of the screen or is cut off sideways; no emoji stands in for an icon; no decorative
+gradient or blur; nothing is requested from outside file: URLs and tokens.css and components.css are loaded.
+Spacing is reported, not failed.
 --shots saves a PNG of every section[id] at 390 and 1280 in light mode as <id>-<width>.png.
+--look-shots saves the look's own panel of the preview page, light, at 390 and 1280, as look-<width>-<n>.png,
+one PNG per screen height: the reference a design reviewer compares the mockup with.
 
 Exit 0 pass; 1 FAIL (a rule broken, an unreadable token file, a missing mockup or a render error);
 2 FAIL, not checked (no Chromium, or a fault in this checker). Every non-zero exit prints FAIL.
@@ -132,6 +139,10 @@ class Look:
         try:
             data = json.loads(path.read_text())
             colors = {mode: {k: parse_color(v) for k, v in data["color"][mode].items()} for mode in ("light", "dark")}
+            # A look's phone values replace its own up to the phone width (Clarity's grey ground).
+            phone_colors = {mode: {k: parse_color(v) for k, v in data.get("phone", {}).get("color", {}).get(mode, {}).items()}
+                            for mode in ("light", "dark")}
+            self.slug = str(data.get("meta", {}).get("slug", ""))
             self.sizes = sorted(px(v) for v in data["text"].values())
             self.leading = {float(v) for v in data["leading"].values()} | {float(data["hero"]["leading"])}
             self.radii = sorted({px(v) for v in data["radius"].values()} | {0.0})
@@ -148,12 +159,13 @@ class Look:
             self.phone_max = float(phone.group(1)) if phone else 640.0
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise RenderError(f"unreadable token file {path}: {error!r}")
-        if any(c is None for mode in colors.values() for c in mode.values()):
+        if any(c is None for table in (colors, phone_colors) for mode in table.values() for c in mode.values()):
             raise RenderError(f"unreadable token file {path}: a colour it holds is not a colour")
         self.colors = colors
+        self.phone_colors = {mode: {**colors[mode], **phone_colors[mode]} for mode in colors}
         # Alpha forms the look itself defines: its own translucent tokens and shadow colours, and the
         # color-mix(..., N%, transparent) mixes components.css draws (the tab bar, progress tracks, hovers).
-        alphas = {round(c[3], 3) for mode in colors.values() for c in mode.values() if 0 < c[3] < 1}
+        alphas = {round(c[3], 3) for table in (colors, phone_colors) for mode in table.values() for c in mode.values() if 0 < c[3] < 1}
         for mode in self.shadow_tokens.values():
             for value in mode.values():
                 alphas |= {round(c[3], 3) for _, _, c in parse_shadow(value) if c and 0 < c[3] < 1}
@@ -175,6 +187,10 @@ class Look:
         for key in m.group(1).split("."):
             node = node[key]
         return node
+
+    def palette(self, mode, width):
+        """The colours allowed in a mode at a width: the phone's replace the look's own up to the phone width."""
+        return self.phone_colors[mode] if width <= self.phone_max else self.colors[mode]
 
     def mode_shadows(self, mode, components):
         """Each allowed shadow as parsed layers: the tokens, and the inset underline components.css draws."""
@@ -346,7 +362,16 @@ class Browser:
         shutil.rmtree(self.profile, ignore_errors=True)
 
 
-COLLECT = Path(__file__).with_name("clarity_collect.js")
+COLLECT = Path(__file__).with_name("render_collect.js")
+
+
+def pin(mode):
+    """Script that sets a pinned data-theme on <html> to this render's mode; returns the pinned value, or null."""
+    m = json.dumps(mode)
+    return ("(() => { const r = document.documentElement, t = r.getAttribute('data-theme'); "
+            f"if ((t === 'light' || t === 'dark') && t !== {m}) {{ r.setAttribute('data-theme', {m}); "
+            # The switch starts the page's colour transitions; end them, so the colours read are the new mode's.
+            "for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish(); return t; } return null; })()")
 
 
 def render(browser, url, width, mode, script, fonts, shots):
@@ -367,12 +392,15 @@ def render(browser, url, width, mode, script, fonts, shots):
         browser.wait_event("Page.loadEventFired", session, 60)
         browser.call("Runtime.evaluate", {"expression": "document.fonts.ready.then(() => 1)", "awaitPromise": True}, session, timeout=30)
         time.sleep(0.3 if script else 0.1)
+        # A page that pins its mode on <html> is drawn in this render's mode, so its dark render is checked dark.
+        pinned = browser.call("Runtime.evaluate", {"expression": pin(mode), "returnByValue": True}, session)["result"].get("value")
         source = COLLECT.read_text()
         result = browser.call("Runtime.evaluate", {"expression": f"({source})({json.dumps(fonts)})", "returnByValue": True}, session,
                               timeout=120)
         if result.get("exceptionDetails"):
             raise RenderError(f"reading the page failed: {result['exceptionDetails'].get('exception', {}).get('description', '')[:300]}")
         data = result["result"]["value"]
+        data["pinned"] = pinned
         if shots is not None:
             # After the checks: each section scrolled into a window as tall as it, so sticky bars sit where a
             # person scrolling to it would see them, not where a capture beyond the window leaves them.
@@ -398,6 +426,54 @@ def render(browser, url, width, mode, script, fonts, shots):
             browser.call("Target.closeTarget", {"targetId": target}, timeout=15)
         except RenderError:
             pass
+
+
+LOOK_TILE = {390: 1560, 1280: 1200}  # one screen height per reference PNG, so an image viewer keeps the detail
+LOOK_TILES = 3
+
+
+def look_reference(browser, look, preview, out):
+    """Capture the look's own panel of the preview page (section#look-<slug>), light, script off, at 390 and 1280,
+    in tiles of one screen height, at most LOOK_TILES per width. A look the preview does not show gets none."""
+    for old in out.glob("look-*.png"):
+        old.unlink()
+    if not look.slug or not preview.is_file():
+        return []
+    saved = []
+    for width in WIDTHS:
+        target = browser.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+        session = browser.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        try:
+            browser.call("Page.enable", {}, session)
+            browser.call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]}, session)
+            browser.call("Emulation.setScriptExecutionDisabled", {"value": True}, session)
+            browser.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "light"},
+                                                                     {"name": "prefers-reduced-motion", "value": "reduce"}]}, session)
+            browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, session)
+            browser.call("Page.navigate", {"url": preview.resolve().as_uri()}, session)
+            browser.wait_event("Page.loadEventFired", session, 60)
+            show = ("(() => { const want = document.getElementById(%s); if (!want) return null; "
+                    "for (const p of document.querySelectorAll('[role=tabpanel]')) p.hidden = p !== want; "
+                    "want.hidden = false; const r = want.getBoundingClientRect(); "
+                    "return [r.left + scrollX, r.top + scrollY, r.width, r.height]; })()") % json.dumps("look-" + look.slug)
+            box = browser.call("Runtime.evaluate", {"expression": show, "returnByValue": True}, session)["result"].get("value")
+            if not box or box[2] < 1 or box[3] < 1:
+                return saved
+            tile = LOOK_TILE[width]
+            browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": tile, "deviceScaleFactor": 1, "mobile": False}, session)
+            for n in range(min(LOOK_TILES, int(-(-box[3] // tile)))):
+                top = box[1] + n * tile
+                shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
+                    "x": box[0], "y": top, "width": box[2], "height": min(tile, box[1] + box[3] - top), "scale": 1}}, session, timeout=120)
+                name = out / f"look-{width}-{n + 1}.png"
+                name.write_bytes(base64.b64decode(shot["data"]))
+                saved.append(name.name)
+        finally:
+            try:
+                browser.call("Target.closeTarget", {"targetId": target}, timeout=15)
+            except RenderError:
+                pass
+    return saved
 
 
 # ---------- Checks ----------
@@ -431,12 +507,12 @@ class Checker:
             entry["renders"].append(label)
         entry["count"] = max(entry["count"], 1)
 
-    def color_ok(self, c, mode):
+    def color_ok(self, c, palette):
         if c is None:
             return False
         if c[3] <= 0.001:
             return True
-        for token in self.look.colors[mode].values():
+        for token in palette.values():
             if all(abs(c[i] - token[i]) <= 1.01 for i in range(3)):
                 if abs(c[3] - token[3]) <= 0.011:
                     return True
@@ -444,24 +520,27 @@ class Checker:
                     return True
         return False
 
-    def nearest(self, c, mode):
-        best = min(self.look.colors[mode].items(), key=lambda kv: sum((c[i] - kv[1][i]) ** 2 for i in range(3)))
-        return f"a Clarity {mode} colour (nearest: {best[0]} {hexof(best[1])}; the {len(self.look.colors[mode])} in tokens.json color.{mode})"
+    def nearest(self, c, mode, palette, phone):
+        best = min(palette.items(), key=lambda kv: sum((c[i] - kv[1][i]) ** 2 for i in range(3)))
+        where = f"color.{mode}" + (f" with phone.color.{mode}" if phone else "")
+        return f"a look {mode} colour (nearest: {best[0]} {hexof(best[1])}; the {len(palette)} in tokens.json {where})"
 
     def check_render(self, label, width, mode, data, events, design_dir):
         look = self.look
-        mode = data.get("theme") or mode  # a page that pins data-theme is drawn in that mode
+        mode = data.get("theme") or mode  # a pinned data-theme was switched to this mode before reading
         els = data["elements"]
+        palette, phone = look.palette(mode, width), width <= look.phone_max
         # Colours
         for el in els:
             if not el["vis"]:
                 continue
             for prop, value in el["colors"]:
                 c = parse_color(value)
-                if not self.color_ok(c, mode):
-                    self.fail("colour", label, el, prop, hexof(c) if c else value, self.nearest(c, mode) if c else f"a Clarity {mode} colour")
+                if not self.color_ok(c, palette):
+                    self.fail("colour", label, el, prop, hexof(c) if c else value,
+                              self.nearest(c, mode, palette, phone) if c else f"a look {mode} colour")
             if el.get("nativeAccent") == "auto":
-                self.fail("colour", label, el, "accent-color", "auto (the browser's own colour)", f"a Clarity {mode} colour")
+                self.fail("colour", label, el, "accent-color", "auto (the browser's own colour)", f"a look {mode} colour")
         # Type
         stacks = data["fonts"]
         for el in els:
@@ -518,6 +597,9 @@ class Checker:
         self.check_contrast(label, data, mode)
         self.check_requests(label, events, data, design_dir)
         self.check_spacing(data)
+        self.check_targets(label, width, data)
+        self.check_overflow(label, width, data)
+        self.check_tells(label, data)
         if data["frames"]:
             self.fail("unchecked", label, {"sel": ", ".join(data["frames"][:3]), "text": ""}, "frame",
                       f"{len(data['frames'])} iframe, frame, object or embed", "none: their content cannot be checked")
@@ -627,6 +709,49 @@ class Checker:
                 self.fail("design files", label, {"sel": "page", "text": ""}, "stylesheet", f"design/{name} not loaded",
                           f"<link rel=\"stylesheet\" href=\"design/{name}\"> loading {url}")
 
+    def check_targets(self, label, width, data):
+        """At phone width every link, button and field is at least 44px each way, with 8px between targets.
+        A link inside a sentence is exempt, as WCAG 2.5.8 exempts it."""
+        if width > self.look.phone_max:
+            return
+        size, gap = TARGET, TARGET_GAP
+        targets = [t for t in data["targets"] if not t["inline"]]
+        for t in targets:
+            if t["w"] < size - 0.5 or t["h"] < size - 0.5:
+                self.fail("touch target", label, t, "size", f"{t['w']:g}x{t['h']:g}px", f"at least {size:g}x{size:g}px at {width} wide")
+        for i, a in enumerate(targets):
+            for b in targets[i + 1:]:
+                d = side_gap(a, b)
+                if d is not None and d < gap - 0.5:
+                    self.fail("touch target", label, a, f"distance to {b['sel']}" + (f' "{b["text"]}"' if b["text"] else ""),
+                              f"{d:g}px", f"at least {gap:g}px between targets at {width} wide")
+
+    def check_overflow(self, label, width, data):
+        if data["wide"] > width + 1:
+            self.fail("overflow", label, {"sel": "page", "text": ""}, "page width", f"{data['wide']:g}px",
+                      f"no wider than the {width}px window: nothing scrolls sideways")
+        for o in data["overflow"]:
+            self.fail("overflow", label, o, o["kind"], o["value"], o["allowed"])
+
+    def check_tells(self, label, data):
+        """Generic tells the look's own parts never draw: an emoji as an icon, a decorative gradient, a blur."""
+        for el in data["elements"]:
+            if not el["vis"]:
+                continue
+            if el["emoji"]:
+                self.fail("emoji icon", label, el, "text", el["emoji"], "an inline-SVG icon, not an emoji")
+            for g in el["gradients"]:
+                colors = []
+                for c in (parse_color(x) for x in g["colors"]):
+                    if c and c[3] > 0.001 and not any(all(abs(c[i] - d[i]) <= 2 for i in range(3)) for d in colors):
+                        colors.append(c)
+                # The look's own gradients draw one colour against transparent (a select's caret, a progress segment).
+                if g["kind"] != "linear" or len(colors) >= 2:
+                    self.fail("gradient", label, el, "background-image", g["value"][:160],
+                              "no decorative gradient: at most one colour against transparent, as the look's own parts draw")
+            if el["blur"]:
+                self.fail("gradient", label, el, "filter", el["blur"], "no blur on page content (a translucent bar uses backdrop-filter)")
+
     def check_spacing(self, data):
         for el in data["elements"]:
             if not el["vis"]:
@@ -636,6 +761,18 @@ class Checker:
                     kind = "margin" if prop.startswith("margin") else "padding or gap"
                     entry = self.spacing.setdefault(kind, {}).setdefault(f"{value:g}px", [0, el["sel"]])
                     entry[0] += 1
+
+
+TARGET, TARGET_GAP = 44.0, 8.0
+
+
+def side_gap(a, b):
+    """The space between two targets side by side in one row; None for targets in different rows, stacked rows
+    (a list's rows meet at a hairline by design) and a target drawn inside or over another."""
+    if min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) <= 0:
+        return None
+    d = max(b["x"] - (a["x"] + a["w"]), a["x"] - (b["x"] + b["w"]))
+    return d if d >= 0 else None
 
 
 def corner_px(el):
@@ -666,7 +803,7 @@ def same_shadow(got, want):
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
-             "outside request", "design files", "unchecked"]
+             "touch target", "overflow", "emoji icon", "gradient", "outside request", "design files", "unchecked"]
     failures = list(checker.failures.values()) if checker else []
     if error:
         verdict = "FAIL (not checked)" if not_checked else "FAIL"
@@ -695,7 +832,7 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
 
 def main():
     args = sys.argv[1:]
-    opts = {"--json": None, "--shots": None, "--chromium": None}
+    opts = {"--json": None, "--shots": None, "--chromium": None, "--look-shots": None, "--preview": None}
     positional = []
     while args:
         a = args.pop(0)
@@ -703,20 +840,22 @@ def main():
             opts[a] = args.pop(0)
         else:
             positional.append(a)
-    if len(positional) != 1:
+    if len(positional) != 1 or bool(opts["--look-shots"]) != bool(opts["--preview"]):
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         sys.exit(2)
     mockup = Path(positional[0]).resolve()
     checker, sections, renders_done, error, not_checked, browser = None, [], [], None, False, None
     shots = Path(opts["--shots"]) if opts["--shots"] else None
+    look_shots = Path(opts["--look-shots"]) if opts["--look-shots"] else None
     try:
         if not mockup.is_file():
             raise RenderError(f"no mockup at {mockup}")
         look = Look(mockup.parent / "design")
         checker = Checker(look)
         browser = Browser(find_chromium(opts["--chromium"]))
-        if shots:
-            shots.mkdir(parents=True, exist_ok=True)
+        for folder in (shots, look_shots):
+            if folder:
+                folder.mkdir(parents=True, exist_ok=True)
         for width, mode, script in RENDERS:
             label = f"{width} {mode}" + (" script on" if script else "")
             data, events = render(browser, mockup.as_uri(), width, mode, script, look.fonts,
@@ -725,11 +864,13 @@ def main():
                 raise RenderError(f"{label}: the page drew nothing")
             sections = data["sections"] if not sections else sections
             checker.check_render(label, width, mode, data, events, mockup.parent / "design")
-            if data.get("theme") and data["theme"] != mode:
-                checker.notes.append(f"{label}: the page pins data-theme={data['theme']}, so it was checked as {data['theme']}")
-            if data["wide"] > width + 1:
-                checker.notes.append(f"{label}: the page is {data['wide']}px wide, wider than the window")
+            if data.get("pinned"):
+                checker.notes.append(f"{label}: the page pins data-theme={data['pinned']}; this render set it to {mode}")
             renders_done.append(label)
+        if look_shots:
+            saved = look_reference(browser, look, Path(opts["--preview"]), look_shots)
+            checker.notes.append(f"look reference: {', '.join(saved)}" if saved else
+                                 f"look reference: none; the preview page shows no look named {look.slug or '(no meta.slug)'}")
     except NotChecked as e:
         error, not_checked = str(e), True
     except RenderError as e:

@@ -3217,7 +3217,10 @@ for look in clarity minimal steel volt; do
 done
 contains "$kit/guides/design/clarity/components.css" '.btn-secondary:hover { border-color: transparent; background: var(--color-selected); }'
 contains "$kit/guides/design/clarity/tokens.css" ' * Best for: Most apps, and the default'
-if grep -rnE 'https?:|@import|url\(' "$kit/guides/design"; then fail "a look or the preview loads something from another site"; fi
+# The looks and the preview page; the render check's own code beside them names a refused proxy address.
+if grep -rnE --include='*.css' --include='*.json' --include='*.html' 'https?:|@import|url\(' "$kit/guides/design"; then
+    fail "a look or the preview loads something from another site"
+fi
 contains "$kit/guides/flows/prd-stop.md" 'Before the first mockup, share `guides/design/preview.html` and ask:'
 contains "$kit/guides/flows/prd-stop.md" '> Which look should I use: one of these, your brand or look, or a design search?'
 contains "$kit/guides/flows/prd-stop.md" 'Recommend Clarity unless another look'"'"'s `Best for:` clearly fits better.'
@@ -3562,7 +3565,7 @@ if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/role-eval/test_grade.py"
     ok "every role-eval case's proved sentence is in the kit, and the grader scores saved reports as they were scored"
     # Renders in Playwright's headless Chromium; on CI without one, only the checks that need no browser run.
-    expect 0 python3 -I "$kit/tests/role-eval/test_clarity_check.py"
+    expect 0 python3 -I "$kit/tests/role-eval/test_render_check.py"
     if grep -q "skipped on CI" "$temp/output"; then
         ok "the Clarity checker fails closed (rendered checks skipped on CI: $(sed -n 's/.*skipped on CI: //p' "$temp/output" | head -n 1))"
     else

@@ -1,5 +1,6 @@
-// Read by clarity_check.py and run in the rendered mockup: every element's computed style, as the browser drew it.
-// Returns plain data; clarity_check.py judges it. Colours come back as rgb(), rgba() or color(srgb ...).
+// Read by render_check.py and run in the rendered mockup: every element's computed style, as the browser drew it,
+// and the boxes of its touch targets and text. Returns plain data; render_check.py judges it. Colours come back
+// as rgb(), rgba() or color(srgb ...).
 (fonts) => {
   const SKIP = new Set(["HEAD", "SCRIPT", "STYLE", "META", "LINK", "TITLE", "NOSCRIPT", "TEMPLATE", "BASE", "BR", "WBR"]);
   const SHAPES = new Set(["path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text", "tspan", "textPath", "use"]);
@@ -8,6 +9,15 @@
   const VALUE_BUTTONS = new Set(["submit", "button", "reset"]);
   const NATIVE = new Set(["checkbox", "radio", "range"]);
   const COLOR = /(?:rgba?|color|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)|\bcurrentcolor\b/gi;
+  // An emoji drawn as one: emoji by default, a pictograph past U+1F000 (no text font draws those), or any
+  // pictograph asking for emoji presentation. A text symbol such as a check mark or a star is not one.
+  const PICT = "(?:\\p{Emoji_Presentation}|(?=\\p{Extended_Pictographic})[\\u{1F000}-\\u{1FAFF}]|\\p{Extended_Pictographic}\\uFE0F)";
+  const EMOJI = new RegExp(PICT, "gu");
+  const EMOJI_ONLY = /^(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F|\s)+$/u;
+  const EMOJI_EDGE = new RegExp(`^${PICT}|${PICT}\\uFE0F?$`, "u");
+  const ICONISH = "button, a, h1, h2, h3, h4, h5, h6, label, li, th, dt, nav, summary, [role=button], [role=tab], [role=link], " +
+    ".chip, .tabs-item, .tab, .list-item-title, .empty-icon, .empty-title, .avatar, .icon, .navbar-title";
+  const BLURRED_OK = new Set(["img", "video", "canvas", "picture"]);
   const probe = document.createElement("span");
   probe.style.setProperty("display", "none", "important");
   document.documentElement.appendChild(probe);
@@ -114,6 +124,14 @@
     }
     const iconOnly = !pseudo && (tag === "button" || el.getAttribute("role") === "button") && !classes.includes("btn-icon") &&
       (el.innerText || "").trim() === "" && !!el.querySelector("svg, img");
+    // Generic tells: an emoji standing in for an icon, a gradient background, a blur on page content.
+    const emojis = textBearing ? text.match(EMOJI) || [] : [];
+    const emojiIcon = emojis.length > 0 && (EMOJI_ONLY.test(text) || !!pseudo || (!!el.closest(ICONISH) && EMOJI_EDGE.test(text.trim())));
+    const gradients = [];
+    for (const g of cs.backgroundImage.match(/(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g) || []) {
+      gradients.push({ kind: g.replace(/^repeating-/, "").split("-")[0], value: g, colors: colorsIn(g, current) });
+    }
+    const blur = !pseudo && !svg && !BLURRED_OK.has(tag) && /blur\(/.test(cs.filter) ? cs.filter : "";
     out.push({
       sel: label(el) + (pseudo ? "::" + pseudo : ""), text: (text || "").slice(0, 40), tag, pseudo, parent, vis, w, h, colors,
       nativeAccent, text_bearing: textBearing, svg,
@@ -126,7 +144,7 @@
       disabled: !pseudo && !!(el.matches(":disabled") || el.closest('[aria-disabled="true"], fieldset:disabled, [inert]')),
       control: !pseudo && ((tag === "input" && TEXT_INPUTS.has(type)) || tag === "textarea" || tag === "select" ||
         classes.includes("input") || classes.includes("switch")),
-      borders, spacing,
+      borders, spacing, emoji: emojiIcon ? emojis.join(" ") : "", gradients, blur,
     });
     return out.length - 1;
   };
@@ -196,10 +214,83 @@
     return { id: s.id, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
   });
   const frames = [...document.querySelectorAll("iframe, frame, object, embed")].filter((f) => f.getBoundingClientRect().width > 0).map(label);
+
+  // Touch targets on the screens (inside section[id]; the opening's links are the mockup's, not the product's):
+  // links, buttons and fields as drawn, a checkbox or radio with its label. A link inside a sentence is inline.
+  const vw = document.documentElement.clientWidth;
+  const TARGETS = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], ' +
+    '[role="tab"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [tabindex]:not([tabindex="-1"])';
+  const targets = [];
+  const taken = new Set();
+  for (const el of document.querySelectorAll(TARGETS)) {
+    if (!el.closest("section[id]") || el.closest('[inert], [aria-hidden="true"]')) continue;
+    const tag = el.tagName.toLowerCase();
+    const type = (el.getAttribute("type") || "").toLowerCase();
+    let box = el;
+    if (tag === "input" && (type === "checkbox" || type === "radio")) {
+      box = el.closest("label") || (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el;
+    }
+    if (taken.has(box)) continue;
+    taken.add(box);
+    const cs = getComputedStyle(box);
+    const rects = [box.getBoundingClientRect()];
+    if (box !== el && getComputedStyle(el).visibility === "visible" && (opacity.get(el) ?? 1) > 0) rects.push(el.getBoundingClientRect());
+    const left = Math.min(...rects.map((r) => r.left)), top = Math.min(...rects.map((r) => r.top));
+    const right = Math.max(...rects.map((r) => r.right)), bottom = Math.max(...rects.map((r) => r.bottom));
+    // Not drawn, drawn off the screen (a skip link), or visually hidden (a 1px box): not a target anyone taps.
+    if (right - left <= 1 || bottom - top <= 1 || cs.visibility !== "visible" || (opacity.get(box) ?? 1) === 0 || right <= 0 || left >= vw) continue;
+    let inline = false;
+    if (tag === "a" && cs.display === "inline" && el.parentElement) {
+      inline = [...el.parentElement.childNodes].some((n) => n !== el && n.textContent.trim() !== "");
+    }
+    const name = (box.innerText || box.value || box.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    targets.push({ sel: label(box), text: name, x: left + scrollX, y: top + scrollY, w: right - left, h: bottom - top, inline });
+  }
+
+  // Text that runs off the side of the window, or is cut off by a box that hides its overflow without an
+  // ellipsis. Text in a box that scrolls sideways is allowed; text drawn wholly off the screen is hidden on purpose.
+  const overflow = [];
+  const clipOf = (el) => {
+    for (let a = el; a && a !== document.documentElement && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === "auto" || cs.overflowX === "scroll") return { scroll: true };
+      if (cs.overflowX === "hidden" || cs.overflowX === "clip") {
+        const r = a.getBoundingClientRect();
+        if (r.width <= 2 || r.height <= 2) return { hidden: true }; // a visually hidden label
+        return { r, el: a, ellipsis: cs.textOverflow === "ellipsis" };
+      }
+    }
+    return null;
+  };
+  const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const flagged = new Set();
+  for (let n = textWalker.nextNode(); n; n = textWalker.nextNode()) {
+    const el = n.parentElement;
+    if (!el || !n.textContent.trim() || flagged.has(el) || el.closest("head, script, style, template, noscript") ||
+      getComputedStyle(el).visibility !== "visible" || (opacity.get(el) ?? 1) === 0) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const rs = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    if (!rs.length) continue;
+    const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right));
+    const clip = clipOf(el);
+    if (clip && (clip.scroll || clip.hidden)) continue;
+    const text = n.textContent.replace(/\s+/g, " ").trim().slice(0, 40);
+    if (right <= 0 || left >= vw) continue;
+    if (clip && !clip.ellipsis && (right > clip.r.right + 1 || left < clip.r.left - 1)) {
+      flagged.add(el);
+      overflow.push({ sel: label(el), text, kind: "text cut off", value: `${Math.round(right - left)}px of text in a ${Math.round(clip.r.width)}px box (${label(clip.el)})`,
+        allowed: "text that wraps or ends in an ellipsis" });
+    } else if (!clip && (right > vw + 1 || left < -1)) {
+      flagged.add(el);
+      overflow.push({ sel: label(el), text, kind: "text off the screen", value: `${Math.round(left)}px to ${Math.round(right)}px`,
+        allowed: `inside the ${vw}px window` });
+    }
+  }
   const theme = document.documentElement.getAttribute("data-theme");
   probe.remove();
   return {
-    elements: out, sections, frames, groups, fonts: stacks,
+    elements: out, sections, frames, groups, fonts: stacks, targets, overflow,
     theme: theme === "light" || theme === "dark" ? theme : null,
     scheme: /dark/.test(getComputedStyle(document.documentElement).colorScheme) ? "dark" : "light",
     sheets: [...document.styleSheets].filter((s) => s.href && !s.disabled).map((s) => s.href),

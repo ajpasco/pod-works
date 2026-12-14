@@ -1,6 +1,6 @@
-"""Offline checks of clarity_check.py: it passes a known-good Clarity page and fails each planted fault. No model.
+"""Offline checks of render_check.py: it passes a known-good Clarity page and fails each planted fault. No model.
 
-    python3 -I tests/role-eval/test_clarity_check.py
+    python3 -I tests/role-eval/test_render_check.py
 
 It renders in headless Chromium. Without one it fails, except on CI (CI or GITHUB_ACTIONS set), where it skips
 and says why; the checks that need no browser still run there.
@@ -16,7 +16,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 kit = here.parent.parent
-checker = here / "clarity_check.py"
+checker = kit / "guides" / "design" / "render_check.py"
 good = (here / "clarity" / "good.html").read_text()
 scratch = Path(tempfile.mkdtemp())
 fails = []
@@ -48,6 +48,12 @@ def run(mockup, env=None):
                          capture_output=True, text=True, env=dict(os.environ, **(env or {})), timeout=600)
     report = json.loads(mockup.with_suffix(".json").read_text())
     return out.returncode, out.stdout, report
+
+
+def run_args(mockup, *extra):
+    out = subprocess.run([sys.executable, "-I", checker, mockup, "--json", mockup.with_suffix(".json"), *map(str, extra)],
+                         capture_output=True, text=True, timeout=600)
+    return out.returncode, out.stdout, json.loads(mockup.with_suffix(".json").read_text())
 
 
 def check(name, got, want):
@@ -174,11 +180,56 @@ if browser:
     grouped = good.replace('<div class="group"><ul class="list">', '<ul class="list group">').replace("</ul></div>", "</ul>", 1)
     _, _, report = run(page("list-group-before", grouped, list_first=False))
     found = {(f["rule"], f["selector"], f["value"], r.split()[0]) for f in report["failures"] for r in f["renders"]}
+    # On a desktop the group draws a 1px hairline (Clarity, 4c7873e), so the rows sit 1px in from its outer edge.
     check("list.group with .list after .group: rows touch the edge", {("group inset", "#list span.avatar", "0px", "390"),
-                                                                     ("group inset", "#list span.avatar", "0px", "1280")} <= found, True)
+                                                                     ("group inset", "#list span.avatar", "1px", "1280")} <= found, True)
     check("list.group with .list after .group: only that rule", sorted({f["rule"] for f in report["failures"]}), ["group inset"])
     code, _, report = run(page("list-group-after", grouped, list_first=True))
     check("list.group with .list before .group passes", (code, report["failures"]), (0, []))
+    # The mechanical design checks: each planted fault fails its rule, named, and only that rule.
+    row = '<div class="row">\n      <button class="btn btn-primary">Add item</button>'
+    mechanical = {
+        "small target at 390": (planted(good, row, '<div class="row"><a href="#form" class="t-small">Details</a></div>\n    '),
+                                "touch target", "size", "390", "#list a.t-small"),
+        "targets 4px apart at 390": (planted(good, row, '<div style="display:flex;gap:var(--space-1)"><button class="btn btn-secondary">Undo</button>'
+                                             '<button class="btn btn-secondary">Redo</button></div>\n    '),
+                                     "touch target", "distance to #list button.btn.btn-secondary \"Redo\"", "390", "#list button.btn.btn-secondary"),
+        "page wider than the window": (planted(good, style, ".navbar { min-width: 480px; }\n"), "overflow", "page width", "390", "page"),
+        "text cut off at 390": (planted(good, style, "#list > p.t-muted { white-space: nowrap; overflow: hidden; max-width: 6em; }\n"),
+                                "overflow", "text cut off", "390", "#list p.t-muted.t-small"),
+        "emoji as an icon": (good.replace('<button class="btn btn-ghost">Clear done</button>', '<button class="btn btn-ghost">\U0001F5D1 Clear done</button>'),
+                             "emoji icon", "text", "1280", "#list button.btn.btn-ghost"),
+        "decorative gradient": (planted(good, style, "#form .card { background-image: linear-gradient(135deg, var(--color-primary), var(--color-accent)); }\n"),
+                                "gradient", "background-image", "1280", "#form form.card.stack"),
+        "glow blob": (planted(good, style, ".empty-icon { background-image: radial-gradient(var(--color-primary), transparent 70%); }\n"),
+                      "gradient", "background-image", "1280", "span.empty-icon"),
+        "blurred content": (planted(good, style, ".empty-icon { filter: blur(12px); }\n"), "gradient", "filter", "1280", "span.empty-icon"),
+    }
+    for name, (html, rule, prop, width, where) in mechanical.items():
+        code, text, report = run(page(name.replace(" ", "-"), html))
+        found = [f for f in report["failures"] if f["rule"] == rule and f["property"] == prop and where in f["selector"]
+                 and any(r.split()[0] == width for r in f["renders"])]
+        check(f"{name}: fails", (code, report["verdict"]), (1, "FAIL"))
+        check(f"{name}: names the fault", bool(found), True)
+        check(f"{name}: only that rule", sorted({f["rule"] for f in report["failures"]}), [rule])
+        if found:
+            check(f"{name}: printed", f"FAIL {rule}: {found[0]['selector']}" in text, True)
+    # A page that pins data-theme="light" is switched to dark for the dark renders, so a fault only dark mode
+    # draws is found; before, the pinned page was checked as light twice.
+    pinned = good.replace('<html lang="en">', '<html lang="en" data-theme="light">')
+    code, _, report = run(page("pinned-light", pinned))
+    check("a page pinned light passes, with its dark renders drawn dark", (code, report["failures"]), (0, []))
+    check("a page pinned light is noted", any("pins data-theme=light; this render set it to dark" in n for n in report["notes"]), True)
+    _, _, report = run(page("pinned-dark-fault", planted(pinned, style, ':root[data-theme="dark"] .list-item-meta { color: var(--color-line); }\n')))
+    check("a fault only the dark mode draws is found on a page pinned light",
+          sorted({(f["rule"], r) for f in report["failures"] for r in f["renders"]}), [("contrast", "1280 dark"), ("contrast", "390 dark")])
+    # The look reference: the look's own panel of the preview page, in screen-height tiles at both widths.
+    ref = scratch / "look-ref"
+    code, _, report = run_args(page("look-ref", good), "--look-shots", ref, "--preview", kit / "guides" / "design" / "preview.html")
+    tiles = sorted(p.name for p in ref.glob("look-*.png"))
+    check("look reference: tiles at 390 and 1280", (code, [t for t in tiles if t.startswith("look-390-")][:1], [t for t in tiles if t.startswith("look-1280-")][:1]),
+          (0, ["look-390-1.png"], ["look-1280-1.png"]))
+    check("look reference: noted", any(n.startswith("look reference: look-390-1.png") for n in report["notes"]), True)
     # A page that breaks the collector with its own script is a render error: FAIL.
     code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))
