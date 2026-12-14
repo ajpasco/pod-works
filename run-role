@@ -141,7 +141,7 @@ if [[ ${1:-} == --tests ]]; then
     pid_alive() { local err; err=$(LC_ALL=C kill -0 "$1" 2>&1) || [[ $err == *"not permitted"* ]]; }
     tests_line() {
         [[ $updates != off ]] || return 0
-        printf "%s %s\n" "$(date -u +%H:%M)" "$*" >>.pod/status/log || :
+        printf "%s %s\n" "$(clock)" "$*" >>.pod/status/log || :
     }
     # End a process group: TERM, up to ten seconds to finish, then KILL.
     end_group() {

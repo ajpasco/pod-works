@@ -2105,10 +2105,18 @@ drain_wait
 ok "a --tests launch frees its caller's pipe, registers first, is ended with its run, and one launch wins"
 
 touch "$temp/tests-go"
-TEST_EXIT=3 expect 0 ./run-role --tests STR-30
+# Its status lines are on the local clock, like a role's (five hours west of UTC here).
+clock_before=$(west_clock)
+TZ=XYZ+5 TEST_EXIT=3 expect 0 ./run-role --tests STR-30
 tests_report=$(tests_path "$temp/output")
 drain_wait
+clock_after=$(west_clock)
 contains "$temp/relayed" " min: failed (exit 3). Report: $tests_report"
+while IFS= read -r tests_status; do
+    [[ $tests_status == "$clock_before tests for STR-30 "* || $tests_status == "$clock_after tests for STR-30 "* ]] ||
+        fail "a --tests status line is not on the local clock ($clock_before): $tests_status"
+done < <(grep -F "tests for STR-30 " "$temp/relayed")
+contains "$temp/relayed" "tests for STR-30 started: bash checks/test"
 exact "$tests_report" "exit: 3"
 exact "$tests_report" "verdict: failed"
 TEST_SKIP=1 expect 0 ./run-role --tests STR-30
