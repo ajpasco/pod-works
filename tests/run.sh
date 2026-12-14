@@ -3154,6 +3154,13 @@ for look in clarity minimal steel volt; do
     contains "$kit/guides/design/$look/components.css" '.tabs { display: flex; gap: var(--space-2); border-bottom: var(--divider); }'
     awk '/^\.tabbar \{/, /\}/' "$kit/guides/design/$look/components.css" | grep -q 'gap: var(--space-2);' ||
         fail "$look: tab bar targets are not 8px apart"
+    # A list that is also a group keeps the group's side padding: .list comes first, as equal rules
+    # let the later one win.
+    list_line=$(grep -n '^\.list {' "$kit/guides/design/$look/components.css" | cut -d: -f1)
+    group_line=$(grep -n '^\.group {' "$kit/guides/design/$look/components.css" | cut -d: -f1)
+    if [[ -z $list_line || -z $group_line ]] || ((list_line > group_line)); then
+        fail "$look: .list comes after .group, so a list that is also a group loses its padding"
+    fi
 done
 contains "$kit/guides/design/clarity/components.css" '.btn-secondary:hover { border-color: transparent; background: var(--color-selected); }'
 contains "$kit/guides/design/clarity/tokens.css" ' * Best for: Most apps, and the default'
