@@ -147,10 +147,15 @@ if [[ $force != --force ]]; then
         fi
     done
 fi
-if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- .pod/screenshots/ "$target/.gitignore"; then
+# .DS_Store: macOS Finder writes one into any folder it opens, and file-name checks would fail on it.
+ignores=()
+for ignored in .pod/screenshots/ .DS_Store; do
+    if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- "$ignored" "$target/.gitignore"; then ignores+=("$ignored"); fi
+done
+if ((${#ignores[@]})); then
     {
         if [[ -s $target/.gitignore ]]; then printf "\n"; fi
-        printf ".pod/screenshots/\n"
+        printf "%s\n" "${ignores[@]}"
     } >>"$target/.gitignore"
 fi
 # Windows checkouts convert line endings by default, which breaks the bash scripts.

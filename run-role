@@ -17,6 +17,8 @@ lock_alive() {
     done
     [[ -z $(find "$1" -maxdepth 0 -mmin +1 2>/dev/null) ]]
 }
+# Status lines carry the local clock the founder sees on their screen, 12-hour as in "7:52 PM".
+clock() { local now; now=$(LC_ALL=C date +"%I:%M %p"); printf "%s" "${now#0}"; }
 # ./run-role --kit-check: say in one line when a newer pod-works release is tagged than this
 # project's ci/kit-version. Silent when up to date, offline or unsure. POD_KIT_REMOTE overrides
 # where releases are read from.
@@ -76,7 +78,7 @@ if [[ ${1:-} == --wait ]]; then
             rmdir "$dead"/* "$dead" 2>/dev/null || :
             stopped=${lock##*/}
             stopped="${stopped%.md.lock} stopped without a report."
-            if [[ -f $log ]]; then printf "%s %s\n" "$(date -u +%H:%M)" "$stopped" >>"$log"; continue; fi
+            if [[ -f $log ]]; then printf "%s %s\n" "$(clock)" "$stopped" >>"$log"; continue; fi
             printf "run-role: %s\n" "$stopped"
             exit 0
         done
@@ -583,7 +585,7 @@ status_line() {
     [[ $status_updates != off ]] || return 0
     # A status line is best effort: failing to write one never fails the role run.
     if mkdir -p "$project/.pod/status"; then
-        printf "%s %s\n" "$(date -u +%H:%M)" "$*" >>"$project/.pod/status/log" || :
+        printf "%s %s\n" "$(clock)" "$*" >>"$project/.pod/status/log" || :
     fi
 }
 status_line "$status_name started on $provider; time limit $minutes min."

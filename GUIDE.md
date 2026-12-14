@@ -128,7 +128,7 @@ Before writing the technical plan, it asks about hosting:
 
 - **"Do you already have a hosting provider for this app?"** If yes, it designs for that host and doesn't push prices on you.
 - If no: **"Would you like us to recommend one based on your monthly budget?"** Say a budget, and it recommends a host within it and shows the monthly cost.
-- If no again: **"Shall we just build the app and you handle deployment?"** It builds the app to production standards, deployable anywhere, and doesn't deploy it.
+- If no again: **"Shall we just build the app and you handle deployment?"** It builds the app to production standards, deployable anywhere, and doesn't deploy it. It doesn't ask about hosting again, and sets up no deploy settings until you name a host.
 
 If there's nothing to host, it skips these. For a phone app it asks: **"Will people install it by hand for now, or from an app store?"**
 
@@ -157,9 +157,9 @@ You can change either answer later. Then it asks you to approve the order. If yo
 
 ## Step 6: GitHub setup
 
-Before the first story, it asks whether the GitHub repository (named after your folder) should be private or public. Private hides your code, but protecting its branches needs a paid GitHub plan (Pro or higher); public is visible to anyone and protection works on every plan. Your answer also lets it create the branches pod-works uses (`main`, `release` and the first batch) and protect them, so nothing merges without passing the checks; it does not ask again. If your project already has a GitHub repository, it names what is missing and asks before changing anything.
+Before the first story, it asks whether the GitHub repository should be private or public, and the question shows the name it proposes: your GitHub account and your folder's name. Answer with another name if you want one. Private hides your code, but protecting its branches needs a paid GitHub plan (Pro or higher); public is visible to anyone and protection works on every plan. Your answer also lets it create the branches pod-works uses (`main`, `release` and the first batch) and protect them, so nothing merges without passing the checks; it does not ask again. If your project already has a GitHub repository, it names what is missing and asks before changing anything.
 
-It then proves the protection works with a throwaway pull request that must fail. **If it says no checks started**, open your repository on github.com, click the **Actions** tab, and if there's a green button to enable workflows, click it. GitHub sometimes holds a new repository's checks until a person confirms; we lost a night to this once.
+It then proves the protection works with a throwaway pull request that must fail. GitHub will email you that its checks failed: that email is this safety test, not a problem. **If it says no checks started**, open your repository on github.com, click the **Actions** tab, and if there's a green button to enable workflows, click it. GitHub sometimes holds a new repository's checks until a person confirms; we lost a night to this once.
 
 ## Step 7: the build
 
@@ -240,7 +240,7 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 - **Mockup**: a clickable picture of the screens, no real data behind it.
 - **Tier**: how big the technical setup is. Simple is usually right.
 - **Story (STR-n)**: one small feature a user can see.
-- **Story 0 (STR-0)**: the first story. It sets up the checks GitHub runs, the git hooks, the app's README and its deploy settings.
+- **Story 0 (STR-0)**: the first story. It sets up the checks GitHub runs, the git hooks, the app's README and, once you have a host, its deploy settings.
 - **Bug (BUG-n)**: something that doesn't work as described; rated critical, high, medium or low.
 - **Requirement (REQ-n)** and **journey (JRN-n)**: numbered lines in the description that tests point back to.
 - **Batch**: a group of four to six stories merged into your main code together.

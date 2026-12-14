@@ -41,6 +41,29 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.1 - unreleased
+
+What changed for you:
+
+- **The repository question names the repository.** "Should the GitHub repository
+  `<account>/<folder>` be private or public?" One answer settles the name too; give another name
+  in the same answer if you want one.
+- **A warning before the safety test's email.** Before the throwaway pull request that proves
+  GitHub refuses a bad merge, the orchestrator tells you GitHub will email you that its checks
+  failed, and that this email is the safety test.
+- **"No host yet" stands.** After you say there is no host yet, the tier question no longer asks
+  about hosting again, and Story 0 plans no deploy settings or deploy preview until you name a host.
+- **Status lines on your clock.** Role status lines show your local time, as in "7:52 PM", like
+  the rest of the screen, instead of UTC.
+- **`.DS_Store` is ignored.** `init` adds it to the project's `.gitignore`, and the spec guide
+  tells file-walking checks to skip ignored files, so a macOS Finder file no longer fails lint.
+- **Chromium only unless you ask.** The spec names its browser engines and why. It installs and
+  tests no engine past Chromium unless your words ask for automated tests in it; other browsers the
+  product must support get a hand check before release. `spec-check` holds Story 0's baseline to
+  the guide.
+
+For kit maintainers: more than ten flow cards is now a warning in `tests/run.sh`, not a failure.
+
 ## 0.6.0 - 2026-12-13
 
 The first public version.
