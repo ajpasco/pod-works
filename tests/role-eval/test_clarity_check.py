@@ -157,6 +157,15 @@ if browser:
     _, _, report = run(page("pill-only", planted_pages["pill button at 1280"][0]))
     check("pill at 1280: only the button rule, only on the desktop",
           sorted({(f["rule"], r.split()[0]) for f in report["failures"] for r in f["renders"]}), [("button shape", "1280")])
+    # A phone screen drawn in a frame on the desktop page: the page sets Clarity's phone radius on a frame no
+    # wider than a phone, so its buttons are capsules at 1280 as on a phone. Set on a wide box, it fails.
+    frame = ('<div class="{0}" style="max-width: {1}px; --btn-radius: var(--radius-button-touch)">'
+             '<button class="btn btn-primary">Save loan</button></div>\n')
+    code, _, report = run(page("phone-frame", planted(good, "  </section>\n\n  <section id=\"form\"", frame.format("phone", 390))))
+    check("a drawn phone frame keeps capsules at 1280", (code, report["failures"]), (0, []))
+    _, _, report = run(page("wide-frame", planted(good, "  </section>\n\n  <section id=\"form\"", frame.format("wide", 900))))
+    check("phone radius on a wide box fails at 1280", sorted({(f["rule"], f["selector"], r.split()[0]) for f in report["failures"]
+                                                              for r in f["renders"]}), [("button shape", "#list button.btn.btn-primary", "1280")])
     # Low contrast in a token colour is not a colour failure.
     _, _, report = run(page("contrast-only", planted_pages["low contrast"][0]))
     check("low contrast is only a contrast failure", sorted({f["rule"] for f in report["failures"]}), ["contrast"])

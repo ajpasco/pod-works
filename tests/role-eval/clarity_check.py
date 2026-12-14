@@ -144,6 +144,8 @@ class Look:
             self.shadow_tokens = {mode: {k: v for k, v in data["shadow"][mode].items()} for mode in ("light", "dark")}
             self.focus_width = px(data["focus"]["width"])
             self.group_pad = px(self.ref(data, data["group"]["pad"]))
+            phone = re.search(r"up to (\d+)px", str(data.get("phone", {}).get("$note", "")))
+            self.phone_max = float(phone.group(1)) if phone else 640.0
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise RenderError(f"unreadable token file {path}: {error!r}")
         if any(c is None for mode in colors.values() for c in mode.values()):
@@ -520,9 +522,20 @@ class Checker:
                 self.fail("button shape", label, el, "border-radius", f"{' '.join(el['radius'])} on {w:g}x{h:g}px",
                           "a circle: as wide as tall, radius at least half")
         elif width >= 1000:
-            if any(abs(r - self.look.btn_desktop) > 0.01 for r in radii):
-                self.fail("button shape", label, el, "border-radius", " ".join(el["radius"]),
-                          f"{self.look.btn_desktop:g}px at {width} wide (tokens.json btn.radius)")
+            # A drawn phone screen: the page set Clarity's phone radius on a frame no wider than a phone, as
+            # tokens.css sets it on the root below the phone width. Its buttons are capsules, as on a phone.
+            scope = el.get("scope") or {}
+            drawn_phone = (not scope.get("root", True) and scope.get("w", 1e9) <= self.look.phone_max + 0.5 and
+                           scope.get("value", "").endswith("px") and abs(px(scope["value"]) - self.look.btn_phone) < 0.01)
+            if drawn_phone:
+                if not capsule:
+                    self.fail("button shape", label, el, "border-radius", f"{' '.join(el['radius'])} on {w:g}x{h:g}px",
+                              f"a capsule in the phone frame {scope['sel']} ({self.look.btn_phone:g}px, phone.btn.radius)")
+            elif any(abs(r - self.look.btn_desktop) > 0.01 for r in radii):
+                where = f"; --btn-radius {scope['value']} set on {scope['sel']}, {scope['w']:g}px wide" if scope and not scope.get("root", True) else ""
+                self.fail("button shape", label, el, "border-radius", " ".join(el["radius"]) + where,
+                          f"{self.look.btn_desktop:g}px at {width} wide (tokens.json btn.radius), or a capsule inside a drawn phone frame "
+                          f"no wider than {self.look.phone_max:g}px that sets --btn-radius to phone.btn.radius")
         elif not capsule:
             self.fail("button shape", label, el, "border-radius", f"{' '.join(el['radius'])} on {w:g}x{h:g}px",
                       f"a capsule at {width} wide ({self.look.btn_phone:g}px, phone.btn.radius)")

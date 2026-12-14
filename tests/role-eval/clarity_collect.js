@@ -104,6 +104,14 @@
       }
     }
     const classes = pseudo ? [] : [...(el.classList || [])];
+    // Where the button's --btn-radius was set: the root (Clarity's own media query) or a drawn frame of the page.
+    let scope = null;
+    if (classes.includes("btn")) {
+      const value = cs.getPropertyValue("--btn-radius").trim();
+      let at = el;
+      while (at.parentElement && getComputedStyle(at.parentElement).getPropertyValue("--btn-radius").trim() === value) at = at.parentElement;
+      scope = { value, root: at === document.documentElement, w: at.getBoundingClientRect().width, sel: label(at) };
+    }
     const iconOnly = !pseudo && (tag === "button" || el.getAttribute("role") === "button") && !classes.includes("btn-icon") &&
       (el.innerText || "").trim() === "" && !!el.querySelector("svg, img");
     out.push({
@@ -112,7 +120,7 @@
       fontFamily: cs.fontFamily, fontSize: num(cs.fontSize), fontWeight: num(cs.fontWeight),
       lineHeight: cs.lineHeight === "normal" ? null : num(cs.lineHeight),
       radius: svg ? [] : [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius],
-      btn: classes.includes("btn"), icon: classes.includes("btn-icon") || (!pseudo && el.matches(".stepper > button")), iconOnly,
+      btn: classes.includes("btn"), scope, icon: classes.includes("btn-icon") || (!pseudo && el.matches(".stepper > button")), iconOnly,
       boxShadow: cs.boxShadow, color: textBearing ? norm(cs.color, current) : null, bg: norm(cs.backgroundColor, current),
       bgImage: tag !== "select" && cs.backgroundImage !== "none", opacity: opacity.get(el) ?? 1,
       disabled: !pseudo && !!(el.matches(":disabled") || el.closest('[aria-disabled="true"], fieldset:disabled, [inert]')),
