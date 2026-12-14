@@ -3,7 +3,7 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --wait [seconds] | --kit-check"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --tests <story-id> | --wait [seconds] | --kit-check"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
@@ -19,6 +19,25 @@ lock_alive() {
 }
 # Status lines carry the local clock the founder sees on their screen, 12-hour as in "7:52 PM".
 clock() { local now; now=$(LC_ALL=C date +"%I:%M %p"); printf "%s" "${now#0}"; }
+# One run at a time in a worktree. Two launches at once can both pass this check, so each checks
+# again once it holds its own lock, and the lock name that sorts first wins.
+refuse_running() {
+    local held
+    for held in .pod/locks/*.lock; do
+        [[ -d $held && $held != "${1:-}" ]] || continue
+        if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
+        if lock_alive "$held"; then
+            held=${held##*/}
+            die "${held%.md.lock} is still running in this worktree. Follow it with ./run-role --wait"
+        fi
+    done
+}
+config() {
+    awk -v key="$1" "index(\$0, key \"=\") == 1 {
+        value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
+        sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
+    } END { print found }" "${2:-$policy/pod.config}"
+}
 # ./run-role --kit-check: say in one line when a newer pod-works release is tagged than this
 # project's ci/kit-version. Silent when up to date, offline or unsure. POD_KIT_REMOTE overrides
 # where releases are read from.
@@ -87,6 +106,84 @@ if [[ ${1:-} == --wait ]]; then
         ((SECONDS < end)) || exit 0
         sleep 1
     done
+fi
+# ./run-role --tests <story-id>: start this worktree's `bash checks/test` on its own and return at
+# once, so no agent's command time limit cuts a long suite off. --wait relays its start, progress and
+# finish lines as for a role. Its report, .pod/reports/<story-id>-ci-<UTC time>.md, the one builders
+# read, gets the exit code, the output and the verdict: pass for exit 0 with no "Slow tests skipped"
+# line, otherwise failed. No model runs, so it costs nothing.
+if [[ ${1:-} == --tests ]]; then
+    [[ $# -eq 2 && $2 =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || usage
+    root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+    cd -- "$root"
+    [[ -f checks/test ]] || die "no checks/test in this worktree"
+    updates="" interval=""
+    if [[ -f pod.config ]]; then
+        updates=$(config status.updates pod.config)
+        interval=$(config status.interval pod.config)
+    fi
+    case $updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
+    [[ -n $interval ]] || interval=300
+    [[ $interval =~ ^[1-9][0-9]{0,5}$ ]] || die "invalid status.interval in pod.config"
+    tests_line() {
+        [[ $updates != off ]] || return 0
+        printf "%s %s\n" "$(date -u +%H:%M)" "$*" >>.pod/status/log || :
+    }
+    mkdir -p .pod/reports .pod/locks .pod/status
+    refuse_running
+    while :; do
+        report=.pod/reports/$2-ci-$(date -u +%Y%m%dT%H%M%SZ).md
+        lock=.pod/locks/${report##*/}.lock
+        if mkdir "$lock" 2>/dev/null; then
+            [[ -e $report || -L $report ]] || break
+            rmdir "$lock"
+        elif [[ ! -d $lock ]]; then die "cannot reserve $report"
+        fi
+        sleep 1
+    done
+    trap 'rm -rf -- "$lock"' EXIT
+    refuse_running "$lock"
+    output=.pod/status/${report##*/}
+    output=${output%.md}.log
+    started=$(date -u +%Y-%m-%dT%H:%M:%SZ) start_seconds=$SECONDS
+    tests_line "tests for $2 started: bash checks/test."
+    # Job control gives the run its own process group, so it outlives the agent's tool call even
+    # where the call's whole group is ended (Codex). Like nohup, it ignores hangups and reads nothing.
+    set -m
+    (
+        trap - EXIT
+        trap '' HUP
+        set +e +m
+        heartbeat=""
+        if [[ $updates != off ]]; then
+            (
+                while sleep "$interval"; do
+                    lock_alive "$lock" || exit
+                    tests_line "tests for $2 are still running, $(((SECONDS - start_seconds) / 60)) min so far."
+                done
+            ) &
+            heartbeat=$!
+        fi
+        code=0
+        bash checks/test >"$output" 2>&1 || code=$?
+        [[ -z $heartbeat ]] || kill "$heartbeat" 2>/dev/null
+        verdict=pass skipped=""
+        [[ $code == 0 ]] || verdict=failed
+        if grep -q "Slow tests skipped" "$output"; then verdict=failed skipped=1; fi
+        {
+            printf "role: ci\nstory: %s\ncommand: bash checks/test\nstarted: %s\nfinished: %s\nexit: %s\n" \
+                "$2" "$started" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code"
+            printf "tokens: input=0 cached=0 cache_write=0 output=0\ncost_usd: 0.00\nverdict: %s\n---\n" "$verdict"
+            [[ -z $skipped ]] || printf 'run-role: checks/test printed "Slow tests skipped", so the slow tests did not run.\n'
+            cat "$output"
+        } >"$report.part" && mv -f "$report.part" "$report" && rm -f "$output"
+        tests_line "tests for $2 finished in $(((SECONDS - start_seconds + 59) / 60)) min: $verdict (exit $code). Report: $report"
+        rm -rf -- "$lock"
+    ) </dev/null >/dev/null 2>&1 &
+    mkdir "$lock/$!" 2>/dev/null || :
+    trap - EXIT
+    printf "run-role: tests for %s started in the background. Follow them with ./run-role --wait. Report: %s\n" "$2" "$report"
+    exit 0
 fi
 [[ $# -ge 2 ]] || usage
 role=$1 story=$2 provider="" base=""
@@ -263,12 +360,6 @@ done
 [[ -d $policy/guides ]] || die "missing guides in $policy_ref"
 mkdir -p "$policy/rules" "$policy/stories"
 
-config() {
-    awk -v key="$1" "index(\$0, key \"=\") == 1 {
-        value = substr(\$0, length(key) + 2); sub(/[ \t]+#.*/, \"\", value)
-        sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
-    } END { print found }" "${2:-$policy/pod.config}"
-}
 if [[ -z $provider ]]; then
     provider=$(config "provider.$role")
     [[ -n $provider ]] || provider=$(config provider.default)
@@ -413,19 +504,6 @@ case $provider in
 esac
 
 mkdir -p .pod/reports .pod/locks
-# One role at a time in a worktree. Two launches at once can both pass this check, so each checks
-# again once it holds its own lock, and the lock name that sorts first wins.
-refuse_running() {
-    local held
-    for held in .pod/locks/*.lock; do
-        [[ -d $held && $held != "${1:-}" ]] || continue
-        if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
-        if lock_alive "$held"; then
-            held=${held##*/}
-            die "${held%.md.lock} is still running in this worktree. Follow it with ./run-role --wait"
-        fi
-    done
-}
 refuse_running
 # The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
 # folders, which Git never tracks, and a lock deleted mid-run does not fail a finished run.

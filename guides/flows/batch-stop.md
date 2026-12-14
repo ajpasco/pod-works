@@ -3,7 +3,7 @@
 Start after all stories merge into the batch.
 
 1. In the batch worktree run `./ci/severity-check.sh` and resolve errors. Run `batch-review --base main`, then batch `qa` for the full regression. Use `mid-batch` for blockers and refresh the checks.
-2. Open the batch pull request to `main`, with the `./cost` total and unknown and not-recorded counts. Check it can merge before waiting on CI; sync first if it conflicts. With `Full tests on: this computer` in the batch's `docs/spec.md`, run `bash checks/test` in the batch worktree at the pull request's head unless batch QA ran on that commit.
+2. Open the batch pull request to `main`, with the `./cost` total and unknown and not-recorded counts. Check it can merge before waiting on CI; sync first if it conflicts. With `Full tests on: this computer` in the batch's `docs/spec.md`, run `./run-role --tests <batch name>` in the batch worktree at the pull request's head unless batch QA ran on that commit. It returns at once: repeat `./run-role --wait` until it says no role is running, and the report it names must say `verdict: pass`.
 3. Offer `demo` before requesting the merge at every batch, at every pace. Show final QA screenshots. Name each open mockup difference in plain words and ask "Which should I fix now?" Use `mid-batch` for chosen bugs, refresh batch checks and show results. Keep the rest in the backlog.
 4. Ask "Will you merge the pull request into your main code?" End the merge request with "After you merge, open a new session here and type: start pod-works."
 

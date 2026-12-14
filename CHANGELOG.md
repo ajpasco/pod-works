@@ -65,6 +65,12 @@ What changed for you:
   tests no engine past Chromium unless your words ask for automated tests in it; a browser the
   product must support is not that ask. An engine you add runs in CI like Chromium. `spec-check`
   holds Story 0's baseline to the guide, and a spec fix that changes the stack is checked again.
+- **Long local test runs finish (#33).** With `Full tests on: this computer`, the orchestrator
+  starts the full suite with `./run-role --tests`, which returns at once and runs `checks/test`
+  on its own, so neither Claude Code's command time limit nor the end of a Codex tool call cuts
+  an emulator suite off. Its start, progress and finish lines arrive like a role's, and its
+  report, `.pod/reports/<story>-ci-<time>.md`, holds the result and the output for the builder.
+  A "Slow tests skipped" line counts as a failure.
 
 Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
 committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:
