@@ -82,6 +82,15 @@ tests/role-eval/run.sh --all --dry-run    # the estimate only; --cap <usd> moves
 tests/role-eval/run.sh away-done away-running away-failed away-stopped --once --cap 5   # one run each, no repeats
 ```
 
+A case with `clarity=docs/mockup.html` (`prd-clarity`) also renders the mockup with
+`tests/role-eval/clarity_check.py`, free and with no model: in Playwright's headless Chromium shell, at 390
+and 1280, light and dark, every computed colour, font, type size, line height, radius and shadow must be one of
+the look's own values in `docs/design/tokens.json`, text and field edges must pass AA contrast, buttons keep
+the desktop corner and are capsules on a phone, a group's rows keep its side padding, and nothing loads from
+another site. Spacing is reported, not failed. With no Chromium it fails closed; the grader counts that as no
+result. `tests/run.sh` runs its tests on a known-good page and planted faults; on CI without Chromium they
+skip and say why.
+
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
 fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
 the runner runs only read and write roles.

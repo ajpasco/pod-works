@@ -1,0 +1,732 @@
+"""Clarity conformance: render a mockup in headless Chromium and check what the browser computed. No model.
+
+    python3 -I clarity_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--chromium <path>]
+
+The look's files are read from design/ beside the mockup (docs/design/tokens.json, tokens.css, components.css).
+The page is rendered 390 and 1280 wide, light and dark, with script off as mockup-check renders it, and again
+light with script on. Every visible element's computed colours, font, type size, line height, corner radius and
+shadow must be Clarity's for that mode; text and control edges must meet WCAG AA contrast on the colours drawn;
+.btn keeps the desktop corner at 1280 and is a capsule at 390; icon buttons are circles; nothing is requested
+from outside file:// and tokens.css and components.css are loaded. Spacing is reported, not failed.
+--shots saves a PNG of every section[id] at 390 and 1280 in light mode as <id>-<width>.png.
+
+Exit 0 pass; 1 FAIL (a rule broken, an unreadable token file, a missing mockup or a render error);
+2 FAIL, not checked (no Chromium, or a fault in this checker). Every non-zero exit prints FAIL.
+CLARITY_CHROMIUM names a chrome-headless-shell; otherwise the newest Playwright chromium_headless_shell, then one on PATH.
+It never starts a full browser app, and passes --use-mock-keychain --password-store=basic, so no prompt can appear.
+"""
+import base64
+import glob
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+WIDTHS = (390, 1280)
+RENDERS = [(w, mode, False) for mode in ("light", "dark") for w in WIDTHS] + [(w, "light", True) for w in WIDTHS]
+COLOR_RX = re.compile(r"(?:rgba?|color|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)", re.I)
+OUTSIDE_OK = ("file:", "data:", "blob:", "about:")
+
+
+class NotChecked(Exception):
+    """The page could not be checked for a reason that is not the page's: exit 2."""
+
+
+class RenderError(Exception):
+    """The page could not be rendered: exit 1."""
+
+
+# ---------- Tokens ----------
+
+def px(value):
+    """A tokens.json length: a bare number is CSS pixels."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    m = re.fullmatch(r"\s*(-?[\d.]+)\s*(px|rem)?\s*", str(value))
+    if not m:
+        raise ValueError(f"not a length: {value!r}")
+    return float(m.group(1)) * (16 if m.group(2) == "rem" else 1)
+
+
+def parse_color(text):
+    """rgb(), rgba(), color(srgb ...) or #hex to (r, g, b, a) with channels 0-255 and alpha 0-1; None if not one."""
+    t = text.strip().lower()
+    if t == "transparent":
+        return (0.0, 0.0, 0.0, 0.0)
+    m = re.fullmatch(r"#([0-9a-f]{3,8})", t)
+    if m:
+        h = m.group(1)
+        if len(h) in (3, 4):
+            h = "".join(c * 2 for c in h)
+        if len(h) not in (6, 8):
+            return None
+        a = int(h[6:8], 16) / 255 if len(h) == 8 else 1.0
+        return (float(int(h[0:2], 16)), float(int(h[2:4], 16)), float(int(h[4:6], 16)), a)
+    m = re.fullmatch(r"rgba?\((.*)\)", t)
+    if m:
+        parts = [p for p in re.split(r"[\s,/]+", m.group(1).strip()) if p]
+        if len(parts) not in (3, 4):
+            return None
+        rgb = [float(p[:-1]) * 2.55 if p.endswith("%") else float(p) for p in parts[:3]]
+        a = parts[3] if len(parts) == 4 else "1"
+        return (*rgb, float(a[:-1]) / 100 if a.endswith("%") else float(a))
+    m = re.fullmatch(r"color\(srgb\s+(.*)\)", t)
+    if m:
+        parts = [p for p in re.split(r"[\s/]+", m.group(1).strip()) if p]
+        if len(parts) not in (3, 4):
+            return None
+        rgb = [float(p) * 255 for p in parts[:3]]
+        return (*rgb, float(parts[3]) if len(parts) == 4 else 1.0)
+    return None
+
+
+def hexof(c):
+    s = "#%02X%02X%02X" % tuple(max(0, min(255, round(v))) for v in c[:3])
+    return s if c[3] >= 0.995 else f"{s} at {c[3]:.2f}"
+
+
+def split_top(text, sep=","):
+    out, depth, cur = [], 0, ""
+    for ch in text:
+        depth += ch == "("
+        depth -= ch == ")"
+        if ch == sep and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+def parse_shadow(text):
+    """A box-shadow to a list of (inset, (x, y, blur, spread), colour); [] for none."""
+    if text.strip() in ("none", ""):
+        return []
+    layers = []
+    for layer in split_top(text):
+        colors = COLOR_RX.findall(layer) or re.findall(r"#[0-9a-fA-F]{3,8}\b", layer)
+        rest = layer
+        for c in colors:
+            rest = rest.replace(c, " ")
+        inset = bool(re.search(r"\binset\b", rest))
+        nums = [px(n) for n in re.findall(r"-?[\d.]+(?:px)?(?![\w%])", rest.replace("inset", " "))]
+        nums += [0.0] * (4 - len(nums))
+        layers.append((inset, tuple(nums[:4]), parse_color(colors[0]) if colors else None))
+    return layers
+
+
+class Look:
+    """What tokens.json and components.css allow, per mode."""
+
+    def __init__(self, design):
+        path = design / "tokens.json"
+        try:
+            data = json.loads(path.read_text())
+            colors = {mode: {k: parse_color(v) for k, v in data["color"][mode].items()} for mode in ("light", "dark")}
+            self.sizes = sorted(px(v) for v in data["text"].values())
+            self.leading = {float(v) for v in data["leading"].values()} | {float(data["hero"]["leading"])}
+            self.radii = sorted({px(v) for v in data["radius"].values()} | {0.0})
+            self.spaces = sorted({px(v) for v in data["space"].values()} | {0.0})
+            self.fonts = {k: v for k, v in data["font"].items()}
+            self.btn_desktop = px(self.ref(data, data["btn"]["radius"]))
+            self.btn_phone = px(self.ref(data, data.get("phone", {}).get("btn", {}).get("radius", data["btn"]["radius"])))
+            hero = re.findall(r"([\d.]+)rem", str(data["hero"]["size"]))
+            self.hero = (px(hero[0] + "rem"), px(hero[-1] + "rem")) if hero else None
+            self.shadow_tokens = {mode: {k: v for k, v in data["shadow"][mode].items()} for mode in ("light", "dark")}
+            self.focus_width = px(data["focus"]["width"])
+            self.group_pad = px(self.ref(data, data["group"]["pad"]))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            raise RenderError(f"unreadable token file {path}: {error!r}")
+        if any(c is None for mode in colors.values() for c in mode.values()):
+            raise RenderError(f"unreadable token file {path}: a colour it holds is not a colour")
+        self.colors = colors
+        # Alpha forms the look itself defines: its own translucent tokens and shadow colours, and the
+        # color-mix(..., N%, transparent) mixes components.css draws (the tab bar, progress tracks, hovers).
+        alphas = {round(c[3], 3) for mode in colors.values() for c in mode.values() if 0 < c[3] < 1}
+        for mode in self.shadow_tokens.values():
+            for value in mode.values():
+                alphas |= {round(c[3], 3) for _, _, c in parse_shadow(value) if c and 0 < c[3] < 1}
+        components = read_text(design / "components.css")
+        alphas |= {round(float(p) / 100, 3) for p in re.findall(r"color-mix\(in srgb,\s*(?:var\([^()]*\)|[\w-]+)\s+([\d.]+)%,\s*transparent\)", components)}
+        self.alphas = sorted(alphas)
+        # Line heights components.css writes as numbers (buttons 1.1, fields 1.3, tabs and chips 1.2, avatars 1).
+        self.leading |= {float(n) for n in re.findall(r"line-height:\s*([\d.]+)\s*[;}]", components)}
+        self.leading = sorted(self.leading)
+        self.radius_pct = sorted({float(n) for n in re.findall(r"border-radius:\s*([\d.]+)%", components)})
+        self.shadows = {mode: self.mode_shadows(mode, components) for mode in ("light", "dark")}
+
+    @staticmethod
+    def ref(data, value):
+        m = re.fullmatch(r"\{([\w.-]+)\}", str(value))
+        if not m:
+            return value
+        node = data
+        for key in m.group(1).split("."):
+            node = node[key]
+        return node
+
+    def mode_shadows(self, mode, components):
+        """Each allowed shadow as parsed layers: the tokens, and the inset underline components.css draws."""
+        allowed = {f"--shadow-{k}": parse_shadow(v) for k, v in self.shadow_tokens[mode].items()}
+        for decl in re.findall(r"box-shadow:\s*([^;}]+)", components):
+            if "var(--" not in decl or re.fullmatch(r"\s*var\(--[\w-]+\)\s*", decl):
+                continue
+            text = decl
+            text = re.sub(r"calc\(\s*-1\s*\*\s*var\(--focus-width\)\s*\)", f"-{self.focus_width}px", text)
+            text = re.sub(r"var\(--color-([\w-]+)\)", lambda m: hexof(self.colors[mode][m.group(1)]), text)
+            if "var(" not in text:
+                allowed[decl.strip()] = parse_shadow(text)
+        return allowed
+
+
+def read_text(path):
+    try:
+        return path.read_text()
+    except OSError:
+        return ""
+
+
+# ---------- Chromium over the DevTools pipe ----------
+
+def find_chromium(given):
+    """Playwright's headless shell: full Chrome in its new headless mode does not deliver the request
+    interception that keeps the page off the network, so it is not used unless named."""
+    if given or os.environ.get("CLARITY_CHROMIUM"):
+        path = given or os.environ["CLARITY_CHROMIUM"]
+        if not (os.path.isfile(path) and os.access(path, os.X_OK)):
+            raise NotChecked(f"no Chromium at {path}")
+        # A full browser app can put a keychain or first-run prompt on the screen; the headless shell cannot.
+        if os.path.basename(path) not in ("chrome-headless-shell", "headless_shell"):
+            raise NotChecked(f"not a headless shell, so not started: {path}")
+        return path
+    roots = [os.environ.get("PLAYWRIGHT_BROWSERS_PATH", ""), os.path.expanduser("~/Library/Caches/ms-playwright"),
+             os.path.expanduser("~/.cache/ms-playwright")]
+    found = []
+    for root in filter(None, roots):
+        for pattern in ("chromium_headless_shell-*/*/chrome-headless-shell", "chromium_headless_shell-*/*/headless_shell"):
+            for path in glob.glob(os.path.join(root, pattern)):
+                build = re.search(r"chromium_headless_shell-(\d+)/", path)
+                if os.access(path, os.X_OK):
+                    found.append((int(build.group(1)) if build else 0, path))
+    if found:
+        return max(found)[1]
+    for name in ("chrome-headless-shell", "headless_shell"):
+        path = shutil.which(name)
+        if path:
+            return path
+    raise NotChecked("no Chromium: install Playwright's headless shell (npx playwright install chromium) or set CLARITY_CHROMIUM")
+
+
+class Browser:
+    def __init__(self, path):
+        self.profile = tempfile.mkdtemp(prefix="clarity-check.")
+        r1, w1 = os.pipe()
+        r2, w2 = os.pipe()
+
+        def fds():  # the DevTools pipe is the child's fd 3 (commands in) and fd 4 (replies out)
+            a, b = os.dup(r1), os.dup(w2)
+            os.dup2(a, 3)
+            os.dup2(b, 4)
+
+        args = [path, "--headless", "--remote-debugging-pipe", f"--user-data-dir={self.profile}", "--no-first-run",
+                "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--disable-background-networking",
+                "--disable-component-update", "--disable-sync", "--disable-extensions", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb",
+                "--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=http://127.0.0.1:9", "about:blank"]
+        if sys.platform.startswith("linux"):
+            args.insert(1, "--no-sandbox")  # Ubuntu blocks the sandbox's namespaces; the page is local and its requests are refused
+        try:
+            self.proc = subprocess.Popen(args, pass_fds=(3, 4), preexec_fn=fds, stdin=subprocess.DEVNULL,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+        except OSError as error:
+            raise NotChecked(f"Chromium would not start: {error}")
+        os.close(r1)
+        os.close(w2)
+        self.out = os.fdopen(w1, "wb", buffering=0)
+        self.inp = os.fdopen(r2, "rb", buffering=0)
+        self.lock, self.cond = threading.Lock(), threading.Condition()
+        self.replies, self.events, self.next_id, self.closed = {}, [], 0, False
+        threading.Thread(target=self.read, daemon=True).start()
+        try:
+            self.call("Browser.getVersion", timeout=30)
+        except RenderError as error:
+            self.close()
+            raise NotChecked(f"Chromium would not start: {error}")
+
+    def read(self):
+        buf = b""
+        while True:
+            try:
+                chunk = self.inp.read(1 << 16)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                with self.cond:
+                    self.closed = True
+                    self.cond.notify_all()
+                return
+            buf += chunk
+            while b"\0" in buf:
+                raw, buf = buf.split(b"\0", 1)
+                msg = json.loads(raw)
+                if msg.get("method") == "Fetch.requestPaused":
+                    try:
+                        self.paused(msg)
+                    except RenderError:
+                        pass  # the browser is going; the waiting call reports it
+                with self.cond:
+                    if "id" in msg:
+                        self.replies[msg["id"]] = msg
+                    else:
+                        self.events.append(msg)
+                    self.cond.notify_all()
+
+    def paused(self, msg):
+        """Let file:, data:, blob: and about: through; refuse every other request."""
+        p = msg["params"]
+        if p["request"]["url"].startswith(OUTSIDE_OK):
+            self.send("Fetch.continueRequest", {"requestId": p["requestId"]}, msg.get("sessionId"))
+        else:
+            self.send("Fetch.failRequest", {"requestId": p["requestId"], "errorReason": "BlockedByClient"}, msg.get("sessionId"))
+
+    def send(self, method, params=None, session=None):
+        with self.lock:
+            self.next_id += 1
+            msg = {"id": self.next_id, "method": method, "params": params or {}}
+            if session:
+                msg["sessionId"] = session
+            try:
+                self.out.write(json.dumps(msg).encode() + b"\0")
+            except OSError as error:
+                raise RenderError(f"Chromium closed the pipe: {error}")
+            return self.next_id
+
+    def call(self, method, params=None, session=None, timeout=60):
+        key = self.send(method, params, session)
+        end = time.time() + timeout
+        with self.cond:
+            while key not in self.replies:
+                if self.closed:
+                    raise RenderError(f"Chromium exited during {method}")
+                if not self.cond.wait(max(0.0, end - time.time())) and time.time() >= end:
+                    raise RenderError(f"{method} timed out after {timeout}s")
+            reply = self.replies.pop(key)
+        if "error" in reply:
+            raise RenderError(f"{method}: {reply['error'].get('message')}")
+        return reply.get("result", {})
+
+    def wait_event(self, name, session, timeout):
+        end = time.time() + timeout
+        with self.cond:
+            while not any(e.get("method") == name and e.get("sessionId") == session for e in self.events):
+                if self.closed:
+                    raise RenderError(f"Chromium exited before {name}")
+                if not self.cond.wait(max(0.0, end - time.time())) and time.time() >= end:
+                    raise RenderError(f"the page did not finish loading in {timeout}s")
+
+    def close(self):
+        try:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        shutil.rmtree(self.profile, ignore_errors=True)
+
+
+COLLECT = Path(__file__).with_name("clarity_collect.js")
+
+
+def render(browser, url, width, mode, script, fonts, shots):
+    """Load the page once and return what the collector read, the requests it made and its section PNGs."""
+    target = browser.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+    session = browser.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+    try:
+        for method in ("Page.enable", "Network.enable"):
+            browser.call(method, {}, session)
+        browser.call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]}, session)
+        browser.call("Emulation.setScriptExecutionDisabled", {"value": not script}, session)
+        browser.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": mode},
+                                                                 {"name": "prefers-reduced-motion", "value": "reduce"}]}, session)
+        browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False}, session)
+        nav = browser.call("Page.navigate", {"url": url}, session)
+        if nav.get("errorText"):
+            raise RenderError(f"could not open the mockup: {nav['errorText']}")
+        browser.wait_event("Page.loadEventFired", session, 60)
+        browser.call("Runtime.evaluate", {"expression": "document.fonts.ready.then(() => 1)", "awaitPromise": True}, session, timeout=30)
+        time.sleep(0.3 if script else 0.1)
+        source = COLLECT.read_text()
+        result = browser.call("Runtime.evaluate", {"expression": f"({source})({json.dumps(fonts)})", "returnByValue": True}, session,
+                              timeout=120)
+        if result.get("exceptionDetails"):
+            raise RenderError(f"reading the page failed: {result['exceptionDetails'].get('exception', {}).get('description', '')[:300]}")
+        data = result["result"]["value"]
+        if shots is not None:
+            for sec in data["sections"]:
+                if sec["w"] < 1 or sec["h"] < 1:
+                    continue
+                shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
+                    "x": sec["x"], "y": sec["y"], "width": sec["w"], "height": min(sec["h"], 16000), "scale": 1}}, session, timeout=120)
+                (shots / f"{sec['id']}-{width}.png").write_bytes(base64.b64decode(shot["data"]))
+        with browser.cond:
+            events = [e for e in browser.events if e.get("sessionId") == session]
+            browser.events = [e for e in browser.events if e.get("sessionId") != session]
+        return data, events
+    finally:
+        try:
+            browser.call("Target.closeTarget", {"targetId": target}, timeout=15)
+        except RenderError:
+            pass
+
+
+# ---------- Checks ----------
+
+def blend(top, alpha, under):
+    return tuple(top[i] * alpha + under[i] * (1 - alpha) for i in range(3)) + (1.0,)
+
+
+def luminance(c):
+    def lin(v):
+        v = max(0.0, min(255.0, v)) / 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+
+
+def contrast(a, b):
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return int((la + 0.05) / (lb + 0.05) * 100) / 100  # rounded down, as tokens.json rounds
+
+
+class Checker:
+    def __init__(self, look):
+        self.look = look
+        self.failures, self.notes, self.spacing = {}, [], {}
+
+    def fail(self, rule, label, el, prop, value, allowed):
+        key = (rule, el["sel"], prop, value, allowed)
+        entry = self.failures.setdefault(key, dict(rule=rule, selector=el["sel"], text=el.get("text", ""), property=prop,
+                                                   value=value, allowed=allowed, renders=[], count=0))
+        if label not in entry["renders"]:
+            entry["renders"].append(label)
+        entry["count"] = max(entry["count"], 1)
+
+    def color_ok(self, c, mode):
+        if c is None:
+            return False
+        if c[3] <= 0.001:
+            return True
+        for token in self.look.colors[mode].values():
+            if all(abs(c[i] - token[i]) <= 1.01 for i in range(3)):
+                if abs(c[3] - token[3]) <= 0.011:
+                    return True
+                if token[3] >= 0.999 and any(abs(c[3] - a) <= 0.011 for a in self.look.alphas):
+                    return True
+        return False
+
+    def nearest(self, c, mode):
+        best = min(self.look.colors[mode].items(), key=lambda kv: sum((c[i] - kv[1][i]) ** 2 for i in range(3)))
+        return f"a Clarity {mode} colour (nearest: {best[0]} {hexof(best[1])}; the {len(self.look.colors[mode])} in tokens.json color.{mode})"
+
+    def check_render(self, label, width, mode, data, events, design_dir):
+        look = self.look
+        mode = data.get("theme") or mode  # a page that pins data-theme is drawn in that mode
+        els = data["elements"]
+        # Colours
+        for el in els:
+            if not el["vis"]:
+                continue
+            for prop, value in el["colors"]:
+                c = parse_color(value)
+                if not self.color_ok(c, mode):
+                    self.fail("colour", label, el, prop, hexof(c) if c else value, self.nearest(c, mode) if c else f"a Clarity {mode} colour")
+            if el.get("nativeAccent") == "auto":
+                self.fail("colour", label, el, "accent-color", "auto (the browser's own colour)", f"a Clarity {mode} colour")
+        # Type
+        stacks = data["fonts"]
+        for el in els:
+            if not (el["vis"] and el["text_bearing"]):
+                continue
+            if el["fontFamily"] not in stacks.values():
+                self.fail("font", label, el, "font-family", el["fontFamily"], "Clarity's stack: " + stacks.get("text", ""))
+            fs = el["fontSize"]
+            on_scale = any(abs(fs - s) <= 0.05 for s in look.sizes) or (look.hero and look.hero[0] - 0.05 <= fs <= look.hero[1] + 0.05)
+            if not on_scale:
+                allowed = ", ".join(f"{s:g}px" for s in look.sizes) + (f", or {look.hero[0]:g}-{look.hero[1]:g}px for the hero number" if look.hero else "")
+                self.fail("type size", label, el, "font-size", f"{fs:g}px", allowed)
+            lh = el["lineHeight"]
+            if el["pseudo"] == "placeholder" or el["svg"]:
+                continue  # a placeholder sits in its field's line; SVG text has no line height
+            # Clarity's own .toast-action and .tabs-item are buttons left at the browser's "normal": allowed on controls.
+            ok = (lh is None and el["tag"] in ("button", "input", "select", "textarea")) or lh is not None and any(abs(lh - r * fs) <= 0.51 for r in look.leading)
+            if not ok:
+                found = "normal (the browser's default)" if lh is None else f"{lh:g}px ({lh / fs:.3g} x {fs:g}px)"
+                self.fail("line height", label, el, "line-height", found, ", ".join(f"{r:g}" for r in look.leading) + " times the font size")
+        # Corners
+        allowed_r = ", ".join(f"{r:g}px" for r in look.radii) + "".join(f", {p:g}%" for p in look.radius_pct)
+        for el in els:
+            if not el["vis"]:
+                continue
+            for corner in el["radius"]:
+                for part in corner.split():
+                    ok = (part.endswith("%") and any(abs(float(part[:-1]) - p) < 0.01 for p in look.radius_pct)) or \
+                         (part.endswith("px") and any(abs(float(part[:-2]) - r) < 0.01 for r in look.radii))
+                    if not ok:
+                        self.fail("radius", label, el, "border-radius", corner, allowed_r)
+                        break
+            if el["btn"] and not el["pseudo"]:
+                self.check_button(label, width, el)
+            elif el["iconOnly"] and not circle(el):
+                self.notes.append(f"{label}: {el['sel']} is an icon-only button but not .btn-icon and not a circle")
+        # Shadows
+        for el in els:
+            if not el["vis"] or el["boxShadow"] == "none":
+                continue
+            got = parse_shadow(el["boxShadow"])
+            if not any(same_shadow(got, want) for want in look.shadows[mode].values()):
+                self.fail("shadow", label, el, "box-shadow", el["boxShadow"],
+                          "none or " + ", ".join(k for k in look.shadows[mode]) + f" ({mode})")
+        for group in data["groups"]:
+            for side in ("left", "right"):
+                if not group[side]:
+                    continue  # nothing drawn in the group
+                gap, sel, text = group[side]
+                if gap >= self.look.group_pad - 0.5:
+                    continue
+                self.fail("group inset", label, {"sel": sel, "text": text}, f"distance from {group['sel']}'s {side} edge",
+                          f"{gap:g}px", f"at least {self.look.group_pad:g}px (tokens.json group.pad)")
+        self.check_contrast(label, data, mode)
+        self.check_requests(label, events, data, design_dir)
+        self.check_spacing(data)
+        if data["frames"]:
+            self.fail("unchecked", label, {"sel": ", ".join(data["frames"][:3]), "text": ""}, "frame",
+                      f"{len(data['frames'])} iframe, frame, object or embed", "none: their content cannot be checked")
+
+    def check_button(self, label, width, el):
+        w, h = el["w"], el["h"]
+        radii = corner_px(el)
+        capsule = all(r >= min(w, h) / 2 - 0.5 for r in radii)
+        if el["icon"]:
+            if abs(w - h) > 1 or not capsule:
+                self.fail("button shape", label, el, "border-radius", f"{' '.join(el['radius'])} on {w:g}x{h:g}px",
+                          "a circle: as wide as tall, radius at least half")
+        elif width >= 1000:
+            if any(abs(r - self.look.btn_desktop) > 0.01 for r in radii):
+                self.fail("button shape", label, el, "border-radius", " ".join(el["radius"]),
+                          f"{self.look.btn_desktop:g}px at {width} wide (tokens.json btn.radius)")
+        elif not capsule:
+            self.fail("button shape", label, el, "border-radius", f"{' '.join(el['radius'])} on {w:g}x{h:g}px",
+                      f"a capsule at {width} wide ({self.look.btn_phone:g}px, phone.btn.radius)")
+
+    def check_contrast(self, label, data, mode):
+        els = data["elements"]
+        canvas = (18.0, 18.0, 18.0, 1.0) if data["scheme"] == "dark" else (255.0, 255.0, 255.0, 1.0)
+        memo = {}
+
+        def under(i):
+            """The colour drawn behind element i's content: canvas, then every background from the root down."""
+            if i in memo:
+                return memo[i]
+            el = els[i]
+            base = canvas if el["parent"] < 0 else under(el["parent"])[0]
+            image = el["parent"] >= 0 and under(el["parent"])[1]
+            bg = parse_color(el["bg"]) or (0.0, 0.0, 0.0, 0.0)
+            alpha = bg[3] * el["opacity"]
+            color = blend(bg, alpha, base) if alpha > 0 else base
+            if el["bgImage"]:
+                image = True
+            elif alpha >= 0.999:
+                image = False
+            memo[i] = (color, image)
+            return memo[i]
+
+        sys.setrecursionlimit(max(10000, len(els) * 4))
+        for i, el in enumerate(els):
+            if not el["vis"] or el["disabled"] or el["w"] <= 2 or el["h"] <= 2:
+                continue
+            if el["text_bearing"] and el["color"]:
+                fg = parse_color(el["color"])
+                if fg and fg[3] > 0.001:
+                    back, image = under(i)
+                    drawn = blend(fg, fg[3] * el["opacity"], back)
+                    large = el["fontSize"] >= 24 or (el["fontSize"] >= 18.66 and el["fontWeight"] >= 700)
+                    need = 3.0 if large else 4.5
+                    ratio = contrast(drawn, back)
+                    if image:
+                        self.notes.append(f"{label}: contrast of {el['sel']} not measured: a background image is behind it")
+                    elif ratio < need:
+                        self.fail("contrast", label, el, "color on background",
+                                  f"{ratio:.2f}:1 ({hexof(drawn)} on {hexof(back)})", f"at least {need:g}:1" + (" (large text)" if large else ""))
+            if el["control"]:
+                outside = under(el["parent"])[0] if el["parent"] >= 0 else canvas
+                own = under(i)[0]
+                if contrast(own, outside) >= 3:
+                    continue
+                best, seen = 0.0, ""
+                for color, width in el["borders"]:
+                    c = parse_color(color)
+                    if c and width >= 1:
+                        r = contrast(blend(c, c[3] * el["opacity"], outside), outside)
+                        if r >= best:
+                            best, seen = r, f"{hexof(c)} on {hexof(outside)}"
+                if best < 3:
+                    self.fail("contrast", label, el, "control edge", f"{best:.2f}:1 ({seen or 'no border'})",
+                              "at least 3:1 for the field's edge or fill against what is around it")
+
+    def check_requests(self, label, events, data, design_dir):
+        urls, done, failed = {}, set(), set()
+        for e in events:
+            p = e.get("params", {})
+            if e["method"] == "Network.requestWillBeSent":
+                urls[p["requestId"]] = p["request"]["url"]
+            elif e["method"] == "Network.loadingFinished":
+                done.add(p["requestId"])
+            elif e["method"] == "Network.loadingFailed":
+                failed.add(p["requestId"])
+            elif e["method"] == "Network.webSocketCreated":
+                urls["ws:" + p["requestId"]] = p["url"]
+        for url in sorted(set(urls.values())):
+            if not url.startswith(OUTSIDE_OK):
+                self.fail("outside request", label, {"sel": "page", "text": ""}, "request", url[:200], "file: only (nothing from another site)")
+        sheets = set(data["sheets"])
+        for name in ("tokens.css", "components.css"):
+            url = (design_dir / name).resolve().as_uri()
+            loaded = any(u == url and rid in done and rid not in failed for rid, u in urls.items()) and url in sheets
+            if not loaded:
+                self.fail("design files", label, {"sel": "page", "text": ""}, "stylesheet", f"design/{name} not loaded",
+                          f"<link rel=\"stylesheet\" href=\"design/{name}\"> loading {url}")
+
+    def check_spacing(self, data):
+        for el in data["elements"]:
+            if not el["vis"]:
+                continue
+            for prop, value in el["spacing"]:
+                if not any(abs(abs(value) - s) <= 0.01 for s in self.look.spaces):
+                    kind = "margin" if prop.startswith("margin") else "padding or gap"
+                    entry = self.spacing.setdefault(kind, {}).setdefault(f"{value:g}px", [0, el["sel"]])
+                    entry[0] += 1
+
+
+def corner_px(el):
+    out = []
+    for corner in el["radius"]:
+        part = corner.split()[0]
+        out.append(float(part[:-1]) / 100 * min(el["w"], el["h"]) if part.endswith("%") else float(part[:-2]))
+    return out
+
+
+def circle(el):
+    return abs(el["w"] - el["h"]) <= 1 and all(r >= min(el["w"], el["h"]) / 2 - 0.5 for r in corner_px(el))
+
+
+def same_shadow(got, want):
+    if len(got) != len(want):
+        return False
+    for (gi, gn, gc), (wi, wn, wc) in zip(got, want):
+        if gi != wi or any(abs(a - b) > 0.51 for a, b in zip(gn, wn)):
+            return False
+        if (gc is None) != (wc is None) or (gc and (any(abs(gc[i] - wc[i]) > 1.01 for i in range(3)) or abs(gc[3] - wc[3]) > 0.011)):
+            return False
+    return True
+
+
+# ---------- Report ----------
+
+def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
+    lines = []
+    rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
+             "outside request", "design files", "unchecked"]
+    failures = list(checker.failures.values()) if checker else []
+    if error:
+        verdict = "FAIL (not checked)" if not_checked else "FAIL"
+        lines.append(f"clarity-check: {verdict} {mockup}: {error}")
+    else:
+        verdict = "FAIL" if failures else "PASS"
+        lines.append(f"clarity-check: {verdict} {mockup}: {len(failures)} failures; {len(sections)} sections; renders: {', '.join(renders_done)}")
+        for rule in rules:
+            found = [f for f in failures if f["rule"] == rule]
+            lines.append(f"  {rule}: {'FAIL ' + str(len(found)) if found else 'pass'}")
+        for rule in rules:
+            found = [f for f in failures if f["rule"] == rule]
+            for f in found[:25]:
+                text = f' "{f["text"]}"' if f["text"] else ""
+                lines.append(f"FAIL {rule}: {f['selector']}{text}: {f['property']} {f['value']}; allowed {f['allowed']} [{', '.join(f['renders'])}]")
+            if len(found) > 25:
+                lines.append(f"FAIL {rule}: and {len(found) - 25} more in the JSON report")
+        for kind, values in sorted(checker.spacing.items()):
+            top = sorted(values.items(), key=lambda kv: -kv[1][0])
+            listed = "; ".join(f"{v} x{n} (e.g. {sel})" for v, (n, sel) in top[:8])
+            lines.append(f"spacing, reported not failed: {sum(n for n, _ in values.values())} {kind} values off the 4/8 scale: {listed}")
+        for note in sorted(set(checker.notes))[:10]:
+            lines.append(f"note: {note}")
+    return verdict, "\n".join(lines)
+
+
+def main():
+    args = sys.argv[1:]
+    opts = {"--json": None, "--shots": None, "--chromium": None}
+    positional = []
+    while args:
+        a = args.pop(0)
+        if a in opts and args:
+            opts[a] = args.pop(0)
+        else:
+            positional.append(a)
+    if len(positional) != 1:
+        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        sys.exit(2)
+    mockup = Path(positional[0]).resolve()
+    checker, sections, renders_done, error, not_checked, browser = None, [], [], None, False, None
+    shots = Path(opts["--shots"]) if opts["--shots"] else None
+    try:
+        if not mockup.is_file():
+            raise RenderError(f"no mockup at {mockup}")
+        look = Look(mockup.parent / "design")
+        checker = Checker(look)
+        browser = Browser(find_chromium(opts["--chromium"]))
+        if shots:
+            shots.mkdir(parents=True, exist_ok=True)
+        for width, mode, script in RENDERS:
+            label = f"{width} {mode}" + (" script on" if script else "")
+            data, events = render(browser, mockup.as_uri(), width, mode, script, look.fonts,
+                                  shots if (mode == "light" and not script) else None)
+            if not data["elements"]:
+                raise RenderError(f"{label}: the page drew nothing")
+            sections = data["sections"] if not sections else sections
+            checker.check_render(label, width, mode, data, events, mockup.parent / "design")
+            if data.get("theme") and data["theme"] != mode:
+                checker.notes.append(f"{label}: the page pins data-theme={data['theme']}, so it was checked as {data['theme']}")
+            if data["wide"] > width + 1:
+                checker.notes.append(f"{label}: the page is {data['wide']}px wide, wider than the window")
+            renders_done.append(label)
+    except NotChecked as e:
+        error, not_checked = str(e), True
+    except RenderError as e:
+        error = str(e)
+    except Exception as e:  # a fault in this checker is never a pass
+        error, not_checked = f"checker fault: {e!r}", True
+    finally:
+        if browser:
+            browser.close()
+    verdict, text = report(mockup, checker, sections, renders_done, error, not_checked)
+    print(text)
+    if opts["--json"]:
+        Path(opts["--json"]).write_text(json.dumps(dict(
+            mockup=str(mockup), verdict=verdict, error=error, renders=renders_done,
+            sections=[s["id"] for s in sections],
+            failures=list(checker.failures.values()) if checker else [],
+            spacing=checker.spacing if checker else {}, notes=sorted(set(checker.notes)) if checker else []), indent=1))
+    sys.exit(0 if verdict == "PASS" else 2 if not_checked else 1)
+
+
+if __name__ == "__main__":
+    main()

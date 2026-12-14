@@ -1,0 +1,183 @@
+"""Offline checks of clarity_check.py: it passes a known-good Clarity page and fails each planted fault. No model.
+
+    python3 -I tests/role-eval/test_clarity_check.py
+
+It renders in headless Chromium. Without one it fails, except on CI (CI or GITHUB_ACTIONS set), where it skips
+and says why; the checks that need no browser still run there.
+"""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+kit = here.parent.parent
+checker = here / "clarity_check.py"
+good = (here / "clarity" / "good.html").read_text()
+scratch = Path(tempfile.mkdtemp())
+fails = []
+
+
+def page(name, html, tokens_json=None, list_first=None):
+    """A mockup in its own docs/ folder with the kit's current Clarity files in docs/design/. list_first puts
+    components.css's .list rule before .group (True, as pod-works PR #60 orders it) or after it (False, as before)."""
+    docs = scratch / name / "docs"
+    (docs / "design").mkdir(parents=True)
+    for file in ("tokens.css", "components.css", "tokens.json"):
+        shutil.copy(kit / "guides" / "design" / "clarity" / file, docs / "design" / file)
+    if tokens_json is not None:
+        (docs / "design" / "tokens.json").write_text(tokens_json)
+    if list_first is not None:
+        css = (docs / "design" / "components.css").read_text().splitlines(keepends=True)
+        rule = ".list { margin: 0; padding: 0; list-style: none; }\n"
+        assert rule in css and ".group {\n" in css and ".group .list-item { padding-inline: 0; }\n" in css, "components.css moved on"
+        css.remove(rule)
+        at = css.index(".group {\n") if list_first else css.index(".group .list-item { padding-inline: 0; }\n") + 1
+        css.insert(at, rule)
+        (docs / "design" / "components.css").write_text("".join(css))
+    (docs / "mockup.html").write_text(html)
+    return docs / "mockup.html"
+
+
+def run(mockup, env=None):
+    out = subprocess.run([sys.executable, "-I", checker, mockup, "--json", mockup.with_suffix(".json")],
+                         capture_output=True, text=True, env=dict(os.environ, **(env or {})), timeout=600)
+    report = json.loads(mockup.with_suffix(".json").read_text())
+    return out.returncode, out.stdout, report
+
+
+def check(name, got, want):
+    if got != want:
+        fails.append(f"{name}: got {got!r}, want {want!r}")
+
+
+def planted(html, before, add):
+    assert before in html, before
+    return html.replace(before, add + before, 1)
+
+
+# Without a browser, unreadable tokens or a missing mockup, the checker fails closed. These need no Chromium.
+code, text, _ = run(page("no-chromium", good), {"CLARITY_CHROMIUM": str(scratch / "no-such-chromium")})
+check("no Chromium: exit 2, FAIL", (code, "FAIL (not checked)" in text, "no Chromium at" in text), (2, True, True))
+app = scratch / "Google Chrome for Testing"
+app.write_text("#!/bin/sh\nexit 1\n")
+app.chmod(0o755)
+code, text, _ = run(page("full-app", good), {"CLARITY_CHROMIUM": str(app)})
+check("a full browser app is not started: exit 2, FAIL", (code, "not a headless shell" in text), (2, True))
+code, text, _ = run(page("bad-tokens", good, tokens_json="{not json"))
+check("unreadable tokens.json: exit 1, FAIL", (code, text.startswith("clarity-check: FAIL"), "unreadable token file" in text), (1, True, True))
+missing = scratch / "missing" / "docs" / "mockup.html"
+missing.parent.mkdir(parents=True)
+code, text, _ = run(missing)
+check("no mockup: exit 1, FAIL", (code, "no mockup at" in text), (1, True))
+
+# The grader counts a checker that could not run as no result, never a pass.
+spec = importlib.util.spec_from_file_location("grade", here / "grade.py")
+gr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gr)
+case = dict(gr.load(here / "cases" / "prd-clarity"), has=[], lacks=[], verdict="")
+
+
+def graded(html, env=None):
+    run_dir = scratch / f"graded{len(list(scratch.glob('graded*')))}"
+    mockup = page(run_dir.name + "-page", html)
+    shutil.copytree(mockup.parent, run_dir / "files" / "docs")
+    (run_dir / "report.md").write_text("provider: claude\nverdict: done\n---\nDrew the mockup.\n")
+    saved = dict(os.environ)
+    os.environ.update(env or {})
+    try:
+        return gr.grade(case, run_dir)[0], run_dir
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
+check("grader: no Chromium is no result", graded(good, {"CLARITY_CHROMIUM": str(scratch / "no-such-chromium")})[0], "none")
+
+ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
+spec = importlib.util.spec_from_file_location("clarity_check", checker)
+cc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cc)
+try:
+    cc.find_chromium(None)
+    browser = True
+except cc.NotChecked as reason:
+    browser = False
+    if not ci:
+        fails.append(f"no Chromium here, so the rendered checks cannot run: {reason}")
+    else:
+        print(f"clarity check: rendered checks skipped on CI: {reason}")
+
+if browser:
+    # The known-good page: Clarity's own parts, light and dark, 390 and 1280, script off and on.
+    code, text, report = run(page("good", good))
+    check("good page passes", (code, report["failures"]), (0, []))
+    check("good page has its sections", report["sections"], ["list", "form", "empty", "stats", "desktop"])
+    check("good page renders six ways", len(report["renders"]), 6)
+    status, run_dir = graded(good)
+    check("grader: good page passes", status, "pass")
+    check("grader: section screenshots saved", sorted(p.name for p in (run_dir / "shots").glob("list-*.png")), ["list-1280.png", "list-390.png"])
+
+    # One planted fault per rule: each must fail and name the element, the property, the value and what is allowed.
+    style = "</style>"
+    head = "<link rel=\"stylesheet\" href=\"design/tokens.css\">"
+    planted_pages = {
+        "off-palette colour": (planted(good, style, ".list-item-title { color: #1d2433; }\n"),
+                               dict(rule="colour", property="color", value="#1D2433"), ".list-item-title"),
+        "web font": (planted(planted(good, style, "body { font-family: \"Inter\", sans-serif; }\n"), head,
+                             "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Inter\">\n"),
+                     dict(rule="font", property="font-family"), "Inter"),
+        "off-scale size": (planted(good, style, ".list-item-meta { font-size: 13px; }\n"),
+                           dict(rule="type size", property="font-size", value="13px"), ".list-item-meta"),
+        "6px button radius at 1280": (planted(good, style, ".btn-primary { border-radius: 6px; }\n"),
+                                      dict(rule="button shape", value="6px 6px 6px 6px"), "1280 light"),
+        "pill button at 1280": (planted(good, style, ".btn:not(.btn-icon) { border-radius: var(--radius-pill); }\n"),
+                                dict(rule="button shape", value="999px 999px 999px 999px"), "1280 light"),
+        "low contrast": (planted(good, style, ".list-item-meta { color: var(--color-line); }\n"),
+                         dict(rule="contrast", property="color on background"), ".list-item-meta"),
+        "outside stylesheet": (planted(good, head, "<link rel=\"stylesheet\" href=\"https://cdn.example.com/kit.css\">\n"),
+                               dict(rule="outside request", value="https://cdn.example.com/kit.css"), "page"),
+        "missing tokens.css": (good.replace(head, ""), dict(rule="design files", value="design/tokens.css not loaded"), "page"),
+    }
+    for name, (html, want, where) in planted_pages.items():
+        code, text, report = run(page(name.replace(" ", "-"), html))
+        found = [f for f in report["failures"] if all(f.get(k) == v for k, v in want.items())]
+        named = [f for f in found if where in f["selector"] or where in f["value"] or where in f["renders"]]
+        check(f"{name}: fails", (code, report["verdict"]), (1, "FAIL"))
+        check(f"{name}: names the fault", bool(named), True)
+        if named:
+            f = named[0]
+            check(f"{name}: says what is allowed", bool(f["allowed"]) and bool(f["selector"]) and bool(f["value"]), True)
+            check(f"{name}: printed", f"FAIL {f['rule']}: {f['selector']}" in text, True)
+    # The pill is a radius token: only the desktop button rule catches it, and the phone capsule still passes.
+    _, _, report = run(page("pill-only", planted_pages["pill button at 1280"][0]))
+    check("pill at 1280: only the button rule, only on the desktop",
+          sorted({(f["rule"], r.split()[0]) for f in report["failures"] for r in f["renders"]}), [("button shape", "1280")])
+    # Low contrast in a token colour is not a colour failure.
+    _, _, report = run(page("contrast-only", planted_pages["low contrast"][0]))
+    check("low contrast is only a contrast failure", sorted({f["rule"] for f in report["failures"]}), ["contrast"])
+    # A list that is also a group keeps the group's side padding only when .list comes before .group (PR #60):
+    # with .list after it, the rows touch the card's edges, at 390 and at 1280.
+    grouped = good.replace('<div class="group"><ul class="list">', '<ul class="list group">').replace("</ul></div>", "</ul>", 1)
+    _, _, report = run(page("list-group-before", grouped, list_first=False))
+    found = {(f["rule"], f["selector"], f["value"], r.split()[0]) for f in report["failures"] for r in f["renders"]}
+    check("list.group with .list after .group: rows touch the edge", {("group inset", "#list span.avatar", "0px", "390"),
+                                                                     ("group inset", "#list span.avatar", "0px", "1280")} <= found, True)
+    check("list.group with .list after .group: only that rule", sorted({f["rule"] for f in report["failures"]}), ["group inset"])
+    code, _, report = run(page("list-group-after", grouped, list_first=True))
+    check("list.group with .list before .group passes", (code, report["failures"]), (0, []))
+    # A page that breaks the collector with its own script is a render error: FAIL.
+    code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
+    check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))
+    status, _ = graded(planted_pages["off-palette colour"][0])
+    check("grader: a planted fault fails", status, "fail")
+
+shutil.rmtree(scratch)
+if fails:
+    print("\n".join(fails))
+    sys.exit(1)
+print("clarity check: all checks passed" + ("" if browser else " (rendered checks skipped on CI)"))

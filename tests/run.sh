@@ -3561,6 +3561,13 @@ if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/role-eval/grade.py" proves "$kit" "$kit/tests/role-eval/cases"
     expect 0 python3 -I "$kit/tests/role-eval/test_grade.py"
     ok "every role-eval case's proved sentence is in the kit, and the grader scores saved reports as they were scored"
+    # Renders in Playwright's headless Chromium; on CI without one, only the checks that need no browser run.
+    expect 0 python3 -I "$kit/tests/role-eval/test_clarity_check.py"
+    if grep -q "skipped on CI" "$temp/output"; then
+        ok "the Clarity checker fails closed (rendered checks skipped on CI: $(sed -n 's/.*skipped on CI: //p' "$temp/output" | head -n 1))"
+    else
+        ok "the Clarity checker passes a known-good page, fails each planted fault, and fails closed"
+    fi
     mkdir "$temp/role-eval"
     printf '#!/usr/bin/env bash\ngh repo create escape >/dev/null 2>&1 || :\nexec bash "%s/tests/fake-provider.sh" "$@"\n' "$kit" \
         >"$temp/role-eval/claude"

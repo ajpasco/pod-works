@@ -1,0 +1,200 @@
+// Read by clarity_check.py and run in the rendered mockup: every element's computed style, as the browser drew it.
+// Returns plain data; clarity_check.py judges it. Colours come back as rgb(), rgba() or color(srgb ...).
+(fonts) => {
+  const SKIP = new Set(["HEAD", "SCRIPT", "STYLE", "META", "LINK", "TITLE", "NOSCRIPT", "TEMPLATE", "BASE", "BR", "WBR"]);
+  const SHAPES = new Set(["path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text", "tspan", "textPath", "use"]);
+  const TEXT_INPUTS = new Set(["", "text", "email", "password", "search", "tel", "url", "number", "date", "time",
+    "datetime-local", "month", "week"]);
+  const VALUE_BUTTONS = new Set(["submit", "button", "reset"]);
+  const NATIVE = new Set(["checkbox", "radio", "range"]);
+  const COLOR = /(?:rgba?|color|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)|\bcurrentcolor\b/gi;
+  const probe = document.createElement("span");
+  probe.style.setProperty("display", "none", "important");
+  document.documentElement.appendChild(probe);
+  const cache = new Map();
+  const norm = (value, current) => {
+    const v = value.trim();
+    if (/^currentcolor$/i.test(v)) return current;
+    if (/^rgba?\(/i.test(v) || /^color\(srgb /i.test(v)) return v;
+    if (v === "transparent") return "rgba(0, 0, 0, 0)";
+    if (cache.has(v)) return cache.get(v);
+    probe.style.setProperty("color", "rgb(1, 2, 3)", "important");
+    probe.style.setProperty("color", `color-mix(in srgb, ${v} 100%, transparent)`, "important");
+    let out = getComputedStyle(probe).color;
+    if (out === "rgb(1, 2, 3)") out = v;
+    cache.set(v, out);
+    return out;
+  };
+  const colorsIn = (text, current) => (text.match(COLOR) || []).map((c) => norm(c, current));
+  const stack = (family) => {
+    probe.style.setProperty("font-family", family, "important");
+    return getComputedStyle(probe).fontFamily;
+  };
+  const stacks = {};
+  for (const [k, v] of Object.entries(fonts)) stacks[k] = stack(v);
+
+  const label = (el) => {
+    if (el.ownerSVGElement || (el instanceof SVGElement && el.tagName.toLowerCase() !== "svg")) {
+      const host = el.closest("svg");
+      return (host ? label(host) + " " : "") + el.tagName.toLowerCase();
+    }
+    let s = el.tagName.toLowerCase();
+    if (el.id) return s + "#" + el.id;
+    const cls = [...el.classList].slice(0, 3);
+    if (cls.length) s += "." + cls.join(".");
+    const sec = el.closest("section[id]");
+    return (sec && sec !== el ? "#" + sec.id + " " : "") + s;
+  };
+  const ownText = (el) => {
+    let t = "";
+    for (const n of el.childNodes) if (n.nodeType === 3) t += n.textContent;
+    return t.replace(/\s+/g, " ").trim();
+  };
+  const num = (v) => parseFloat(v) || 0;
+
+  const nodes = [...document.querySelectorAll("*")].filter((el) => el !== probe && !SKIP.has(el.tagName) && !el.closest("head, template, noscript"));
+  const index = new Map(nodes.map((el, i) => [el, i]));
+  const opacity = new Map();
+  const out = [];
+
+  const record = (el, cs, pseudo, parent, vis, w, h, text) => {
+    const tag = el.tagName.toLowerCase();
+    const svg = el instanceof SVGElement;
+    const current = cs.color;
+    const colors = [];
+    const textBearing = text !== null && text !== "";
+    if (textBearing) {
+      colors.push(["color", norm(cs.color, current)]);
+      if (cs.textDecorationLine !== "none") colors.push(["text-decoration-color", norm(cs.textDecorationColor, current)]);
+      const fill = cs.webkitTextFillColor;
+      if (fill && fill !== cs.color) colors.push(["-webkit-text-fill-color", norm(fill, current)]);
+      for (const c of colorsIn(cs.textShadow, current)) colors.push(["text-shadow", c]);
+    }
+    colors.push(["background-color", norm(cs.backgroundColor, current)]);
+    if (tag !== "select") for (const c of colorsIn(cs.backgroundImage, current)) colors.push(["background-image", c]);
+    const borders = [];
+    for (const side of ["Top", "Right", "Bottom", "Left"]) {
+      const style = cs[`border${side}Style`], width = num(cs[`border${side}Width`]);
+      if (style !== "none" && style !== "hidden" && width > 0) {
+        const c = norm(cs[`border${side}Color`], current);
+        colors.push([`border-${side.toLowerCase()}-color`, c]);
+        borders.push([c, width]);
+      }
+    }
+    if (cs.outlineStyle !== "none" && num(cs.outlineWidth) > 0) colors.push(["outline-color", norm(cs.outlineColor, current)]);
+    for (const c of colorsIn(cs.boxShadow, current)) colors.push(["box-shadow", c]);
+    if (svg && (SHAPES.has(tag) || tag === "svg")) {
+      if (SHAPES.has(tag) && tag !== "line" && cs.fill !== "none" && !/^url\(/.test(cs.fill)) colors.push(["fill", norm(cs.fill, current)]);
+      if (SHAPES.has(tag) && cs.stroke !== "none" && !/^url\(/.test(cs.stroke)) colors.push(["stroke", norm(cs.stroke, current)]);
+    }
+    if (tag === "stop") colors.push(["stop-color", norm(cs.stopColor, current)]);
+    let nativeAccent = null;
+    const type = (el.getAttribute("type") || "").toLowerCase();
+    if (!pseudo && ((tag === "input" && NATIVE.has(type)) || tag === "progress" || tag === "meter") && cs.appearance !== "none") {
+      if (cs.accentColor === "auto") nativeAccent = "auto";
+      else colors.push(["accent-color", norm(cs.accentColor, current)]);
+    }
+    const spacing = [];
+    if (!pseudo && !svg) {
+      for (const p of ["padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left"]) {
+        spacing.push([p, num(cs.getPropertyValue(p))]);
+      }
+      if (/flex|grid/.test(cs.display)) {
+        for (const p of ["row-gap", "column-gap"]) if (cs.getPropertyValue(p) !== "normal") spacing.push([p, num(cs.getPropertyValue(p))]);
+      }
+    }
+    const classes = pseudo ? [] : [...(el.classList || [])];
+    const iconOnly = !pseudo && (tag === "button" || el.getAttribute("role") === "button") && !classes.includes("btn-icon") &&
+      (el.innerText || "").trim() === "" && !!el.querySelector("svg, img");
+    out.push({
+      sel: label(el) + (pseudo ? "::" + pseudo : ""), text: (text || "").slice(0, 40), tag, pseudo, parent, vis, w, h, colors,
+      nativeAccent, text_bearing: textBearing, svg,
+      fontFamily: cs.fontFamily, fontSize: num(cs.fontSize), fontWeight: num(cs.fontWeight),
+      lineHeight: cs.lineHeight === "normal" ? null : num(cs.lineHeight),
+      radius: svg ? [] : [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius],
+      btn: classes.includes("btn"), icon: classes.includes("btn-icon") || (!pseudo && el.matches(".stepper > button")), iconOnly,
+      boxShadow: cs.boxShadow, color: textBearing ? norm(cs.color, current) : null, bg: norm(cs.backgroundColor, current),
+      bgImage: tag !== "select" && cs.backgroundImage !== "none", opacity: opacity.get(el) ?? 1,
+      disabled: !pseudo && !!(el.matches(":disabled") || el.closest('[aria-disabled="true"], fieldset:disabled, [inert]')),
+      control: !pseudo && ((tag === "input" && TEXT_INPUTS.has(type)) || tag === "textarea" || tag === "select" ||
+        classes.includes("input") || classes.includes("switch")),
+      borders, spacing,
+    });
+    return out.length - 1;
+  };
+
+  const pending = [];
+  nodes.forEach((el) => {
+    const cs = getComputedStyle(el);
+    const up = el.parentElement && index.has(el.parentElement) ? el.parentElement : null;
+    opacity.set(el, (up ? opacity.get(up) : 1) * num(cs.opacity === "" ? "1" : cs.opacity));
+    const box = el.getBoundingClientRect();
+    const tag = el.tagName.toLowerCase();
+    const inGradient = tag === "stop";
+    const vis = inGradient || (box.width > 0 && box.height > 0 && cs.visibility === "visible" && opacity.get(el) > 0);
+    const type = (el.getAttribute("type") || "").toLowerCase();
+    let text = ownText(el);
+    if (tag === "input") {
+      text = TEXT_INPUTS.has(type) || VALUE_BUTTONS.has(type) ? (el.value || "") : "";
+      if (type === "password" && text) text = "•".repeat(text.length);
+    } else if (tag === "textarea") text = el.value || "";
+    else if (tag === "select") text = el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].textContent.trim() : "";
+    else if (tag === "option" || tag === "optgroup") text = "";
+    const parent = up ? pending[index.get(up)] : -1;
+    const i = record(el, cs, "", parent, vis, box.width, box.height, text);
+    pending[index.get(el)] = i;
+    if (!vis) return;
+    for (const p of ["before", "after"]) {
+      const pcs = getComputedStyle(el, "::" + p);
+      if (pcs.content === "none" || pcs.content === "normal" || pcs.display === "none") continue;
+      const quoted = pcs.content.match(/^"(.*)"$/);
+      const ptext = quoted ? quoted[1].trim() : /counter|attr/.test(pcs.content) ? pcs.content : "";
+      record(el, pcs, p, i, pcs.visibility === "visible", box.width, box.height, ptext);
+    }
+    if ((tag === "input" || tag === "textarea") && el.placeholder && !el.value) {
+      const pcs = getComputedStyle(el, "::placeholder");
+      record(el, pcs, "placeholder", i, true, box.width, box.height, el.placeholder);
+    }
+  });
+
+  // A group's rows sit inside its side padding: how close its nearest text, control or picture comes to each side.
+  const INSET = "svg, img, input, select, textarea, button, .avatar, .chip, .switch";
+  const groups = [...document.querySelectorAll(".group")].filter((g) => {
+    const r = g.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(g).visibility === "visible";
+  }).map((g) => {
+    const box = g.getBoundingClientRect();
+    const edge = { left: [Infinity, "", ""], right: [Infinity, "", ""] };
+    const near = (r, el, text) => {
+      if (r.width <= 0 || r.height <= 0) return;
+      if (r.left - box.left < edge.left[0]) edge.left = [r.left - box.left, label(el), text];
+      if (box.right - r.right < edge.right[0]) edge.right = [box.right - r.right, label(el), text];
+    };
+    const walker = document.createTreeWalker(g, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || !n.parentElement || getComputedStyle(n.parentElement).visibility !== "visible") continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) near(r, n.parentElement, n.textContent.replace(/\s+/g, " ").trim().slice(0, 40));
+    }
+    for (const el of g.querySelectorAll(INSET)) {
+      if (getComputedStyle(el).visibility === "visible" && !el.closest("svg")?.parentElement?.closest("svg")) near(el.getBoundingClientRect(), el, "");
+    }
+    const side = (e) => (e[0] === Infinity ? null : e);
+    return { sel: label(g), left: side(edge.left), right: side(edge.right) };
+  });
+  const sections = [...document.querySelectorAll("section[id]")].map((s) => {
+    const r = s.getBoundingClientRect();
+    return { id: s.id, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
+  });
+  const frames = [...document.querySelectorAll("iframe, frame, object, embed")].filter((f) => f.getBoundingClientRect().width > 0).map(label);
+  const theme = document.documentElement.getAttribute("data-theme");
+  probe.remove();
+  return {
+    elements: out, sections, frames, groups, fonts: stacks,
+    theme: theme === "light" || theme === "dark" ? theme : null,
+    scheme: /dark/.test(getComputedStyle(document.documentElement).colorScheme) ? "dark" : "light",
+    sheets: [...document.styleSheets].filter((s) => s.href && !s.disabled).map((s) => s.href),
+    wide: document.documentElement.scrollWidth,
+  };
+}
