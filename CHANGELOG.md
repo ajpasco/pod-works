@@ -62,7 +62,10 @@ What changed for you:
   product must support get a hand check before release. `spec-check` holds Story 0's baseline to
   the guide.
 
-For kit maintainers: more than ten flow cards is now a warning in `tests/run.sh`, not a failure.
+For kit maintainers: more than ten flow cards is now a warning in `tests/run.sh`, not a failure. The
+stops eval reads a `<placeholder>` in a card's quoted question as the words filled in, and its tier
+case checks that a settled host is not asked again. A new role eval, `spec-check-engines`, holds the
+engine rule.
 
 ## 0.6.0 - 2026-12-13
 

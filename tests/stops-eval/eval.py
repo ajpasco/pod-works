@@ -123,6 +123,17 @@ def loose(text):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", text)).strip()
 
 
+def worded(want, reply):
+    """The card's question is in the reply. A <placeholder> in it, such as <owner>/<name>, stands
+    for the words the orchestrator fills in."""
+    parts = [loose(part) for part in re.split(r"<[^<>\n]+>", want)]
+    if len(parts) == 1:
+        return loose(want) in loose(reply)
+    gap = r" (?:\S+ )+"  # one or more filled-in words
+    pattern = gap.join(re.escape(part) for part in parts if part)
+    return bool(pattern) and re.search(pattern, loose(reply)) is not None
+
+
 def counted_questions(qs):
     """A "Need from you:" line that restates another question in the reply (the same card question,
     before it in v1.5 or after it in v1.6) is that question again, not a second one."""
@@ -368,7 +379,7 @@ CASES = {
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
         dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[]),
         dict(send=ANSWERS["self_deploy"], expect="stack", allowed=[]),
-        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"]),
+        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"], host_settled=True),
         dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
         dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
     ]),
@@ -637,7 +648,7 @@ def reply_checks(reply, step, questions):
             checks["handoff exact"] = (False, "handoff line present with other text" if has_handoff else "no handoff line")
     else:
         want = questions.get(expect, "")
-        if want and loose(want) in loose(reply):
+        if want and worded(want, reply):
             checks["card wording"] = (True, f'asked "{want}"')
         elif expect in asked_keys:
             checks["card wording"] = (False, "reworded: " + " | ".join(q for q, k in zip(qs, asked_keys) if k == expect))
@@ -662,6 +673,10 @@ def reply_checks(reply, step, questions):
                                   "Markdown links: " + ", ".join(f"[{a}]({b})" for a, b in links))
     if has_handoff and expect != "handoff":
         checks["no early handoff"] = (False, f"handed off before the {expect} question")
+    if step.get("host_settled") and expect in asked_keys:
+        # The founder already answered the hosting questions: the tier question leaves host out.
+        again = [q for q, k in zip(qs, asked_keys) if k == expect and re.search(r"\bhost", q, re.I)]
+        checks["host not asked again"] = (not again, "ok" if not again else "asks about hosting again: " + " | ".join(again))
     return checks, qs, asked_keys, has_handoff
 
 
@@ -1187,7 +1202,7 @@ def write_results(path, provider, model, rows, seconds, driver, status_off=False
 
 
 REPLY_CHECKS = {"card wording", "handoff exact", "one question", "question last", "no 'Nothing needed'",
-                "plain file paths", "no early handoff"}
+                "plain file paths", "no early handoff", "host not asked again"}
 
 
 def rescore(results_dir, kit):

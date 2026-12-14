@@ -73,6 +73,21 @@ c = verdict("Can anyone who finds the site sign up, or only people you invite?",
 check("extra_ok question first", c["card wording"][0], True)
 c = verdict("Can anyone who finds the site sign up, or only people you invite?", "look")
 check("off-card question without extra_ok", c["card wording"][0], False)
+# A <placeholder> in the card's question stands for the words filled in, and must be filled.
+visibility = questions["visibility"]
+if "<owner>/<name>" in visibility:
+    c = verdict("Need from you: " + visibility.replace("<owner>/<name>", "founder/todo"), "visibility")
+    check("placeholder filled", c["card wording"][0], True)
+    c = verdict("Need from you: " + visibility.replace("<owner>/<name>", "`founder/todo`"), "visibility")
+    check("placeholder filled in code", c["card wording"][0], True)
+    c = verdict("Need from you: " + visibility.replace("<owner>/<name> ", ""), "visibility")
+    check("placeholder left out", c["card wording"][0], False)
+# After the hosting answers, the tier question leaves host out.
+c = verdict("Need from you: " + questions["tier"], "tier", host_settled=True)
+check("tier question without host", c["host not asked again"][0], True)
+c = verdict("Need from you: Which architecture tier, stack and host do you choose?", "tier", host_settled=True)
+check("tier question asks host again", c["host not asked again"][0], False)
+check("host check only where settled", "host not asked again" in verdict("Need from you: " + questions["tier"], "tier"), False)
 # Text after the question, "Nothing needed" and a handoff with other text are failures.
 check("question last", verdict(f"{looks}\n\nChange any by saying so.", "looks_right")["question last"][0], False)
 check("Nothing needed", verdict("Nothing needed from you.\n\n" + handoff, "handoff")["no 'Nothing needed'"][0], False)
