@@ -258,6 +258,9 @@ select.input {
 .band .btn-ghost { color: inherit; }
 .band .btn-ghost:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 
+/* A bare list. It comes before .group, so a list that is also a group keeps the group's padding. */
+.list { margin: 0; padding: 0; list-style: none; }
+
 /* ---------- A group: rows that belong together ---------- */
 .group {
   padding-inline: var(--group-pad);
@@ -267,7 +270,6 @@ select.input {
 .group .list-item { padding-inline: 0; }
 
 /* ---------- Lists and tables ---------- */
-.list { margin: 0; padding: 0; list-style: none; }
 .list-item {
   display: flex;
   align-items: center;
