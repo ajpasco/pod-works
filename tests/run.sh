@@ -2503,8 +2503,17 @@ first_version_at=$(grep -n -m1 '^## [0-9]' "$kit/CHANGELOG.md" | cut -d: -f1)
 contains "$kit/CHANGELOG.md" '~/pod-works/init . --force'
 contains "$kit/CHANGELOG.md" 'git diff pod.config'
 contains "$kit/CHANGELOG.md" '"Kit-change: upgrade"'
-# The newest released version, not an unreleased one above it, matches ci/kit-version.
-equal "$(grep -m1 -E '^## [0-9][^ ]* - [0-9]{4}-[0-9]{2}-[0-9]{2}$' "$kit/CHANGELOG.md" | cut -d' ' -f2)" "$(cat "$kit/ci/kit-version")"
+# Version headings: the newest may be "## X.Y.Z - unreleased"; every other one is dated, and ci/kit-version
+# is the newest dated one. A malformed heading fails rather than being skipped.
+first_version=1 newest_dated=""
+while IFS= read -r heading; do
+    if ((first_version)) && [[ $heading =~ ^##\ [0-9]+\.[0-9]+\.[0-9]+\ -\ unreleased$ ]]; then first_version=0; continue; fi
+    first_version=0
+    [[ $heading =~ ^##\ ([0-9]+(\.[0-9]+){1,2})\ -\ [0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+        fail "CHANGELOG version heading is neither dated nor the newest unreleased one: $heading"
+    [[ -n $newest_dated ]] || newest_dated=${BASH_REMATCH[1]}
+done < <(grep -E '^## ([0-9]|v[0-9]|Unreleased|unreleased)' "$kit/CHANGELOG.md")
+equal "$newest_dated" "$(cat "$kit/ci/kit-version")"
 ok "review roles flag project workflow and release settings, and the upgrade notes describe migration"
 (
     new_repo "$temp/kit-check" && mkdir ci && cp "$kit/ci/kit-version" ci/ && have=$(tr -d '[:space:]' <ci/kit-version) &&
@@ -2613,12 +2622,14 @@ contains "$kit/guides/spec.md" 'Build only: production-ready and deployable anyw
 contains "$kit/guides/spec.md" 'no deploy'
 contains "$kit/guides/spec.md" "Design around a named host's limits."
 contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one sentence'
-contains "$kit/roles/spec.md" "none for the founder's own host"
+contains "$kit/roles/spec.md" "your pick, why, the rough monthly cost and one or two alternatives, neither for hosting the founder settled."
 contains "$kit/guides/flows/batch-stop.md" 'with a host, deliver the deploy workflow'
 ok "the tier stop asks about hosting first, and the spec follows the answer: own host, budget or build only"
 
 # "No host yet" stands: the tier question leaves a settled host out, and Story 0 plans no deploy settings.
-contains "$kit/guides/flows/tier-stop.md" 'Ask "Which architecture tier and stack do you choose?", adding host if undecided.'
+contains "$kit/guides/flows/tier-stop.md" 'Ask "Which architecture tier and stack do you choose?", adding any recommended host.'
+contains "$kit/guides/flows/tier-stop.md" 'Put `Chosen tier:`, `Chosen stack:` and `Chosen host:` (or `none yet`) atop `docs/spec.md`.'
+contains "$kit/roles/release.md" "With no host, check that \`README.md\` explains deploying, or installing a phone app's signed build."
 lacks "$kit/guides/flows/tier-stop.md" 'tier, stack and host do you choose'
 contains "$kit/guides/spec.md" 'no deploy, deploy settings or deploy preview. That answer stands: offer no host to choose until the founder names one.'
 contains "$kit/guides/spec.md" 'With a host, set up a deploy preview per pull request'
@@ -2630,7 +2641,8 @@ ok "a founder's no-host answer is not asked again and gives Story 0 no deploy se
 
 # Browser engines: Chromium only unless the founder's words ask for more, and spec-check holds the baseline to it.
 contains "$kit/guides/spec.md" "install, configure and test no other engine unless the founder's words ask for automated tests in it."
-contains "$kit/guides/spec.md" 'A browser the PRD must support is not that ask; it gets a hand check before release.'
+contains "$kit/guides/spec.md" 'A browser the PRD must support is not that ask. A widened engine joins the shared setting and runs in CI like Chromium.'
+lacks "$kit/guides/spec.md" 'hand check before release'
 contains "$kit/guides/spec.md" 'Name the engines in the baseline and say why.'
 contains "$kit/roles/spec-check.md" "9. STR-0's baseline fits the app type and the guide."
 ok "the spec names its browser engines, widens past Chromium only on the founder's words, and spec-check checks it"
@@ -2681,7 +2693,7 @@ contains "$kit/roles/prd-check.md" '`changes`: at least one medium or worse prob
 contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.'
 contains "$kit/AGENTS.md" 'and `founder` below that, never `set aside`'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
-contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, with no second check'
+contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, rechecking a changed stack once; give the founder what is left.'
 contains "$kit/guides/flows/story-loop.md" 'If either fails, save its log as `.pod/reports/STR-<n>-ci-<UTC time>.md`'
 contains "$kit/roles/build.md" 'The latest `review`, `qa` and `ci` reports'
 contains "$kit/roles/fix.md" 'its latest `ci` report'
@@ -2738,14 +2750,20 @@ ok "the founder chooses a private or public GitHub repository, and the question 
 # An existing one is asked about first.
 contains "$kit/guides/github.md" "That answer is the founder's yes for all of the setup below, and for the name unless they give another. Do it without asking again:"
 contains "$kit/guides/github.md" 'Say the answer also sets up and protects the branches pod-works uses, and proves CI refuses a bad merge with a throwaway pull request.'
-contains "$kit/guides/github.md" 'Say GitHub will email the founder that its checks failed, and that this email is the safety test.'
-contains "$kit/guides/github.md" 'and the failure email GitHub sends for it'
-contains "$kit/GUIDE.md" 'GitHub will email you that its checks failed: that email is this safety test, not a problem.'
+contains "$kit/guides/github.md" 'Say GitHub may email the founder that its checks failed, and that this email is the safety test.'
+contains "$kit/guides/github.md" 'and the failure email GitHub may send for it'
+contains "$kit/GUIDE.md" 'GitHub may email you that its checks failed: that email is this safety test, not a problem.'
+contains "$kit/guides/github.md" 'Check it first with `gh repo view <owner>/<name> --json visibility`; if it exists, see "A name that is taken" below.'
+contains "$kit/guides/github.md" 'Push nothing to an existing repository on the visibility answer.'
+contains "$kit/guides/github.md" '"<owner>/<name> already exists and is <visibility>. Should I use it, or create the repository under another name?"'
+contains "$kit/guides/github.md" 'If GitHub refuses the create, for example an organisation that does not let this account create repositories, stop and say so.'
+lacks "$kit/guides/github.md" 'If that name is taken, stop and treat it as an existing repository.'
+contains "$kit/GUIDE.md" 'it pushes nothing to an existing repository on this answer'
 contains "$kit/guides/github.md" 'Push the initial `main`, batch and `release` branches.'
 contains "$kit/guides/github.md" 'every job in `pod.yml` and `pod-lock.yml` required, no force-push or deletion'
 contains "$kit/guides/github.md" 'Name the branches and protection that are missing, say exactly what you would set, including the throwaway pull request'
 contains "$kit/GUIDE.md" 'it does not ask again'
-ok "a new repository is set up from one answer; an existing one is asked about; the founder is told the refusal proof emails them"
+ok "a new repository is set up from one answer; a taken name or an existing one is asked about; the founder is told the refusal proof may email them"
 
 # Where the full tests run: asked at the stories stop between the pace and the order, recorded in
 # docs/spec.md, honoured by checks/test on GitHub and by the merge step on this computer.
@@ -2759,7 +2777,7 @@ contains "$kit/guides/flows/stories-stop.md" 'Save both in memory.'
 lacks "$kit/guides/flows/stories-stop.md" 'or a browser'
 contains "$kit/guides/spec.md" 'Say in the baseline that `checks/test` runs the full suite'
 contains "$kit/guides/github.md" 'never try the merge'
-contains "$kit/guides/github.md" 'If that name is taken, stop and treat it as an existing repository.'
+contains "$kit/guides/github.md" 'To use it, follow "An existing repository". For another name, check it and ask the visibility question again.'
 lacks "$kit/README.md" 'branch protection the orchestrator offers'
 contains "$kit/GUIDE.md" '## How the branches work'
 contains "$kit/GUIDE.md" 'A batch does the job of `develop`'

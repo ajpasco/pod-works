@@ -47,25 +47,42 @@ What changed for you:
 
 - **The repository question names the repository.** "Should the GitHub repository
   `<account>/<folder>` be private or public?" One answer settles the name too; give another name
-  in the same answer if you want one.
+  in the same answer if you want one. If that name is already taken, the orchestrator shows its
+  owner and whether it is private or public, and asks whether to use it or pick another name. It
+  pushes nothing to an existing repository on the visibility answer.
 - **A warning before the safety test's email.** Before the throwaway pull request that proves
-  GitHub refuses a bad merge, the orchestrator tells you GitHub will email you that its checks
+  GitHub refuses a bad merge, the orchestrator tells you GitHub may email you that its checks
   failed, and that this email is the safety test.
 - **"No host yet" stands.** After you say there is no host yet, the tier question no longer asks
-  about hosting again, and Story 0 plans no deploy settings or deploy preview until you name a host.
+  about hosting again, the spec offers no hosts to choose from, `docs/spec.md` records
+  `Chosen host: none yet`, Story 0 plans no deploy settings or deploy preview, and the release
+  step checks that `README.md` explains deploying.
 - **Status lines on your clock.** Role status lines show your local time, as in "7:52 PM", like
   the rest of the screen, instead of UTC.
 - **`.DS_Store` is ignored.** `init` adds it to the project's `.gitignore`, and the spec guide
   tells file-walking checks to skip ignored files, so a macOS Finder file no longer fails lint.
 - **Chromium only unless you ask.** The spec names its browser engines and why. It installs and
-  tests no engine past Chromium unless your words ask for automated tests in it; other browsers the
-  product must support get a hand check before release. `spec-check` holds Story 0's baseline to
-  the guide.
+  tests no engine past Chromium unless your words ask for automated tests in it; a browser the
+  product must support is not that ask. An engine you add runs in CI like Chromium. `spec-check`
+  holds Story 0's baseline to the guide, and a spec fix that changes the stack is checked again.
+
+Upgrading a project: `init . --force` adds `.DS_Store` to `.gitignore`, but a `.DS_Store` already
+committed stays tracked. Untrack it in the project pull request that carries the `.gitignore` change:
+
+```
+git rm --cached --quiet --ignore-unmatch -- '*.DS_Store'
+```
+
+A project whose lint walks folders with `find` still sees the files on disk. Delete them
+(`find . -name .DS_Store -delete`) and ask for that check to list files with
+`git ls-files --cached --others --exclude-standard`, as a bug for the next batch.
 
 For kit maintainers: more than ten flow cards is now a warning in `tests/run.sh`, not a failure. The
-stops eval reads a `<placeholder>` in a card's quoted question as the words filled in, and its tier
-case checks that a settled host is not asked again. A new role eval, `spec-check-engines`, holds the
-engine rule.
+stops eval reads a `<placeholder>` in a card's quoted question as the words filled in, checks the
+proposed and created repository name and the email warning, and its tier case checks that a settled
+host is not asked again. A new role eval, `spec-check-engines`, holds the engine rule. The CHANGELOG
+check allows one `## X.Y.Z - unreleased` heading on top; every other version heading must be dated,
+and `ci/kit-version` matches the newest dated one.
 
 ## 0.6.0 - 2026-12-13
 
