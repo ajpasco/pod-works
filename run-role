@@ -32,6 +32,7 @@ refuse_running() {
     local held
     for held in .pod/locks/*.lock; do
         [[ -d $held && $held != "${1:-}" ]] || continue
+        # shellcheck disable=SC2030 # the subshell keeps C collation to this one comparison
         if [[ -n ${1:-} ]] && ! (LC_ALL=C; [[ $held < $1 ]]); then continue; fi
         if lock_alive "$held"; then
             held=${held##*/}
@@ -126,7 +127,7 @@ if [[ ${1:-} == --wait ]]; then
             # One line per call, so each one is relayed on its own.
             line=$(tail -c "+$((offset + 1))" "$log" | head -n 1)
             printf "%s\n" "$line"
-            printf "%s\n" "$((offset + $(LC_ALL=C; printf "%s\n" "$line" | wc -c)))" >"$seen"
+            printf "%s\n" "$((offset + $(printf "%s\n" "$line" | LC_ALL=C wc -c)))" >"$seen"
             exit 0
         fi
         running=0 stopped=""
@@ -767,6 +768,7 @@ fi
 # width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
 # home-detail-390.png is not home's. With no section ID, any PNG 390 wide.
 render_covers() (
+    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
     export LC_ALL=C
     {
         tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |

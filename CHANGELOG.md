@@ -90,7 +90,7 @@ What changed for you:
   or ask for a design search with three directions; only a design search runs `./design-brief`. A
   chosen look, or a different one you ask for at approval, is copied to `docs/design/`, and the
   mockup, its check and the stack rules take every colour, font, type size, radius and shadow from
-  it. (#42)
+  it. On a phone every look's buttons are capsules; on a desktop Clarity's have 12 px corners. (#42)
 - **The mockup keeps to your words.** Anything else users might expect, such as editing, is listed
   with the assumptions as a question and drawn only after you say yes. (#40)
 - **Nothing from another site.** The looks use the device's own fonts, the mockup loads no web

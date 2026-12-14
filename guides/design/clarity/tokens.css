@@ -18,10 +18,10 @@
  *
  * How to use it:
  *   1. A screen opens with a large title. Rows that belong together sit in one grouped list on the grey ground.
- *   2. Buttons are capsules and icon buttons are circles. One filled button per screen; the rest are tinted or plain.
+ *   2. Icon buttons are circles. One filled button per screen; the rest are tinted or plain.
  *   3. Translucency is for the tab bar and toolbars only, never behind body text or fields.
  *   4. The blue is deep enough for white labels to pass AA. Do not lighten it.
- *   5. On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, they are capsules too.
+ *   5. On a phone, buttons are capsules and icon buttons are circles (--radius-button-touch). On a desktop, buttons keep their 12px corner.
  *
  * Dark mode follows the device. To force a mode, set data-theme="light" or data-theme="dark" on <html>.
  * Lead mode: light. Show this look in that mode first.
@@ -151,7 +151,7 @@
   --stat-font: var(--font-display);
   /* Parts: buttons */
   --btn-font: var(--font-text);
-  --btn-radius: var(--radius-pill);
+  --btn-radius: var(--radius-md);
   --btn-weight: 600;
   --btn-stretch: 100%;
   --btn-tracking: 0;
