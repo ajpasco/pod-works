@@ -34,6 +34,21 @@ none_running() {
         if ps -o stat= -p "$pid" 2>/dev/null | grep -qv "^Z"; then return 1; fi
     done
 }
+# A list of PIDs, each with its start time, for kill_listed.
+listed() {
+    [[ -n $* ]] || return 0
+    local IFS=,
+    LC_ALL=C ps -o pid= -o lstart= -p "$*" 2>/dev/null | awk '{ s = $2; for (i = 3; i <= NF; i++) s = s " " $i; print $1, s }'
+}
+# Kill each process listed that still has its start time: an ended one's number may be another's now.
+kill_listed() {
+    local pid start
+    while read -r pid start; do
+        if [[ -n $pid && $(LC_ALL=C ps -o lstart= -p "$pid" 2>/dev/null | awk '{ $1 = $1; print }') == "$start" ]]; then
+            kill -9 "$pid" 2>/dev/null || :
+        fi
+    done <<<"$1"
+}
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
@@ -2003,17 +2018,6 @@ until_true() {
     fail "timed out waiting for: $*"
 }
 started() { [[ -f .pod/status/log ]] && grep -Fq "$1 started on" .pod/status/log; }
-# A list of PIDs, each with its start time, for kill_listed.
-listed() { [[ -z $* ]] || LC_ALL=C ps -o pid= -o lstart= -p "$(printf "%s," "$@")" 2>/dev/null | awk '{ s = $2; for (i = 3; i <= NF; i++) s = s " " $i; print $1, s }'; }
-# Kill each process listed that still has its start time: an ended one's number may be another's now.
-kill_listed() {
-    local pid start
-    while read -r pid start; do
-        if [[ -n $pid && $(LC_ALL=C ps -o lstart= -p "$pid" 2>/dev/null | awk '{ $1 = $1; print }') == "$start" ]]; then
-            kill -9 "$pid" 2>/dev/null || :
-        fi
-    done <<<"$1"
-}
 # A PID and every process under it, from one process list.
 process_tree() {
     ps -ef | awk -v root="$1" '{ parent[$2] = $3 } END {
