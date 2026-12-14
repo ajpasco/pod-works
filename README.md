@@ -102,7 +102,9 @@ What still needs work, most important first:
 - **Leftover processes.** On macOS, a command a role detaches, such as a dev server started in the
   background, can keep running after the role ends; on Linux it ends with the role while it keeps
   the role's environment mark. A command the full tests start in a session of their own can keep
-  running on both.
+  running on both. On Windows, Git Bash's `ps` cannot list processes for the kit, so a command a
+  role starts in a session of its own, as Codex does with each shell command, can keep running
+  after the role ends; `run-role` says so when it starts. WSL does not have this limit.
 - **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
 - **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
   it into the rules the reviewers enforce.

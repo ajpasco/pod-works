@@ -26,6 +26,8 @@ lock_alive() {
 }
 # Status lines carry the local clock the founder sees on their screen, 12-hour as in "7:52 PM".
 clock() { local now; now=$(LC_ALL=C date +"%I:%M %p"); printf "%s" "${now#0}"; }
+# Whole minutes since the given SECONDS value, to the nearest, at least 1: a 2-minute run is "2 min".
+minutes_since() { local m=$(((SECONDS - $1 + 30) / 60)); ((m > 0)) || m=1; printf "%s" "$m"; }
 # One run at a time in a worktree. Launches pass the gate below one at a time; an older kit's does not,
 # so each also checks again once it holds its own lock, and the lock name that sorts first wins.
 refuse_running() {
@@ -95,8 +97,10 @@ if [[ ${1:-} == --kit-check ]]; then
     GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "${POD_KIT_REMOTE:-https://github.com/ajpasco/pod-works.git}" 'v*' \
         >"$tags" 2>/dev/null &
     lookup=$!
-    # A wall-clock limit: a stalled network must not hold the batch stop.
-    for ((tick = 0; tick < 150; tick++)); do kill -0 "$lookup" 2>/dev/null || break; sleep 0.1; done
+    # A wall-clock limit of 15 seconds: a stalled network must not hold the batch stop. Timed by the
+    # clock, not by counting sleeps, which take longer than asked on Windows.
+    lookup_end=$((SECONDS + 15))
+    while kill -0 "$lookup" 2>/dev/null && ((SECONDS < lookup_end)); do sleep 0.1; done
     if kill -0 "$lookup" 2>/dev/null; then kill "$lookup" 2>/dev/null; exit 0; fi
     wait "$lookup" || exit 0
     latest=$(awk -F'\t' '$2 ~ /^refs\/tags\/v[0-9]+(\.[0-9]+)?(\.[0-9]+)?$/ { sub(/^refs\/tags\/v/, "", $2); print $2 }' "$tags" |
@@ -164,17 +168,18 @@ fi
 # finish lines as for a role. Its report, .pod/reports/<story-id>-ci-<UTC time>.md, is the `ci` report
 # builders read: the exit code, the verdict (pass: exit 0 and no "Slow tests skipped" line) and the
 # output's last 200 lines with likely secrets removed. The whole output stays in .pod/status/, which
-# Git ignores. tests.minutes in pod.config limits the run (default 60 minutes).
+# Git ignores. tests.minutes in the committed pod.config limits the run (default 60 minutes).
 if [[ ${1:-} == --tests ]]; then
     [[ $# -eq 2 && $2 =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || usage
     root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
     cd -- "$root"
     [[ -f checks/test ]] || die "no checks/test in this worktree"
+    # Like a role, the run reads the committed pod.config, not the working copy.
     updates="" interval="" minutes=""
-    if [[ -f pod.config ]]; then
-        updates=$(config status.updates pod.config)
-        interval=$(config status.interval pod.config)
-        minutes=$(config tests.minutes pod.config)
+    if settings=$(git cat-file blob HEAD:pod.config 2>/dev/null); then
+        updates=$(config status.updates - <<<"$settings")
+        interval=$(config status.interval - <<<"$settings")
+        minutes=$(config tests.minutes - <<<"$settings")
     fi
     case $updates in on|off|"") ;; *) die "set status.updates to on or off in pod.config" ;; esac
     [[ -n $interval ]] || interval=300
@@ -283,7 +288,7 @@ if [[ ${1:-} == --tests ]]; then
             if ((timed_out)); then
                 tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
             else
-                tests_line "tests for $2 finished in $(((SECONDS - start_seconds + 59) / 60)) min: $verdict (exit $code). Report: $report"
+                tests_line "tests for $2 finished in $(minutes_since "$start_seconds") min: $verdict (exit $code). Report: $report"
             fi
         else
             rm -f "$report.part"
@@ -687,8 +692,10 @@ case $provider in
                 2>"$scratch/codex-probe" &
             probe=$! probe_code=0
             probe_id=$(proc_id "$probe")
-            for ((tick = 0; tick < 100; tick++)); do kill -0 "$probe" 2>/dev/null || break; sleep 0.1; done
-            ((tick < 100)) || signal KILL "$probe_id"
+            # Timed by the clock, not by counting sleeps: on Windows 100 sleeps of 0.1 s take 16 s.
+            probe_end=$((SECONDS + 10))
+            while kill -0 "$probe" 2>/dev/null && ((SECONDS < probe_end)); do sleep 0.1; done
+            if kill -0 "$probe" 2>/dev/null; then signal KILL "$probe_id"; fi
             wait "$probe" 2>/dev/null || probe_code=$?
             if ((probe_code == 0)); then
                 args+=(-c agents.enabled=false)
@@ -1298,7 +1305,7 @@ if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
 fi
 if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 mv -f "$scratch/report" "$report"
-status_line "$status_name finished in $(((SECONDS - start_seconds + 59) / 60)) min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
+status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
 # shellcheck disable=SC2034 # read by the exit trap
 status_open=0
 grep '^cost_usd:' "$scratch/usage"

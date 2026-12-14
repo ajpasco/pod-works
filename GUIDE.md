@@ -42,6 +42,8 @@ At each one the orchestrator gives a recommendation and its reason. You can alwa
 
 WSL on Windows also works: follow the macOS and Linux steps inside it.
 
+One Windows limit: when a role ends, a command it started in a session of its own, as Codex does with each shell command, can keep running, because Git Bash cannot list processes the way the kit needs. `run-role` prints a line saying so. If a stopped role leaves a server or emulator running, close it in Task Manager, or use WSL.
+
 **Get the kit.** Clone it:
 
 ```
@@ -255,7 +257,7 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 
 ## Settings
 
-Settings live in `pod.config`. Roles read the committed file, not your working copy, so commit a change before it counts. Once your project is on GitHub, a `pod.config` change is a kit change: like an upgrade, it reaches `main` in a kit-only pull request that you merge, and an active batch takes it in a sync. Ask the orchestrator to prepare it.
+Settings live in `pod.config`. Roles and `./run-role --tests` read the committed file, not your working copy, so commit a change before it counts. Once your project is on GitHub, a `pod.config` change is a kit change: like an upgrade, it reaches `main` in a kit-only pull request that you merge, and an active batch takes it in a sync. Ask the orchestrator to prepare it.
 
 ### Web access for spec roles
 
