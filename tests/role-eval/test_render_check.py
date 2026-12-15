@@ -268,6 +268,10 @@ if browser:
     check("look reference: tiles at 390 and 1280", (code, [t for t in tiles if t.startswith("look-390-")][:1], [t for t in tiles if t.startswith("look-1280-")][:1]),
           (0, ["look-390-1.png"], ["look-1280-1.png"]))
     check("look reference: noted", any(n.startswith("look reference: look-390-1.png") for n in report["notes"]), True)
+    # A long name cut with an ellipsis inside a group is measured where it is drawn: it keeps the side padding.
+    cut = planted(good, style, "#list .list-item-title { max-width: 8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n")
+    code, _, report = run(page("ellipsis-in-group", cut))
+    check("a name cut with an ellipsis in a group passes", (code, report["failures"]), (0, []))
     # The phone's first screens: each section's top 844px at 390, with a bar stuck to the bottom of a frame that
     # hides its overflow drawn at the screen's foot, as a phone shows it; the folder's old ones are removed.
     phone = scratch / "phone-first"

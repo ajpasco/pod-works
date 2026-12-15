@@ -196,12 +196,23 @@
       if (r.left - box.left < edge.left[0]) edge.left = [r.left - box.left, label(el), text];
       if (box.right - r.right < edge.right[0]) edge.right = [box.right - r.right, label(el), text];
     };
+    // Text a box inside the group clips (a name cut with an ellipsis) is measured only where it is drawn.
+    const clipIn = (el) => {
+      for (let a = el; a && a !== g; a = a.parentElement) {
+        if (["hidden", "clip"].includes(getComputedStyle(a).overflowX)) return a.getBoundingClientRect();
+      }
+      return null;
+    };
     const walker = document.createTreeWalker(g, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.textContent.trim() || !n.parentElement || getComputedStyle(n.parentElement).visibility !== "visible") continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) near(r, n.parentElement, n.textContent.replace(/\s+/g, " ").trim().slice(0, 40));
+      const clip = clipIn(n.parentElement);
+      for (const r of range.getClientRects()) {
+        const left = clip ? Math.max(r.left, clip.left) : r.left, right = clip ? Math.min(r.right, clip.right) : r.right;
+        near({ left, right, width: right - left, height: r.height }, n.parentElement, n.textContent.replace(/\s+/g, " ").trim().slice(0, 40));
+      }
     }
     for (const el of g.querySelectorAll(INSET)) {
       if (getComputedStyle(el).visibility === "visible" && !el.closest("svg")?.parentElement?.closest("svg")) near(el.getBoundingClientRect(), el, "");
@@ -301,8 +312,9 @@
     } else {
       // Text wider than the button, chip or card it is drawn on spills past its edges, where it can vanish into
       // the page or run under its neighbour.
-      const box = drawnBox(el);
-      if (box && (right > box.r.right + 2 || left < box.r.left - 2)) {
+      // Only what is drawn counts: text an ellipsis box clips ends at that box.
+      const box = drawnBox(el), seenL = clip ? Math.max(left, clip.r.left) : left, seenR = clip ? Math.min(right, clip.r.right) : right;
+      if (box && (seenR > box.r.right + 2 || seenL < box.r.left - 2)) {
         flagged.add(el);
         overflow.push({ sel: label(el), text, kind: "text out of its box", value: `${Math.round(right - left)}px of text on a ${Math.round(box.r.width)}px box (${label(box.el)})`,
           allowed: "text that wraps or ends in an ellipsis inside its box" });
