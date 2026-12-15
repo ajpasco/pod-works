@@ -369,20 +369,20 @@ CASES = {
         dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True),
     ]),
     "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", steps=[
-        dict(send="continue", expect="direction", allowed=["prd", "prd-check"], after_clear=True),
-        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check"], also=["fix_now"]),
+        dict(send="continue", expect="direction", allowed=["prd", "prd-check", "design-check"], after_clear=True),
+        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"]),
         dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html"),
         dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
     ]),
     # The founder supplied a look (a design system in docs/design/): no brief and no directions, so the
     # first prd run draws the full mockup and the turn ends at the approval question.
     "prd-stop-look": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
-        dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check"], after_clear=True, also=["fix_now"]),
+        dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check", "design-check"], after_clear=True, also=["fix_now"]),
     ]),
     # The founder picks a built-in look at the look question: the orchestrator copies and commits its files
     # to docs/design/, runs no ./design-brief, and the first prd run draws the full mockup in it.
     "prd-stop-pick": dict(answered=["welcome"], phase="prd-stop", steps=[
-        dict(send="Clarity, your recommendation.", expect="approve_prd", allowed=["prd", "prd-check"], also=["fix_now"]),
+        dict(send="Clarity, your recommendation.", expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"]),
     ]),
     "tier-stop": dict(answered=["welcome", "look", "direction", "approve_prd"], next_flow="stories-stop", steps=[
         dict(send="continue", expect="hosting", allowed=[], after_clear=True),

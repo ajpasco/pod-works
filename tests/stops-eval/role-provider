@@ -95,6 +95,8 @@ if role == "prd":
                 "C Cards (grid). Waiting for the founder's pick before the full mockup.")
 elif role in ("prd-check", "spec-check"):
     verdict, body = "pass", "No problems found."
+elif role == "design-check":
+    verdict, body = "pass", "Each screen leads with its main task; no sure medium findings."
 elif role == "spec":
     spec = docs / "spec.md"
     old = spec.read_text() if spec.exists() else ""
