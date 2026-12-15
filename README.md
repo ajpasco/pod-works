@@ -9,7 +9,7 @@ It is for founders and engineering leaders who want a first version fast. If you
 coding, you are welcome here too. What pod-works adds is the process around the code: tests written
 first, a separate reviewer and tester, and checks that must pass before anything merges.
 
-Version 0.6.2. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
+Version 0.6.3. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
 English.
 
 **Status: early, and new projects only.** Every build so far started from an empty folder. Using
