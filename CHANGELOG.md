@@ -41,7 +41,7 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
-## 0.6.1 - unreleased
+## 0.6.1 - 2026-12-14
 
 What changed for you:
 
