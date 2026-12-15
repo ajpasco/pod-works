@@ -1774,24 +1774,30 @@ EOF
     }
     printf 'initial PRD\n\n## Founder'"'"'s words\n\nA to-do list.\n' >docs/prd.md
     rm -f .pod/reports/product-prd-*.md .pod/render-check.*
-    FAKE_RENDER=fail prd_run 0
-    contains "$CALL_LOG.render" "--shots .pod/screenshots/prd"
-    lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
-    contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. Run prd again before any check: it is told to fix them."
-    FAKE_RENDER=fail prd_run 0
-    contains "$CALL_LOG" "The render check failed on the mockup you drew last"
-    contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. prd had its one try at them: show them at the stop."
-    lacks "$report_path" "Run prd again"
-    FAKE_RENDER=fail prd_run 0
-    lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
-    FAKE_RENDER=pass prd_run 0
-    FAKE_RENDER=pass prd_run 0
+    # A check that always fails: of the five runs on one state of the founder's words, only the second is told.
+    told=""
+    for run in 1 2 3 4 5; do
+        FAKE_RENDER=fail prd_run 0
+        if grep -Fq "The render check failed on the mockup you drew last" "$CALL_LOG"; then told="$told $run"; fi
+        if ((run == 1)); then
+            contains "$CALL_LOG.render" "--shots .pod/screenshots/prd"
+            contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. Run prd again before any check: it is told to fix them."
+        else
+            contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. prd had its one try at them: show them at the stop."
+            lacks "$report_path" "Run prd again"
+        fi
+    done
+    equal "$told" " 2"
     # Five prd runs on the same founder's words is the budget; the sixth is refused until the founder speaks.
-    FAKE_RENDER=pass prd_run 2
+    FAKE_RENDER=fail prd_run 2
     contains "$temp/output" "run-role: prd has drawn 5 times since the founder's words last changed"
+    # New words are a new state: a new budget, and one more try at the failures.
     printf 'More: a due date on each item.\n' >>docs/prd.md
     FAKE_RENDER=pass prd_run 0
-    ok "after prd the render check recaptures the screenshots, sends its failures back once, and the redraws share one budget"
+    contains "$CALL_LOG" "The render check failed on the mockup you drew last"
+    FAKE_RENDER=pass prd_run 0
+    lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
+    ok "after prd the render check recaptures the screenshots, sends its failures back once per state of the founder's words, and the redraws share one budget"
     # Where the check cannot run it says so: on Windows, and with a mockup but no look's tokens to measure against.
     printf 'Again: shared lists.\n' >>docs/prd.md
     FAKE_RENDER=windows prd_run 0

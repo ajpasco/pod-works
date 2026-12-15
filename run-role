@@ -827,24 +827,24 @@ fi
 # Every redraw shares one budget: the render check's, mockup-check's, prd-check's and design-check's. Five prd
 # runs on one state of the founder's words, then the loop stops for the founder; a change they ask for is
 # recorded there and starts a new budget. Each prd report names the state it drew from.
-render_told=0 words_id=""
+render_told=0 render_tried=0 words_id=""
 if [[ $role == prd ]]; then
     words_id=$(awk '/^## /{ p = /^## Founder.s words/ } p' docs/prd.md 2>/dev/null | git hash-object --stdin)
-    drawn=0 last_prd=""
-    for past in .pod/reports/"$story"-prd-[0-9]*.md; do [[ ! -f $past ]] || last_prd=$past; done
+    drawn=0
     while IFS= read -r past; do
         grep -qxF "run-role: founder's words $words_id" "$past" || break
         drawn=$((drawn + 1))
+        if grep -qxF "run-role: told to fix the render check's failures first" "$past"; then render_tried=1; fi
     done < <(for past in .pod/reports/"$story"-prd-[0-9]*.md; do [[ ! -f $past ]] || printf '%s\n' "$past"; done | sort -r)
     if ((drawn >= 5)); then
         die "prd has drawn $drawn times since the founder's words last changed (the render check, mockup-check, prd-check and design-check share these redraws). The loop stops there: show the founder what is left, and record any change they ask for under ## Founder's words."
     fi
-    # The render check runs after each prd run (below). Its failures go back to prd once: a run that was told
-    # to fix them and failed again leaves the rest for the stop, as the look's own faults cannot be drawn away.
-    if [[ -f .pod/render-check.txt && -f docs/mockup.html && ! docs/mockup.html -nt .pod/render-check.txt ]] &&
-        head -n 1 .pod/render-check.txt | grep -q '^render-check: FAIL [^(]' &&
-        ! { [[ -n $last_prd ]] && grep -qxF "run-role: told to fix the render check's failures first" "$last_prd"; }; then
-        render_told=1
+    # The render check runs after each prd run (below). Its failures go back to prd once for each state of the
+    # founder's words: after a run told to fix them, what is left goes to the stop, as the look's own faults
+    # cannot be drawn away.
+    if ((!render_tried)) && [[ -f .pod/render-check.txt && -f docs/mockup.html && ! docs/mockup.html -nt .pod/render-check.txt ]] &&
+        head -n 1 .pod/render-check.txt | grep -q '^render-check: FAIL [^(]'; then
+        render_told=1 render_tried=1
         prompt="$prompt The render check failed on the mockup you drew last: first fix each failure in \"$prompt_project/.pod/render-check.txt\", taking values from docs/design/ only."
     fi
 fi
@@ -1348,7 +1348,8 @@ mv -f "$scratch/report" "$report"
 # before any reviewer reads it. It also renders the look's preview as design-check's reference, and each
 # section's first screen on a phone, docked bars in place, for design-check's thumb-reach check, and recaptures
 # .pod/screenshots/prd/, so prd-check's and design-check's rechecks read the mockup as it is now. Its failures go
-# back to prd once: the next prd run is told to fix them (above), and what is left after that goes to the stop.
+# back to prd once for each state of the founder's words: the next prd run is told to fix them (above), and what
+# is left after that goes to the stop.
 render_note=""
 if [[ $role == prd && -f docs/mockup.html ]]; then
     if [[ ! -f docs/design/tokens.json ]]; then
@@ -1387,7 +1388,7 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
         case $render_code in
             0) render_note="render check: pass" ;;
             1) render_note="render check: FAIL, $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL [^:]*: //; s/; [0-9]* sections;.*//' | cut -c1-200), listed in .pod/render-check.txt."
-                if ((render_told)); then
+                if ((render_tried)); then
                     render_note="$render_note prd had its one try at them: show them at the stop."
                 else
                     render_note="$render_note Run prd again before any check: it is told to fix them."
