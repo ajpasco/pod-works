@@ -27,8 +27,9 @@ one PNG per screen height: the reference a design reviewer compares the mockup w
 A section id must be a plain name (letters, digits, - and _), or it fails and gets no PNG; no PNG is written
 through a link, and a shot folder that is a link is refused.
 
-Exit 0 pass; 1 FAIL (a rule broken, a missing mockup or a render error); 2 FAIL, not checked (no Chromium, an
-unreadable token file, which is the look's and not the drawer's, or a fault in this checker). Every non-zero exit prints FAIL.
+Exit 0 pass; 1 FAIL (a rule broken, a missing mockup or a render error); 2 FAIL, not checked (Windows, no Chromium,
+an unreadable token file, which is the look's and not the drawer's, or a fault in this checker). Every non-zero exit
+prints FAIL.
 CLARITY_CHROMIUM names a chrome-headless-shell; otherwise the newest Playwright chromium_headless_shell, then one on PATH.
 It never starts a full browser app, and passes --use-mock-keychain --password-store=basic, so no prompt can appear.
 """
@@ -276,6 +277,8 @@ def read_text(path):
 def find_chromium(given):
     """Playwright's headless shell: full Chrome in its new headless mode does not deliver the request
     interception that keeps the page off the network, so it is not used unless named."""
+    if sys.platform.startswith(("win", "cygwin", "msys")):
+        raise NotChecked("Windows: the checker hands Chromium a pipe that only macOS and Linux can open")
     if given or os.environ.get("CLARITY_CHROMIUM"):
         path = given or os.environ["CLARITY_CHROMIUM"]
         if not (os.path.isfile(path) and os.access(path, os.X_OK)):

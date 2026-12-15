@@ -139,6 +139,21 @@ def graded(html, env=None):
 
 check("grader: no Chromium is no result", graded(good, {"CLARITY_CHROMIUM": str(scratch / "no-such-chromium")})[0], "none")
 
+# On Windows (native, Git Bash's msys or Cygwin) the checker cannot hand Chromium its pipe: it is not run, and says
+# so, before it looks for a browser.
+windows_run = """
+import glob, json, os, re, runpy, shutil, signal, subprocess, sys, tempfile, urllib.parse, urllib.request
+sys.platform = sys.argv[1]
+sys.argv = sys.argv[2:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+for plat in ("win32", "cygwin", "msys"):
+    win = subprocess.run([sys.executable, "-I", "-c", windows_run, plat, str(checker), str(page(f"windows-{plat}", good))],
+                         capture_output=True, text=True, timeout=60)
+    first = (win.stdout.splitlines() or [""])[0]
+    check(f"on {plat}: not run, and says why", (win.returncode, first.startswith("render-check: FAIL (not checked) "),
+          first.endswith(": Windows: the checker hands Chromium a pipe that only macOS and Linux can open")), (2, True, True))
+
 ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
 spec = importlib.util.spec_from_file_location("clarity_check", checker)
 cc = importlib.util.module_from_spec(spec)

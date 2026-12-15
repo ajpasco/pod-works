@@ -45,8 +45,11 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
-- **Every mockup is measured in a browser.** After each mockup draft, a free check with no AI
-  draws `docs/mockup.html` in Chromium at phone and desktop width, light and dark. It fails a
+- **Mockups are measured in a browser.** After each mockup draft in a chosen look, a free check
+  with no AI draws `docs/mockup.html` in Chromium at phone and desktop width, light and dark, on
+  macOS and Linux with Playwright's headless shell (`npx playwright install chromium`). Where it
+  cannot run, on Windows, without that shell or before a look is chosen, the `prd` report says
+  "render check: not run" and why. It fails a
   colour, font, type size, corner or shadow that is not the chosen look's, text too faint to read,
   a button or link too small or too close to the next on a phone, a button drawn under something
   else, such as a bar over a delete question, text that runs off the screen or spills out of its

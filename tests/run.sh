@@ -1704,7 +1704,7 @@ lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
 ok "run-role hands the latest review's real code lines to build and fix"
 
-# The render check after prd, with a stand-in for render_check.py (FAKE_RENDER: hang, fail or pass); the
+# The render check after prd, with a stand-in for render_check.py (FAKE_RENDER: hang, fail, windows or pass); the
 # real checker has its own tests in test_render_check.py.
 if command -v python3 >/dev/null; then
     render_bin=$temp/render-bin
@@ -1716,6 +1716,8 @@ for arg; do
         printf '%s\n' "$*" >>"$CALL_LOG.render"
         case ${FAKE_RENDER:-} in
             hang) trap '' TERM; while :; do /bin/sleep 1; done ;;
+            windows) printf 'render-check: FAIL (not checked) Windows: the checker hands Chromium a pipe that only macOS and Linux can open\n'
+                exit 2 ;;
             fail) printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
                 printf 'FAIL colour: .title: color #123456; allowed a look light colour [390 light]\n'
                 exit 1 ;;
@@ -1773,6 +1775,15 @@ EOF
     printf 'More: a due date on each item.\n' >>docs/prd.md
     FAKE_RENDER=pass prd_run 0
     ok "after prd the render check recaptures the screenshots, sends its failures back once, and the redraws share one budget"
+    # Where the check cannot run it says so: on Windows, and with a mockup but no look's tokens to measure against.
+    printf 'Again: shared lists.\n' >>docs/prd.md
+    FAKE_RENDER=windows prd_run 0
+    contains "$report_path" "render check: not run: Windows: the checker hands Chromium a pipe that only macOS and Linux can open"
+    rm -f docs/design/tokens.json "$CALL_LOG.render"
+    FAKE_RENDER=pass prd_run 0
+    [[ ! -e $CALL_LOG.render ]] || fail "the render check ran without docs/design/tokens.json"
+    contains "$report_path" "render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
+    ok "the render check says when it cannot run: on Windows, or without the look's tokens"
     rm -rf docs/design "$CALL_LOG.render" .pod/screenshots .pod/render-check.* .pod/reports/product-prd-*.md
     git checkout -q -- docs/mockup.html docs/prd.md
 else
@@ -3168,6 +3179,9 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`release.config\`"
 done
 contains "$kit/CHANGELOG.md" 'project pull request'
+# The render check's reach, as the code has it: not on Windows, not without the headless shell or a look.
+contains "$kit/CHANGELOG.md" 'cannot run, on Windows, without that shell or before a look is chosen, the `prd` report says'
+lacks "$kit/CHANGELOG.md" 'Every mockup is measured'
 contains "$kit/CHANGELOG.md" "into \`main\`"
 contains "$kit/CHANGELOG.md" 'ignored'
 equal "$(grep -c '^### Updating to 0.2$' "$kit/CHANGELOG.md")" 1

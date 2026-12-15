@@ -1350,8 +1350,10 @@ mv -f "$scratch/report" "$report"
 # .pod/screenshots/prd/, so prd-check's and design-check's rechecks read the mockup as it is now. Its failures go
 # back to prd once: the next prd run is told to fix them (above), and what is left after that goes to the stop.
 render_note=""
-if [[ $role == prd && -f docs/mockup.html && -f docs/design/tokens.json ]]; then
-    if [[ -n $telemetry_unavailable ]]; then
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    if [[ ! -f docs/design/tokens.json ]]; then
+        render_note="render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
+    elif [[ -n $telemetry_unavailable ]]; then
         render_note="render check: not run ($telemetry_unavailable)"
     else
         # A hard time limit, as the provider has one: a check that stalls (a full pipe, a page that never
