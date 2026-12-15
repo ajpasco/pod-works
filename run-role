@@ -789,7 +789,7 @@ named_awk='
             return 0
         }'
 render_covers() (
-    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
+    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
     export LC_ALL=C
     {
         mockup_ids
@@ -814,7 +814,7 @@ render_covers() (
 # separated: the first 12 hex digits of the hash of its PNGs in the folder (a PNG counts for the longest ID it
 # names, as above), or "none". A section redrawn gets a new fingerprint; one drawn the same keeps it.
 section_prints() (
-    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
+    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
     export LC_ALL=C
     {
         mockup_ids | grep -E '^[A-Za-z0-9_-]+$'
