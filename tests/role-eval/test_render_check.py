@@ -2,8 +2,9 @@
 
     python3 -I tests/role-eval/test_render_check.py
 
-It renders in headless Chromium. Without one it fails, except on CI (CI or GITHUB_ACTIONS set), where it skips
-and says why; the checks that need no browser still run there.
+It renders in headless Chromium. Without one it fails, except on CI (CI or GITHUB_ACTIONS set) without
+RENDER_TESTS=required, where it skips and says why; the checks that need no browser still run there. The kit's
+own CI installs Playwright's headless shell on both runners and sets RENDER_TESTS=required.
 """
 import importlib.util
 import json
@@ -147,8 +148,9 @@ try:
     browser = True
 except cc.NotChecked as reason:
     browser = False
-    if not ci:
-        fails.append(f"no Chromium here, so the rendered checks cannot run: {reason}")
+    if not ci or os.environ.get("RENDER_TESTS") == "required":
+        # CI sets RENDER_TESTS=required where it installs the headless shell: a missing one fails, never skips.
+        fails.append(f"no Chromium here, so the rendered checks cannot run{' (RENDER_TESTS=required)' if ci else ''}: {reason}")
     else:
         print(f"render check: rendered checks skipped on CI: {reason}")
 

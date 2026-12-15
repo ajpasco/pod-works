@@ -3647,6 +3647,12 @@ if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/role-eval/test_grade.py"
     ok "every role-eval case's proved sentence is in the kit, and the grader scores saved reports as they were scored"
     # Renders in Playwright's headless Chromium; on CI without one, only the checks that need no browser run.
+    # CI installs Playwright's headless shell on both runners and sets RENDER_TESTS=required, so the rendered
+    # checks run there; without a shell they fail rather than skip.
+    contains "$kit/.github/workflows/kit.yml" 'npx --yes playwright@1.66.0 install --only-shell chromium'
+    contains "$kit/.github/workflows/kit.yml" 'RENDER_TESTS: required'
+    expect 1 env CI=1 RENDER_TESTS=required CLARITY_CHROMIUM="$temp/no-such-shell" python3 -I "$kit/tests/role-eval/test_render_check.py"
+    contains "$temp/output" "RENDER_TESTS=required"
     expect 0 python3 -I "$kit/tests/role-eval/test_render_check.py"
     if grep -q "skipped on CI" "$temp/output"; then
         ok "the Clarity checker fails closed (rendered checks skipped on CI: $(sed -n 's/.*skipped on CI: //p' "$temp/output" | head -n 1))"
