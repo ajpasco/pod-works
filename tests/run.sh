@@ -3739,9 +3739,13 @@ if command -v python3 >/dev/null; then
     FAKE_EXTRA="1. Nothing." expect 1 role_eval spec-check-stale-stack --once --cap 10
     contains "$temp/output" "spec-check-stale-stack FAIL (1 of 1 runs)"
     lacks "$temp/output" "run-2"
+    # A case's saved screenshots are copied before its mockup, yet count as the current render.
+    FAKE_EXTRA="1. Each checkbox is a 44px box mid-row, squeezing the titles." expect 0 role_eval prd-check-screenshots --once
+    contains "$temp/role-eval/call" "The rendered mockup is in the orchestrator's screenshots"
+    lacks "$temp/role-eval/call" "No current render"
     expect 2 role_eval away-running --dry-run
     contains "$temp/output" "refusing away-running with a stand-in"
-    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, and never runs the stops eval for one"
+    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, gives a case's screenshots as the current render, and never runs the stops eval for one"
 else
     skip_python "the role-eval grader and runner"
 fi
