@@ -222,7 +222,9 @@
   });
   const sections = [...document.querySelectorAll("section[id]")].map((s) => {
     const r = s.getBoundingClientRect();
-    return { id: s.id, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
+    // Drawn: a box with size, not hidden by visibility or opacity on it or an ancestor.
+    const shown = r.width >= 1 && r.height >= 1 && (!s.checkVisibility || s.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    return { id: s.id, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, shown };
   });
   const frames = [...document.querySelectorAll("iframe, frame, object, embed")].filter((f) => f.getBoundingClientRect().width > 0).map(label);
 
@@ -358,14 +360,23 @@
     scrollTo(scrollX + x - innerWidth / 2, scrollY + y - innerHeight / 2);
     [x, y] = mid();
     if (x < 0 || y < 0 || x >= document.documentElement.clientWidth || y >= document.documentElement.clientHeight) continue;
-    // A middle cut off by a box that hides its overflow is not drawn at all: hidden on purpose, not covered.
-    let cut = false;
+    // A middle cut off by a box that hides its overflow: wholly clipped is hidden on purpose (a collapsed panel);
+    // partly shown, it is a control cut in half, which a person can neither read nor tap there.
+    let cut = null;
     for (let a = box.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
       if (getComputedStyle(a).overflow === "visible") continue;
       const r = a.getBoundingClientRect();
-      if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) { cut = true; break; }
+      if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) { cut = a; break; }
     }
-    if (cut) continue;
+    if (cut) {
+      const b = box.getBoundingClientRect(), r = cut.getBoundingClientRect();
+      const seen = Math.min(b.right, r.right) - Math.max(b.left, r.left) >= 1 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) >= 1;
+      if (seen) {
+        const name = (box.innerText || box.value || box.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
+        hidden.push({ sel: label(box), text: name, cover: "cut off by " + label(cut) + ", which hides its overflow" });
+      }
+      continue;
+    }
     const hit = document.elementFromPoint(x, y);
     if (!hit || hit === box || hit === el || box.contains(hit) || hit.contains(box) || el.contains(hit)) continue;
     const lab = hit.closest("label");

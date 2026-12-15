@@ -11,7 +11,8 @@ computed colours, font, type size, line height, corner radius and shadow must be
 phone values up to the phone width); text and control edges must meet WCAG AA contrast on the colours drawn;
 .btn keeps the desktop corner at 1280 and is a capsule at 390; icon buttons are circles; at 390 every link,
 button and field is at least 44px each way with 8px between targets;
-nothing is drawn over the middle of a link, button or field but a dialog or open menu over its page;
+nothing is drawn over the middle of a link, button or field but a dialog or open menu over its page, and none
+is cut in part by a box that hides its overflow; without script every section[id] is drawn, and there is one;
 nothing runs off the side of the screen or is cut off sideways; no emoji stands in for an icon; no decorative
 gradient or blur; nothing is requested but files in the mockup's own folder, and tokens.css and components.css
 are loaded. The page reaches no network (no WebRTC UDP either). Chromium keeps its sandbox; on Linux, where it
@@ -882,6 +883,16 @@ class Checker:
         for t in data["hidden"]:
             self.fail("hidden target", label, t, "drawn under", t["cover"], "nothing drawn over the middle of a link, button or field")
 
+    def check_sections(self, label, data):
+        """Without script every screen and state shows: each section[id] is drawn, and at least one exists."""
+        if not any(sec.get("shown") for sec in data["sections"]):
+            self.fail("hidden section", label, {"sel": "page"}, "section[id]", "no section[id] is drawn",
+                      "each screen and state in its own section[id], all shown without script (guides/prd.md)")
+        for sec in data["sections"]:
+            if not sec.get("shown"):
+                self.fail("hidden section", label, {"sel": f"section#{sec['id']}"}, "drawn", "hidden or empty",
+                          "shown without script; only script may filter sections, as a role switch")
+
     def check_overflow(self, label, width, data):
         if data["wide"] > width + 1:
             self.fail("overflow", label, {"sel": "page", "text": ""}, "page width", f"{data['wide']:g}px",
@@ -959,7 +970,7 @@ def same_shadow(got, want):
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
-             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "pinned theme", "section id", "outside request",
+             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "pinned theme", "section id", "hidden section", "outside request",
              "design files", "unchecked"]
     failures = list(checker.failures.values()) if checker else []
     if error:
@@ -1045,6 +1056,8 @@ def main():
                 raise RenderError(f"{label}: the page drew nothing")
             sections = data["sections"] if not sections else sections
             checker.check_render(label, width, mode, data, events, mockup.parent / "design")
+            if not script:
+                checker.check_sections(label, data)
             if data.get("pinned"):
                 checker.fail("pinned theme", label, {"sel": "html"}, "data-theme", data["pinned"],
                              "none: follow the device's light or dark setting, with both modes working")

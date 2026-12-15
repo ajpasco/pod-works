@@ -463,6 +463,23 @@ if browser:
           (proc.returncode, "FAIL (not checked)" in out, left), (2, True, []))
     for line in left:  # only the Chromium this test started, by its own profile folder
         os.kill(int(line.split()[0]), 9)
+    # A mockup must draw its screens: a page with no section[id], or one whose sections are all hidden, fails; so
+    # does one hidden section (script off, where every section must show).
+    body_at = good.index("<body")
+    empty = good[:body_at] + "<body></body>\n</html>\n"
+    code, _, report = run(page("empty", empty))
+    check("an empty page fails", (code, [f["value"] for f in report["failures"] if f["rule"] == "hidden section"]),
+          (1, ["no section[id] is drawn"]))
+    code, _, report = run(page("all-hidden", planted(good, style, "section[id] { display: none; }\n")))
+    check("a page whose sections are all hidden fails", (code, "no section[id] is drawn" in [f["value"] for f in report["failures"]]), (1, True))
+    code, _, report = run(page("one-hidden", planted(good, style, "#stats { visibility: hidden; }\n")))
+    check("one hidden section fails, named", sorted({(f["rule"], f["selector"]) for f in report["failures"]}),
+          [("hidden section", "section#stats")])
+    # A button half cut off by a box that hides its overflow is not drawn whole: it fails as a hidden target.
+    clipped = planted(good, "</main>", '<section id="clip"><div class="clip-box"><button class="btn btn-primary">Save item</button></div></section>\n')
+    code, _, report = run(page("clipped", planted(clipped, style, ".clip-box { height: var(--space-4); overflow: hidden; }\n")))
+    check("a button cut off by its box fails as a hidden target",
+          (code, sorted({(f["rule"], f["selector"]) for f in report["failures"]})), (1, [("hidden target", "#clip button.btn.btn-primary")]))
     # A page that breaks the collector with its own script is a render error: FAIL.
     code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))
