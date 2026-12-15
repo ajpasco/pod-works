@@ -383,6 +383,45 @@ if browser:
     (scratch / "id-folder-link").symlink_to(scratch / "id-shots")
     code, text, _ = run_args(page("linked-folder", good), "--shots", scratch / "id-folder-link")
     check("a shot folder that is a link is refused", (code, "link" in text), (2, True))
+    # The page reads only its own folder: a file outside docs/ is refused and named, relative to the mockup.
+    (scratch / "outside-secret.png").write_bytes(b"x")
+    peek = planted(good, "</body>", '<section id="peek"><img src="../../outside-secret.png" alt="A file from outside"></section>\n')
+    code, text, report = run(page("outside-file", peek))
+    check("a file outside the mockup's folder is refused and named",
+          (code, sorted({f["value"] for f in report["failures"] if f["rule"] == "outside request"})), (1, ["../../outside-secret.png"]))
+    check("no absolute path in its findings", any(str(scratch) in line for line in text.splitlines() if line.startswith("FAIL ")), False)
+    # WebRTC sends no UDP: a script-on page that gathers ICE candidates against a local STUN listener reaches nothing.
+    import socket
+    import threading
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.bind(("127.0.0.1", 0))
+    udp.settimeout(0.5)
+    heard = []
+
+    def listen(stop):
+        while not stop.is_set():
+            try:
+                heard.append(udp.recvfrom(2048)[1])
+            except socket.timeout:
+                pass
+    stop = threading.Event()
+    listener = threading.Thread(target=listen, args=(stop,), daemon=True)
+    listener.start()
+    rtc = ("<script>const pc = new RTCPeerConnection({iceServers: [{urls: 'stun:127.0.0.1:%d'}]}); pc.createDataChannel('x'); "
+           "pc.createOffer().then((o) => pc.setLocalDescription(o));</script>\n" % udp.getsockname()[1])
+    run(page("webrtc", planted(good, "</body>", rtc)))
+    stop.set()
+    listener.join()
+    udp.close()
+    check("WebRTC sends no UDP", heard, [])
+    # Chromium's sandbox stays on where it starts; where it cannot (Linux as root, or no user namespaces), the
+    # report says so.
+    code, text, report = run(page("sandbox", good))
+    check("the report says whether the sandbox was on", report.get("sandbox") in (True, False), True)
+    if report.get("sandbox") is False:
+        check("no sandbox is said plainly", any("sandbox" in n for n in report["notes"]), True)
+    elif not sys.platform.startswith("linux"):
+        check("the sandbox is on off Linux", report.get("sandbox"), True)
     # A page that breaks the collector with its own script is a render error: FAIL.
     code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))

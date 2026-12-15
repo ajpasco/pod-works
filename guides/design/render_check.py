@@ -13,7 +13,9 @@ phone values up to the phone width); text and control edges must meet WCAG AA co
 button and field is at least 44px each way with 8px between targets;
 nothing is drawn over the middle of a link, button or field but a dialog or open menu over its page;
 nothing runs off the side of the screen or is cut off sideways; no emoji stands in for an icon; no decorative
-gradient or blur; nothing is requested from outside file: URLs and tokens.css and components.css are loaded.
+gradient or blur; nothing is requested but files in the mockup's own folder, and tokens.css and components.css
+are loaded. The page reaches no network (no WebRTC UDP either). Chromium keeps its sandbox; on Linux, where it
+cannot start one (as root, or with user namespaces blocked), the check renders without it and says so.
 Spacing is reported, not failed.
 --shots saves a PNG of every section[id] at 390 and 1280 in light mode as <id>-<width>.png.
 --phone-shots saves the first 844px a phone shows of every section, light, bars docked to the bottom of the
@@ -40,6 +42,8 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 WIDTHS = (390, 1280)
@@ -253,8 +257,22 @@ def find_chromium(given):
     raise NotChecked("no Chromium: install Playwright's headless shell (npx playwright install chromium) or set CLARITY_CHROMIUM")
 
 
+def local_path(url):
+    """The file a file: URL names, as written (links not followed)."""
+    return urllib.request.url2pathname(urllib.parse.urlparse(url).path)
+
+
+def inside(path, roots):
+    """True when path, its links followed, lies in one of the roots."""
+    real = os.path.realpath(path)
+    return any(os.path.commonpath([real, root]) == root for root in roots)
+
+
 class Browser:
-    def __init__(self, path):
+    def __init__(self, path, sandbox=True):
+        # Only these folders may be read: the mockup's own, or the preview page's for the look reference.
+        self.roots = []
+        self.sandbox = sandbox
         self.profile = tempfile.mkdtemp(prefix="render-check.")
         r1, w1 = os.pipe()
         r2, w2 = os.pipe()
@@ -267,9 +285,12 @@ class Browser:
         args = [path, "--headless", "--remote-debugging-pipe", f"--user-data-dir={self.profile}", "--no-first-run",
                 "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--disable-background-networking",
                 "--disable-component-update", "--disable-sync", "--disable-extensions", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb",
-                "--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=http://127.0.0.1:9", "about:blank"]
-        if sys.platform.startswith("linux"):
-            args.insert(1, "--no-sandbox")  # Ubuntu blocks the sandbox's namespaces; the page is local and its requests are refused
+                "--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=http://127.0.0.1:9",
+                # WebRTC would send UDP past the proxy: allow it none.
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+                "about:blank"]
+        if not sandbox:
+            args.insert(1, "--no-sandbox")  # only after the sandbox would not start (main says so in the report)
         try:
             self.proc = subprocess.Popen(args, pass_fds=(3, 4), preexec_fn=fds, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
@@ -317,9 +338,10 @@ class Browser:
                     self.cond.notify_all()
 
     def paused(self, msg):
-        """Let file:, data:, blob: and about: through; refuse every other request."""
+        """Let data:, blob:, about: and file: in the allowed folders through; refuse every other request."""
         p = msg["params"]
-        if p["request"]["url"].startswith(OUTSIDE_OK):
+        url = p["request"]["url"]
+        if url.startswith(OUTSIDE_OK) and (not url.startswith("file:") or inside(local_path(url), self.roots)):
             self.send("Fetch.continueRequest", {"requestId": p["requestId"]}, msg.get("sessionId"))
         else:
             self.send("Fetch.failRequest", {"requestId": p["requestId"], "errorReason": "BlockedByClient"}, msg.get("sessionId"))
@@ -752,9 +774,13 @@ class Checker:
                 failed.add(p["requestId"])
             elif e["method"] == "Network.webSocketCreated":
                 urls["ws:" + p["requestId"]] = p["url"]
+        home = str(design_dir.parent)
         for url in sorted(set(urls.values())):
             if not url.startswith(OUTSIDE_OK):
                 self.fail("outside request", label, {"sel": "page", "text": ""}, "request", url[:200], "file: only (nothing from another site)")
+            elif url.startswith("file:") and not inside(local_path(url), [os.path.realpath(home)]):
+                self.fail("outside request", label, {"sel": "page", "text": ""}, "request", os.path.relpath(local_path(url), home)[:200],
+                          "a file in the mockup's own folder")
         sheets = set(data["sheets"])
         for name in ("tokens.css", "components.css"):
             url = (design_dir / name).resolve().as_uri()
@@ -914,7 +940,17 @@ def main():
             raise RenderError(f"no mockup at {mockup}")
         look = Look(mockup.parent / "design")
         checker = Checker(look)
-        browser = Browser(find_chromium(opts["--chromium"]))
+        chromium = find_chromium(opts["--chromium"])
+        try:
+            browser = Browser(chromium)
+        except NotChecked as first:
+            # Linux refuses Chromium's sandbox as root and where user namespaces are blocked (Ubuntu 24.04).
+            if not sys.platform.startswith("linux"):
+                raise
+            browser = Browser(chromium, sandbox=False)
+            checker.notes.append(f"rendered without Chromium's sandbox, which would not start here ({first}); "
+                                 "the page could still read only its own folder and reach no network")
+        browser.roots = [os.path.realpath(mockup.parent)]
         for folder in (shots, look_shots, phone):
             if folder:
                 if folder.is_symlink():
@@ -941,6 +977,7 @@ def main():
                 checker.fail("section id", "page", {"sel": "section"}, "id", sec["id"],
                              "a plain name for its screenshots: letters, digits, - and _, at most 100")
         if look_shots:
+            browser.roots = [os.path.realpath(Path(opts["--preview"]).parent)]
             saved = look_reference(browser, look, Path(opts["--preview"]), look_shots)
             checker.notes.append(f"look reference: {', '.join(saved)}" if saved else
                                  f"look reference: none; the preview page shows no look named {look.slug or '(no meta.slug)'}")
@@ -957,7 +994,7 @@ def main():
     print(text)
     if opts["--json"]:
         Path(opts["--json"]).write_text(json.dumps(dict(
-            mockup=str(mockup), verdict=verdict, error=error, renders=renders_done,
+            mockup=str(mockup), verdict=verdict, error=error, renders=renders_done, sandbox=browser.sandbox if browser else None,
             sections=[s["id"] for s in sections],
             failures=list(checker.failures.values()) if checker else [],
             spacing=checker.spacing if checker else {}, notes=sorted(set(checker.notes)) if checker else []), indent=1))
