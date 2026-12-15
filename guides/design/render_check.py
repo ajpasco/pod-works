@@ -1,7 +1,7 @@
 """Render check: render a mockup in headless Chromium and check what the browser computed against its look. No model.
 
-    python3 -I render_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--phone-shots <dir>] [--chromium <path>]
-                               [--look-shots <dir> --preview <guides/design/preview.html>]
+    python3 -I render_check.py <docs/mockup.html> [--json <file>] [--shots <dir>] [--phone-shots <dir>] [--screens <dir>]
+                               [--chromium <path>] [--look-shots <dir> --preview <guides/design/preview.html>]
 
 The look's files are read from design/ beside the mockup (docs/design/tokens.json, tokens.css, components.css).
 The page is rendered 390 and 1280 wide, light and dark, with script off as mockup-check renders it, and again
@@ -23,6 +23,11 @@ Spacing is reported, not failed.
 folder's old PNGs.
 --phone-shots saves the first 844px a phone shows of every section, light, bars docked to the bottom of the
 screen in place, as <id>-390-first.png, after removing the folder's old ones.
+--screens saves the same PNGs as --shots in its own folder, and index.html beside them: one page for the founder
+with every screen twice, in a browser window 1280 wide and in a phone outline 390 wide, each named by the mockup's
+own link to it (the first outside that screen with text), else its first h1-h3, else its id, and a link to the
+mockup. It removes the folder's old PNGs and index.html first, and writes the page whenever the render ran,
+pass or FAIL.
 --look-shots saves the look's own panel of the preview page, light, at 390 and 1280, as look-<width>-<n>.png,
 one PNG per screen height: the reference a design reviewer compares the mockup with.
 A section id must be a plain name (letters, digits, - and _), or it fails and gets no PNG; no PNG is written
@@ -36,6 +41,7 @@ It never starts a full browser app, and passes --use-mock-keychain --password-st
 """
 import base64
 import glob
+import html
 import json
 import os
 import re
@@ -484,8 +490,8 @@ def shot_folder(folder):
     return folder
 
 
-def write_png(folder, name, data):
-    """Write one PNG in folder under a plain name, never through a link that a project could plant there."""
+def write_file(folder, name, data):
+    """Write one file in folder under a plain name, never through a link that a project could plant there."""
     path = folder / name
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
@@ -494,7 +500,12 @@ def write_png(folder, name, data):
             raise NotChecked(f"refusing to write {path}: it is a link")
         raise NotChecked(f"could not write {path}: {error}")
     with os.fdopen(fd, "wb") as out:
-        out.write(base64.b64decode(data))
+        out.write(data)
+
+
+def write_png(folder, name, data):
+    """Write one PNG from Chromium's base64 data."""
+    write_file(folder, name, base64.b64decode(data))
 
 
 def pin(mode):
@@ -514,10 +525,18 @@ DOCK = ("(() => { for (const el of document.querySelectorAll('body *')) { const 
         "for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const st = getComputedStyle(a); "
         "if (['hidden', 'auto', 'scroll'].includes(st.overflowY) && a.scrollHeight <= a.clientHeight + 1) "
         "a.style.setProperty('overflow', 'clip', 'important'); } } })()")
+# The page's title and each screen's name for the screens page, in document order: the text of the mockup's own
+# link to it (the first outside that screen with text), else the screen's first h1-h3, else its id.
+NAMES = ("(() => { const clean = (t) => (t || '').replace(/\\s+/g, ' ').trim(), links = [...document.querySelectorAll('a[href]')]; "
+         "const names = [...document.querySelectorAll('section[id]')].map((s) => { "
+         "const a = links.find((l) => l.getAttribute('href') === '#' + s.id && !s.contains(l) && clean(l.innerText)); "
+         "const h = s.querySelector('h1, h2, h3'); return [s.id, (a && clean(a.innerText)) || (h && clean(h.innerText)) || s.id]; }); "
+         "return { title: clean(document.title), names }; })()")
 
 
-def render(browser, url, width, mode, script, fonts, shots, phone=None):
-    """Load the page once and return what the collector read, the requests it made and its section PNGs."""
+def render(browser, url, width, mode, script, fonts, shots, phone=None, screens=None):
+    """Load the page once and return what the collector read, the requests it made and its section PNGs. With
+    screens, also each section's name and the width and height of each section's PNG, for the screens page."""
     target = browser.call("Target.createTarget", {"url": "about:blank"})["targetId"]
     session = browser.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
     try:
@@ -543,7 +562,10 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
             raise RenderError(f"reading the page failed: {result['exceptionDetails'].get('exception', {}).get('description', '')[:300]}")
         data = result["result"]["value"]
         data["pinned"] = pinned
-        if shots is not None:
+        if screens is not None:
+            data["screens"] = browser.call("Runtime.evaluate", {"expression": NAMES, "returnByValue": True}, session)["result"]["value"]
+            data["screens"]["sizes"] = {}
+        if shots is not None or screens is not None:
             # After the checks: each section scrolled into a window as tall as it, so sticky bars sit where a
             # person scrolling to it would see them, not where a capture beyond the window leaves them.
             for sec in data["sections"]:
@@ -558,7 +580,12 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
                                    session)["result"]["value"]
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
                     "x": box[0], "y": box[1], "width": box[2], "height": min(box[3], 16000), "scale": 1}}, session, timeout=120)
-                write_png(shots, f"{sec['id']}-{width}.png", shot["data"])
+                png = base64.b64decode(shot["data"])
+                for folder in (shots, screens):
+                    if folder is not None:
+                        write_file(folder, f"{sec['id']}-{width}.png", png)
+                if screens is not None:  # a PNG's width and height sit at bytes 16 to 24 of its header
+                    data["screens"]["sizes"][sec["id"]] = (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big"))
         if phone is not None and width == PHONE[0]:
             # The phone's first screen: each section's top in a window a phone's height, so a bar docked to the
             # bottom of the screen sits where a phone shows it, over the content, not at the section's foot.
@@ -645,6 +672,102 @@ def look_reference(browser, look, preview, out):
             except RenderError:
                 pass
     return saved
+
+
+# ---------- Screens page ----------
+
+# The page the founder opens at the PRD stop: light only, no script, nothing from the network. Each picture is a
+# link to its PNG, for full size.
+SCREENS_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f2f2f7;color:#1c1c1e;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header,section{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:28px}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px}
+h2{font-size:28px;line-height:1.15;margin:0}
+p{margin:0 0 12px;max-width:44em}
+.muted{color:#6c6c70}
+nav{position:sticky;top:0;z-index:2;background:rgba(242,242,247,.94);backdrop-filter:blur(8px);border-bottom:1px solid #d1d1d6}
+nav div{max-width:1240px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px}
+nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:#fff;color:#0060c8;font-weight:600;text-decoration:none;border:1px solid #d1d1d6}
+a:focus-visible{outline:3px solid #0070eb;outline-offset:2px}
+section{padding-top:32px;padding-bottom:24px;scroll-margin-top:60px}
+.head{margin-bottom:20px}
+figure{margin:0}
+figcaption{font-weight:600;margin:0 0 8px}
+.wins{display:grid;gap:36px}
+.frame{background:#fff;border:1px solid #c7c7cc;border-radius:10px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+.bar{display:flex;gap:7px;align-items:center;height:30px;padding:0 12px;background:#e9e9ed;border-bottom:1px solid #d1d1d6}
+.bar i{width:10px;height:10px;border-radius:50%;background:#c7c7cc}
+.page{display:block;padding:3.2% 0;cursor:zoom-in}
+.page img{display:block;margin:0 auto;height:auto}
+.tels{display:grid;gap:28px 24px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start}
+.tel .body{display:block;border:9px solid #1c1c1e;border-radius:36px;overflow:hidden;background:#fff;max-width:390px;cursor:zoom-in}
+.tel img{display:block;width:100%;height:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>__TITLE__</h1>
+  <p class="muted">__COUNT__ of the mockup, each twice: first in a desktop browser 1280 pixels wide, then on a phone 390 pixels wide. Tap a picture to see it at full size. The pictures show light mode.</p>
+</header>
+<nav aria-label="Sections"><div>
+  <a href="#browser">In a browser</a>
+  <a href="#phone">On a phone</a>
+  <a href="__MOCKUP__">Open the mockup</a>
+</div></nav>
+<section id="browser">
+  <div class="head"><h2>How it looks in a browser</h2><p class="muted">A window 1280 pixels wide, shrunk to fit your screen.</p></div>
+  <div class="wins">
+__BROWSER__
+  </div>
+</section>
+<section id="phone">
+  <div class="head"><h2>How it looks on a phone</h2><p class="muted">A screen 390 pixels wide, like an iPhone. Each picture is the whole screen, top to bottom, as you would see it by scrolling.</p></div>
+  <div class="tels">
+__PHONE__
+  </div>
+</section>
+</body>
+</html>
+"""
+
+
+def screens_page(folder, mockup, title, names, sizes):
+    """Write folder/index.html: every screen with a picture, in the mockup's order, in a browser window at 1280 and
+    in a phone outline at 390. A desktop picture's width is its share of 1280, so a narrower screen stays to scale."""
+    e = html.escape
+    order, seen = [], set()
+    for sid, name in names:
+        if sid not in seen and any(sid in sizes[w] for w in WIDTHS):
+            seen.add(sid)
+            order.append((sid, name))
+    browser = "\n".join(
+        f'<figure class="win"><figcaption>{e(name)}</figcaption><div class="frame"><div class="bar"><i></i><i></i><i></i></div>'
+        f'<a class="page" href="{e(sid)}-1280.png" aria-label="Open {e(name)} in a browser at full size">'
+        f'<img src="{e(sid)}-1280.png" width="{w}" height="{h}" style="width:{min(w / 12.8, 100):.2f}%" loading="lazy" '
+        f'alt="{e(name)}, in a desktop browser"></a></div></figure>'
+        for sid, name in order if sid in sizes[1280] for w, h in [sizes[1280][sid]])
+    phone = "\n".join(
+        f'<figure class="tel"><figcaption>{e(name)}</figcaption><a class="body" href="{e(sid)}-390.png" '
+        f'aria-label="Open {e(name)} on a phone at full size"><img src="{e(sid)}-390.png" width="{w}" height="{h}" loading="lazy" '
+        f'alt="{e(name)}, on a phone"></a></figure>'
+        for sid, name in order if sid in sizes[390] for w, h in [sizes[390][sid]])
+    none = "<p>No screen to show: the mockup draws no section with an id.</p>"
+    link = urllib.parse.quote(os.path.relpath(os.path.realpath(mockup), os.path.realpath(folder)).replace(os.sep, "/"))
+    fill = {"TITLE": e(f"{title}, every screen" if title else "Every screen of the mockup"),
+            "COUNT": f"The {len(order)} screen{'' if len(order) == 1 else 's'}", "MOCKUP": e(link),
+            "BROWSER": browser or none, "PHONE": phone or none}
+    # One pass, so a name that happens to read __PHONE__ stays a name.
+    page = re.sub(r"__([A-Z]+)__", lambda m: fill[m.group(1)], SCREENS_PAGE)
+    write_file(folder, "index.html", page.encode())
 
 
 # ---------- Checks ----------
@@ -1056,7 +1179,8 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
 def main():
     signal.signal(signal.SIGTERM, stopped)
     args = sys.argv[1:]
-    opts = {"--json": None, "--shots": None, "--phone-shots": None, "--chromium": None, "--look-shots": None, "--preview": None}
+    opts = {"--json": None, "--shots": None, "--phone-shots": None, "--screens": None, "--chromium": None, "--look-shots": None,
+            "--preview": None}
     positional = []
     while args:
         a = args.pop(0)
@@ -1065,13 +1189,15 @@ def main():
         else:
             positional.append(a)
     if len(positional) != 1 or bool(opts["--look-shots"]) != bool(opts["--preview"]):
-        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        print("\n".join(__doc__.strip().splitlines()[2:4]), file=sys.stderr)
         sys.exit(2)
     mockup = Path(positional[0]).resolve()
     checker, sections, renders_done, error, not_checked, browser = None, [], [], None, False, None
     shots = Path(opts["--shots"]) if opts["--shots"] else None
     look_shots = Path(opts["--look-shots"]) if opts["--look-shots"] else None
     phone = Path(opts["--phone-shots"]) if opts["--phone-shots"] else None
+    screens = Path(opts["--screens"]) if opts["--screens"] else None
+    screen_data = {}  # width: the light, script-off render's names and PNG sizes, for the screens page
     try:
         if not mockup.is_file():
             raise RenderError(f"no mockup at {mockup}")
@@ -1079,9 +1205,14 @@ def main():
         checker = Checker(look)
         for rule, need in look.skipped.items():
             checker.notes.append(f"{rule}: tokens.json has no {need}, so not checked")
-        for folder in (shots, look_shots, phone):
+        for folder in (shots, look_shots, phone, screens):
             if folder:
                 shot_folder(folder)
+        if screens and screens.is_dir():
+            # Before anything can fail: a page from an earlier run never outlives one that could not render.
+            for old in [*screens.glob("*.png"), screens / "index.html"]:
+                if old.is_symlink() or old.is_file():
+                    old.unlink()
         chromium = find_chromium(opts["--chromium"])
         try:
             browser = Browser(chromium)
@@ -1093,7 +1224,7 @@ def main():
             checker.notes.append(f"rendered without Chromium's sandbox, which would not start here ({first}); "
                                  "the page could still read only its own folder and reach no network")
         browser.roots = [os.path.realpath(mockup.parent)]
-        for folder in (shots, look_shots, phone):
+        for folder in (shots, look_shots, phone, screens):
             if folder:
                 folder.mkdir(parents=True, exist_ok=True)
         if phone:
@@ -1104,11 +1235,16 @@ def main():
                 old.unlink()
         for width, mode, script in RENDERS:
             label = f"{width} {mode}" + (" script on" if script else "")
+            light = mode == "light" and not script
             data, events = render(browser, mockup.as_uri(), width, mode, script, look.fonts or {},
-                                  shots if (mode == "light" and not script) else None,
-                                  phone if (mode == "light" and not script) else None)
+                                  shots if light else None, phone if light else None, screens if light else None)
             if not data["elements"]:
                 raise RenderError(f"{label}: the page drew nothing")
+            if screens and light:
+                screen_data[width] = data["screens"]
+                if set(screen_data) == set(WIDTHS):  # both widths' pictures are in: the page, pass or FAIL
+                    wide = screen_data[max(WIDTHS)]  # names as a desktop shows them
+                    screens_page(screens, mockup, wide["title"], wide["names"], {w: screen_data[w]["sizes"] for w in WIDTHS})
             sections = data["sections"] if not sections else sections
             checker.check_render(label, width, mode, data, events, mockup.parent / "design")
             if not script:

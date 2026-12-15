@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 import types
+import urllib.parse
+from html.parser import HTMLParser
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -56,7 +58,8 @@ def run_args(mockup, *extra):
     """With shot folders, run in scratch: a shot folder must lie inside the working folder, as run-role's do."""
     out = subprocess.run([sys.executable, "-I", checker, mockup, "--json", mockup.with_suffix(".json"), *map(str, extra)],
                          capture_output=True, text=True, timeout=600, cwd=scratch)
-    return out.returncode, out.stdout, json.loads(mockup.with_suffix(".json").read_text())
+    saved = mockup.with_suffix(".json")
+    return out.returncode, out.stdout, json.loads(saved.read_text()) if saved.exists() else {}
 
 
 def check(name, got, want):
@@ -100,6 +103,45 @@ def pixel(png, x, y):
 def planted(html, before, add):
     assert before in html, before
     return html.replace(before, add + before, 1)
+
+
+class Figures(HTMLParser):
+    """The screens page read as a browser would: each part's figures as (caption, picture, link), the pictures'
+    widths as drawn, every file it refers to and its tags."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.part, self.figure, self.parts, self.widths, self.refs, self.tags = None, None, {}, {}, [], set()
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        self.tags.add(tag)
+        if tag == "section":
+            self.part = a.get("id")
+            self.parts[self.part] = []
+        elif tag == "figure":
+            self.figure = ["", None, None, False]
+        elif tag == "figcaption" and self.figure:
+            self.figure[3] = True
+        elif tag in ("img", "a"):
+            ref = a.get("src" if tag == "img" else "href")
+            self.refs.append(ref)
+            if self.figure:
+                self.figure[1 if tag == "img" else 2] = ref
+            if tag == "img":
+                self.widths[ref] = a.get("style", "")
+
+    def handle_endtag(self, tag):
+        if tag == "figcaption" and self.figure:
+            self.figure[3] = False
+        elif tag == "figure" and self.figure:
+            self.parts[self.part].append(tuple(self.figure[:3]))
+            self.figure = None
+
+    def handle_data(self, data):
+        if self.figure and self.figure[3]:
+            self.figure[0] += data
 
 
 # Without a browser, unreadable tokens or a missing mockup, the checker fails closed. These need no Chromium.
@@ -179,17 +221,28 @@ check("a home folder named in letters beyond ASCII stays out of both reports",
 # inside the working folder, is refused before anything is removed. These need no Chromium.
 elsewhere = scratch / "elsewhere" / "prd"
 elsewhere.mkdir(parents=True)
-for name in ("keep-390.png", "keep-390-first.png"):
+for name in ("keep-390.png", "keep-390-first.png", "index.html"):
     (elsewhere / name).write_bytes(b"kept")
 (project / ".pod" / "screenshots").symlink_to(elsewhere.parent)
 for name, given in (("linked ancestor", ".pod/screenshots/prd"), ("outside the working folder", str(elsewhere)),
                     ("the working folder itself", ".")):
-    for flag in ("--shots", "--phone-shots"):
+    for flag in ("--shots", "--phone-shots", "--screens"):
         out = subprocess.run([sys.executable, "-I", str(checker), "docs/mockup.html", flag, given], cwd=project, capture_output=True,
                              text=True, timeout=600)
         check(f"{flag} {name}: refused, nothing removed", (out.returncode, "refusing to write screenshots" in out.stdout,
-              sorted(p.name for p in elsewhere.iterdir())), (2, True, ["keep-390-first.png", "keep-390.png"]))
+              sorted(p.name for p in elsewhere.iterdir())), (2, True, ["index.html", "keep-390-first.png", "keep-390.png"]))
 (project / ".pod" / "screenshots").unlink()
+# The screens page is handed to the founder, so one from an earlier run never outlives a run that could not render:
+# its folder's old pictures and page are removed first, and no page is written.
+old_screens = project / ".pod" / "screenshots" / "screens"
+old_screens.mkdir(parents=True)
+for name in ("index.html", "list-390.png", "list-1280.png"):
+    (old_screens / name).write_bytes(b"old")
+out = subprocess.run([sys.executable, "-I", str(checker), "docs/mockup.html", "--screens", ".pod/screenshots/screens"], cwd=project,
+                     capture_output=True, text=True, timeout=600, env={**os.environ, "CLARITY_CHROMIUM": str(project / "no-such-shell")})
+check("--screens, not rendered: old pictures and page removed, none written",
+      (out.returncode, "no Chromium at" in out.stdout, sorted(p.name for p in old_screens.iterdir())), (2, True, []))
+shutil.rmtree(project / ".pod" / "screenshots")
 
 ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
 spec = importlib.util.spec_from_file_location("clarity_check", checker)
@@ -491,6 +544,51 @@ if browser:
     (scratch / "id-folder-link").symlink_to(scratch / "id-shots")
     code, text, _ = run_args(page("linked-folder", good), "--shots", scratch / "id-folder-link")
     check("a shot folder that is a link is refused", (code, "link" in text), (2, True))
+    code, text, _ = run_args(page("linked-screens", good), "--screens", scratch / "id-folder-link")
+    check("a screens folder that is a link is refused", (code, "refusing to write screenshots" in text and "is a link" in text), (2, True))
+    # --screens: one page for the founder with every screen in a browser window at 1280 and on a phone at 390, each
+    # named by the mockup's own link to it (never one inside the screen itself), else its first heading, else its
+    # id. Each picture links to its PNG and the page to the mockup. Old pictures and an old page are removed, and
+    # a page planted as a link is never written through.
+    opening = '<div class="row"><a class="btn btn-ghost" href="#form">Add &lt;item&gt; &amp; more</a></div>\n  '
+    named = planted(planted(good, '<section id="list">', opening), '<div class="band card">',
+                    '<a class="btn btn-ghost" href="#stats">This screen</a>\n    ')
+    screens = scratch / "screens-out" / "screens"
+    screens.mkdir(parents=True)
+    (screens / "gone-1280.png").write_bytes(b"old")
+    kept_page = scratch / "screens-out" / "kept.html"
+    kept_page.write_text("kept")
+    (screens / "index.html").symlink_to(kept_page)
+    mockup = page("screens", named)
+    code, _, report = run_args(mockup, "--screens", screens)
+    ids = report.get("sections", [])
+    names = ["Groceries", "Add <item> & more", "empty", "Spending", "Shared with"]
+    written = (screens / "index.html").read_text() if (screens / "index.html").is_file() else ""
+    seen = Figures(written)
+    check("--screens: the page and both pictures of every screen, old ones gone, nothing written through a link",
+          (code, ids, sorted(p.name for p in screens.iterdir()), (screens / "index.html").is_symlink(), kept_page.read_text()),
+          (0, ["list", "form", "empty", "stats", "desktop"], sorted(["index.html"] + [f"{s}-{w}.png" for s in ids for w in (390, 1280)]),
+           False, "kept"))
+    check("--screens: every screen in a browser at 1280, in the mockup's order, named by its link, else heading, else id",
+          seen.parts.get("browser"), [(n, f"{s}-1280.png", f"{s}-1280.png") for s, n in zip(ids, names)])
+    check("--screens: every screen on a phone at 390, in the same order and names",
+          seen.parts.get("phone"), [(n, f"{s}-390.png", f"{s}-390.png") for s, n in zip(ids, names)])
+    check("--screens: names are escaped", ("Add &lt;item&gt; &amp; more" in written, "<item>" in written), (True, False))
+    files = [r for r in seen.refs if r and not r.startswith("#")]
+    check("--screens: every file the page refers to is there",
+          (bool(files), [r for r in files if not (screens / urllib.parse.unquote(r)).is_file()]), (True, []))
+    check("--screens: the page links to the mockup",
+          [r for r in files if (screens / urllib.parse.unquote(r)).resolve() == mockup.resolve()], [os.path.relpath(mockup, screens)])
+    # A desktop picture is drawn at its width's share of 1280, so a screen narrower than the window stays true to scale.
+    check("--screens: desktop pictures true to scale",
+          [seen.widths.get(f"{s}-1280.png") == "width:%.2f%%" % (int.from_bytes((screens / f"{s}-1280.png").read_bytes()[16:20], "big") / 12.8)
+           for s in ids], [True] * 5)
+    check("--screens: no script, nothing from the network, light only",
+          ("script" in seen.tags, "://" in written, "color-scheme:light" in written, "light mode" in written), (False, False, True, True))
+    (screens / "index.html").write_text("from the run before")
+    code, _, _ = run_args(page("screens-fail", planted_pages["off-palette colour"][0]), "--screens", screens)
+    check("--screens: a FAIL still writes the page",
+          (code, "<figure" in (screens / "index.html").read_text(), (screens / "list-390.png").is_file()), (1, True, True))
     # The page reads only its own folder: a file outside docs/ is refused and named, relative to the mockup.
     (scratch / "outside-secret.png").write_bytes(b"x")
     peek = planted(good, "</body>", '<section id="peek"><img src="../../outside-secret.png" alt="A file from outside"></section>\n')
