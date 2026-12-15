@@ -72,6 +72,10 @@ What changed for you:
 - **Light and dark, as your device is set.** A mockup follows the device's light or dark setting,
   and both must work. The render check now fails a mockup that fixes itself to one mode, and `prd`
   removes it; before, the check switched the mode itself and only noted it.
+- **No screen goes missing.** `prd-check` matches each journey step, and each confirmation, error,
+  empty or loading state a requirement names, to its screen in the mockup, and names any that is
+  missing, such as a delete question the PRD asks for. A reviewer looking at screenshots cannot see
+  a screen that was never drawn.
 
 For kit maintainers: a new role eval, `prd-clarity`, has `prd` draw the full mockup from an
 approved PRD and grades it with the render check (`clarity=docs/mockup.html` in a case); the
