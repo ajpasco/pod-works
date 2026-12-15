@@ -425,8 +425,9 @@ if browser:
     check("a name cut with an ellipsis in a group passes", (code, report["failures"]), (0, []))
     # The phone's first screens: the first 844px at 390 of each section's screen, with a bar stuck to the bottom of a
     # frame that hides its overflow drawn at the screen's foot, as a phone shows it; the folder's old ones are
-    # removed. A screen drawn in such a frame, holding its own header, starts below a caption above it; a screen
-    # drawn as several blocks (a back link, a header, two cards) starts at its top, not at its tallest block.
+    # removed. A screen drawn in such a frame, holding its own header, starts below a caption above it (as in a
+    # framed mockup a real Claude run drew); a screen drawn with no frame, as several blocks, starts at its top, not
+    # at its tallest block (as in a real Codex run's mockup, where every first screen had lost its top).
     phone = scratch / "phone-first"
     phone.mkdir()
     (phone / "gone-390-first.png").write_bytes(b"stale")
@@ -438,8 +439,15 @@ if browser:
                      f'<div class="frame">{mark}<header class="navbar"><h1 class="navbar-title">Rows</h1></header><ul class="list">{rows}</ul>'
                      '<div class="bar"><button class="btn btn-primary">Add a row</button></div></div></section>\n'
                      f'<section id="blocks"><a class="btn btn-ghost" href="#list">Books</a>{mark}<h2>Piranesi</h2>'
-                     '<div class="card"><p>Reading status</p></div><div class="card" style="min-height: 900px"><p>Notes</p></div></section>\n')
-    code, _, report = run_args(page("phone-first", docked), "--phone-shots", phone)
+                     '<div class="card"><p>Reading status</p></div><div class="card" style="min-height: 900px"><p>Notes</p></div></section>\n'
+                     '<section id="shelves"><div class="row"><h2>Reading log</h2><a class="btn btn-primary" href="#form">Add book</a></div>'
+                     f'<div class="stack"><h3>Want to read</h3><div class="group"><ul class="list">{rows}</ul></div></div></section>\n'
+                     '<section id="adding"><a class="btn btn-ghost" href="#list">Reading log</a><h2>Add book</h2>'
+                     '<div class="card"><form class="stack"><label class="field-label" for="adding-title">Title</label>'
+                     '<input class="input" id="adding-title" type="text"><label class="field-label" for="adding-author">Author</label>'
+                     '<input class="input" id="adding-author" type="text"><button class="btn btn-primary">Save book</button></form></div></section>\n')
+    full = scratch / "phone-full"
+    code, _, report = run_args(page("phone-first", docked), "--phone-shots", phone, "--shots", full)
     sizes = {p.name: int.from_bytes(p.read_bytes()[20:24], "big") for p in phone.glob("*.png")}
     check("phone first screens: one per section, the tall one 844px, old ones gone",
           (code, sorted(sizes) == sorted(f"{s}-390-first.png" for s in report["sections"]), sizes.get("tall-390-first.png")),
@@ -450,6 +458,13 @@ if browser:
     blocks = (phone / "blocks-390-first.png").read_bytes() if (phone / "blocks-390-first.png").exists() else b""
     check("phone first screens: a screen of several blocks keeps its back link and header",
           bool(blocks) and any(pixel(blocks, 100, y) == blue for y in range(0, 160, 4)), True)
+
+    def top(png):
+        data = png.read_bytes() if png.exists() else b""
+        return [pixel(data, x, y) for x in (20, 100, 200, 300) for y in (2, 12, 24, 36)] if data else None
+    check("phone first screens: frameless screens start at the section's top, the framed one below its caption",
+          [top(phone / f"{s}-390-first.png") == top(full / f"{s}-390.png") for s in ("blocks", "shelves", "adding", "tall")],
+          [True, True, True, False])
     # Section ids become file names. An id that is not a plain name fails as a finding and is never used as a
     # path; a link in a shot folder is never written through.
     id_shots = scratch / "id-shots" / "prd"
