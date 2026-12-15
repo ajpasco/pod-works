@@ -219,6 +219,13 @@ if browser:
     check("own tokens.json: each skipped rule is said", sorted(n.split(":")[0] for n in report["notes"] if n.endswith("so not checked")),
           sorted(["colour", "font", "type size", "line height", "radius", "button shape", "shadow", "group inset"]))
     check("own tokens.json: rules that need no tokens still run", len(report["renders"]), 6)
+    # Phone colours the check cannot read, or shadows written as objects, skip their rule and say so.
+    own = json.loads((kit / "guides" / "design" / "clarity" / "tokens.json").read_text())
+    own["phone"]["color"]["light"]["ground"] = "var(--brand-ground)"
+    own["shadow"]["light"]["2"] = {"y": "8px", "blur": "28px", "color": "rgb(0 0 0 / 0.14)"}
+    code, text, report = run(page("own-phone-shadow", good, tokens_json=json.dumps(own)))
+    check("own phone colours and object shadows: checked, each skipped rule said",
+          (code, report["error"], sorted(n.split(":")[0] for n in report["notes"] if n.endswith("so not checked"))), (0, None, ["colour", "shadow"]))
 
     # One planted fault per rule: each must fail and name the element, the property, the value and what is allowed.
     style = "</style>"

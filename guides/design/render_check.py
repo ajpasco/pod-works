@@ -177,9 +177,9 @@ class Look:
                       lambda: {mode: {k: parse_color(v) for k, v in data["color"][mode].items()} for mode in ("light", "dark")})
         # A look's phone values replace its own up to the phone width (Clarity's grey ground).
         phone_colors = take(None, "", lambda: {mode: {k: parse_color(v) for k, v in table(table(phone.get("color")).get(mode)).items()}
-                                                for mode in ("light", "dark")}, {"light": {}, "dark": {}})
-        if colors and any(c is None for t in (colors, phone_colors) for mode in t.values() for c in mode.values()):
-            colors = None
+                                                for mode in ("light", "dark")})
+        if phone_colors is None or any(c is None for t in (colors or {}, phone_colors) for mode in t.values() for c in mode.values()):
+            colors, phone_colors = None, {"light": {}, "dark": {}}
             self.skipped.setdefault("colour", "colours it can read")
         text = take("type size", "text", lambda: {k: px(v) for k, v in data["text"].items()})
         phone_text = take(None, "", lambda: {k: px(v) for k, v in table(phone.get("text")).items()}, {})
@@ -208,6 +208,10 @@ class Look:
                 self.btn_desktop = self.btn_phone = None
         self.shadow_tokens = take("shadow", "shadow.light and shadow.dark",
                                   lambda: {mode: {k: v for k, v in data["shadow"][mode].items()} for mode in ("light", "dark")})
+        # Each shadow is CSS text the check can read (an object or a list in its place skips the rule).
+        if self.shadow_tokens and take("shadow", "shadows it can read", lambda: [parse_shadow(v) for mode in self.shadow_tokens.values()
+                                                                                  for v in mode.values()]) is None:
+            self.shadow_tokens = None
         self.focus_width = take(None, "", lambda: px(data["focus"]["width"]))
         self.group_pad = take("group inset", "group.pad", lambda: px(self.ref(data, data["group"]["pad"])))
         found = re.search(r"up to (\d+)px", str(phone.get("$note", "")))
