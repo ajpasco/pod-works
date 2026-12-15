@@ -10,6 +10,7 @@ render is really dark. Every visible element's computed colours, font, type size
 shadow must be the look's for that mode (its phone values up to the phone width); text and control edges must
 meet WCAG AA contrast on the colours drawn; .btn keeps the desktop corner at 1280 and is a capsule at 390; icon
 buttons are circles; at 390 every link, button and field is at least 44px each way with 8px between targets;
+nothing is drawn over the middle of a link, button or field but a dialog or open menu over its page;
 nothing runs off the side of the screen or is cut off sideways; no emoji stands in for an icon; no decorative
 gradient or blur; nothing is requested from outside file: URLs and tokens.css and components.css are loaded.
 Spacing is reported, not failed.
@@ -632,6 +633,7 @@ class Checker:
         self.check_requests(label, events, data, design_dir)
         self.check_spacing(data)
         self.check_targets(label, width, data)
+        self.check_hidden(label, data)
         self.check_overflow(label, width, data)
         self.check_tells(label, data)
         if data["frames"]:
@@ -760,6 +762,12 @@ class Checker:
                     self.fail("touch target", label, a, f"distance to {b['sel']}" + (f' "{b["text"]}"' if b["text"] else ""),
                               f"{d:g}px", f"at least {gap:g}px between targets at {width} wide")
 
+    def check_hidden(self, label, data):
+        """A link, button or field whose middle lies under something else drawn on top (a docked bar over a sheet's
+        buttons) cannot be seen or tapped there. The page behind a dialog or an open menu is covered on purpose."""
+        for t in data["hidden"]:
+            self.fail("hidden target", label, t, "drawn under", t["cover"], "nothing drawn over the middle of a link, button or field")
+
     def check_overflow(self, label, width, data):
         if data["wide"] > width + 1:
             self.fail("overflow", label, {"sel": "page", "text": ""}, "page width", f"{data['wide']:g}px",
@@ -837,7 +845,7 @@ def same_shadow(got, want):
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
-             "touch target", "overflow", "emoji icon", "gradient", "outside request", "design files", "unchecked"]
+             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "outside request", "design files", "unchecked"]
     failures = list(checker.failures.values()) if checker else []
     if error:
         verdict = "FAIL (not checked)" if not_checked else "FAIL"

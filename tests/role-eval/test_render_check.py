@@ -252,6 +252,67 @@ if browser:
         check(f"{name}: only that rule", sorted({f["rule"] for f in report["failures"]}), [rule])
         if found:
             check(f"{name}: printed", f"FAIL {rule}: {found[0]['selector']}" in text, True)
+    # A link, button or field drawn under something else. The delete question as the third Claude run of
+    # prd-clarity drew it (2026-12-14): on a phone the question rises from the bottom, and the page's own bar,
+    # docked over the scrim, covers its Cancel and Delete. The page behind is inert, as a page behind a dialog is.
+    ask_css = """  .ask-frame { position: relative; display: grid; height: 420px; overflow: hidden; background: var(--color-ground); }
+  .ask-pane { display: flex; flex-direction: column; min-width: 0; overflow: auto; padding: var(--space-5) var(--space-4) 0; }
+  .ask-pane .stack { flex: 1; }
+  .ask-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4) 0;
+    background: var(--color-ground); }
+  .ask-scrim { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-5); background: var(--color-scrim); }
+  .ask-dialog { display: grid; gap: var(--space-5); width: min(100%, 420px); padding: var(--space-5); border-radius: var(--radius-lg);
+    background: var(--color-elevated); box-shadow: var(--shadow-3); }
+  .ask-actions { display: flex; justify-content: flex-end; gap: var(--space-3); }
+  @media (max-width: 640px) {
+    .ask-bar .btn { width: 100%; }
+    .ask-scrim { place-items: end stretch; padding: var(--space-3); }
+    .ask-dialog { width: 100%; }
+    .ask-actions { flex-direction: column; }
+    .ask-actions .btn { width: 100%; }
+  }
+"""
+    ask_page = """  <section id="ask">
+    <div class="ask-frame">
+      <div class="ask-pane"{inert}>
+        <div class="stack"><h2>Wingspan</h2><p>Lent to Priya on Nov 18.</p></div>
+        <div class="ask-bar">{bar}</div>
+      </div>
+      <div class="ask-scrim">
+        <div class="ask-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ask-q">
+          <h2 id="ask-q">Delete the loan of Wingspan?</h2>
+          <div class="ask-actions"><a class="btn btn-secondary" href="#list">Cancel</a><a class="btn btn-danger" href="#list">Delete</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+"""
+    inert_bar = '<span class="btn btn-secondary">Mark as returned</span><span class="btn btn-ghost">Delete</span>'
+    live_bar = '<a class="btn btn-secondary" href="#list">Mark as returned</a><a class="btn btn-ghost" href="#list">Delete</a>'
+
+    def asking(css="", inert=' aria-hidden="true" inert', bar=inert_bar, scrim=True):
+        html = planted(planted(good, style, ask_css + css), "</main>", ask_page.format(inert=inert, bar=bar))
+        if not scrim:
+            html = html[:html.index('      <div class="ask-scrim">')] + "    </div>\n  </section>\n</main>\n</body>\n</html>\n"
+        return html
+
+    code, text, report = run(page("bar-over-sheet", asking()))
+    hidden = sorted((f["selector"], r.split()[0]) for f in report["failures"] if f["rule"] == "hidden target" for r in f["renders"])
+    check("a bar over the sheet's buttons fails", (code, report["verdict"]), (1, "FAIL"))
+    check("a bar over the sheet's buttons: Cancel and Delete at 390, only at 390",
+          sorted(set(hidden)), [("#ask a.btn.btn-danger", "390"), ("#ask a.btn.btn-secondary", "390")])
+    check("a bar over the sheet's buttons: only that rule", sorted({f["rule"] for f in report["failures"]}), ["hidden target"])
+    check("a bar over the sheet's buttons: names the bar", all("div.ask-bar" in f["value"] for f in report["failures"]), True)
+    check("a bar over the sheet's buttons: printed", "FAIL hidden target: #ask a.btn.btn-danger" in text, True)
+    # The fix: the bar under the scrim. The page's own live buttons under the backdrop are covered on purpose.
+    code, _, report = run(page("bar-under-scrim", asking(".ask-bar { z-index: auto; }\n", inert="", bar=live_bar)))
+    check("the page's buttons under a dialog's backdrop pass", (code, report["failures"]), (0, []))
+    # With no dialog, a bar docked in a pane that scrolls only covers what a person scrolls past it.
+    tall = ".ask-pane .stack { flex: none; } .ask-pane .stack p { margin-bottom: 240px; }\n"
+    code, _, report = run(page("bar-scrolled-past", asking(tall, inert="", bar=live_bar, scrim=False).replace(
+        "<p>Lent to Priya on Nov 18.</p>", '<p>Lent to Priya on Nov 18.</p><a class="btn btn-secondary" href="#list">Edit</a><p>Returned by Dec 2.</p>')))
+    check("a docked bar a person scrolls past passes", (code, report["failures"]), (0, []))
+
     # A page that pins data-theme="light" is switched to dark for the dark renders, so a fault only dark mode
     # draws is found; before, the pinned page was checked as light twice.
     pinned = good.replace('<html lang="en">', '<html lang="en" data-theme="light">')

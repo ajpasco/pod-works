@@ -232,6 +232,7 @@
   const TARGETS = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], ' +
     '[role="tab"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [tabindex]:not([tabindex="-1"])';
   const targets = [];
+  const tapped = [];
   const taken = new Set();
   for (const el of document.querySelectorAll(TARGETS)) {
     if (!el.closest("section[id]") || el.closest('[inert], [aria-hidden="true"]')) continue;
@@ -256,6 +257,7 @@
     }
     const name = (box.innerText || box.value || box.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
     targets.push({ sel: label(box), text: name, x: left + scrollX, y: top + scrollY, w: right - left, h: bottom - top, inline });
+    tapped.push([box, el]);
   }
 
   // Text that runs off the side of the window, or is cut off by a box that hides its overflow without an
@@ -321,10 +323,73 @@
       }
     }
   }
+  // A target drawn under something else: a bar, a card or a sheet on its middle, where a tap lands on the cover.
+  // Each target is scrolled to the middle of every box that scrolls and of the window first, so a bar that a
+  // person scrolls past is not a cover. Inert content takes no taps but is still drawn over what lies beneath,
+  // so it counts. A page's own controls under a dialog, its backdrop or an open menu are covered on purpose.
+  const hidden = [];
+  const LAYER = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [role="tooltip"], [popover]';
+  const MODAL = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+  const inert = [...document.querySelectorAll("[inert]")].map((el) => [el, el.getAttribute("inert")]);
+  for (const [el] of inert) el.removeAttribute("inert");
+  const winX = scrollX, winY = scrollY, moved = new Map();
+  const behindModal = (el) => {
+    if (el.closest(MODAL)) return false;
+    const sec = el.closest("section[id]");
+    return [...sec.querySelectorAll(MODAL)].some((d) => {
+      const r = d.getBoundingClientRect();
+      return r.width > 1 && r.height > 1 && getComputedStyle(d).visibility === "visible";
+    });
+  };
+  for (const [box, el] of tapped) {
+    if (behindModal(el)) continue;
+    const mid = () => { const r = box.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
+    for (let a = box.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      const sx = /auto|scroll/.test(cs.overflowX) && a.scrollWidth > a.clientWidth + 1;
+      const sy = /auto|scroll/.test(cs.overflowY) && a.scrollHeight > a.clientHeight + 1;
+      if (!sx && !sy) continue;
+      if (!moved.has(a)) moved.set(a, [a.scrollLeft, a.scrollTop]);
+      const r = a.getBoundingClientRect(), [x, y] = mid();
+      if (sx) a.scrollLeft += x - (r.left + a.clientLeft + a.clientWidth / 2);
+      if (sy) a.scrollTop += y - (r.top + a.clientTop + a.clientHeight / 2);
+    }
+    let [x, y] = mid();
+    scrollTo(scrollX + x - innerWidth / 2, scrollY + y - innerHeight / 2);
+    [x, y] = mid();
+    if (x < 0 || y < 0 || x >= document.documentElement.clientWidth || y >= document.documentElement.clientHeight) continue;
+    // A middle cut off by a box that hides its overflow is not drawn at all: hidden on purpose, not covered.
+    let cut = false;
+    for (let a = box.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      if (getComputedStyle(a).overflow === "visible") continue;
+      const r = a.getBoundingClientRect();
+      if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) { cut = true; break; }
+    }
+    if (cut) continue;
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || hit === box || hit === el || box.contains(hit) || hit.contains(box) || el.contains(hit)) continue;
+    const lab = hit.closest("label");
+    if (lab && (lab.control === el || lab.contains(el))) continue;
+    // The cover is named by its first box that is placed on top (sticky, fixed or absolute), else what was hit.
+    let layer = false, cover = null;
+    for (let a = hit; a && !a.contains(box); a = a.parentElement) {
+      if (a.matches(LAYER) || a.querySelector(LAYER)) { layer = true; break; }
+      if (!cover && /sticky|fixed|absolute/.test(getComputedStyle(a).position)) cover = a;
+    }
+    if (layer) continue;
+    cover = cover || hit;
+    const name = (box.innerText || box.value || box.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const what = (cover.innerText || cover.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    hidden.push({ sel: label(box), text: name, cover: label(cover) + (what ? ` "${what}"` : "") });
+  }
+  for (const [a, [l, t]] of [...moved].reverse()) { a.scrollLeft = l; a.scrollTop = t; }
+  scrollTo(winX, winY);
+  for (const [el, v] of inert) el.setAttribute("inert", v);
+
   const theme = document.documentElement.getAttribute("data-theme");
   probe.remove();
   return {
-    elements: out, sections, frames, groups, fonts: stacks, targets, overflow,
+    elements: out, sections, frames, groups, fonts: stacks, targets, hidden, overflow,
     theme: theme === "light" || theme === "dark" ? theme : null,
     scheme: /dark/.test(getComputedStyle(document.documentElement).colorScheme) ? "dark" : "light",
     sheets: [...document.styleSheets].filter((s) => s.href && !s.disabled).map((s) => s.href),
