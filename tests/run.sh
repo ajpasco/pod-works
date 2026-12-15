@@ -1791,13 +1791,20 @@ EOF
     # Five prd runs on the same founder's words is the budget; the sixth is refused until the founder speaks.
     FAKE_RENDER=fail prd_run 2
     contains "$temp/output" "run-role: prd has drawn 5 times since the founder's words last changed"
-    # New words are a new state: a new budget, and one more try at the failures.
+    # Spacing is not new words: spaces around and between them and blank lines keep the budget spent. Nor is a
+    # curly apostrophe in the heading, in the C locale too, where one character is three bytes.
+    printf 'initial PRD\n\n## Founder'"'"'s words\n\n  A  to-do\tlist.   \n\n\n' >docs/prd.md
+    FAKE_RENDER=fail prd_run 2
+    printf 'initial PRD\n\n## Founder\342\200\231s words\nA to-do list.\n' >docs/prd.md
+    LC_ALL=C FAKE_RENDER=fail prd_run 2
+    contains "$temp/output" "run-role: prd has drawn 5 times since the founder's words last changed"
+    # New words are a new state, under that heading too: a new budget, and one more try at the failures.
     printf 'More: a due date on each item.\n' >>docs/prd.md
-    FAKE_RENDER=pass prd_run 0
+    LC_ALL=C FAKE_RENDER=pass prd_run 0
     contains "$CALL_LOG" "The render check failed on the mockup you drew last"
     FAKE_RENDER=pass prd_run 0
     lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
-    ok "after prd the render check recaptures the screenshots, sends its failures back once per state of the founder's words, and the redraws share one budget"
+    ok "after prd the render check recaptures the screenshots, sends its failures back once per state of the founder's words, and the redraws share one budget, whatever the spacing or the heading's apostrophe"
     # Where the check cannot run it says so: on Windows, and with a mockup but no look's tokens to measure against.
     printf 'Again: shared lists.\n' >>docs/prd.md
     FAKE_RENDER=windows prd_run 0

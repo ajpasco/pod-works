@@ -829,7 +829,13 @@ fi
 # recorded there and starts a new budget. Each prd report names the state it drew from.
 render_told=0 render_tried=0 words_id=""
 if [[ $role == prd ]]; then
-    words_id=$(awk '/^## /{ p = /^## Founder.s words/ } p' docs/prd.md 2>/dev/null | git hash-object --stdin)
+    # The section's words, not its spacing: each line trimmed, runs of spaces and tabs as one, blank lines dropped.
+    # Its heading may have a straight or a curly apostrophe (U+2019 or U+02BC), compared as bytes in any locale.
+    words_id=$(LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
+        /^## / { p = index($0, "## Founder" q1 "s words") == 1 || index($0, "## Founder" q2 "s words") == 1 ||
+                     index($0, "## Founder" q3 "s words") == 1; next }
+        p { gsub(/[ \t\r]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 != "") print }' docs/prd.md 2>/dev/null |
+        git hash-object --stdin)
     drawn=0
     while IFS= read -r past; do
         grep -qxF "run-role: founder's words $words_id" "$past" || break
