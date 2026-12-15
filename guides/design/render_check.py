@@ -20,6 +20,8 @@ Spacing is reported, not failed.
 screen in place, as <id>-390-first.png, after removing the folder's old ones.
 --look-shots saves the look's own panel of the preview page, light, at 390 and 1280, as look-<width>-<n>.png,
 one PNG per screen height: the reference a design reviewer compares the mockup with.
+A section id must be a plain name (letters, digits, - and _), or it fails and gets no PNG; no PNG is written
+through a link, and a shot folder that is a link is refused.
 
 Exit 0 pass; 1 FAIL (a rule broken, an unreadable token file, a missing mockup or a render error);
 2 FAIL, not checked (no Chromium, or a fault in this checker). Every non-zero exit prints FAIL.
@@ -45,6 +47,8 @@ PHONE = (390, 844)  # the phone's first screen, for --shots
 RENDERS = [(w, mode, False) for mode in ("light", "dark") for w in WIDTHS] + [(w, "light", True) for w in WIDTHS]
 COLOR_RX = re.compile(r"(?:rgba?|color|hsla?|hwb|lab|lch|oklab|oklch)\([^()]*\)", re.I)
 OUTSIDE_OK = ("file:", "data:", "blob:", "about:")
+# A section id becomes part of a PNG name: only a plain name, so no id is ever a path.
+PLAIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")
 
 
 class NotChecked(Exception):
@@ -370,6 +374,19 @@ class Browser:
 COLLECT = Path(__file__).with_name("render_collect.js")
 
 
+def write_png(folder, name, data):
+    """Write one PNG in folder under a plain name, never through a link that a project could plant there."""
+    path = folder / name
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
+    except OSError as error:
+        if path.is_symlink():
+            raise NotChecked(f"refusing to write {path}: it is a link")
+        raise NotChecked(f"could not write {path}: {error}")
+    with os.fdopen(fd, "wb") as out:
+        out.write(base64.b64decode(data))
+
+
 def pin(mode):
     """Script that sets a pinned data-theme on <html> to this render's mode; returns the pinned value, or null."""
     m = json.dumps(mode)
@@ -417,7 +434,7 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
             # After the checks: each section scrolled into a window as tall as it, so sticky bars sit where a
             # person scrolling to it would see them, not where a capture beyond the window leaves them.
             for sec in data["sections"]:
-                if sec["w"] < 1 or sec["h"] < 1:
+                if sec["w"] < 1 or sec["h"] < 1 or not PLAIN_ID.fullmatch(sec["id"]):
                     continue
                 tall = int(min(max(900, sec["h"] + 1), 16000))
                 browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": tall, "deviceScaleFactor": 1,
@@ -428,7 +445,7 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
                                    session)["result"]["value"]
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
                     "x": box[0], "y": box[1], "width": box[2], "height": min(box[3], 16000), "scale": 1}}, session, timeout=120)
-                (shots / f"{sec['id']}-{width}.png").write_bytes(base64.b64decode(shot["data"]))
+                write_png(shots, f"{sec['id']}-{width}.png", shot["data"])
         if phone is not None and width == PHONE[0]:
             # The phone's first screen: each section's top in a window a phone's height, so a bar docked to the
             # bottom of the screen sits where a phone shows it, over the content, not at the section's foot.
@@ -438,7 +455,7 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
             # bottom inside the frame; clip instead, so the bar docks to the screen as the drawn app's would.
             browser.call("Runtime.evaluate", {"expression": DOCK, "returnByValue": True}, session)
             for sec in data["sections"]:
-                if sec["w"] < 1 or sec["h"] < 1:
+                if sec["w"] < 1 or sec["h"] < 1 or not PLAIN_ID.fullmatch(sec["id"]):
                     continue
                 # The screen starts at the section's drawn screen, its tallest child, below any caption above it.
                 first = "(() => { const s = document.getElementById(%s), b = s.getBoundingClientRect(); let top = b.top; " \
@@ -452,7 +469,7 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
                     continue
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False, "clip": {
                     "x": box[0], "y": box[1], "width": box[2], "height": box[3], "scale": 1}}, session, timeout=120)
-                (phone / f"{sec['id']}-{width}-first.png").write_bytes(base64.b64decode(shot["data"]))
+                write_png(phone, f"{sec['id']}-{width}-first.png", shot["data"])
         with browser.cond:
             events = [e for e in browser.events if e.get("sessionId") == session]
             browser.events = [e for e in browser.events if e.get("sessionId") != session]
@@ -501,9 +518,9 @@ def look_reference(browser, look, preview, out):
                 top = box[1] + n * tile
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
                     "x": box[0], "y": top, "width": box[2], "height": min(tile, box[1] + box[3] - top), "scale": 1}}, session, timeout=120)
-                name = out / f"look-{width}-{n + 1}.png"
-                name.write_bytes(base64.b64decode(shot["data"]))
-                saved.append(name.name)
+                name = f"look-{width}-{n + 1}.png"
+                write_png(out, name, shot["data"])
+                saved.append(name)
         finally:
             try:
                 browser.call("Target.closeTarget", {"targetId": target}, timeout=15)
@@ -846,8 +863,8 @@ def same_shadow(got, want):
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
-             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "pinned theme", "outside request", "design files",
-             "unchecked"]
+             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "pinned theme", "section id", "outside request",
+             "design files", "unchecked"]
     failures = list(checker.failures.values()) if checker else []
     if error:
         verdict = "FAIL (not checked)" if not_checked else "FAIL"
@@ -900,6 +917,8 @@ def main():
         browser = Browser(find_chromium(opts["--chromium"]))
         for folder in (shots, look_shots, phone):
             if folder:
+                if folder.is_symlink():
+                    raise NotChecked(f"refusing to write screenshots in {folder}: it is a link")
                 folder.mkdir(parents=True, exist_ok=True)
         if phone:
             for old in phone.glob("*-first.png"):
@@ -917,6 +936,10 @@ def main():
                 checker.fail("pinned theme", label, {"sel": "html"}, "data-theme", data["pinned"],
                              "none: follow the device's light or dark setting, with both modes working")
             renders_done.append(label)
+        for sec in sections:
+            if not PLAIN_ID.fullmatch(sec["id"]):
+                checker.fail("section id", "page", {"sel": "section"}, "id", sec["id"],
+                             "a plain name for its screenshots: letters, digits, - and _, at most 100")
         if look_shots:
             saved = look_reference(browser, look, Path(opts["--preview"]), look_shots)
             checker.notes.append(f"look reference: {', '.join(saved)}" if saved else

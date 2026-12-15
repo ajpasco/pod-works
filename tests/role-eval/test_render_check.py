@@ -361,6 +361,28 @@ if browser:
           (0, True, 844))
     check("phone first screens: the docked bar is drawn at the screen's foot",
           pixel((phone / "tall-390-first.png").read_bytes(), 4, 840), tuple(int(c) for c in (0, 112, 235)))
+    # Section ids become file names. An id that is not a plain name fails as a finding and is never used as a
+    # path; a link in a shot folder is never written through.
+    id_shots = scratch / "id-shots" / "prd"
+    id_shots.mkdir(parents=True)
+    bad_ids = planted(good, "</body>", '<section id="../escaped"><p>Up a folder.</p></section>\n'
+                                       '<section id="a/b"><p>In a folder.</p></section>\n')
+    code, text, report = run_args(page("unsafe-ids", bad_ids), "--shots", id_shots, "--phone-shots", id_shots)
+    check("unsafe section ids: each fails as a finding",
+          (code, sorted(f["value"] for f in report["failures"] if f["rule"] == "section id")), (1, ["../escaped", "a/b"]))
+    check("unsafe section ids: nothing written outside the shot folder",
+          sorted(str(p.relative_to(scratch / "id-shots")) for p in (scratch / "id-shots").rglob("*") if p.is_file() and p.parent != id_shots), [])
+    check("unsafe section ids: the plain ones are still shot", (id_shots / "list-390.png").is_file(), True)
+    kept = scratch / "id-shots" / "kept.png"
+    kept.write_bytes(b"kept")
+    linked = scratch / "id-linked"
+    linked.mkdir()
+    (linked / "list-390.png").symlink_to(kept)
+    code, text, _ = run_args(page("linked-shot", good), "--shots", linked)
+    check("a link in the shot folder is refused, not written through", (code, "link" in text, kept.read_bytes() == b"kept"), (2, True, True))
+    (scratch / "id-folder-link").symlink_to(scratch / "id-shots")
+    code, text, _ = run_args(page("linked-folder", good), "--shots", scratch / "id-folder-link")
+    check("a shot folder that is a link is refused", (code, "link" in text), (2, True))
     # A page that breaks the collector with its own script is a render error: FAIL.
     code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))
