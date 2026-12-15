@@ -423,25 +423,33 @@ if browser:
     cut = planted(good, style, "#list .list-item-title { max-width: 8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n")
     code, _, report = run(page("ellipsis-in-group", cut))
     check("a name cut with an ellipsis in a group passes", (code, report["failures"]), (0, []))
-    # The phone's first screens: the first 844px at 390 of each section's drawn screen (its tallest child, below a
-    # caption), with a bar stuck to the bottom of a frame that hides its overflow drawn at the screen's foot, as a
-    # phone shows it; the folder's old ones are removed.
+    # The phone's first screens: the first 844px at 390 of each section's screen, with a bar stuck to the bottom of a
+    # frame that hides its overflow drawn at the screen's foot, as a phone shows it; the folder's old ones are
+    # removed. A screen drawn in such a frame, holding its own header, starts below a caption above it; a screen
+    # drawn as several blocks (a back link, a header, two cards) starts at its top, not at its tallest block.
     phone = scratch / "phone-first"
     phone.mkdir()
     (phone / "gone-390-first.png").write_bytes(b"stale")
     rows = "".join(f'<li class="list-item"><span class="list-item-title">Row {n}</span></li>' for n in range(30))
+    mark = '<div style="height: 24px; background: var(--color-primary)"></div>'
     docked = planted(planted(good, style, ".frame { overflow: hidden; } .bar { position: sticky; bottom: 0; padding: var(--space-3); "
                                           "background: var(--color-primary); }\n"), "</body>",
                      f'<section id="tall"><p class="t-small">A caption above the drawn screen, left out of the first screen.</p>'
-                     f'<div class="frame"><ul class="list">{rows}</ul>'
-                     '<div class="bar"><button class="btn btn-primary">Add a row</button></div></div></section>\n')
+                     f'<div class="frame">{mark}<header class="navbar"><h1 class="navbar-title">Rows</h1></header><ul class="list">{rows}</ul>'
+                     '<div class="bar"><button class="btn btn-primary">Add a row</button></div></div></section>\n'
+                     f'<section id="blocks"><a class="btn btn-ghost" href="#list">Books</a>{mark}<h2>Piranesi</h2>'
+                     '<div class="card"><p>Reading status</p></div><div class="card" style="min-height: 900px"><p>Notes</p></div></section>\n')
     code, _, report = run_args(page("phone-first", docked), "--phone-shots", phone)
     sizes = {p.name: int.from_bytes(p.read_bytes()[20:24], "big") for p in phone.glob("*.png")}
     check("phone first screens: one per section, the tall one 844px, old ones gone",
           (code, sorted(sizes) == sorted(f"{s}-390-first.png" for s in report["sections"]), sizes.get("tall-390-first.png")),
           (0, True, 844))
-    check("phone first screens: the docked bar is drawn at the screen's foot",
-          pixel((phone / "tall-390-first.png").read_bytes(), 4, 840), tuple(int(c) for c in (0, 112, 235)))
+    blue = tuple(int(c) for c in (0, 112, 235))
+    check("phone first screens: the docked bar is drawn at the screen's foot", pixel((phone / "tall-390-first.png").read_bytes(), 4, 840), blue)
+    check("phone first screens: a framed screen starts below its caption", pixel((phone / "tall-390-first.png").read_bytes(), 100, 4), blue)
+    blocks = (phone / "blocks-390-first.png").read_bytes() if (phone / "blocks-390-first.png").exists() else b""
+    check("phone first screens: a screen of several blocks keeps its back link and header",
+          bool(blocks) and any(pixel(blocks, 100, y) == blue for y in range(0, 160, 4)), True)
     # Section ids become file names. An id that is not a plain name fails as a finding and is never used as a
     # path; a link in a shot folder is never written through.
     id_shots = scratch / "id-shots" / "prd"

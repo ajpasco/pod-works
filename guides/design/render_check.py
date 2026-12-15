@@ -570,10 +570,15 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
             for sec in data["sections"]:
                 if sec["w"] < 1 or sec["h"] < 1 or not PLAIN_ID.fullmatch(sec["id"]):
                     continue
-                # The screen starts at the section's drawn screen, its tallest child, below any caption above it.
+                # The screen starts at the section's top; below a caption only when the section draws its screen in a
+                # frame: a child that hides its overflow and holds the screen's own top (a header, nav, h1 or h2),
+                # after nothing a person could tap. A screen drawn as several blocks keeps its top blocks.
                 first = "(() => { const s = document.getElementById(%s), box = " + SECTION_BOX + ", b = box(s); let top = b.top; " \
-                        "let tall = 0; for (const k of s.children) { const r = k.getBoundingClientRect(); " \
-                        "if (r.height > tall) { tall = r.height; top = r.top; } } scrollTo(0, top + scrollY); " \
+                        "const tap = 'a[href], button, input, select, textarea, summary, [role=button], [role=link], [tabindex]'; " \
+                        "for (const k of s.children) { const cs = getComputedStyle(k); " \
+                        "if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') { " \
+                        "if (k.querySelector('header, nav, h1, h2, [role=banner]')) top = k.getBoundingClientRect().top; break; } " \
+                        "if (k.matches(tap) || k.querySelector(tap)) break; } scrollTo(0, top + scrollY); " \
                         "const r = box(s), t = top - b.top + r.top; " \
                         "return [r.left + scrollX, t + scrollY, r.width, Math.min(r.bottom - t, innerHeight - Math.max(t, 0))]; })()"
                 box = browser.call("Runtime.evaluate", {"expression": first % json.dumps(sec["id"]), "returnByValue": True},

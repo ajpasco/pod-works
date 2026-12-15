@@ -66,9 +66,10 @@ What changed for you:
   looks broken, each with its screenshot. The rest are filed as backlog bugs
   (`stories/BUG-<n>.md`) for later.
 - **The phone's first screen.** The reviewer also sees each screen's first 844 pixels on a phone,
-  with any bar docked to the bottom where a phone shows it, and checks that the main action is
-  there without scrolling and that the navigation is built for a phone, not squeezed from the
-  desktop.
+  from the screen's top (below a caption only when the screen is drawn in a frame with its own
+  header), with any bar docked to the bottom where a phone shows it, and checks that the main
+  action is there without scrolling and that the navigation is built for a phone, not squeezed
+  from the desktop.
 - **One mockup in the look you pick.** Pick a built-in look or give your own, and you are promised
   one full mockup in it. Three directions to choose from come only with a design search. Before,
   the look question could promise three drafts that never came.
