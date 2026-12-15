@@ -1000,6 +1000,17 @@ def private(text):
     return text
 
 
+def private_data(value):
+    """private() on every string of a report's data, before JSON writes a non-ASCII letter in a path as a \\u escape."""
+    if isinstance(value, str):
+        return private(value)
+    if isinstance(value, dict):
+        return {private_data(k): private_data(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [private_data(v) for v in value]
+    return value
+
+
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
@@ -1027,8 +1038,9 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
             top = sorted(values.items(), key=lambda kv: -kv[1][0])
             listed = "; ".join(f"{v} x{n} (e.g. {sel})" for v, (n, sel) in top[:8])
             lines.append(f"spacing, reported not failed: {sum(n for n, _ in values.values())} {kind} values off the 4/8 scale: {listed}")
-        for note in sorted(set(checker.notes))[:10]:
-            lines.append(f"note: {note}")
+    # Notes follow a render error too: one says the page was rendered without Chromium's sandbox, and leads.
+    for note in sorted(set(checker.notes if checker else []), key=lambda n: (not n.startswith("rendered without"), n))[:10]:
+        lines.append(f"note: {note}")
     return verdict, "\n".join(lines)
 
 
@@ -1117,11 +1129,11 @@ def main():
     verdict, text = report(positional[0], checker, sections, renders_done, error, not_checked)
     print(private(text))
     if opts["--json"]:
-        Path(opts["--json"]).write_text(private(json.dumps(dict(
+        Path(opts["--json"]).write_text(json.dumps(private_data(dict(
             mockup=positional[0], verdict=verdict, error=error, renders=renders_done, sandbox=browser.sandbox if browser else None,
             sections=[s["id"] for s in sections],
             failures=list(checker.failures.values()) if checker else [],
-            spacing=checker.spacing if checker else {}, notes=sorted(set(checker.notes)) if checker else []), indent=1)))
+            spacing=checker.spacing if checker else {}, notes=sorted(set(checker.notes)) if checker else [])), indent=1))
     sys.exit(0 if verdict == "PASS" else 2 if not_checked else 1)
 
 

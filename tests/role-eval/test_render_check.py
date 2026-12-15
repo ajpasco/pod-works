@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -166,6 +167,14 @@ check("reports name the mockup relative to the project",
       ((out.stdout.splitlines() or [""])[0].startswith("render-check: FAIL (not checked) docs/mockup.html: "),
        json.loads(saved or "{}").get("mockup")), (True, "docs/mockup.html"))
 check("reports hold no absolute path", [str(project.parent) in text for text in (out.stdout, saved)], [False, False])
+# A home folder whose name is not ASCII stays out too, though JSON would write its letters as \\u escapes.
+home = scratch / "Jos\u00e9 \u5c71\u7530"
+home.mkdir()
+out = subprocess.run([sys.executable, "-I", str(checker), "docs/mockup.html", "--json", ".pod/render-check.json"], cwd=project,
+                     capture_output=True, text=True, timeout=600, env={**os.environ, "HOME": str(home), "CLARITY_CHROMIUM": str(home / "no-such-shell")})
+saved = (project / ".pod" / "render-check.json").read_text()
+check("a home folder named in letters beyond ASCII stays out of both reports",
+      (["Jos" in text for text in (out.stdout, saved)], json.loads(saved)["error"]), ([False, False], "no Chromium at ~/no-such-shell"))
 # A shot folder's old PNGs are removed, so one reached through a link (.pod/screenshots linked elsewhere), or not
 # inside the working folder, is refused before anything is removed. These need no Chromium.
 elsewhere = scratch / "elsewhere" / "prd"
@@ -186,6 +195,12 @@ ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
 spec = importlib.util.spec_from_file_location("clarity_check", checker)
 cc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cc)
+# A render error keeps the report's notes, the one that says the page was rendered without Chromium's sandbox first.
+unsandboxed = types.SimpleNamespace(failures={}, notes=[f"rule {n}: tokens.json has no rule{n}, so not checked" for n in range(12)] +
+                                    ["rendered without Chromium's sandbox, which would not start here (no user namespaces)"])
+verdict, text = cc.report("docs/mockup.html", unsandboxed, [], [], "reading the page failed: TypeError")
+check("a render error still says the sandbox was off", (verdict, text.splitlines()[1:2]),
+      ("FAIL", ["note: rendered without Chromium's sandbox, which would not start here (no user namespaces)"]))
 try:
     cc.find_chromium(None)
     browser = True
@@ -531,8 +546,10 @@ if browser:
     check("a button cut off by its box fails as a hidden target",
           (code, sorted({(f["rule"], f["selector"]) for f in report["failures"]})), (1, [("hidden target", "#clip button.btn.btn-primary")]))
     # A page that breaks the collector with its own script is a render error: FAIL.
-    code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
+    code, text, report = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))
+    if report.get("sandbox") is False:
+        check("render error: still says the sandbox was off", "note: rendered without Chromium's sandbox" in text, True)
     status, _ = graded(planted_pages["off-palette colour"][0])
     check("grader: a planted fault fails", status, "fail")
 
