@@ -540,6 +540,16 @@ if browser:
     code, _, report = run(page("one-hidden", planted(good, style, "#stats { visibility: hidden; }\n")))
     check("one hidden section fails, named", sorted({(f["rule"], f["selector"]) for f in report["failures"]}),
           [("hidden section", "section#stats")])
+    # A section that only takes room draws nothing: it fails as empty, though it has a size. One set to
+    # display: contents is drawn by what it holds, and shot from that box.
+    code, _, report = run(page("sized-empty", planted(good, "</main>", '<section id="blank" style="height: 400px"><div style="height: 200px"></div></section>\n')))
+    check("a section that only takes room fails as empty", (code, sorted({(f["rule"], f["selector"]) for f in report["failures"]})),
+          (1, [("hidden section", "section#blank")]))
+    contents_shots = scratch / "contents-shots"
+    code, _, report = run_args(page("contents", planted(good, "</main>", '<section id="x" style="display:contents">Content</section>\n')),
+                               "--shots", contents_shots)
+    check("a section set to display: contents passes, and is shot",
+          (code, report["failures"], sorted(p.name for p in contents_shots.glob("x-*.png"))), (0, [], ["x-1280.png", "x-390.png"]))
     # A button half cut off by a box that hides its overflow is not drawn whole: it fails as a hidden target.
     clipped = planted(good, "</main>", '<section id="clip"><div class="clip-box"><button class="btn btn-primary">Save item</button></div></section>\n')
     code, _, report = run(page("clipped", planted(clipped, style, ".clip-box { height: var(--space-4); overflow: hidden; }\n")))

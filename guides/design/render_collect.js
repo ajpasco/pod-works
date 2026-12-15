@@ -220,10 +220,34 @@
     const side = (e) => (e[0] === Infinity ? null : e);
     return { sel: label(g), left: side(edge.left), right: side(edge.right) };
   });
+  const seen = (e) => !e || !e.checkVisibility || e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  // What draws something to see: text, an image, a control or a frame, or a box that paints (a background, a border,
+  // a shadow or generated content). A box that only takes room draws nothing.
+  const DRAWN = "img, svg, canvas, video, picture, iframe, object, embed, input, button, select, textarea, progress, meter, hr";
+  const paints = (e) => {
+    const cs = getComputedStyle(e);
+    return e.matches(DRAWN) || cs.backgroundImage !== "none" || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) ||
+      cs.boxShadow !== "none" || ["Top", "Right", "Bottom", "Left"].some((d) => parseFloat(cs[`border${d}Width`]) > 0 && cs[`border${d}Style`] !== "none") ||
+      ["::before", "::after"].some((p) => !/^(none|normal)$/.test(getComputedStyle(e, p).content));
+  };
+  // A section set to display: contents has no box of its own: the box of what it holds stands for it, as in
+  // render_check.py's SECTION_BOX, which places the screenshots.
+  const sectionBox = (s) => {
+    if (getComputedStyle(s).display !== "contents") return s.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(s);
+    return range.getBoundingClientRect();
+  };
   const sections = [...document.querySelectorAll("section[id]")].map((s) => {
-    const r = s.getBoundingClientRect();
-    // Drawn: a box with size, not hidden by visibility or opacity on it or an ancestor.
-    const shown = r.width >= 1 && r.height >= 1 && (!s.checkVisibility || s.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    const contents = getComputedStyle(s).display === "contents";
+    const r = sectionBox(s);
+    // Drawn: a box with size, not hidden by visibility or opacity on it or an ancestor, holding something to see.
+    // The section's own background is the screen's ground, not something drawn on it.
+    const visible = contents ? seen(s.parentElement) && getComputedStyle(s).visibility === "visible" : seen(s);
+    const holds = !!s.innerText.trim() || getComputedStyle(s).backgroundImage !== "none" ||
+      ["::before", "::after"].some((p) => !/^(none|normal)$/.test(getComputedStyle(s, p).content)) ||
+      [...s.querySelectorAll("*")].some((e) => { const b = e.getBoundingClientRect(); return b.width >= 1 && b.height >= 1 && seen(e) && paints(e); });
+    const shown = r.width >= 1 && r.height >= 1 && visible && holds;
     return { id: s.id, x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, shown };
   });
   const frames = [...document.querySelectorAll("iframe, frame, object, embed")].filter((f) => f.getBoundingClientRect().width > 0).map(label);

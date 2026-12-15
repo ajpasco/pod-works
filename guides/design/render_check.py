@@ -12,7 +12,8 @@ phone values up to the phone width); text and control edges must meet WCAG AA co
 .btn keeps the desktop corner at 1280 and is a capsule at 390; icon buttons are circles; at 390 every link,
 button and field is at least 44px each way with 8px between targets;
 nothing is drawn over the middle of a link, button or field but a dialog or open menu over its page, and none
-is cut in part by a box that hides its overflow; without script every section[id] is drawn, and there is one;
+is cut in part by a box that hides its overflow; without script every section[id] is drawn and holds something
+to see (text, an image, a control or a box that paints), and there is one;
 nothing runs off the side of the screen or is cut off sideways; no emoji stands in for an icon; no decorative
 gradient or blur; nothing is requested but files in the mockup's own folder, and tokens.css and components.css
 are loaded. The page reaches no network (no WebRTC UDP either). Chromium keeps its sandbox; on Linux, where it
@@ -505,6 +506,9 @@ def pin(mode):
             "for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish(); return t; } return null; })()")
 
 
+# A section's box; one set to display: contents has none, so the box of what it holds (render_collect.js does the same).
+SECTION_BOX = ("((s) => { if (getComputedStyle(s).display !== 'contents') return s.getBoundingClientRect(); "
+               "const range = document.createRange(); range.selectNodeContents(s); return range.getBoundingClientRect(); })")
 DOCK = ("(() => { for (const el of document.querySelectorAll('body *')) { const cs = getComputedStyle(el); "
         "if (cs.position !== 'sticky' || cs.bottom === 'auto') continue; "
         "for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const st = getComputedStyle(a); "
@@ -548,8 +552,8 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
                 tall = int(min(max(900, sec["h"] + 1), 16000))
                 browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": tall, "deviceScaleFactor": 1,
                                                                     "mobile": False}, session)
-                where = "(() => { const s = document.getElementById(%s); scrollTo(0, s.getBoundingClientRect().top + scrollY); " \
-                        "const r = s.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, r.height]; })()"
+                where = "(() => { const s = document.getElementById(%s), box = " + SECTION_BOX + "; scrollTo(0, box(s).top + scrollY); " \
+                        "const r = box(s); return [r.left + scrollX, r.top + scrollY, r.width, r.height]; })()"
                 box = browser.call("Runtime.evaluate", {"expression": where % json.dumps(sec["id"]), "returnByValue": True},
                                    session)["result"]["value"]
                 shot = browser.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": True, "clip": {
@@ -567,10 +571,10 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
                 if sec["w"] < 1 or sec["h"] < 1 or not PLAIN_ID.fullmatch(sec["id"]):
                     continue
                 # The screen starts at the section's drawn screen, its tallest child, below any caption above it.
-                first = "(() => { const s = document.getElementById(%s), b = s.getBoundingClientRect(); let top = b.top; " \
+                first = "(() => { const s = document.getElementById(%s), box = " + SECTION_BOX + ", b = box(s); let top = b.top; " \
                         "let tall = 0; for (const k of s.children) { const r = k.getBoundingClientRect(); " \
                         "if (r.height > tall) { tall = r.height; top = r.top; } } scrollTo(0, top + scrollY); " \
-                        "const r = s.getBoundingClientRect(), t = top - b.top + r.top; " \
+                        "const r = box(s), t = top - b.top + r.top; " \
                         "return [r.left + scrollX, t + scrollY, r.width, Math.min(r.bottom - t, innerHeight - Math.max(t, 0))]; })()"
                 box = browser.call("Runtime.evaluate", {"expression": first % json.dumps(sec["id"]), "returnByValue": True},
                                    session)["result"]["value"]
