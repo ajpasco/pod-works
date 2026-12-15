@@ -1703,6 +1703,49 @@ run_role 0 prd --provider claude
 lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
 ok "run-role hands the latest review's real code lines to build and fix"
+
+# The render check after prd, with a stand-in for render_check.py (FAKE_RENDER: hang, fail or pass); the
+# real checker has its own tests in test_render_check.py.
+if command -v python3 >/dev/null; then
+    render_bin=$temp/render-bin
+    mkdir "$render_bin"
+    cat >"$render_bin/python3" <<'EOF'
+#!/usr/bin/env bash
+for arg; do
+    if [[ $arg == */render_check.py ]]; then
+        printf '%s\n' "$*" >>"$CALL_LOG.render"
+        case ${FAKE_RENDER:-} in
+            hang) trap '' TERM; while :; do /bin/sleep 1; done ;;
+            fail) printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
+                printf 'FAIL colour: .title: color #123456; allowed a look light colour [390 light]\n'
+                exit 1 ;;
+            *) printf 'render-check: PASS docs/mockup.html: 0 failures; 1 sections; renders: 390 light\n'; exit 0 ;;
+        esac
+    fi
+done
+exec "$REAL_PYTHON3" "$@"
+EOF
+    chmod +x "$render_bin/python3"
+    render_role() { REAL_PYTHON3=$(command -v python3) PATH="$render_bin:$PATH" run_role "$@"; }
+    mkdir -p docs/design
+    printf '<section id="home">Home</section>\n' >docs/mockup.html
+    printf '{}\n' >docs/design/tokens.json
+    # A hard time limit (render.minutes, 1 minute is 3 seconds with the fake sleep) ends a stalled check, even one
+    # that ignores TERM, so it cannot hold the worktree's lock.
+    cp pod.config "$temp/pod.config.render"
+    printf 'render.minutes=1\n' >>pod.config
+    trust_config
+    FAKE_RENDER=hang render_role 0 prd --provider claude
+    exact "$report_path" "render check: not run: stopped at its 1-minute limit (render.minutes in pod.config)"
+    [[ -z $(find .pod/locks -mindepth 1 -print -quit 2>/dev/null) ]] || fail "the render check left a lock"
+    cp "$temp/pod.config.render" pod.config
+    trust_config
+    ok "the render check runs under a hard time limit that ends it and releases the lock"
+    rm -rf docs/design "$CALL_LOG.render"
+    git checkout -q -- docs/mockup.html
+else
+    skip_python "the render check's wiring in run-role"
+fi
 # A provider that exits nonzero fails the run whatever its report says, and keeps the report's body.
 FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXIT=1 run_role 1 build --provider claude
 exact "$report_path" "exit: 1"

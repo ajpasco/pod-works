@@ -422,6 +422,27 @@ if browser:
         check("no sandbox is said plainly", any("sandbox" in n for n in report["notes"]), True)
     elif not sys.platform.startswith("linux"):
         check("the sandbox is on off Linux", report.get("sandbox"), True)
+    # Stopped by its time limit (run-role sends TERM), the checker ends its Chromium and exits 2, not checked.
+    stop_tmp = scratch / "stop-tmp"
+    stop_tmp.mkdir()
+    slow = page("stopped", planted(good, "</body>", "<script>addEventListener('load', () => { for (;;) {} });</script>\n"))
+    proc = subprocess.Popen([sys.executable, "-I", checker, slow], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            env=dict(os.environ, TMPDIR=str(stop_tmp)))
+    import time
+    time.sleep(4)
+    proc.terminate()
+    try:
+        out, _ = proc.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+    time.sleep(1)
+    left = [line for line in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+            if str(stop_tmp) in line]
+    check("stopped by TERM: exit 2, FAIL (not checked), no Chromium left",
+          (proc.returncode, "FAIL (not checked)" in out, left), (2, True, []))
+    for line in left:  # only the Chromium this test started, by its own profile folder
+        os.kill(int(line.split()[0]), 9)
     # A page that breaks the collector with its own script is a render error: FAIL.
     code, text, _ = run(page("render-error", planted(good, "</body>", "<script>window.getComputedStyle = null;</script>")))
     check("render error: exit 1, FAIL", (code, "reading the page failed" in text), (1, True))

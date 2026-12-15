@@ -268,6 +268,21 @@ def inside(path, roots):
     return any(os.path.commonpath([real, root]) == root for root in roots)
 
 
+LIVE = []  # browsers running, for the TERM handler
+
+
+def stopped(signum, frame):
+    """run-role's time limit sends TERM: end Chromium, say so and exit 2, not checked."""
+    for browser in list(LIVE):
+        try:
+            os.killpg(browser.proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        shutil.rmtree(browser.profile, ignore_errors=True)
+    os.write(1, b"render-check: FAIL (not checked) stopped by its time limit before it finished\n")
+    os._exit(2)
+
+
 class Browser:
     def __init__(self, path, sandbox=True):
         # Only these folders may be read: the mockup's own, or the preview page's for the look reference.
@@ -296,6 +311,7 @@ class Browser:
                                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
         except OSError as error:
             raise NotChecked(f"Chromium would not start: {error}")
+        LIVE.append(self)
         os.close(r1)
         os.close(w2)
         self.out = os.fdopen(w1, "wb", buffering=0)
@@ -391,6 +407,8 @@ class Browser:
         except subprocess.TimeoutExpired:
             pass
         shutil.rmtree(self.profile, ignore_errors=True)
+        if self in LIVE:
+            LIVE.remove(self)
 
 
 COLLECT = Path(__file__).with_name("render_collect.js")
@@ -918,6 +936,7 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
 
 
 def main():
+    signal.signal(signal.SIGTERM, stopped)
     args = sys.argv[1:]
     opts = {"--json": None, "--shots": None, "--phone-shots": None, "--chromium": None, "--look-shots": None, "--preview": None}
     positional = []
