@@ -776,7 +776,8 @@ expect 1 "$kit/hooks/pre-commit"
 contains "$temp/output" "fallback"
 git reset -q -- .pod/fallback
 ok "pre-commit rejects env files, screenshots and the local fallback switch"
-for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod/status/log .pod/status/S-1-ci-20000101T000000Z.log; do
+for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod/status/log .pod/status/S-1-ci-20000101T000000Z.log \
+    .pod/render-check.txt .pod/render-check.json; do
     mkdir -p "${private_file%/*}"
     printf 'local only\n' >"$private_file"
     git add -f -- "$private_file"
@@ -784,7 +785,7 @@ for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod
     contains "$temp/output" "$private_file"
     git reset -q -- "$private_file"
 done
-ok "pre-commit refuses to commit memory, demo and status files"
+ok "pre-commit refuses to commit memory, demo, status and render check files"
 for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_ github_pat_; do
     case $prefix in
         -----*) suffix=KEY----- ;;
@@ -1716,7 +1717,7 @@ for arg; do
         printf '%s\n' "$*" >>"$CALL_LOG.render"
         case ${FAKE_RENDER:-} in
             hang) trap '' TERM; while :; do /bin/sleep 1; done ;;
-            windows) printf 'render-check: FAIL (not checked) Windows: the checker hands Chromium a pipe that only macOS and Linux can open\n'
+            windows) printf 'render-check: FAIL (not checked) docs/mockup.html: Windows: the checker hands Chromium a pipe that only macOS and Linux can open\n'
                 exit 2 ;;
             fail) printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
                 printf 'FAIL colour: .title: color #123456; allowed a look light colour [390 light]\n'
@@ -2724,7 +2725,8 @@ expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the four looks and the three failing check starters, and force leaves project scripts alone"
 
-for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json; do
+for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json \
+    .pod/render-check.txt .pod/render-check.json; do
     git check-ignore -q -- "$local_path" || fail "init did not exclude $local_path"
 done
 equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1

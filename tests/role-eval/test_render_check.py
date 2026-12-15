@@ -154,6 +154,18 @@ for plat in ("win32", "cygwin", "msys"):
     check(f"on {plat}: not run, and says why", (win.returncode, first.startswith("render-check: FAIL (not checked) "),
           first.endswith(": Windows: the checker hands Chromium a pipe that only macOS and Linux can open")), (2, True, True))
 
+# The reports run-role keeps in .pod/ name the mockup as given, relative to the project, and hold no home folder.
+project = page("relative", good).parent.parent
+(project / ".pod").mkdir()
+out = subprocess.run([sys.executable, "-I", str(checker), "docs/mockup.html", "--json", ".pod/render-check.json",
+                      "--shots", ".pod/screenshots/prd"], cwd=project, capture_output=True, text=True, timeout=600,
+                     env={**os.environ, "HOME": str(project.parent), "CLARITY_CHROMIUM": str(project / "no-such-shell")})
+saved = (project / ".pod" / "render-check.json").read_text() if (project / ".pod" / "render-check.json").exists() else ""
+check("reports name the mockup relative to the project",
+      ((out.stdout.splitlines() or [""])[0].startswith("render-check: FAIL (not checked) docs/mockup.html: "),
+       json.loads(saved or "{}").get("mockup")), (True, "docs/mockup.html"))
+check("reports hold no absolute path", [str(project.parent) in text for text in (out.stdout, saved)], [False, False])
+
 ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
 spec = importlib.util.spec_from_file_location("clarity_check", checker)
 cc = importlib.util.module_from_spec(spec)

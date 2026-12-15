@@ -1393,7 +1393,7 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
                     render_note="$render_note Run prd again before any check: it is told to fix them."
                 fi ;;
             124) render_note="render check: not run: stopped at its $render_minutes-minute limit (render.minutes in pod.config)" ;;
-            *) render_note="render check: not run: $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL (not checked) //' | cut -c1-200)" ;;
+            *) render_note="render check: not run: $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL (not checked) //; s/^docs\/mockup\.html: //' | cut -c1-200)" ;;
         esac
     fi
     printf "%s\n" "$render_note" >>"$report"

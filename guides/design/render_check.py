@@ -970,6 +970,15 @@ def same_shadow(got, want):
 
 # ---------- Report ----------
 
+def private(text):
+    """The reports stay in the project's .pod/: its own paths relative to it, any other path in a home folder as ~."""
+    for root, short in ((os.getcwd(), ""), (os.path.realpath(os.getcwd()), ""),
+                        (os.path.expanduser("~"), "~" + os.sep), (os.path.realpath(os.path.expanduser("~")), "~" + os.sep)):
+        if len(root) > 1:
+            text = text.replace(root.rstrip(os.sep) + os.sep, short)
+    return text
+
+
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
@@ -1083,14 +1092,14 @@ def main():
     finally:
         if browser:
             browser.close()
-    verdict, text = report(mockup, checker, sections, renders_done, error, not_checked)
-    print(text)
+    verdict, text = report(positional[0], checker, sections, renders_done, error, not_checked)
+    print(private(text))
     if opts["--json"]:
-        Path(opts["--json"]).write_text(json.dumps(dict(
-            mockup=str(mockup), verdict=verdict, error=error, renders=renders_done, sandbox=browser.sandbox if browser else None,
+        Path(opts["--json"]).write_text(private(json.dumps(dict(
+            mockup=positional[0], verdict=verdict, error=error, renders=renders_done, sandbox=browser.sandbox if browser else None,
             sections=[s["id"] for s in sections],
             failures=list(checker.failures.values()) if checker else [],
-            spacing=checker.spacing if checker else {}, notes=sorted(set(checker.notes)) if checker else []), indent=1))
+            spacing=checker.spacing if checker else {}, notes=sorted(set(checker.notes)) if checker else []), indent=1)))
     sys.exit(0 if verdict == "PASS" else 2 if not_checked else 1)
 
 
