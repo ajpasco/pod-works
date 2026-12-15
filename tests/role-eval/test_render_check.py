@@ -272,15 +272,17 @@ if browser:
     cut = planted(good, style, "#list .list-item-title { max-width: 8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n")
     code, _, report = run(page("ellipsis-in-group", cut))
     check("a name cut with an ellipsis in a group passes", (code, report["failures"]), (0, []))
-    # The phone's first screens: each section's top 844px at 390, with a bar stuck to the bottom of a frame that
-    # hides its overflow drawn at the screen's foot, as a phone shows it; the folder's old ones are removed.
+    # The phone's first screens: the first 844px at 390 of each section's drawn screen (its tallest child, below a
+    # caption), with a bar stuck to the bottom of a frame that hides its overflow drawn at the screen's foot, as a
+    # phone shows it; the folder's old ones are removed.
     phone = scratch / "phone-first"
     phone.mkdir()
     (phone / "gone-390-first.png").write_bytes(b"stale")
     rows = "".join(f'<li class="list-item"><span class="list-item-title">Row {n}</span></li>' for n in range(30))
     docked = planted(planted(good, style, ".frame { overflow: hidden; } .bar { position: sticky; bottom: 0; padding: var(--space-3); "
                                           "background: var(--color-primary); }\n"), "</body>",
-                     f'<section id="tall"><div class="frame"><ul class="list">{rows}</ul>'
+                     f'<section id="tall"><p class="t-small">A caption above the drawn screen, left out of the first screen.</p>'
+                     f'<div class="frame"><ul class="list">{rows}</ul>'
                      '<div class="bar"><button class="btn btn-primary">Add a row</button></div></div></section>\n')
     code, _, report = run_args(page("phone-first", docked), "--phone-shots", phone)
     sizes = {p.name: int.from_bytes(p.read_bytes()[20:24], "big") for p in phone.glob("*.png")}

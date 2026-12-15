@@ -438,9 +438,12 @@ def render(browser, url, width, mode, script, fonts, shots, phone=None):
             for sec in data["sections"]:
                 if sec["w"] < 1 or sec["h"] < 1:
                     continue
-                first = "(() => { const s = document.getElementById(%s); scrollTo(0, s.getBoundingClientRect().top + scrollY); " \
-                        "const r = s.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, " \
-                        "Math.min(r.height, innerHeight - Math.max(r.top, 0))]; })()"
+                # The screen starts at the section's drawn screen, its tallest child, below any caption above it.
+                first = "(() => { const s = document.getElementById(%s), b = s.getBoundingClientRect(); let top = b.top; " \
+                        "let tall = 0; for (const k of s.children) { const r = k.getBoundingClientRect(); " \
+                        "if (r.height > tall) { tall = r.height; top = r.top; } } scrollTo(0, top + scrollY); " \
+                        "const r = s.getBoundingClientRect(), t = top - b.top + r.top; " \
+                        "return [r.left + scrollX, t + scrollY, r.width, Math.min(r.bottom - t, innerHeight - Math.max(t, 0))]; })()"
                 box = browser.call("Runtime.evaluate", {"expression": first % json.dumps(sec["id"]), "returnByValue": True},
                                    session)["result"]["value"]
                 if box[3] < 1:
