@@ -721,7 +721,7 @@ figcaption{font-weight:600;margin:0 0 8px}
 <nav aria-label="Sections"><div>
   <a href="#browser">In a browser</a>
   <a href="#phone">On a phone</a>
-  <a href="__MOCKUP__">Clickable mockup</a>
+  <a href="__MOCKUP__">Open the mockup</a>
 </div></nav>
 <section id="browser">
   <div class="head"><h2>How it looks in a browser</h2><p class="muted">A window 1280 pixels wide, shrunk to fit your screen.</p></div>

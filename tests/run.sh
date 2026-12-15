@@ -3341,13 +3341,18 @@ contains "$kit/guides/flows/prd-stop.md" "rerun \`prd\` once"
 lacks "$kit/guides/flows/prd-stop.md" "score"
 ok "the orchestrator captures each screen and checks new or changed screens before approval"
 # At the approval stop the founder gets the screens page the render check writes, every screen in a browser and on a
-# phone, by a path a browser opens, beside the clickable mockup; run-role names it in the prd report by that name.
-contains "$kit/guides/flows/prd-stop.md" 'Share the last `prd` report'"'"'s screens page by absolute path, clickable `docs/mockup.html` and any `docs/design-brief.md`.'
-lacks "$kit/guides/flows/prd-stop.md" 'screenshots at each width'
+# phone, else the screenshots at each width where no page was written, beside the mockup; run-role names the page in
+# the prd report by that name, and every file the founder opens goes by its full path (guides/founder.md).
+contains "$kit/guides/flows/prd-stop.md" 'Share the last `prd` report'"'"'s screens page, else screenshots at each width, `docs/mockup.html` and any `docs/design-brief.md`.'
+contains "$kit/guides/founder.md" 'Give each file to open as its full path on its own line'
 contains "$kit/run-role" '--shots .pod/screenshots/prd --screens .pod/screenshots/screens'
 contains "$kit/run-role" 'screens page: .pod/screenshots/screens/index.html, every screen in a browser and on a phone'
 contains "$kit/guides/design/render_check.py" '[--screens <dir>]'
-ok "the PRD stop shares the screens page the prd report names, by absolute path, with the clickable mockup"
+# Many mockups only link between screens and their buttons do nothing, so no text the founder reads promises more.
+for doc in GUIDE.md README.md guides/flows/prd-stop.md guides/design/render_check.py; do
+    if grep -qi 'clickable' "$kit/$doc"; then fail "$doc promises a mockup that works"; fi
+done
+ok "the PRD stop shares the screens page the prd report names, else screenshots at each width, and the mockup"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
 contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'
