@@ -41,6 +41,41 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.2 - unreleased
+
+What changed for you:
+
+- **Every mockup is measured in a browser.** After each mockup draft, a free check with no AI
+  draws `docs/mockup.html` in Chromium at phone and desktop width, light and dark. It fails a
+  colour, font, type size, corner or shadow that is not the chosen look's, text too faint to read,
+  a button or link too small or too close to the next on a phone, a button drawn under something
+  else, such as a bar over a delete question, text that runs off the screen or spills out of its
+  button, an emoji used as an icon, and a decorative gradient or blur. `prd` redraws once with
+  the failures; any left are named at the stop.
+- **A fresh reviewer looks at the mockup.** After `prd-check`, a new `design-check` role that did
+  not draw the mockup opens screenshots of every screen and of the look used well, and judges what
+  a measurement cannot: whether your eye lands on the main task first, whether things that belong
+  together sit together, whether empty and error states say what to do next, and whether a screen
+  looks generic or unfinished beside the apps the mockup names. `prd` fixes once what the reviewer
+  is sure of and rates medium, and the reviewer checks again.
+- **Only the problems that matter at the stop.** You see only the reviewer's open findings that it
+  is sure of and rates medium or worse, meaning a user could miss the main task or the screen
+  looks broken, each with its screenshot. The rest are filed as backlog bugs
+  (`stories/BUG-<n>.md`) for later.
+- **The phone's first screen.** The reviewer also sees each screen's first 844 pixels on a phone,
+  with any bar docked to the bottom where a phone shows it, and checks that the main action is
+  there without scrolling and that the navigation is built for a phone, not squeezed from the
+  desktop.
+
+For kit maintainers: a new role eval, `prd-clarity`, has `prd` draw the full mockup from an
+approved PRD and grades it with the render check (`clarity=docs/mockup.html` in a case); the
+grader counts a check that could not run as no result. The check is
+`guides/design/render_check.py` with `render_collect.js`. `tests/role-eval/test_render_check.py`
+renders a known-good Clarity page and planted faults for each rule in headless Chromium, and
+`tests/run.sh` runs it; on CI without Chromium the rendered tests skip and say why. `run-role`
+runs the check after every `prd` run and saves the screenshots `design-check` reads in
+`.pod/screenshots/`.
+
 ## 0.6.1 - 2026-12-14
 
 What changed for you:
