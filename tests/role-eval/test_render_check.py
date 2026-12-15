@@ -22,13 +22,13 @@ scratch = Path(tempfile.mkdtemp())
 fails = []
 
 
-def page(name, html, tokens_json=None, list_first=None):
+def page(name, html, tokens_json=None, list_first=None, look="clarity"):
     """A mockup in its own docs/ folder with the kit's current Clarity files in docs/design/. list_first puts
     components.css's .list rule before .group (True, as pod-works PR #60 orders it) or after it (False, as before)."""
     docs = scratch / name / "docs"
     (docs / "design").mkdir(parents=True)
     for file in ("tokens.css", "components.css", "tokens.json"):
-        shutil.copy(kit / "guides" / "design" / "clarity" / file, docs / "design" / file)
+        shutil.copy(kit / "guides" / "design" / look / file, docs / "design" / file)
     if tokens_json is not None:
         (docs / "design" / "tokens.json").write_text(tokens_json)
     if list_first is not None:
@@ -160,6 +160,19 @@ if browser:
     status, run_dir = graded(good)
     check("grader: good page passes", status, "pass")
     check("grader: section screenshots saved", sorted(p.name for p in (run_dir / "shots").glob("list-*.png")), ["list-1280.png", "list-390.png"])
+
+    # Every built-in look passes the known-good page drawn with its own parts: its phone type sizes, its own
+    # icon-button corner and the shadows its components.css draws from its tokens.
+    for other in ("minimal", "steel", "volt"):
+        code, text, report = run(page(f"good-{other}", good, look=other))
+        check(f"good page in {other} passes", (code, [f"{f['rule']}: {f['selector']} {f['value']}" for f in report["failures"]][:3]), (0, []))
+    # A founder's own tokens.json in another shape never crashes the check: each rule whose tokens are missing is
+    # skipped and said to be, and the rules that need no tokens still run.
+    code, text, report = run(page("own-tokens", good, tokens_json='{"brand": {"blue": "#0055ff"}}'))
+    check("own tokens.json: checked, not crashed", (code, report["error"]), (0, None))
+    check("own tokens.json: each skipped rule is said", sorted(n.split(":")[0] for n in report["notes"] if n.endswith("so not checked")),
+          sorted(["colour", "font", "type size", "line height", "radius", "button shape", "shadow", "group inset"]))
+    check("own tokens.json: rules that need no tokens still run", len(report["renders"]), 6)
 
     # One planted fault per rule: each must fail and name the element, the property, the value and what is allowed.
     style = "</style>"

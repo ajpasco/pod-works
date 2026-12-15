@@ -145,51 +145,87 @@ def parse_shadow(text):
 
 
 class Look:
-    """What tokens.json and components.css allow, per mode."""
+    """What tokens.json and components.css allow, per mode. A rule whose tokens the file lacks (a founder's own
+    look in another shape) is skipped, and the report says so; only a file that is not a JSON object fails."""
 
     def __init__(self, design):
         path = design / "tokens.json"
         try:
             data = json.loads(path.read_text())
-            colors = {mode: {k: parse_color(v) for k, v in data["color"][mode].items()} for mode in ("light", "dark")}
-            # A look's phone values replace its own up to the phone width (Clarity's grey ground).
-            phone_colors = {mode: {k: parse_color(v) for k, v in data.get("phone", {}).get("color", {}).get(mode, {}).items()}
-                            for mode in ("light", "dark")}
-            self.slug = str(data.get("meta", {}).get("slug", ""))
-            self.sizes = sorted(px(v) for v in data["text"].values())
-            self.leading = {float(v) for v in data["leading"].values()} | {float(data["hero"]["leading"])}
-            self.radii = sorted({px(v) for v in data["radius"].values()} | {0.0})
-            self.spaces = sorted({px(v) for v in data["space"].values()} | {0.0})
-            self.fonts = {k: v for k, v in data["font"].items()}
-            self.btn_desktop = px(self.ref(data, data["btn"]["radius"]))
-            self.btn_phone = px(self.ref(data, data.get("phone", {}).get("btn", {}).get("radius", data["btn"]["radius"])))
-            hero = re.findall(r"([\d.]+)rem", str(data["hero"]["size"]))
-            self.hero = (px(hero[0] + "rem"), px(hero[-1] + "rem")) if hero else None
-            self.shadow_tokens = {mode: {k: v for k, v in data["shadow"][mode].items()} for mode in ("light", "dark")}
-            self.focus_width = px(data["focus"]["width"])
-            self.group_pad = px(self.ref(data, data["group"]["pad"]))
-            phone = re.search(r"up to (\d+)px", str(data.get("phone", {}).get("$note", "")))
-            self.phone_max = float(phone.group(1)) if phone else 640.0
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-            raise RenderError(f"unreadable token file {path}: {error!r}")
-        if any(c is None for table in (colors, phone_colors) for mode in table.values() for c in mode.values()):
-            raise RenderError(f"unreadable token file {path}: a colour it holds is not a colour")
+        except (OSError, ValueError) as error:
+            raise RenderError(f"unreadable token file {path.name}: {error!r}")
+        if not isinstance(data, dict):
+            raise RenderError(f"unreadable token file {path.name}: not a JSON object")
+        self.skipped = {}  # rule: the tokens it needed and the file lacks
+
+        def take(rule, need, read, default=None):
+            try:
+                return read()
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                if rule:
+                    self.skipped.setdefault(rule, need)
+                return default
+
+        def table(value):
+            return value if isinstance(value, dict) else {}
+        phone = table(data.get("phone"))
+        self.slug = str(table(data.get("meta")).get("slug", ""))
+        colors = take("colour", "color.light and color.dark",
+                      lambda: {mode: {k: parse_color(v) for k, v in data["color"][mode].items()} for mode in ("light", "dark")})
+        # A look's phone values replace its own up to the phone width (Clarity's grey ground).
+        phone_colors = take(None, "", lambda: {mode: {k: parse_color(v) for k, v in table(table(phone.get("color")).get(mode)).items()}
+                                                for mode in ("light", "dark")}, {"light": {}, "dark": {}})
+        if colors and any(c is None for t in (colors, phone_colors) for mode in t.values() for c in mode.values()):
+            colors = None
+            self.skipped.setdefault("colour", "colours it can read")
+        text = take("type size", "text", lambda: {k: px(v) for k, v in data["text"].items()})
+        phone_text = take(None, "", lambda: {k: px(v) for k, v in table(phone.get("text")).items()}, {})
+        # tokens.css sets the phone's text sizes in place of the look's own up to the phone width.
+        self.sizes = sorted(set(text.values())) if text else None
+        self.phone_sizes = sorted(set({**text, **phone_text}.values())) if text else None
+        hero = take(None, "", lambda: re.findall(r"([\d.]+)rem", str(data["hero"]["size"])), [])
+        self.hero = (px(hero[0] + "rem"), px(hero[-1] + "rem")) if hero else None
+        leading = take("line height", "leading", lambda: {float(v) for v in data["leading"].values()})
+        if leading is not None:
+            leading |= take(None, "", lambda: {float(data["hero"]["leading"])}, set())
+        self.radii = take("radius", "radius", lambda: sorted({px(v) for v in data["radius"].values()} | {0.0}))
+        self.spaces = take(None, "", lambda: sorted({px(v) for v in data["space"].values()} | {0.0}), [0.0])
+        self.space_named = take(None, "", lambda: {k: px(v) for k, v in data["space"].items()}, {})
+        self.fonts = take("font", "font", lambda: {k: v for k, v in data["font"].items()})
+        btn = take("button shape", "btn.radius", lambda: (data["btn"]["radius"], data["btn"])[1])
+        phone_btn = table(phone.get("btn"))
+        self.btn_desktop = self.btn_phone = self.icon_desktop = self.icon_phone = None
+        if btn:
+            self.btn_desktop = take("button shape", "btn.radius", lambda: px(self.ref(data, btn["radius"])))
+            self.btn_phone = take("button shape", "phone.btn.radius", lambda: px(self.ref(data, phone_btn.get("radius", btn["radius"]))))
+            # An icon button takes btn.icon-radius: a circle when it is a pill, else that corner on a square.
+            self.icon_desktop = take(None, "", lambda: px(self.ref(data, btn.get("icon-radius", "999"))), 999.0)
+            self.icon_phone = take(None, "", lambda: px(self.ref(data, phone_btn.get("icon-radius", btn.get("icon-radius", "999")))), 999.0)
+            if None in (self.btn_desktop, self.btn_phone):
+                self.btn_desktop = self.btn_phone = None
+        self.shadow_tokens = take("shadow", "shadow.light and shadow.dark",
+                                  lambda: {mode: {k: v for k, v in data["shadow"][mode].items()} for mode in ("light", "dark")})
+        self.focus_width = take(None, "", lambda: px(data["focus"]["width"]))
+        self.group_pad = take("group inset", "group.pad", lambda: px(self.ref(data, data["group"]["pad"])))
+        found = re.search(r"up to (\d+)px", str(phone.get("$note", "")))
+        self.phone_max = float(found.group(1)) if found else 640.0
         self.colors = colors
-        self.phone_colors = {mode: {**colors[mode], **phone_colors[mode]} for mode in colors}
+        self.phone_colors = {mode: {**colors[mode], **phone_colors[mode]} for mode in colors} if colors else None
         # Alpha forms the look itself defines: its own translucent tokens and shadow colours, and the
         # color-mix(..., N%, transparent) mixes components.css draws (the tab bar, progress tracks, hovers).
-        alphas = {round(c[3], 3) for table in (colors, phone_colors) for mode in table.values() for c in mode.values() if 0 < c[3] < 1}
-        for mode in self.shadow_tokens.values():
+        alphas = {round(c[3], 3) for t in (colors or {}, phone_colors) for mode in t.values() for c in mode.values() if 0 < c[3] < 1}
+        for mode in (self.shadow_tokens or {}).values():
             for value in mode.values():
                 alphas |= {round(c[3], 3) for _, _, c in parse_shadow(value) if c and 0 < c[3] < 1}
         components = read_text(design / "components.css")
         alphas |= {round(float(p) / 100, 3) for p in re.findall(r"color-mix\(in srgb,\s*(?:var\([^()]*\)|[\w-]+)\s+([\d.]+)%,\s*transparent\)", components)}
         self.alphas = sorted(alphas)
         # Line heights components.css writes as numbers (buttons 1.1, fields 1.3, tabs and chips 1.2, avatars 1).
-        self.leading |= {float(n) for n in re.findall(r"line-height:\s*([\d.]+)\s*[;}]", components)}
-        self.leading = sorted(self.leading)
+        if leading is not None:
+            leading |= {float(n) for n in re.findall(r"line-height:\s*([\d.]+)\s*[;}]", components)}
+        self.leading = sorted(leading) if leading is not None else None
         self.radius_pct = sorted({float(n) for n in re.findall(r"border-radius:\s*([\d.]+)%", components)})
-        self.shadows = {mode: self.mode_shadows(mode, components) for mode in ("light", "dark")}
+        self.shadows = {mode: self.mode_shadows(mode, components) for mode in ("light", "dark")} if self.shadow_tokens else None
 
     @staticmethod
     def ref(data, value):
@@ -203,6 +239,8 @@ class Look:
 
     def palette(self, mode, width):
         """The colours allowed in a mode at a width: the phone's replace the look's own up to the phone width."""
+        if not self.colors:
+            return None
         return self.phone_colors[mode] if width <= self.phone_max else self.colors[mode]
 
     def mode_shadows(self, mode, components):
@@ -212,8 +250,13 @@ class Look:
             if "var(--" not in decl or re.fullmatch(r"\s*var\(--[\w-]+\)\s*", decl):
                 continue
             text = decl
-            text = re.sub(r"calc\(\s*-1\s*\*\s*var\(--focus-width\)\s*\)", f"-{self.focus_width}px", text)
-            text = re.sub(r"var\(--color-([\w-]+)\)", lambda m: hexof(self.colors[mode][m.group(1)]), text)
+            if self.focus_width is not None:
+                text = re.sub(r"calc\(\s*-1\s*\*\s*var\(--focus-width\)\s*\)", f"-{self.focus_width}px", text)
+            # Volt marks the current row with inset var(--space-1) 0 0 var(--color-accent).
+            text = re.sub(r"var\(--space-([\w-]+)\)", lambda m: f"{self.space_named[m.group(1)]:g}px" if m.group(1) in self.space_named
+                          else m.group(0), text)
+            text = re.sub(r"var\(--color-([\w-]+)\)", lambda m: hexof(self.colors[mode][m.group(1)]) if self.colors and
+                          m.group(1) in self.colors[mode] else m.group(0), text)
             if "var(" not in text:
                 allowed[decl.strip()] = parse_shadow(text)
         return allowed
@@ -625,7 +668,7 @@ class Checker:
         palette, phone = look.palette(mode, width), width <= look.phone_max
         # Colours
         for el in els:
-            if not el["vis"]:
+            if not el["vis"] or palette is None:
                 continue
             for prop, value in el["colors"]:
                 c = parse_color(value)
@@ -636,18 +679,19 @@ class Checker:
                 self.fail("colour", label, el, "accent-color", "auto (the browser's own colour)", f"a look {mode} colour")
         # Type
         stacks = data["fonts"]
+        sizes = look.phone_sizes if phone else look.sizes  # tokens.css sets the phone's own text sizes below its width
         for el in els:
             if not (el["vis"] and el["text_bearing"]):
                 continue
-            if el["fontFamily"] not in stacks.values():
-                self.fail("font", label, el, "font-family", el["fontFamily"], "Clarity's stack: " + stacks.get("text", ""))
+            if look.fonts is not None and el["fontFamily"] not in stacks.values():
+                self.fail("font", label, el, "font-family", el["fontFamily"], "the look's stack: " + stacks.get("text", ""))
             fs = el["fontSize"]
-            on_scale = any(abs(fs - s) <= 0.05 for s in look.sizes) or (look.hero and look.hero[0] - 0.05 <= fs <= look.hero[1] + 0.05)
+            on_scale = sizes is None or any(abs(fs - s) <= 0.05 for s in sizes) or (look.hero and look.hero[0] - 0.05 <= fs <= look.hero[1] + 0.05)
             if not on_scale:
-                allowed = ", ".join(f"{s:g}px" for s in look.sizes) + (f", or {look.hero[0]:g}-{look.hero[1]:g}px for the hero number" if look.hero else "")
+                allowed = ", ".join(f"{s:g}px" for s in sizes) + (f", or {look.hero[0]:g}-{look.hero[1]:g}px for the hero number" if look.hero else "")
                 self.fail("type size", label, el, "font-size", f"{fs:g}px", allowed)
             lh = el["lineHeight"]
-            if el["pseudo"] == "placeholder" or el["svg"]:
+            if el["pseudo"] == "placeholder" or el["svg"] or look.leading is None:
                 continue  # a placeholder sits in its field's line; SVG text has no line height
             # Clarity's own .toast-action and .tabs-item are buttons left at the browser's "normal": allowed on controls.
             ok = (lh is None and el["tag"] in ("button", "input", "select", "textarea")) or lh is not None and any(abs(lh - r * fs) <= 0.51 for r in look.leading)
@@ -655,24 +699,24 @@ class Checker:
                 found = "normal (the browser's default)" if lh is None else f"{lh:g}px ({lh / fs:.3g} x {fs:g}px)"
                 self.fail("line height", label, el, "line-height", found, ", ".join(f"{r:g}" for r in look.leading) + " times the font size")
         # Corners
-        allowed_r = ", ".join(f"{r:g}px" for r in look.radii) + "".join(f", {p:g}%" for p in look.radius_pct)
+        allowed_r = ", ".join(f"{r:g}px" for r in look.radii or []) + "".join(f", {p:g}%" for p in look.radius_pct)
         for el in els:
             if not el["vis"]:
                 continue
-            for corner in el["radius"]:
+            for corner in el["radius"] if look.radii is not None else []:
                 for part in corner.split():
                     ok = (part.endswith("%") and any(abs(float(part[:-1]) - p) < 0.01 for p in look.radius_pct)) or \
                          (part.endswith("px") and any(abs(float(part[:-2]) - r) < 0.01 for r in look.radii))
                     if not ok:
                         self.fail("radius", label, el, "border-radius", corner, allowed_r)
                         break
-            if el["btn"] and not el["pseudo"]:
+            if el["btn"] and not el["pseudo"] and look.btn_desktop is not None:
                 self.check_button(label, width, el)
             elif el["iconOnly"] and not circle(el):
                 self.notes.append(f"{label}: {el['sel']} is an icon-only button but not .btn-icon and not a circle")
         # Shadows
         for el in els:
-            if not el["vis"] or el["boxShadow"] == "none":
+            if not el["vis"] or el["boxShadow"] == "none" or look.shadows is None:
                 continue
             got = parse_shadow(el["boxShadow"])
             if not any(same_shadow(got, want) for want in look.shadows[mode].values()):
@@ -680,8 +724,8 @@ class Checker:
                           "none or " + ", ".join(k for k in look.shadows[mode]) + f" ({mode})")
         for group in data["groups"]:
             for side in ("left", "right"):
-                if not group[side]:
-                    continue  # nothing drawn in the group
+                if not group[side] or self.look.group_pad is None:
+                    continue  # nothing drawn in the group, or no group.pad to hold it to
                 gap, sel, text = group[side]
                 if gap >= self.look.group_pad - 0.5:
                     continue
@@ -703,9 +747,16 @@ class Checker:
         radii = corner_px(el)
         capsule = all(r >= min(w, h) / 2 - 0.5 for r in radii)
         if el["icon"]:
-            if abs(w - h) > 1 or not capsule:
+            # btn.icon-radius: a circle when it is a pill (Clarity), else that corner on a square (Steel's 6px on a
+            # desktop). On a desktop a drawn phone screen may use the phone's shape.
+            look = self.look
+            wants = [look.icon_phone] if width <= look.phone_max else [look.icon_desktop, look.icon_phone]
+            shaped = abs(w - h) <= 1 and any((capsule if want >= min(w, h) / 2 - 0.5 else all(abs(r - want) < 0.01 for r in radii))
+                                             for want in wants)
+            if not shaped:
                 self.fail("button shape", label, el, "border-radius", f"{' '.join(el['radius'])} on {w:g}x{h:g}px",
-                          "a circle: as wide as tall, radius at least half")
+                          " or ".join(dict.fromkeys("a circle: as wide as tall, radius at least half" if want >= min(w, h) / 2 - 0.5
+                                                    else f"a square with {want:g}px corners (btn.icon-radius)" for want in wants)))
         elif width >= 1000:
             # A drawn phone screen: the page set Clarity's phone radius on a frame no wider than a phone, as
             # tokens.css sets it on the root below the phone width. Its buttons are capsules, as on a phone.
@@ -916,9 +967,10 @@ def report(mockup, checker, sections, renders_done, error=None, not_checked=Fals
     else:
         verdict = "FAIL" if failures else "PASS"
         lines.append(f"render-check: {verdict} {mockup}: {len(failures)} failures; {len(sections)} sections; renders: {', '.join(renders_done)}")
+        skipped = checker.look.skipped if checker else {}
         for rule in rules:
             found = [f for f in failures if f["rule"] == rule]
-            lines.append(f"  {rule}: {'FAIL ' + str(len(found)) if found else 'pass'}")
+            lines.append(f"  {rule}: {'FAIL ' + str(len(found)) if found else 'not checked' if rule in skipped else 'pass'}")
         for rule in rules:
             found = [f for f in failures if f["rule"] == rule]
             for f in found[:25]:
@@ -959,6 +1011,8 @@ def main():
             raise RenderError(f"no mockup at {mockup}")
         look = Look(mockup.parent / "design")
         checker = Checker(look)
+        for rule, need in look.skipped.items():
+            checker.notes.append(f"{rule}: tokens.json has no {need}, so not checked")
         chromium = find_chromium(opts["--chromium"])
         try:
             browser = Browser(chromium)
@@ -980,7 +1034,7 @@ def main():
                 old.unlink()
         for width, mode, script in RENDERS:
             label = f"{width} {mode}" + (" script on" if script else "")
-            data, events = render(browser, mockup.as_uri(), width, mode, script, look.fonts,
+            data, events = render(browser, mockup.as_uri(), width, mode, script, look.fonts or {},
                                   shots if (mode == "light" and not script) else None,
                                   phone if (mode == "light" and not script) else None)
             if not data["elements"]:
