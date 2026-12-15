@@ -53,12 +53,21 @@ listed() {
 kill_listed() {
     local pid start
     while read -r pid start; do
-        if [[ -n $pid && $start == - ]]; then kill -9 "$pid" 2>/dev/null || :; continue; fi
+        # Without ps -o nothing tells this process from a new one given the same number: leave it, and say so.
+        if [[ -n $pid && $start == - ]]; then printf "left process %s running: without ps -o it cannot be identified\n" "$pid" >&2; continue; fi
         if [[ -n $pid && $(LC_ALL=C ps -o lstart= -p "$pid" 2>/dev/null | awk '{ $1 = $1; print }') == "$start" ]]; then
             kill -9 "$pid" 2>/dev/null || :
         fi
     done <<<"$1"
 }
+# Cleanup kills no process it cannot identify.
+/bin/sleep 30 &
+bystander=$!
+kill_listed "$bystander -" 2>/dev/null
+kill -0 "$bystander" 2>/dev/null || fail "kill_listed killed a process it could not identify"
+kill "$bystander"
+wait "$bystander" 2>/dev/null || :
+ok "suite cleanup kills no process it cannot identify"
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
@@ -3296,6 +3305,14 @@ ok "the mockup guide leaves the palette to the designer"
 
 # Four built-in looks in guides/design/, Clarity the default, with a preview page for the look question.
 # They use the device's fonts and load nothing from another site; a chosen look holds prd and prd-check.
+# A list that is also a group keeps the group's side padding: .list comes before the first .group rule (the one
+# with the padding), as equal rules let the later one win.
+list_first() {
+    local list_line group_line
+    list_line=$(grep -n -m 1 '^\.list {' "$1" | cut -d: -f1)
+    group_line=$(grep -n -m 1 '^\.group {' "$1" | cut -d: -f1)
+    [[ -n $list_line && -n $group_line ]] && ((list_line < group_line))
+}
 for look in clarity minimal steel volt; do
     for file in tokens.css components.css tokens.json; do
         [[ -s $kit/guides/design/$look/$file ]] || fail "missing guides/design/$look/$file"
@@ -3309,14 +3326,11 @@ for look in clarity minimal steel volt; do
     contains "$kit/guides/design/$look/components.css" '.tabs { display: flex; gap: var(--space-2); border-bottom: var(--divider); }'
     awk '/^\.tabbar \{/, /\}/' "$kit/guides/design/$look/components.css" | grep -q 'gap: var(--space-2);' ||
         fail "$look: tab bar targets are not 8px apart"
-    # A list that is also a group keeps the group's side padding: .list comes first, as equal rules
-    # let the later one win.
-    list_line=$(grep -n '^\.list {' "$kit/guides/design/$look/components.css" | cut -d: -f1)
-    group_line=$(grep -n '^\.group {' "$kit/guides/design/$look/components.css" | cut -d: -f1)
-    if [[ -z $list_line || -z $group_line ]] || ((list_line > group_line)); then
+    list_first "$kit/guides/design/$look/components.css" ||
         fail "$look: .list comes after .group, so a list that is also a group loses its padding"
-    fi
 done
+{ grep -v '^\.list {' "$kit/guides/design/clarity/components.css"; grep '^\.list {' "$kit/guides/design/clarity/components.css"; } >"$temp/list-last.css"
+! list_first "$temp/list-last.css" || fail "the order check passes a .list after .group"
 contains "$kit/guides/design/clarity/components.css" '.btn-secondary:hover { border-color: transparent; background: var(--color-selected); }'
 contains "$kit/guides/design/clarity/tokens.css" ' * Best for: Most apps, and the default'
 # The looks and the preview page; the render check's own code beside them names a refused proxy address.
