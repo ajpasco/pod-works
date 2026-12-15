@@ -5,10 +5,9 @@
 pod-works takes an idea to a working, tested app, built to production standards. AI agents
 (Claude or Codex) do the work as a team. You make five decisions.
 
-It is for founders and engineering leaders who want a first version fast and want it built with
-best practices. If you have been vibe coding, you are welcome here too. What pod-works adds is the
-process around the code: tests written first, a separate reviewer and tester, and checks that
-must pass before anything merges.
+It is for founders and engineering leaders who want a first version fast. If you have been vibe
+coding, you are welcome here too. What pod-works adds is the process around the code: tests written
+first, a separate reviewer and tester, and checks that must pass before anything merges.
 
 Version 0.6.2. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
 English.
@@ -82,7 +81,7 @@ chromium" and "we only work on critical and high. all else are bugs in the backl
 took the change from story 9 on, inside the same batch, without starting over. The Claude build
 finished with its critical and high bugs fixed and 20 medium and low ones on a list for me.
 
-**The bug list is the plan, not a failure.** Here is how I mean to work it: I look at each bug's
+**The bug list feeds the next round.** Here is how I mean to work it: I look at each bug's
 priority, decide if it's worth fixing, and batch the ones that are into the next round. I have not
 run that loop end to end yet. I will try it first when I rebuild the workout timer on pod-works.
 
@@ -141,7 +140,7 @@ At each one the orchestrator gives a recommendation and its reason.
 
 ## What stays firm
 
-Lean is not loose. These hold on every story:
+These hold on every story:
 
 - Tests are written before the code and then locked, so a builder can't weaken a test to pass it.
 - GitHub runs the checks on every change and refuses to merge a failure, once the branches are
@@ -151,8 +150,6 @@ Lean is not loose. These hold on every story:
   explains the branches.
 - A separate agent reviews every story, and another one tests it.
 - The merge into your main code is yours. No agent merges for you.
-
-Quality is enforced by CI, branch protection and plain git hooks, not by long instructions.
 
 ## Quick start
 

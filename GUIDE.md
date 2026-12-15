@@ -136,7 +136,7 @@ Before writing the technical plan, it asks about hosting:
 
 - **"Do you already have a hosting provider for this app?"** If yes, it designs for that host and doesn't push prices on you.
 - If no: **"Would you like us to recommend one based on your monthly budget?"** Say a budget, and it recommends a host within it and shows the monthly cost.
-- If no again: **"Shall we just build the app and you handle deployment?"** It builds the app to production standards, deployable anywhere, and doesn't deploy it. It doesn't ask about hosting again, and sets up no deploy settings until you name a host.
+- If no again: **"Shall we just build the app and you handle deployment?"** It builds the app to production standards and doesn't deploy it. It doesn't ask about hosting again, and sets up no deploy settings until you name a host.
 
 If there's nothing to host, it skips these. For a phone app it asks: **"Will people install it by hand for now, or from an app store?"**
 
@@ -257,7 +257,7 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 
 ## Settings
 
-Settings live in `pod.config`. Roles and `./run-role --tests` read the committed file, not your working copy, so commit a change before it counts. Once your project is on GitHub, a `pod.config` change is a kit change: like an upgrade, it reaches `main` in a kit-only pull request that you merge, and an active batch takes it in a sync. Ask the orchestrator to prepare it.
+Settings are in `pod.config`. Roles and `./run-role --tests` read the committed file, not your working copy, so commit a change before it counts. Once your project is on GitHub, a `pod.config` change is a kit change: like an upgrade, it reaches `main` in a kit-only pull request that you merge, and an active batch takes it in a sync. Ask the orchestrator to prepare it.
 
 ### Web access for spec roles
 
