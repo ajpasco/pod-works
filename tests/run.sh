@@ -1753,17 +1753,24 @@ if command -v python3 >/dev/null; then
     mkdir "$render_bin"
     cat >"$render_bin/python3" <<'EOF'
 #!/usr/bin/env bash
+# Like the real checker, --screens clears its folder's page first and writes a new one once it has rendered
+# (FAKE_SCREENS=none: it rendered but drew no page).
+screens="" prev=""
+for arg; do [[ $prev != --screens ]] || screens=$arg; prev=$arg; done
 for arg; do
     if [[ $arg == */render_check.py ]]; then
         printf '%s\n' "$*" >>"$CALL_LOG.render"
+        [[ -z $screens ]] || rm -f "$screens/index.html"
+        page() { [[ -z $screens || ${FAKE_SCREENS:-} == none ]] || { mkdir -p "$screens" && printf '<!DOCTYPE html>\n' >"$screens/index.html"; }; }
         case ${FAKE_RENDER:-} in
-            hang) trap '' TERM; while :; do /bin/sleep 1; done ;;
+            hang) page; trap '' TERM; while :; do /bin/sleep 1; done ;;
             windows) printf 'render-check: FAIL (not checked) docs/mockup.html: Windows: the checker hands Chromium a pipe that only macOS and Linux can open\n'
                 exit 2 ;;
-            fail) printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
+            fail) page
+                printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
                 printf 'FAIL colour: .title: color #123456; allowed a look light colour [390 light]\n'
                 exit 1 ;;
-            *) printf 'render-check: PASS docs/mockup.html: 0 failures; 1 sections; renders: 390 light\n'; exit 0 ;;
+            *) page; printf 'render-check: PASS docs/mockup.html: 0 failures; 1 sections; renders: 390 light\n'; exit 0 ;;
         esac
     fi
 done
@@ -1787,6 +1794,7 @@ EOF
     git -C "$temp/trusted roles" commit -qam "Configure the render check's time limit"
     FAKE_RENDER=hang render_role 0 prd --provider claude
     exact "$report_path" "render check: not run: stopped at its 1-minute limit (render.minutes in pod.config)"
+    lacks "$report_path" "screens page:"
     [[ -z $(find .pod/locks -mindepth 1 -print -quit 2>/dev/null) ]] || fail "the render check left a lock"
     cp "$temp/pod.config.render" "$temp/trusted roles/pod.config"
     git -C "$temp/trusted roles" commit -qam "Restore the render check's time limit"
@@ -1812,6 +1820,7 @@ EOF
         if grep -Fq "The render check failed on the mockup you drew last" "$CALL_LOG"; then told="$told $run"; fi
         if ((run == 1)); then
             contains "$CALL_LOG.render" "--shots .pod/screenshots/prd"
+            contains "$CALL_LOG.render" "--screens .pod/screenshots/screens"
             contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. Run prd again before any check: it is told to fix them."
         else
             contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. prd had its one try at them: show them at the stop."
@@ -1836,10 +1845,23 @@ EOF
     FAKE_RENDER=pass prd_run 0
     lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
     ok "after prd the render check recaptures the screenshots, sends its failures back once per state of the founder's words, and the redraws share one budget, whatever the spacing or the heading's apostrophe"
+    # The screens page the founder opens at the stop is named in the report after a check that ran, pass or FAIL, and
+    # only when it was written; a check stopped at its limit (above) or not run names none.
+    screens_note="screens page: .pod/screenshots/screens/index.html, every screen in a browser and on a phone"
+    for result in pass fail; do
+        printf 'And %s.\n' "$result" >>docs/prd.md
+        FAKE_RENDER=$result prd_run 0
+        exact "$report_path" "$screens_note"
+        [[ -f .pod/screenshots/screens/index.html ]] || fail "the stand-in wrote no screens page"
+        FAKE_SCREENS=none FAKE_RENDER=$result prd_run 0
+        lacks "$report_path" "screens page:"
+    done
+    ok "the prd report names the screens page after a render check that ran and wrote it"
     # Where the check cannot run it says so: on Windows, and with a mockup but no look's tokens to measure against.
     printf 'Again: shared lists.\n' >>docs/prd.md
     FAKE_RENDER=windows prd_run 0
     contains "$report_path" "render check: not run: Windows: the checker hands Chromium a pipe that only macOS and Linux can open"
+    lacks "$report_path" "screens page:"
     rm -f docs/design/tokens.json "$CALL_LOG.render"
     FAKE_RENDER=pass prd_run 0
     [[ ! -e $CALL_LOG.render ]] || fail "the render check ran without docs/design/tokens.json"
@@ -3318,6 +3340,14 @@ contains "$kit/guides/flows/prd-stop.md" "a main action that needs scrolling on 
 contains "$kit/guides/flows/prd-stop.md" "rerun \`prd\` once"
 lacks "$kit/guides/flows/prd-stop.md" "score"
 ok "the orchestrator captures each screen and checks new or changed screens before approval"
+# At the approval stop the founder gets the screens page the render check writes, every screen in a browser and on a
+# phone, by a path a browser opens, beside the clickable mockup; run-role names it in the prd report by that name.
+contains "$kit/guides/flows/prd-stop.md" 'Share the last `prd` report'"'"'s screens page by absolute path, clickable `docs/mockup.html` and any `docs/design-brief.md`.'
+lacks "$kit/guides/flows/prd-stop.md" 'screenshots at each width'
+contains "$kit/run-role" '--shots .pod/screenshots/prd --screens .pod/screenshots/screens'
+contains "$kit/run-role" 'screens page: .pod/screenshots/screens/index.html, every screen in a browser and on a phone'
+contains "$kit/guides/design/render_check.py" '[--screens <dir>]'
+ok "the PRD stop shares the screens page the prd report names, by absolute path, with the clickable mockup"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
 contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'

@@ -1412,8 +1412,9 @@ mv -f "$scratch/report" "$report"
 # section's first screen on a phone, docked bars in place, for design-check's thumb-reach check, and recaptures
 # .pod/screenshots/prd/, so prd-check's and design-check's rechecks read the mockup as it is now. Its failures go
 # back to prd once for each state of the founder's words: the next prd run is told to fix them (above), and what
-# is left after that goes to the stop.
-render_note=""
+# is left after that goes to the stop. It also writes the screens page the founder opens at the stop, every screen
+# in a browser and on a phone, in a folder of its own: mockup-check empties and refills .pod/screenshots/prd/.
+render_note="" screens_note=""
 if [[ $role == prd && -f docs/mockup.html ]]; then
     if [[ ! -f docs/design/tokens.json ]]; then
         render_note="render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
@@ -1427,7 +1428,7 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
         set -m
         "${python[@]}" -I "$policy/guides/design/render_check.py" docs/mockup.html --json .pod/render-check.json \
             --look-shots .pod/screenshots/look --preview "$policy/guides/design/preview.html" --phone-shots .pod/screenshots/phone \
-            --shots .pod/screenshots/prd </dev/null >.pod/render-check.txt 2>&1 &
+            --shots .pod/screenshots/prd --screens .pod/screenshots/screens </dev/null >.pod/render-check.txt 2>&1 &
         render_pid=$!
         set +m
         render_ticks=0 render_late=0
@@ -1459,8 +1460,13 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
             124) render_note="render check: not run: stopped at its $render_minutes-minute limit (render.minutes in pod.config)" ;;
             *) render_note="render check: not run: $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL (not checked) //; s/^docs\/mockup\.html: //' | cut -c1-200)" ;;
         esac
+        # Only a check that ran, pass or FAIL, wrote this run's page; it removes an older one before it renders.
+        if [[ ($render_code == 0 || $render_code == 1) && -f .pod/screenshots/screens/index.html ]]; then
+            screens_note="screens page: .pod/screenshots/screens/index.html, every screen in a browser and on a phone"
+        fi
     fi
     printf "%s\n" "$render_note" >>"$report"
+    [[ -z $screens_note ]] || printf "%s\n" "$screens_note" >>"$report"
     status_line "$render_note"
 fi
 status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"

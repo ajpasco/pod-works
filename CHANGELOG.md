@@ -41,6 +41,28 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.3 - unreleased
+
+What changed for you:
+
+- **Every screen on one page, in a browser and on a phone.** When you are asked to approve the PRD
+  and the mockup, you also get one page to open in your browser that shows every screen of the
+  mockup twice: in a desktop browser window 1280 pixels wide, and on a phone 390 pixels wide, each
+  phone screen whole from top to bottom. Each screen is named as the mockup's own links name it,
+  each picture opens at full size, and a link opens the clickable mockup. The pictures show light
+  mode. Before, `docs/mockup.html` showed one layout only: whatever width your screen was. The
+  render check writes the page after every `prd` run it checks, pass or fail, and the `prd` report
+  names it; where the check cannot run there is no page, and none is left from an earlier run.
+
+For kit maintainers: `guides/design/render_check.py --screens <dir>` saves each section's PNG at
+390 and 1280 from the same light, script-off render as `--shots`, and writes `<dir>/index.html`
+beside them; it clears the folder's old PNGs and page first, under the same folder rules as the
+other screenshot folders. `run-role` passes `--screens .pod/screenshots/screens`, a folder of its
+own because `mockup-check` empties `.pod/screenshots/prd/`, and adds a `screens page:` line to the
+`prd` report, which `guides/flows/prd-stop.md` has the orchestrator share by its absolute path.
+`tests/role-eval/test_render_check.py` checks the page's names, order, escaping, files and mockup
+link.
+
 ## 0.6.2 - 2026-12-15
 
 What changed for you:
