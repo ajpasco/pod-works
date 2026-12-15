@@ -3074,7 +3074,9 @@ contains "$kit/CHANGELOG.md" 'an old `.pod/handoff.md`'
 contains "$kit/guides/flows/batch-stop.md" 'deploy workflow in its own project PR'
 lacks "$kit/guides/flows/stories-stop.md" 'deploy workflow'
 contains "$kit/roles/prd.md" "meets the guide's mockup rules"
-contains "$kit/roles/prd.md" 'For a first mockup without an agreed look, draw only the core flow'
+contains "$kit/roles/prd.md" 'After a design search, first draw only the core flow'
+# A built-in look or the founder's own gets one mockup; three directions belong to a design search only.
+lacks "$kit/roles/prd.md" 'without an agreed look'
 ok "the demo, memory, deploy and mockup instructions appear in the flows that use them"
 
 contains "$kit/AGENTS.md" "sign-in, one account reaching another's data, payments, migrations or secrets is \`fix\` when more than 30% likely"
@@ -3227,6 +3229,7 @@ contains "$kit/guides/flows/prd-stop.md" 'Recommend Clarity unless another look'
 contains "$kit/guides/flows/prd-stop.md" 'Copy and commit a chosen look'"'"'s `guides/design/<look>/*` to `docs/design/`.'
 contains "$kit/guides/flows/prd-stop.md" "under \`## Founder's words\`; copy and commit a new look likewise."
 contains "$kit/guides/flows/prd-stop.md" 'After a design search, screenshot the first `prd` run'"'"'s three directions'
+contains "$kit/guides/flows/prd-stop.md" 'Promise one mockup in the chosen look; three directions need a design search.'
 contains "$kit/roles/prd.md" '`docs/design-brief.md` and `docs/design/`, if they exist.'
 contains "$kit/roles/prd-check.md" '`docs/design-brief.md`, `docs/design/`, `docs/mockup-findings.md`'
 contains "$kit/guides/prd.md" 'link its stylesheets from the mockup (for a built-in look, `design/tokens.css`, then `design/components.css`) and follow the rules written in its files, which win over this guide'"'"'s type rules.'

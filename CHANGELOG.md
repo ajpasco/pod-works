@@ -66,6 +66,9 @@ What changed for you:
   with any bar docked to the bottom where a phone shows it, and checks that the main action is
   there without scrolling and that the navigation is built for a phone, not squeezed from the
   desktop.
+- **One mockup in the look you pick.** Pick a built-in look or give your own, and you are promised
+  one full mockup in it. Three directions to choose from come only with a design search. Before,
+  the look question could promise three drafts that never came.
 
 For kit maintainers: a new role eval, `prd-clarity`, has `prd` draw the full mockup from an
 approved PRD and grades it with the render check (`clarity=docs/mockup.html` in a case); the
