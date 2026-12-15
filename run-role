@@ -774,15 +774,12 @@ fi
 # render_covers <folder> <widths>: a PNG there names each section[id] of docs/mockup.html at each
 # width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
 # home-detail-390.png is not home's. With no section ID, any PNG 390 wide.
-render_covers() (
-    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
-    export LC_ALL=C
-    {
-        tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
-            sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
-        printf '%s\n' "--"
-        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
-    } | awk -v widths="$2" '
+mockup_ids() {
+    tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
+        sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
+}
+# named(s, t, edge): s names t, with no character matching edge on either side of it.
+named_awk='
         function named(s, t, edge,    p, at) {
             at = 0
             while ((p = index(substr(s, at + 1), t)) > 0) {
@@ -790,7 +787,15 @@ render_covers() (
                 if ((at == 1 || substr(s, at - 1, 1) !~ edge) && substr(s, at + length(t), 1) !~ edge) return 1
             }
             return 0
-        }
+        }'
+render_covers() (
+    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        mockup_ids
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
+    } | awk -v widths="$2" "$named_awk"'
         BEGIN { nw = split(widths, w, " ") }
         $0 == "--" { files = 1; next }
         !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
@@ -804,6 +809,33 @@ render_covers() (
             if (!n) exit !any
             for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
         }'
+)
+# section_prints <folder>: "<id>=<fingerprint>" for each section[id] of docs/mockup.html with a plain id, space
+# separated: the first 12 hex digits of the hash of its PNGs in the folder (a PNG counts for the longest ID it
+# names, as above), or "none". A section redrawn gets a new fingerprint; one drawn the same keeps it.
+section_prints() (
+    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        mockup_ids | grep -E '^[A-Za-z0-9_-]+$'
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print 2>/dev/null | sed 's#.*/##' | sort
+    } | awk "$named_awk"'
+        $0 == "--" { files = 1; next }
+        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
+        {
+            base = $0; sub(/[.]png$/, "", base); best = ""
+            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named(base, id[i], "[A-Za-z0-9]")) best = id[i]
+            if (best != "") shots[best] = shots[best] "\t" $0
+        }
+        END { for (i = 1; i <= n; i++) print id[i] shots[id[i]] }' |
+        while IFS=$'\t' read -r -a row; do
+            if ((${#row[@]} > 1)); then
+                printf '%s=%s\n' "${row[0]}" "$(cd "$1" && cat -- "${row[@]:1}" | git hash-object --stdin | cut -c1-12)"
+            else
+                printf '%s=none\n' "${row[0]}"
+            fi
+        done | tr '\n' ' ' | sed 's/ $//'
 )
 if [[ ( $role == prd-check || $role == design-check ) && -f docs/mockup.html ]]; then
     # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
@@ -852,6 +884,27 @@ if [[ $role == prd ]]; then
         head -n 1 .pod/render-check.txt | grep -q '^render-check: FAIL [^(]'; then
         render_told=1 render_tried=1
         prompt="$prompt The render check failed on the mockup you drew last: first fix each failure in \"$prompt_project/.pod/render-check.txt\", taking values from docs/design/ only."
+    fi
+fi
+# design-check's recheck covers only earlier findings (its role), so a section added or redrawn since would never
+# be judged. Each report it hands back records the fingerprint of every section's screenshots; a later run is
+# told to judge fully each section new or drawn differently since the last report that recorded them.
+sections_now=""
+if [[ $role == design-check && -f docs/mockup.html ]]; then
+    sections_now=$(section_prints .pod/screenshots/prd)
+    judged="" earlier=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
+        [[ -f $past ]] || continue
+        earlier=$past
+        line=$(sed -n 's/^run-role: sections judged: //p' "$past" | tail -n 1)
+        [[ -z $line ]] || judged=$line
+    done
+    unjudged=""
+    for print in $sections_now; do
+        [[ " $judged " == *" $print "* ]] || unjudged="$unjudged, ${print%%=*}"
+    done
+    if [[ -n $earlier && -n $unjudged ]]; then
+        prompt="$prompt Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: ${unjudged#, }."
     fi
 fi
 if [[ $role == prd-check ]]; then
@@ -1342,6 +1395,10 @@ fi
 if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
     mv -f "$scratch/ruled" "$scratch/report"
+fi
+# A failed design-check judged nothing, so its sections stay unjudged for the next run.
+if [[ -n $sections_now && ( ${verdict%%[!a-z]*} == pass || ${verdict%%[!a-z]*} == changes ) ]]; then
+    notes+=("run-role: sections judged: $sections_now")
 fi
 if [[ $role == prd ]]; then
     notes+=("run-role: founder's words $words_id")

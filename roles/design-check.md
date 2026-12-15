@@ -14,7 +14,7 @@ The render check measures colours, type, corners, shadows, contrast, targets, ov
 
 ## Check
 
-After an earlier report with findings, recheck only those on new screenshots: fixed or not, nothing new. Otherwise answer yes or no for each screen at each width:
+After an earlier report with findings, recheck those, fixed or not; judge fully only sections the prompt names. Otherwise answer yes or no for each screen at each width:
 
 1. The eye lands first on the main task.
 2. Size, weight and position follow importance; nothing competes with the main action.

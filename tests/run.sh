@@ -1555,6 +1555,37 @@ expect 0 "$launcher" prd-check product --base review-base --provider codex
 lacks "$CALL_LOG" "Save screenshots in"
 contains "$CALL_LOG" "start no browser"
 ok "only full roles are asked for screenshots, and prd-check judges only a render of every section and width newer than the mockup and its look"
+# design-check's recheck covers only earlier findings, so run-role names each section new or drawn differently
+# since a design-check last judged it, to be judged fully; with none, it names none. A failed run judged nothing.
+cp docs/mockup.html "$temp/mockup.design"
+printf '%s\n' '<section id="list">List</section>' '<section id="form">Form</section>' >docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+mkdir -p .pod/screenshots/prd
+for name in list-390 list-1280 form-390 form-1280; do shot "$name"; done
+rm -f .pod/reports/product-design-check-*.md
+FAKE_VERDICT=changes expect 1 "$launcher" design-check product --base review-base --provider claude
+lacks "$CALL_LOG" "Judge these sections fully"
+report_path=$(tail -n 1 "$temp/output")
+exact "$report_path" "run-role: sections judged: list=$(cat .pod/screenshots/prd/list-1280.png .pod/screenshots/prd/list-390.png |
+    git hash-object --stdin | cut -c1-12) form=$(cat .pod/screenshots/prd/form-1280.png .pod/screenshots/prd/form-390.png | git hash-object --stdin | cut -c1-12)"
+FAKE_VERDICT=changes expect 1 "$launcher" design-check product --base review-base --provider claude
+lacks "$CALL_LOG" "Judge these sections fully"
+printf '%s\n' '<section id="edit">Edit</section>' >>docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+shot edit-390
+shot edit-1280
+printf 'png, redrawn\n' >.pod/screenshots/prd/form-390.png
+FAKE_VERDICT=failed expect 1 "$launcher" design-check product --base review-base --provider claude
+contains "$CALL_LOG" "Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: form, edit."
+lacks "$(tail -n 1 "$temp/output")" "run-role: sections judged:"
+FAKE_VERDICT=pass expect 0 "$launcher" design-check product --base review-base --provider claude
+contains "$CALL_LOG" "besides rechecking earlier findings: form, edit."
+FAKE_VERDICT=pass expect 0 "$launcher" design-check product --base review-base --provider claude
+lacks "$CALL_LOG" "Judge these sections fully"
+cp "$temp/mockup.design" docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+rm -r .pod/screenshots/prd .pod/reports/product-design-check-*.md
+ok "design-check is told to judge fully each section new or drawn differently since a design-check last judged it, and no other"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.
@@ -3493,7 +3524,8 @@ contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
 contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
 contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
 # A clean design-check pass does not narrow the next review: only a report with findings does.
-contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck only those on new screenshots: fixed or not, nothing new.'
+contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck those, fixed or not; judge fully only sections the prompt names.'
+lacks "$kit/roles/design-check.md" 'nothing new'
 lacks "$kit/roles/design-check.md" 'After an earlier report, recheck only its findings'
 # A screenshot reviewer cannot see a missing screen: prd-check walks each journey step and named state to the mockup.
 contains "$kit/roles/prd-check.md" 'Each `JRN-<n>` step and each confirmation, error, empty or loading state a requirement names is drawn. Name anything missing or extra.'

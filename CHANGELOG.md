@@ -86,7 +86,8 @@ What changed for you:
   once for each state of your words, so a fault the look itself draws is not sent back again, and
   every recheck reads screenshots taken after the last redraw.
 - **A redesign is reviewed in full.** After a clean `design-check` pass the next one checks every
-  screen again; only a report with findings narrows the recheck to them.
+  screen again; only a report with findings narrows the recheck to them, and even then each screen
+  added or drawn differently since the reviewer last judged it is judged in full.
 - **The render check is safer and stricter.** The page it draws can read only its own folder and
   reaches no network, WebRTC included. Chromium keeps its sandbox wherever it starts, and the
   report says when it cannot, even when the page fails to render. The check stops at
