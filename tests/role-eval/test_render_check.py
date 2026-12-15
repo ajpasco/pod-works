@@ -52,8 +52,9 @@ def run(mockup, env=None):
 
 
 def run_args(mockup, *extra):
+    """With shot folders, run in scratch: a shot folder must lie inside the working folder, as run-role's do."""
     out = subprocess.run([sys.executable, "-I", checker, mockup, "--json", mockup.with_suffix(".json"), *map(str, extra)],
-                         capture_output=True, text=True, timeout=600)
+                         capture_output=True, text=True, timeout=600, cwd=scratch)
     return out.returncode, out.stdout, json.loads(mockup.with_suffix(".json").read_text())
 
 
@@ -165,6 +166,21 @@ check("reports name the mockup relative to the project",
       ((out.stdout.splitlines() or [""])[0].startswith("render-check: FAIL (not checked) docs/mockup.html: "),
        json.loads(saved or "{}").get("mockup")), (True, "docs/mockup.html"))
 check("reports hold no absolute path", [str(project.parent) in text for text in (out.stdout, saved)], [False, False])
+# A shot folder's old PNGs are removed, so one reached through a link (.pod/screenshots linked elsewhere), or not
+# inside the working folder, is refused before anything is removed. These need no Chromium.
+elsewhere = scratch / "elsewhere" / "prd"
+elsewhere.mkdir(parents=True)
+for name in ("keep-390.png", "keep-390-first.png"):
+    (elsewhere / name).write_bytes(b"kept")
+(project / ".pod" / "screenshots").symlink_to(elsewhere.parent)
+for name, given in (("linked ancestor", ".pod/screenshots/prd"), ("outside the working folder", str(elsewhere)),
+                    ("the working folder itself", ".")):
+    for flag in ("--shots", "--phone-shots"):
+        out = subprocess.run([sys.executable, "-I", str(checker), "docs/mockup.html", flag, given], cwd=project, capture_output=True,
+                             text=True, timeout=600)
+        check(f"{flag} {name}: refused, nothing removed", (out.returncode, "refusing to write screenshots" in out.stdout,
+              sorted(p.name for p in elsewhere.iterdir())), (2, True, ["keep-390-first.png", "keep-390.png"]))
+(project / ".pod" / "screenshots").unlink()
 
 ci = os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")
 spec = importlib.util.spec_from_file_location("clarity_check", checker)

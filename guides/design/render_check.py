@@ -25,7 +25,7 @@ screen in place, as <id>-390-first.png, after removing the folder's old ones.
 --look-shots saves the look's own panel of the preview page, light, at 390 and 1280, as look-<width>-<n>.png,
 one PNG per screen height: the reference a design reviewer compares the mockup with.
 A section id must be a plain name (letters, digits, - and _), or it fails and gets no PNG; no PNG is written
-through a link, and a shot folder that is a link is refused.
+through a link, and a shot folder is refused unless it lies inside the working folder with no link on the way to it.
 
 Exit 0 pass; 1 FAIL (a rule broken, a missing mockup or a render error); 2 FAIL, not checked (Windows, no Chromium,
 an unreadable token file, which is the look's and not the drawer's, or a fault in this checker). Every non-zero exit
@@ -460,6 +460,23 @@ class Browser:
 
 
 COLLECT = Path(__file__).with_name("render_collect.js")
+
+
+def shot_folder(folder):
+    """A folder of screenshots, whose old PNGs the check removes, must lie inside the working folder (the project), and
+    no folder between the two may be a link: through one, the removal would reach files elsewhere."""
+    root = os.path.realpath(os.getcwd())
+    real = os.path.realpath(folder)
+    if real == root or os.path.commonpath([root, real]) != root:
+        raise NotChecked(f"refusing to write screenshots in {folder}: it is not inside the working folder")
+    at = Path.cwd() / folder
+    while os.path.realpath(at) != root:
+        if at.is_symlink():
+            raise NotChecked(f"refusing to write screenshots in {folder}: {os.path.relpath(at)} is a link")
+        if at.parent == at:
+            raise NotChecked(f"refusing to write screenshots in {folder}: it is not inside the working folder")
+        at = at.parent
+    return folder
 
 
 def write_png(folder, name, data):
@@ -1037,6 +1054,9 @@ def main():
         checker = Checker(look)
         for rule, need in look.skipped.items():
             checker.notes.append(f"{rule}: tokens.json has no {need}, so not checked")
+        for folder in (shots, look_shots, phone):
+            if folder:
+                shot_folder(folder)
         chromium = find_chromium(opts["--chromium"])
         try:
             browser = Browser(chromium)
@@ -1050,8 +1070,6 @@ def main():
         browser.roots = [os.path.realpath(mockup.parent)]
         for folder in (shots, look_shots, phone):
             if folder:
-                if folder.is_symlink():
-                    raise NotChecked(f"refusing to write screenshots in {folder}: it is a link")
                 folder.mkdir(parents=True, exist_ok=True)
         if phone:
             for old in phone.glob("*-first.png"):

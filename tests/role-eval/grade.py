@@ -47,10 +47,12 @@ def named_files(case):
 
 
 def clarity(case, run):
-    """Render the collected mockup with render_check.py: (passed, detail), or None when it could not be checked."""
+    """Render the collected mockup with render_check.py: (passed, detail), or None when it could not be checked.
+    It runs in the run folder: the checker writes screenshots only inside its working folder."""
+    run = run.resolve()
     out = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent.parent.parent / "guides" / "design" / "render_check.py"),
                           str(run / "files" / case["clarity"]), "--json", str(run / "clarity.json"), "--shots", str(run / "shots")],
-                         capture_output=True, text=True, timeout=900)
+                         capture_output=True, text=True, timeout=900, cwd=run)
     (run / "clarity.txt").write_text(out.stdout + out.stderr)
     if out.returncode == 2:
         return None, (out.stdout.splitlines() or [out.stderr.strip()])[0]
