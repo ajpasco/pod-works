@@ -16,7 +16,7 @@ Quality checks always stay on:
 
 ## Your five decisions
 
-1. **What the app does and how it looks.** You approve a written description (the PRD) and a clickable mockup.
+1. **What the app does and how it looks.** You approve a written description (the PRD) and a mockup of every screen.
 2. **How it is built.** You pick a tier (Simple: one app; Medium: a front end and a back end; Complex: services built for scale), the technology and the hosting.
 3. **The features and their order.** You approve the list of stories and say "build".
 4. **When finished work joins your main code.** You merge each batch on GitHub yourself.
@@ -118,7 +118,7 @@ Have design files of your own (colours, fonts, stylesheets)? Put them in `docs/d
 
 The mockup shows what you asked for and nothing more. Anything else users might expect, such as editing an item, is listed with the assumptions as a question for you, and is added only if you say yes.
 
-It then draws the full clickable mockup in that look, checks it at phone and desktop widths (phone width only for a phone-only app), and fixes the weakest parts before showing you.
+It then draws the full mockup in that look, checks it at phone and desktop widths (phone width only for a phone-only app), and fixes the weakest parts before showing you.
 
 ## Step 3: approve the description and mockup (decision 1)
 
@@ -245,7 +245,7 @@ After the app is finished, ask for a new feature in plain words, for example "Ad
 ## Words you'll see
 
 - **PRD**: the written description of what the app does.
-- **Mockup**: a clickable picture of the screens, no real data behind it.
+- **Mockup**: a drawing of every screen as one web page, with links to jump between them. There is no real data behind it, and its buttons may not work.
 - **Tier**: how big the technical setup is. Simple is usually right.
 - **Story (STR-n)**: one small feature a user can see.
 - **Story 0 (STR-0)**: the first story. It sets up the checks GitHub runs, the git hooks, the app's README and, once you have a host, its deploy settings.

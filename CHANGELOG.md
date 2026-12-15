@@ -49,10 +49,13 @@ What changed for you:
   and the mockup, you also get one page to open in your browser that shows every screen of the
   mockup twice: in a desktop browser window 1280 pixels wide, and on a phone 390 pixels wide, each
   phone screen whole from top to bottom. Each screen is named as the mockup's own links name it,
-  each picture opens at full size, and a link opens the clickable mockup. The pictures show light
-  mode. Before, `docs/mockup.html` showed one layout only: whatever width your screen was. The
-  render check writes the page after every `prd` run it checks, pass or fail, and the `prd` report
+  each picture opens at full size, and a link opens the mockup. The pictures show light mode.
+  Before, `docs/mockup.html` showed one layout only: whatever width your screen was. The render
+  check writes the page after every `prd` run it checks, pass or fail, and the `prd` report
   names it; where the check cannot run there is no page, and none is left from an earlier run.
+- **The mockup is described as it is.** The guide and README no longer call the mockup
+  "clickable", which read as a working app. It is a drawing of every screen as one web page, with
+  links to jump between them; there is no real data behind it, and its buttons may not work.
 
 For kit maintainers: `guides/design/render_check.py --screens <dir>` saves each section's PNG at
 390 and 1280 from the same light, script-off render as `--shots`, and writes `<dir>/index.html`

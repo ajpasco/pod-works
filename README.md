@@ -120,7 +120,7 @@ reads the reports, and brings you the decisions.
 |---|---|---|
 | You | the founder | Make five decisions, and pick the look |
 | VP of Engineering | `roles/orchestrator.md` | Runs the team and reports to you. Never approves or merges for you |
-| Product manager | `roles/prd.md`, checked by `roles/prd-check.md` | Writes the requirements (the PRD) from your words and sketches the screens as a clickable mockup. There is no separate designer |
+| Product manager | `roles/prd.md`, checked by `roles/prd-check.md` | Writes the requirements (the PRD) from your words and sketches every screen in a mockup. There is no separate designer |
 | Architect | `roles/spec.md`, checked by `roles/spec-check.md`, then `roles/stories.md` | Offers three ways to build it (Simple, Medium, Complex), recommends one, and cuts the work into small stories |
 | Engineers | `roles/build.md`, `roles/fix.md` | Write the tests first, then the code. Fix bugs |
 | QA | `roles/review.md`, `roles/qa.md`, `roles/batch-review.md` | Review every story's code, test it the way a user would, check the screens against the mockup you approved, and read the whole batch before you merge |
