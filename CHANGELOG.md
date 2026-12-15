@@ -82,18 +82,21 @@ What changed for you:
 - **The redraws stop.** The render check, `mockup-check`, `prd-check` and `design-check` share one
   budget: five `prd` runs on the same words of yours, then `run-role` refuses a sixth and the loop
   stops at you with what is left. A change you ask for, recorded under "Founder's words", starts a
-  new budget. The render check's failures go back to `prd` once, so a fault the look itself draws
-  is not sent back again, and every recheck reads screenshots taken after the last redraw.
+  new budget; a change of spacing alone does not. The render check's failures go back to `prd`
+  once for each state of your words, so a fault the look itself draws is not sent back again, and
+  every recheck reads screenshots taken after the last redraw.
 - **A redesign is reviewed in full.** After a clean `design-check` pass the next one checks every
   screen again; only a report with findings narrows the recheck to them.
 - **The render check is safer and stricter.** The page it draws can read only its own folder and
   reaches no network, WebRTC included. Chromium keeps its sandbox wherever it starts, and the
-  report says when it cannot. The check stops at `render.minutes` in `pod.config` (default 15), so
-  a page that never finishes cannot hold the project. A screen's `section` id must be a plain
-  name, and an empty or hidden mockup, a hidden screen or a button cut in half by its box fails.
-  Every built-in look passes its own parts; with your own `tokens.json`, a rule it has no values
-  for is skipped and named. Its reports, `.pod/render-check.txt` and `.json`, hold no full paths
-  and are never committed.
+  report says when it cannot, even when the page fails to render. The check stops at
+  `render.minutes` in `pod.config` (default 15), so a page that never finishes cannot hold the
+  project. A screen's `section` id must be a plain name, and an empty or hidden mockup, an empty or
+  hidden screen or a button cut in half by its box fails. Screenshots go only in folders inside the
+  project reached through no link, so clearing old ones cannot remove files elsewhere. Every
+  built-in look passes its own parts; with your own `tokens.json`, a rule it has no values for, or
+  colours or shadows in a form the check cannot read, is skipped and named. Its reports,
+  `.pod/render-check.txt` and `.json`, hold no full paths and are never committed.
 
 For kit maintainers: a new role eval, `prd-clarity`, has `prd` draw the full mockup from an
 approved PRD and grades it with the render check (`clarity=docs/mockup.html` in a case); the
