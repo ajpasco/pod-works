@@ -69,6 +69,9 @@ What changed for you:
 - **One mockup in the look you pick.** Pick a built-in look or give your own, and you are promised
   one full mockup in it. Three directions to choose from come only with a design search. Before,
   the look question could promise three drafts that never came.
+- **Light and dark, as your device is set.** A mockup follows the device's light or dark setting,
+  and both must work. The render check now fails a mockup that fixes itself to one mode, and `prd`
+  removes it; before, the check switched the mode itself and only noted it.
 
 For kit maintainers: a new role eval, `prd-clarity`, has `prd` draw the full mockup from an
 approved PRD and grades it with the render check (`clarity=docs/mockup.html` in a case); the

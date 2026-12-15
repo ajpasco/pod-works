@@ -5,11 +5,12 @@
 
 The look's files are read from design/ beside the mockup (docs/design/tokens.json, tokens.css, components.css).
 The page is rendered 390 and 1280 wide, light and dark, with script off as mockup-check renders it, and again
-light with script on. A page that pins data-theme on <html> is switched to each render's mode, so its dark
-render is really dark. Every visible element's computed colours, font, type size, line height, corner radius and
-shadow must be the look's for that mode (its phone values up to the phone width); text and control edges must
-meet WCAG AA contrast on the colours drawn; .btn keeps the desktop corner at 1280 and is a capsule at 390; icon
-buttons are circles; at 390 every link, button and field is at least 44px each way with 8px between targets;
+light with script on. A page that pins data-theme on <html> fails: a mockup follows the device's light or dark
+setting. It is still switched to each render's mode, so its dark render is really dark. Every visible element's
+computed colours, font, type size, line height, corner radius and shadow must be the look's for that mode (its
+phone values up to the phone width); text and control edges must meet WCAG AA contrast on the colours drawn;
+.btn keeps the desktop corner at 1280 and is a capsule at 390; icon buttons are circles; at 390 every link,
+button and field is at least 44px each way with 8px between targets;
 nothing is drawn over the middle of a link, button or field but a dialog or open menu over its page;
 nothing runs off the side of the screen or is cut off sideways; no emoji stands in for an icon; no decorative
 gradient or blur; nothing is requested from outside file: URLs and tokens.css and components.css are loaded.
@@ -845,7 +846,8 @@ def same_shadow(got, want):
 def report(mockup, checker, sections, renders_done, error=None, not_checked=False):
     lines = []
     rules = ["colour", "font", "type size", "line height", "radius", "button shape", "group inset", "shadow", "contrast",
-             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "outside request", "design files", "unchecked"]
+             "touch target", "hidden target", "overflow", "emoji icon", "gradient", "pinned theme", "outside request", "design files",
+             "unchecked"]
     failures = list(checker.failures.values()) if checker else []
     if error:
         verdict = "FAIL (not checked)" if not_checked else "FAIL"
@@ -912,7 +914,8 @@ def main():
             sections = data["sections"] if not sections else sections
             checker.check_render(label, width, mode, data, events, mockup.parent / "design")
             if data.get("pinned"):
-                checker.notes.append(f"{label}: the page pins data-theme={data['pinned']}; this render set it to {mode}")
+                checker.fail("pinned theme", label, {"sel": "html"}, "data-theme", data["pinned"],
+                             "none: follow the device's light or dark setting, with both modes working")
             renders_done.append(label)
         if look_shots:
             saved = look_reference(browser, look, Path(opts["--preview"]), look_shots)

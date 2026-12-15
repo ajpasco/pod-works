@@ -313,15 +313,24 @@ if browser:
         "<p>Lent to Priya on Nov 18.</p>", '<p>Lent to Priya on Nov 18.</p><a class="btn btn-secondary" href="#list">Edit</a><p>Returned by Dec 2.</p>')))
     check("a docked bar a person scrolls past passes", (code, report["failures"]), (0, []))
 
-    # A page that pins data-theme="light" is switched to dark for the dark renders, so a fault only dark mode
-    # draws is found; before, the pinned page was checked as light twice.
+    # A page that pins data-theme fails: a mockup follows the device's mode. Its dark renders are still drawn
+    # dark, so a fault only dark mode draws is found in the same pass; before, the pinned page was checked as
+    # light twice, and then only noted.
     pinned = good.replace('<html lang="en">', '<html lang="en" data-theme="light">')
-    code, _, report = run(page("pinned-light", pinned))
-    check("a page pinned light passes, with its dark renders drawn dark", (code, report["failures"]), (0, []))
-    check("a page pinned light is noted", any("pins data-theme=light; this render set it to dark" in n for n in report["notes"]), True)
+    code, text, report = run(page("pinned-light", pinned))
+    check("a page pinned light fails on the pin alone, in its dark renders",
+          (code, sorted((f["rule"], f["selector"], f["value"], r) for f in report["failures"] for r in f["renders"])),
+          (1, [("pinned theme", "html", "light", "1280 dark"), ("pinned theme", "html", "light", "390 dark")]))
+    check("a page pinned light: printed for the drawer to fix", "FAIL pinned theme: html: data-theme light" in text, True)
+    code, _, report = run(page("pinned-dark", good.replace('<html lang="en">', '<html lang="en" data-theme="dark">')))
+    check("a page pinned dark fails in its light renders",
+          (code, sorted({(f["rule"], r) for f in report["failures"] for r in f["renders"]})),
+          (1, [("pinned theme", "1280 light"), ("pinned theme", "1280 light script on"), ("pinned theme", "390 light"),
+               ("pinned theme", "390 light script on")]))
     _, _, report = run(page("pinned-dark-fault", planted(pinned, style, ':root[data-theme="dark"] .list-item-meta { color: var(--color-line); }\n')))
     check("a fault only the dark mode draws is found on a page pinned light",
-          sorted({(f["rule"], r) for f in report["failures"] for r in f["renders"]}), [("contrast", "1280 dark"), ("contrast", "390 dark")])
+          sorted({(f["rule"], r) for f in report["failures"] for r in f["renders"]}),
+          [("contrast", "1280 dark"), ("contrast", "390 dark"), ("pinned theme", "1280 dark"), ("pinned theme", "390 dark")])
     # The look reference: the look's own panel of the preview page, in screen-height tiles at both widths.
     ref = scratch / "look-ref"
     code, _, report = run_args(page("look-ref", good), "--look-shots", ref, "--preview", kit / "guides" / "design" / "preview.html")

@@ -3235,6 +3235,8 @@ contains "$kit/roles/prd-check.md" '`docs/design-brief.md`, `docs/design/`, `doc
 contains "$kit/guides/prd.md" 'link its stylesheets from the mockup (for a built-in look, `design/tokens.css`, then `design/components.css`) and follow the rules written in its files, which win over this guide'"'"'s type rules.'
 contains "$kit/guides/prd.md" 'Take every colour, font, type size, radius and shadow from them; write none of your own.'
 contains "$kit/guides/prd.md" 'Load nothing from another site: no web fonts, scripts, stylesheets or images by URL.'
+# A mockup follows the device's mode; the render check fails one that pins it (test_render_check.py).
+contains "$kit/guides/prd.md" 'It follows the device'"'"'s light or dark setting, and both work. Never pin one with `data-theme`.'
 contains "$kit/guides/flows/mockup-check.md" 'Log any request to another site as a finding, on this load and on one with JavaScript enabled.'
 contains "$kit/guides/flows/mockup-check.md" '3. Empty `.pod/screenshots/prd/`, then capture each `section[id]` at each width in it.'
 contains "$kit/guides/spec.md" 'With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from it: a web app links its stylesheets, and a native or mobile app defines those values once in its theme'
