@@ -3199,6 +3199,12 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`release.config\`"
 done
 contains "$kit/CHANGELOG.md" 'project pull request'
+# Only the short probes are timed by the clock; tests.minutes still counts one-second sleeps.
+contains "$kit/CHANGELOG.md" 'more. `tests.minutes` still counts'
+lacks "$kit/CHANGELOG.md" '**Time limits hold on Windows.**'
+# Nothing resumes a run paused at a usage limit: the founder continues it.
+contains "$kit/README.md" 'continue it yourself once the limit resets'
+lacks "$kit/README.md" 'carry on after it resets'
 # The render check's reach, as the code has it: not on Windows, not without the headless shell or a look.
 contains "$kit/CHANGELOG.md" 'cannot run, on Windows, without that shell or before a look is chosen, the `prd` report says'
 lacks "$kit/CHANGELOG.md" 'Every mockup is measured'

@@ -162,7 +162,7 @@ been built there yet.
 
 A team of agents uses far more than one chat: building a small to-do app's first three features used
 about $26 of usage at API prices. A higher-tier Claude or ChatGPT plan is recommended; on a $20 plan expect a run to
-pause at the usage limit and carry on after it resets (not yet tried on one).
+stop at the usage limit, and continue it yourself once the limit resets (not yet tried on one).
 
 Using Codex? Before the commit line below, change `provider.default=claude`
 to `provider.default=codex` in the new `pod.config`; roles read the committed file.
