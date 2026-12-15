@@ -1120,6 +1120,7 @@ mkdir "$no_python"
 for program in awk bash cat cp date dirname find git grep mkdir mktemp mv readlink rm rmdir sed sort tail tr; do
     link_tool "$no_python" "$program"
 done
+# shellcheck disable=SC2030 # this PATH is meant to stay in its subshell
 (PATH="$PWD/bin:$no_python"; ! command -v python3 >/dev/null) || fail "python3 leaked into the restricted PATH"
 FAKE_MODE=final FAKE_VERDICT=pass
 for provider in claude codex; do
@@ -1729,20 +1730,26 @@ done
 exec "$REAL_PYTHON3" "$@"
 EOF
     chmod +x "$render_bin/python3"
-    render_role() { REAL_PYTHON3=$(command -v python3) PATH="$render_bin:$PATH" run_role "$@"; }
+    # shellcheck disable=SC2031 # PATH changes only in a subshell earlier on, on purpose
+    render_path=$render_bin:$PATH
+    render_role() { REAL_PYTHON3=$(command -v python3) PATH="$render_path" run_role "$@"; }
+    # These tests change docs/ and .pod/; both are put back as they were at the end, for the tests after them.
+    cp -pR docs "$temp/render-docs"
+    cp -pR .pod "$temp/render-pod"
     mkdir -p docs/design
     printf '<section id="home">Home</section>\n' >docs/mockup.html
     printf '{}\n' >docs/design/tokens.json
     # A hard time limit (render.minutes, 1 minute is 3 seconds with the fake sleep) ends a stalled check, even one
     # that ignores TERM, so it cannot hold the worktree's lock.
-    cp pod.config "$temp/pod.config.render"
-    printf 'render.minutes=1\n' >>pod.config
-    trust_config
+    # The trusted copy alone: the working pod.config may hold settings the trusted one has not taken.
+    cp "$temp/trusted roles/pod.config" "$temp/pod.config.render"
+    printf 'render.minutes=1\n' >>"$temp/trusted roles/pod.config"
+    git -C "$temp/trusted roles" commit -qam "Configure the render check's time limit"
     FAKE_RENDER=hang render_role 0 prd --provider claude
     exact "$report_path" "render check: not run: stopped at its 1-minute limit (render.minutes in pod.config)"
     [[ -z $(find .pod/locks -mindepth 1 -print -quit 2>/dev/null) ]] || fail "the render check left a lock"
-    cp "$temp/pod.config.render" pod.config
-    trust_config
+    cp "$temp/pod.config.render" "$temp/trusted roles/pod.config"
+    git -C "$temp/trusted roles" commit -qam "Restore the render check's time limit"
     ok "the render check runs under a hard time limit that ends it and releases the lock"
     # The wiring: prd draws, the check renders and recaptures the screenshots every reviewer reads, its failures
     # go back to prd once, the next failure goes to the stop, and all redraws share one budget per state of the
@@ -1750,7 +1757,7 @@ EOF
     prd_run() {
         local expected=$1 actual=0
         shift
-        REAL_PYTHON3=$(command -v python3) PATH="$render_bin:$PATH" invoke_role "$PWD" prd product --provider claude \
+        REAL_PYTHON3=$(command -v python3) PATH="$render_path" invoke_role "$PWD" prd product --provider claude \
             </dev/null >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
         cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
         [[ $actual == "$expected" ]] || { cat "$temp/output" >&2; fail "expected exit $expected, got $actual: prd product"; }
@@ -1785,8 +1792,10 @@ EOF
     [[ ! -e $CALL_LOG.render ]] || fail "the render check ran without docs/design/tokens.json"
     contains "$report_path" "render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
     ok "the render check says when it cannot run: on Windows, or without the look's tokens"
-    rm -rf docs/design "$CALL_LOG.render" .pod/screenshots .pod/render-check.* .pod/reports/product-prd-*.md
-    git checkout -q -- docs/mockup.html docs/prd.md
+    rm -rf docs .pod "$CALL_LOG.render"
+    cp -pR "$temp/render-docs" docs
+    cp -pR "$temp/render-pod" .pod
+    [[ -z $(git status --porcelain -- docs) ]] || fail "the render check's tests left docs/ changed"
 else
     skip_python "the render check's wiring in run-role"
 fi
