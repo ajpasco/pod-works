@@ -53,12 +53,21 @@ listed() {
 kill_listed() {
     local pid start
     while read -r pid start; do
-        if [[ -n $pid && $start == - ]]; then kill -9 "$pid" 2>/dev/null || :; continue; fi
+        # Without ps -o nothing tells this process from a new one given the same number: leave it, and say so.
+        if [[ -n $pid && $start == - ]]; then printf "left process %s running: without ps -o it cannot be identified\n" "$pid" >&2; continue; fi
         if [[ -n $pid && $(LC_ALL=C ps -o lstart= -p "$pid" 2>/dev/null | awk '{ $1 = $1; print }') == "$start" ]]; then
             kill -9 "$pid" 2>/dev/null || :
         fi
     done <<<"$1"
 }
+# Cleanup kills no process it cannot identify.
+/bin/sleep 30 &
+bystander=$!
+kill_listed "$bystander -" 2>/dev/null
+kill -0 "$bystander" 2>/dev/null || fail "kill_listed killed a process it could not identify"
+kill "$bystander"
+wait "$bystander" 2>/dev/null || :
+ok "suite cleanup kills no process it cannot identify"
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
@@ -776,7 +785,8 @@ expect 1 "$kit/hooks/pre-commit"
 contains "$temp/output" "fallback"
 git reset -q -- .pod/fallback
 ok "pre-commit rejects env files, screenshots and the local fallback switch"
-for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod/status/log .pod/status/S-1-ci-20000101T000000Z.log; do
+for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod/status/log .pod/status/S-1-ci-20000101T000000Z.log \
+    .pod/render-check.txt .pod/render-check.json; do
     mkdir -p "${private_file%/*}"
     printf 'local only\n' >"$private_file"
     git add -f -- "$private_file"
@@ -784,7 +794,7 @@ for private_file in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .pod
     contains "$temp/output" "$private_file"
     git reset -q -- "$private_file"
 done
-ok "pre-commit refuses to commit memory, demo and status files"
+ok "pre-commit refuses to commit memory, demo, status and render check files"
 for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_ github_pat_; do
     case $prefix in
         -----*) suffix=KEY----- ;;
@@ -1119,6 +1129,7 @@ mkdir "$no_python"
 for program in awk bash cat cp date dirname find git grep mkdir mktemp mv readlink rm rmdir sed sort tail tr; do
     link_tool "$no_python" "$program"
 done
+# shellcheck disable=SC2030 # this PATH is meant to stay in its subshell
 (PATH="$PWD/bin:$no_python"; ! command -v python3 >/dev/null) || fail "python3 leaked into the restricted PATH"
 FAKE_MODE=final FAKE_VERDICT=pass
 for provider in claude codex; do
@@ -1544,6 +1555,37 @@ expect 0 "$launcher" prd-check product --base review-base --provider codex
 lacks "$CALL_LOG" "Save screenshots in"
 contains "$CALL_LOG" "start no browser"
 ok "only full roles are asked for screenshots, and prd-check judges only a render of every section and width newer than the mockup and its look"
+# design-check's recheck covers only earlier findings, so run-role names each section new or drawn differently
+# since a design-check last judged it, to be judged fully; with none, it names none. A failed run judged nothing.
+cp docs/mockup.html "$temp/mockup.design"
+printf '%s\n' '<section id="list">List</section>' '<section id="form">Form</section>' >docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+mkdir -p .pod/screenshots/prd
+for name in list-390 list-1280 form-390 form-1280; do shot "$name"; done
+rm -f .pod/reports/product-design-check-*.md
+FAKE_VERDICT=changes expect 1 "$launcher" design-check product --base review-base --provider claude
+lacks "$CALL_LOG" "Judge these sections fully"
+report_path=$(tail -n 1 "$temp/output")
+exact "$report_path" "run-role: sections judged: list=$(cat .pod/screenshots/prd/list-1280.png .pod/screenshots/prd/list-390.png |
+    git hash-object --stdin | cut -c1-12) form=$(cat .pod/screenshots/prd/form-1280.png .pod/screenshots/prd/form-390.png | git hash-object --stdin | cut -c1-12)"
+FAKE_VERDICT=changes expect 1 "$launcher" design-check product --base review-base --provider claude
+lacks "$CALL_LOG" "Judge these sections fully"
+printf '%s\n' '<section id="edit">Edit</section>' >>docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+shot edit-390
+shot edit-1280
+printf 'png, redrawn\n' >.pod/screenshots/prd/form-390.png
+FAKE_VERDICT=failed expect 1 "$launcher" design-check product --base review-base --provider claude
+contains "$CALL_LOG" "Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: form, edit."
+lacks "$(tail -n 1 "$temp/output")" "run-role: sections judged:"
+FAKE_VERDICT=pass expect 0 "$launcher" design-check product --base review-base --provider claude
+contains "$CALL_LOG" "besides rechecking earlier findings: form, edit."
+FAKE_VERDICT=pass expect 0 "$launcher" design-check product --base review-base --provider claude
+lacks "$CALL_LOG" "Judge these sections fully"
+cp "$temp/mockup.design" docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+rm -r .pod/screenshots/prd .pod/reports/product-design-check-*.md
+ok "design-check is told to judge fully each section new or drawn differently since a design-check last judged it, and no other"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.
@@ -1703,6 +1745,113 @@ run_role 0 prd --provider claude
 lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
 ok "run-role hands the latest review's real code lines to build and fix"
+
+# The render check after prd, with a stand-in for render_check.py (FAKE_RENDER: hang, fail, windows or pass); the
+# real checker has its own tests in test_render_check.py.
+if command -v python3 >/dev/null; then
+    render_bin=$temp/render-bin
+    mkdir "$render_bin"
+    cat >"$render_bin/python3" <<'EOF'
+#!/usr/bin/env bash
+for arg; do
+    if [[ $arg == */render_check.py ]]; then
+        printf '%s\n' "$*" >>"$CALL_LOG.render"
+        case ${FAKE_RENDER:-} in
+            hang) trap '' TERM; while :; do /bin/sleep 1; done ;;
+            windows) printf 'render-check: FAIL (not checked) docs/mockup.html: Windows: the checker hands Chromium a pipe that only macOS and Linux can open\n'
+                exit 2 ;;
+            fail) printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
+                printf 'FAIL colour: .title: color #123456; allowed a look light colour [390 light]\n'
+                exit 1 ;;
+            *) printf 'render-check: PASS docs/mockup.html: 0 failures; 1 sections; renders: 390 light\n'; exit 0 ;;
+        esac
+    fi
+done
+exec "$REAL_PYTHON3" "$@"
+EOF
+    chmod +x "$render_bin/python3"
+    # shellcheck disable=SC2031 # PATH changes only in a subshell earlier on, on purpose
+    render_path=$render_bin:$PATH
+    render_role() { REAL_PYTHON3=$(command -v python3) PATH="$render_path" run_role "$@"; }
+    # These tests change docs/ and .pod/; both are put back as they were at the end, for the tests after them.
+    cp -pR docs "$temp/render-docs"
+    cp -pR .pod "$temp/render-pod"
+    mkdir -p docs/design
+    printf '<section id="home">Home</section>\n' >docs/mockup.html
+    printf '{}\n' >docs/design/tokens.json
+    # A hard time limit (render.minutes, 1 minute is 3 seconds with the fake sleep) ends a stalled check, even one
+    # that ignores TERM, so it cannot hold the worktree's lock.
+    # The trusted copy alone: the working pod.config may hold settings the trusted one has not taken.
+    cp "$temp/trusted roles/pod.config" "$temp/pod.config.render"
+    printf 'render.minutes=1\n' >>"$temp/trusted roles/pod.config"
+    git -C "$temp/trusted roles" commit -qam "Configure the render check's time limit"
+    FAKE_RENDER=hang render_role 0 prd --provider claude
+    exact "$report_path" "render check: not run: stopped at its 1-minute limit (render.minutes in pod.config)"
+    [[ -z $(find .pod/locks -mindepth 1 -print -quit 2>/dev/null) ]] || fail "the render check left a lock"
+    cp "$temp/pod.config.render" "$temp/trusted roles/pod.config"
+    git -C "$temp/trusted roles" commit -qam "Restore the render check's time limit"
+    ok "the render check runs under a hard time limit that ends it and releases the lock"
+    # The wiring: prd draws, the check renders and recaptures the screenshots every reviewer reads, its failures
+    # go back to prd once, the next failure goes to the stop, and all redraws share one budget per state of the
+    # founder's words.
+    prd_run() {
+        local expected=$1 actual=0
+        shift
+        REAL_PYTHON3=$(command -v python3) PATH="$render_path" invoke_role "$PWD" prd product --provider claude \
+            </dev/null >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
+        cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
+        [[ $actual == "$expected" ]] || { cat "$temp/output" >&2; fail "expected exit $expected, got $actual: prd product"; }
+        report_path=$(tail -n 1 "$temp/role-stdout")
+    }
+    printf 'initial PRD\n\n## Founder'"'"'s words\n\nA to-do list.\n' >docs/prd.md
+    rm -f .pod/reports/product-prd-*.md .pod/render-check.*
+    # A check that always fails: of the five runs on one state of the founder's words, only the second is told.
+    told=""
+    for run in 1 2 3 4 5; do
+        FAKE_RENDER=fail prd_run 0
+        if grep -Fq "The render check failed on the mockup you drew last" "$CALL_LOG"; then told="$told $run"; fi
+        if ((run == 1)); then
+            contains "$CALL_LOG.render" "--shots .pod/screenshots/prd"
+            contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. Run prd again before any check: it is told to fix them."
+        else
+            contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. prd had its one try at them: show them at the stop."
+            lacks "$report_path" "Run prd again"
+        fi
+    done
+    equal "$told" " 2"
+    # Five prd runs on the same founder's words is the budget; the sixth is refused until the founder speaks.
+    FAKE_RENDER=fail prd_run 2
+    contains "$temp/output" "run-role: prd has drawn 5 times since the founder's words last changed"
+    # Spacing is not new words: spaces around and between them and blank lines keep the budget spent. Nor is a
+    # curly apostrophe in the heading, in the C locale too, where one character is three bytes.
+    printf 'initial PRD\n\n## Founder'"'"'s words\n\n  A  to-do\tlist.   \n\n\n' >docs/prd.md
+    FAKE_RENDER=fail prd_run 2
+    printf 'initial PRD\n\n## Founder\342\200\231s words\nA to-do list.\n' >docs/prd.md
+    LC_ALL=C FAKE_RENDER=fail prd_run 2
+    contains "$temp/output" "run-role: prd has drawn 5 times since the founder's words last changed"
+    # New words are a new state, under that heading too: a new budget, and one more try at the failures.
+    printf 'More: a due date on each item.\n' >>docs/prd.md
+    LC_ALL=C FAKE_RENDER=pass prd_run 0
+    contains "$CALL_LOG" "The render check failed on the mockup you drew last"
+    FAKE_RENDER=pass prd_run 0
+    lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
+    ok "after prd the render check recaptures the screenshots, sends its failures back once per state of the founder's words, and the redraws share one budget, whatever the spacing or the heading's apostrophe"
+    # Where the check cannot run it says so: on Windows, and with a mockup but no look's tokens to measure against.
+    printf 'Again: shared lists.\n' >>docs/prd.md
+    FAKE_RENDER=windows prd_run 0
+    contains "$report_path" "render check: not run: Windows: the checker hands Chromium a pipe that only macOS and Linux can open"
+    rm -f docs/design/tokens.json "$CALL_LOG.render"
+    FAKE_RENDER=pass prd_run 0
+    [[ ! -e $CALL_LOG.render ]] || fail "the render check ran without docs/design/tokens.json"
+    contains "$report_path" "render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
+    ok "the render check says when it cannot run: on Windows, or without the look's tokens"
+    rm -rf docs .pod "$CALL_LOG.render"
+    cp -pR "$temp/render-docs" docs
+    cp -pR "$temp/render-pod" .pod
+    [[ -z $(git status --porcelain -- docs) ]] || fail "the render check's tests left docs/ changed"
+else
+    skip_python "the render check's wiring in run-role"
+fi
 # A provider that exits nonzero fails the run whatever its report says, and keeps the report's body.
 FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXIT=1 run_role 1 build --provider claude
 exact "$report_path" "exit: 1"
@@ -2638,7 +2787,8 @@ expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the four looks and the three failing check starters, and force leaves project scripts alone"
 
-for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json; do
+for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json \
+    .pod/render-check.txt .pod/render-check.json; do
     git check-ignore -q -- "$local_path" || fail "init did not exclude $local_path"
 done
 equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
@@ -3074,7 +3224,9 @@ contains "$kit/CHANGELOG.md" 'an old `.pod/handoff.md`'
 contains "$kit/guides/flows/batch-stop.md" 'deploy workflow in its own project PR'
 lacks "$kit/guides/flows/stories-stop.md" 'deploy workflow'
 contains "$kit/roles/prd.md" "meets the guide's mockup rules"
-contains "$kit/roles/prd.md" 'For a first mockup without an agreed look, draw only the core flow'
+contains "$kit/roles/prd.md" 'After a design search, first draw only the core flow'
+# A built-in look or the founder's own gets one mockup; three directions belong to a design search only.
+lacks "$kit/roles/prd.md" 'without an agreed look'
 ok "the demo, memory, deploy and mockup instructions appear in the flows that use them"
 
 contains "$kit/AGENTS.md" "sign-in, one account reaching another's data, payments, migrations or secrets is \`fix\` when more than 30% likely"
@@ -3091,6 +3243,15 @@ for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`release.config\`"
 done
 contains "$kit/CHANGELOG.md" 'project pull request'
+# Only the short probes are timed by the clock; tests.minutes still counts one-second sleeps.
+contains "$kit/CHANGELOG.md" 'more. `tests.minutes` still counts'
+lacks "$kit/CHANGELOG.md" '**Time limits hold on Windows.**'
+# Nothing resumes a run paused at a usage limit: the founder continues it.
+contains "$kit/README.md" 'continue it yourself once the limit resets'
+lacks "$kit/README.md" 'carry on after it resets'
+# The render check's reach, as the code has it: not on Windows, not without the headless shell or a look.
+contains "$kit/CHANGELOG.md" 'cannot run, on Windows, without that shell or before a look is chosen, the `prd` report says'
+lacks "$kit/CHANGELOG.md" 'Every mockup is measured'
 contains "$kit/CHANGELOG.md" "into \`main\`"
 contains "$kit/CHANGELOG.md" 'ignored'
 equal "$(grep -c '^### Updating to 0.2$' "$kit/CHANGELOG.md")" 1
@@ -3194,6 +3355,14 @@ ok "the mockup guide leaves the palette to the designer"
 
 # Four built-in looks in guides/design/, Clarity the default, with a preview page for the look question.
 # They use the device's fonts and load nothing from another site; a chosen look holds prd and prd-check.
+# A list that is also a group keeps the group's side padding: .list comes before the first .group rule (the one
+# with the padding), as equal rules let the later one win.
+list_first() {
+    local list_line group_line
+    list_line=$(grep -n -m 1 '^\.list {' "$1" | cut -d: -f1)
+    group_line=$(grep -n -m 1 '^\.group {' "$1" | cut -d: -f1)
+    [[ -n $list_line && -n $group_line ]] && ((list_line < group_line))
+}
 for look in clarity minimal steel volt; do
     for file in tokens.css components.css tokens.json; do
         [[ -s $kit/guides/design/$look/$file ]] || fail "missing guides/design/$look/$file"
@@ -3207,28 +3376,31 @@ for look in clarity minimal steel volt; do
     contains "$kit/guides/design/$look/components.css" '.tabs { display: flex; gap: var(--space-2); border-bottom: var(--divider); }'
     awk '/^\.tabbar \{/, /\}/' "$kit/guides/design/$look/components.css" | grep -q 'gap: var(--space-2);' ||
         fail "$look: tab bar targets are not 8px apart"
-    # A list that is also a group keeps the group's side padding: .list comes first, as equal rules
-    # let the later one win.
-    list_line=$(grep -n '^\.list {' "$kit/guides/design/$look/components.css" | cut -d: -f1)
-    group_line=$(grep -n '^\.group {' "$kit/guides/design/$look/components.css" | cut -d: -f1)
-    if [[ -z $list_line || -z $group_line ]] || ((list_line > group_line)); then
+    list_first "$kit/guides/design/$look/components.css" ||
         fail "$look: .list comes after .group, so a list that is also a group loses its padding"
-    fi
 done
+{ grep -v '^\.list {' "$kit/guides/design/clarity/components.css"; grep '^\.list {' "$kit/guides/design/clarity/components.css"; } >"$temp/list-last.css"
+! list_first "$temp/list-last.css" || fail "the order check passes a .list after .group"
 contains "$kit/guides/design/clarity/components.css" '.btn-secondary:hover { border-color: transparent; background: var(--color-selected); }'
 contains "$kit/guides/design/clarity/tokens.css" ' * Best for: Most apps, and the default'
-if grep -rnE 'https?:|@import|url\(' "$kit/guides/design"; then fail "a look or the preview loads something from another site"; fi
+# The looks and the preview page; the render check's own code beside them names a refused proxy address.
+if grep -rnE --include='*.css' --include='*.json' --include='*.html' 'https?:|@import|url\(' "$kit/guides/design"; then
+    fail "a look or the preview loads something from another site"
+fi
 contains "$kit/guides/flows/prd-stop.md" 'Before the first mockup, share `guides/design/preview.html` and ask:'
 contains "$kit/guides/flows/prd-stop.md" '> Which look should I use: one of these, your brand or look, or a design search?'
 contains "$kit/guides/flows/prd-stop.md" 'Recommend Clarity unless another look'"'"'s `Best for:` clearly fits better.'
 contains "$kit/guides/flows/prd-stop.md" 'Copy and commit a chosen look'"'"'s `guides/design/<look>/*` to `docs/design/`.'
 contains "$kit/guides/flows/prd-stop.md" "under \`## Founder's words\`; copy and commit a new look likewise."
 contains "$kit/guides/flows/prd-stop.md" 'After a design search, screenshot the first `prd` run'"'"'s three directions'
+contains "$kit/guides/flows/prd-stop.md" 'Promise one mockup in the chosen look; three directions need a design search.'
 contains "$kit/roles/prd.md" '`docs/design-brief.md` and `docs/design/`, if they exist.'
 contains "$kit/roles/prd-check.md" '`docs/design-brief.md`, `docs/design/`, `docs/mockup-findings.md`'
 contains "$kit/guides/prd.md" 'link its stylesheets from the mockup (for a built-in look, `design/tokens.css`, then `design/components.css`) and follow the rules written in its files, which win over this guide'"'"'s type rules.'
 contains "$kit/guides/prd.md" 'Take every colour, font, type size, radius and shadow from them; write none of your own.'
 contains "$kit/guides/prd.md" 'Load nothing from another site: no web fonts, scripts, stylesheets or images by URL.'
+# A mockup follows the device's mode; the render check fails one that pins it (test_render_check.py).
+contains "$kit/guides/prd.md" 'It follows the device'"'"'s light or dark setting, and both work. Never pin one with `data-theme`.'
 contains "$kit/guides/flows/mockup-check.md" 'Log any request to another site as a finding, on this load and on one with JavaScript enabled.'
 contains "$kit/guides/flows/mockup-check.md" '3. Empty `.pod/screenshots/prd/`, then capture each `section[id]` at each width in it.'
 contains "$kit/guides/spec.md" 'With `docs/design/`, rule that screens take every colour, font, type size, radius and shadow from it: a web app links its stylesheets, and a native or mobile app defines those values once in its theme'
@@ -3351,6 +3523,12 @@ contains "$kit/roles/prd-check.md" "Check the guide's mockup rules from the sour
 contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
 contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
 contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
+# A clean design-check pass does not narrow the next review: only a report with findings does.
+contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck those, fixed or not; judge fully only sections the prompt names.'
+lacks "$kit/roles/design-check.md" 'nothing new'
+lacks "$kit/roles/design-check.md" 'After an earlier report, recheck only its findings'
+# A screenshot reviewer cannot see a missing screen: prd-check walks each journey step and named state to the mockup.
+contains "$kit/roles/prd-check.md" 'Each `JRN-<n>` step and each confirmation, error, empty or loading state a requirement names is drawn. Name anything missing or extra.'
 contains "$kit/roles/prd.md" "change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it."
 contains "$kit/guides/prd.md" 'One message may cover every action that fails the same way.'
 contains "$kit/guides/prd.md" 'It shows one example of each kind of state the requirements name'
@@ -3561,6 +3739,19 @@ if command -v python3 >/dev/null; then
     expect 0 python3 -I "$kit/tests/role-eval/grade.py" proves "$kit" "$kit/tests/role-eval/cases"
     expect 0 python3 -I "$kit/tests/role-eval/test_grade.py"
     ok "every role-eval case's proved sentence is in the kit, and the grader scores saved reports as they were scored"
+    # Renders in Playwright's headless Chromium; on CI without one, only the checks that need no browser run.
+    # CI installs Playwright's headless shell on both runners and sets RENDER_TESTS=required, so the rendered
+    # checks run there; without a shell they fail rather than skip.
+    contains "$kit/.github/workflows/kit.yml" 'npx --yes playwright@1.66.0 install --only-shell chromium'
+    contains "$kit/.github/workflows/kit.yml" 'RENDER_TESTS: required'
+    expect 1 env CI=1 RENDER_TESTS=required CLARITY_CHROMIUM="$temp/no-such-shell" python3 -I "$kit/tests/role-eval/test_render_check.py"
+    contains "$temp/output" "RENDER_TESTS=required"
+    expect 0 python3 -I "$kit/tests/role-eval/test_render_check.py"
+    if grep -q "skipped on CI" "$temp/output"; then
+        ok "the Clarity checker fails closed (rendered checks skipped on CI: $(sed -n 's/.*skipped on CI: //p' "$temp/output" | head -n 1))"
+    else
+        ok "the Clarity checker passes a known-good page, fails each planted fault, and fails closed"
+    fi
     mkdir "$temp/role-eval"
     printf '#!/usr/bin/env bash\ngh repo create escape >/dev/null 2>&1 || :\nexec bash "%s/tests/fake-provider.sh" "$@"\n' "$kit" \
         >"$temp/role-eval/claude"
@@ -3593,9 +3784,13 @@ if command -v python3 >/dev/null; then
     FAKE_EXTRA="1. Nothing." expect 1 role_eval spec-check-stale-stack --once --cap 10
     contains "$temp/output" "spec-check-stale-stack FAIL (1 of 1 runs)"
     lacks "$temp/output" "run-2"
+    # A case's saved screenshots are copied before its mockup, yet count as the current render.
+    FAKE_EXTRA="1. Each checkbox is a 44px box mid-row, squeezing the titles." expect 0 role_eval prd-check-screenshots --once
+    contains "$temp/role-eval/call" "The rendered mockup is in the orchestrator's screenshots"
+    lacks "$temp/role-eval/call" "No current render"
     expect 2 role_eval away-running --dry-run
     contains "$temp/output" "refusing away-running with a stand-in"
-    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, and never runs the stops eval for one"
+    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, gives a case's screenshots as the current render, and never runs the stops eval for one"
 else
     skip_python "the role-eval grader and runner"
 fi

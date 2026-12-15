@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clarity known-good page</title>
+<!-- A page drawn only from Clarity's parts: render_check.py must pass it in light and dark, at 390 and 1280. -->
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<style>
+  .page { max-width: 960px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-8); display: grid; gap: var(--space-6); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+  .stack { display: grid; gap: var(--space-4); }
+  .split { display: grid; grid-template-columns: 220px 1fr; min-height: 240px; border-radius: var(--radius-lg); overflow: hidden; }
+  @media (max-width: 640px) { .split { grid-template-columns: 1fr; } }
+  .sidebar { padding: var(--space-3); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="page">
+  <section id="list">
+    <div class="navbar navbar-large">
+      <h1 class="navbar-title">Groceries</h1>
+      <button class="btn btn-ghost btn-icon" aria-label="Search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    </div>
+    <p class="t-muted t-small">3 left of 5 · updated 9:41 AM</p>
+    <div class="group"><ul class="list">
+      <li class="list-item"><span class="avatar">MO</span><div class="list-item-body"><div class="list-item-title">Oat milk, the barista kind with the blue lid</div><div class="list-item-meta">Added by Maria Okonkwo-Delacruz</div></div><span class="chip chip-accent">Today</span></li>
+      <li class="list-item" aria-current="true"><span class="avatar">SL</span><div class="list-item-body"><div class="list-item-title">Lemons</div><div class="list-item-meta">Sam Lee</div></div><span class="chip chip-warning">Low</span></li>
+      <li class="list-item is-done"><span class="avatar">JP</span><div class="list-item-body"><div class="list-item-title">Bread</div><div class="list-item-meta">Done</div></div><span class="chip chip-success">Bought</span></li>
+      <li class="list-item"><span class="avatar">AK</span><div class="list-item-body"><div class="list-item-title">Coffee beans</div><div class="list-item-meta">Out of stock</div></div><span class="chip chip-danger">Gone</span></li>
+    </ul></div>
+    <div class="row">
+      <button class="btn btn-primary">Add item</button>
+      <button class="btn btn-secondary">Share list</button>
+      <button class="btn btn-ghost">Clear done</button>
+      <button class="btn btn-secondary" disabled>Sync</button>
+      <button class="btn btn-primary" aria-busy="true">Saving</button>
+      <a class="btn btn-ghost" href="#form">Edit</a>
+    </div>
+  </section>
+
+  <section id="form" class="stack">
+    <h2>Add an item</h2>
+    <form class="card stack">
+      <div class="field">
+        <label class="field-label" for="name">Name (required, up to 80 characters)</label>
+        <input class="input" id="name" placeholder="Such as lemons" maxlength="80">
+        <span class="field-hint">Shown on everyone's list.</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="qty">Quantity</label>
+        <input class="input" id="qty" value="0" aria-invalid="true">
+        <span class="field-error"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Enter a number from 1 to 99.</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="aisle">Aisle</label>
+        <select class="input" id="aisle"><option>Produce</option><option>Bakery</option></select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="note">Note</label>
+        <textarea class="input" id="note">Ripe ones, please.</textarea>
+      </div>
+      <label class="switch-row"><span>Remind me in the store</span><input class="switch" type="checkbox" checked></label>
+      <div class="stepper"><button aria-label="Fewer"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>2</output><button aria-label="More"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <button class="btn btn-primary btn-block btn-lg">Save item</button>
+      <button class="btn btn-danger">Delete list</button>
+    </form>
+    <div class="toast" role="status"><span class="toast-text">Could not save. Try again.</span><button class="toast-action">Retry</button></div>
+  </section>
+
+  <section id="empty">
+    <div class="card empty">
+      <span class="empty-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+      <p class="empty-title">Nothing on the list</p>
+      <p>Add the first thing you need.</p>
+      <button class="btn btn-primary">Add item</button>
+    </div>
+  </section>
+
+  <section id="stats" class="stack">
+    <div class="band card">
+      <p class="t-label">This month</p>
+      <p class="hero-number">42</p>
+      <div class="segments"><span class="is-done"></span><span class="is-now" style="--value: 40%"></span><span></span></div>
+    </div>
+    <dl class="statbar">
+      <div class="stat"><dt class="t-label">Trips</dt><dd class="stat-value">9</dd></div>
+      <div class="stat"><dt class="t-label">Items</dt><dd class="stat-value">42</dd></div>
+    </dl>
+    <div class="progress progress-primary"><span style="--value: 60%"></span></div>
+    <div class="tabs"><button class="tabs-item" aria-selected="true">Week</button><button class="tabs-item">Month</button></div>
+    <table class="table">
+      <thead><tr><th>Item</th><th>Price</th></tr></thead>
+      <tbody><tr><td>Lemons</td><td class="num">$3.20</td></tr><tr aria-selected="true"><td>Bread</td><td class="num">$4.50</td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="desktop">
+    <div class="split card-flush card">
+      <nav class="sidebar sidenav" aria-label="Lists">
+        <a class="sidenav-item" aria-current="page" href="#list"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16"/></svg>Groceries</a>
+        <a class="sidenav-item" href="#stats">Spending</a>
+      </nav>
+      <div class="stack" style="padding: var(--space-4)">
+        <h3>Shared with</h3>
+        <p><a href="#list">Maria Okonkwo-Delacruz</a> and 2 others</p>
+        <p class="sr-only">Hidden help text for screen readers</p>
+      </div>
+    </div>
+    <nav class="tabbar" aria-label="Main">
+      <a class="tab" aria-current="page" href="#list"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16"/></svg>Lists</a>
+      <a class="tab" href="#stats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>Spending</a>
+    </nav>
+  </section>
+</main>
+</body>
+</html>

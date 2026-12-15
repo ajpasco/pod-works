@@ -18,6 +18,8 @@ jobs:
   tests:
     needs: shellcheck
     runs-on: ${{ matrix.os }}
+    env:
+      RENDER_TESTS: required
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -25,6 +27,12 @@ jobs:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
+      # The render check's tests draw real pages in Playwright's headless shell. Both runners install it, and
+      # RENDER_TESTS=required makes a missing one fail the run instead of skipping those tests.
+      - if: runner.os == 'Linux'
+        run: npx --yes playwright@1.66.0 install --only-shell chromium --with-deps
+      - if: runner.os == 'macOS'
+        run: npx --yes playwright@1.66.0 install --only-shell chromium
       - if: runner.os == 'macOS'
         run: |
           export PATH="/bin:/usr/bin:$PATH"

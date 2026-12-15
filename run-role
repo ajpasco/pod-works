@@ -647,7 +647,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|spec-check|review|batch-review|qa|fix)
+    prd-check|design-check|spec-check|review|batch-review|qa|fix)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -774,15 +774,12 @@ fi
 # render_covers <folder> <widths>: a PNG there names each section[id] of docs/mockup.html at each
 # width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
 # home-detail-390.png is not home's. With no section ID, any PNG 390 wide.
-render_covers() (
-    # shellcheck disable=SC2031 # this function runs in its own subshell, so C collation stays local to it
-    export LC_ALL=C
-    {
-        tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
-            sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
-        printf '%s\n' "--"
-        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
-    } | awk -v widths="$2" '
+mockup_ids() {
+    tr '\n' ' ' <docs/mockup.html | grep -oiE '<section[^>]*>' |
+        sed -nE "s/.*[[:space:]][Ii][Dd][[:space:]]*=[[:space:]]*[\"']?([^\"' >]+).*/\1/p"
+}
+# named(s, t, edge): s names t, with no character matching edge on either side of it.
+named_awk='
         function named(s, t, edge,    p, at) {
             at = 0
             while ((p = index(substr(s, at + 1), t)) > 0) {
@@ -790,7 +787,15 @@ render_covers() (
                 if ((at == 1 || substr(s, at - 1, 1) !~ edge) && substr(s, at + length(t), 1) !~ edge) return 1
             }
             return 0
-        }
+        }'
+render_covers() (
+    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        mockup_ids
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print | sed 's#.*/##; s#[.]png$##'
+    } | awk -v widths="$2" "$named_awk"'
         BEGIN { nw = split(widths, w, " ") }
         $0 == "--" { files = 1; next }
         !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
@@ -805,7 +810,34 @@ render_covers() (
             for (i = 1; i <= n; i++) for (j = 1; j <= nw; j++) if (!((id[i] SUBSEP w[j]) in seen)) exit 1
         }'
 )
-if [[ $role == prd-check && -f docs/mockup.html ]]; then
+# section_prints <folder>: "<id>=<fingerprint>" for each section[id] of docs/mockup.html with a plain id, space
+# separated: the first 12 hex digits of the hash of its PNGs in the folder (a PNG counts for the longest ID it
+# names, as above), or "none". A section redrawn gets a new fingerprint; one drawn the same keeps it.
+section_prints() (
+    # shellcheck disable=SC2030,SC2031 # this function runs in its own subshell, so C collation stays local to it
+    export LC_ALL=C
+    {
+        mockup_ids | grep -E '^[A-Za-z0-9_-]+$'
+        printf '%s\n' "--"
+        find "$1" -maxdepth 1 -name '*.png' -print 2>/dev/null | sed 's#.*/##' | sort
+    } | awk "$named_awk"'
+        $0 == "--" { files = 1; next }
+        !files { if (!($0 in known)) { known[$0] = 1; id[++n] = $0 }; next }
+        {
+            base = $0; sub(/[.]png$/, "", base); best = ""
+            for (i = 1; i <= n; i++) if (length(id[i]) > length(best) && named(base, id[i], "[A-Za-z0-9]")) best = id[i]
+            if (best != "") shots[best] = shots[best] "\t" $0
+        }
+        END { for (i = 1; i <= n; i++) print id[i] shots[id[i]] }' |
+        while IFS=$'\t' read -r -a row; do
+            if ((${#row[@]} > 1)); then
+                printf '%s=%s\n' "${row[0]}" "$(cd "$1" && cat -- "${row[@]:1}" | git hash-object --stdin | cut -c1-12)"
+            else
+                printf '%s=none\n' "${row[0]}"
+            fi
+        done | tr '\n' ' ' | sed 's/ $//'
+)
+if [[ ( $role == prd-check || $role == design-check ) && -f docs/mockup.html ]]; then
     # The render counts only with a PNG of every section at 390 wide, and at 1280 unless no capture
     # is 1280 wide (a phone-only product), each newer than the mockup and each of its design files;
     # mockup-check empties the folder first, so an old capture cannot pass a changed screen.
@@ -818,8 +850,61 @@ if [[ $role == prd-check && -f docs/mockup.html ]]; then
     if [[ -n $fresh ]] && ! render_covers "$shots" "$widths"; then fresh=""; fi
     if [[ -n $fresh ]]; then
         prompt="$prompt The rendered mockup is in the orchestrator's screenshots in \"$prompt_project/$shots/\", every section at ${widths/ / and } wide: judge the screens from them; you take none."
+    elif [[ $role == design-check ]]; then
+        prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): you judge only the render, so hand back failed."
     else
         prompt="$prompt No current render in \"$prompt_project/$shots/\" (a PNG of each section at each width, newer than the mockup and its design files): pass no rule that needs the render, and list each as one you could not check."
+    fi
+fi
+# Every redraw shares one budget: the render check's, mockup-check's, prd-check's and design-check's. Five prd
+# runs on one state of the founder's words, then the loop stops for the founder; a change they ask for is
+# recorded there and starts a new budget. Each prd report names the state it drew from.
+render_told=0 render_tried=0 words_id=""
+if [[ $role == prd ]]; then
+    # The section's words, not its spacing: each line trimmed, runs of spaces and tabs as one, blank lines dropped.
+    # Its heading may have a straight or a curly apostrophe (U+2019 or U+02BC), compared as bytes in any locale.
+    words_id=$(LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
+        /^## / { p = index($0, "## Founder" q1 "s words") == 1 || index($0, "## Founder" q2 "s words") == 1 ||
+                     index($0, "## Founder" q3 "s words") == 1; next }
+        p { gsub(/[ \t\r]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 != "") print }' docs/prd.md 2>/dev/null |
+        git hash-object --stdin)
+    drawn=0
+    while IFS= read -r past; do
+        grep -qxF "run-role: founder's words $words_id" "$past" || break
+        drawn=$((drawn + 1))
+        if grep -qxF "run-role: told to fix the render check's failures first" "$past"; then render_tried=1; fi
+    done < <(for past in .pod/reports/"$story"-prd-[0-9]*.md; do [[ ! -f $past ]] || printf '%s\n' "$past"; done | sort -r)
+    if ((drawn >= 5)); then
+        die "prd has drawn $drawn times since the founder's words last changed (the render check, mockup-check, prd-check and design-check share these redraws). The loop stops there: show the founder what is left, and record any change they ask for under ## Founder's words."
+    fi
+    # The render check runs after each prd run (below). Its failures go back to prd once for each state of the
+    # founder's words: after a run told to fix them, what is left goes to the stop, as the look's own faults
+    # cannot be drawn away.
+    if ((!render_tried)) && [[ -f .pod/render-check.txt && -f docs/mockup.html && ! docs/mockup.html -nt .pod/render-check.txt ]] &&
+        head -n 1 .pod/render-check.txt | grep -q '^render-check: FAIL [^(]'; then
+        render_told=1 render_tried=1
+        prompt="$prompt The render check failed on the mockup you drew last: first fix each failure in \"$prompt_project/.pod/render-check.txt\", taking values from docs/design/ only."
+    fi
+fi
+# design-check's recheck covers only earlier findings (its role), so a section added or redrawn since would never
+# be judged. Each report it hands back records the fingerprint of every section's screenshots; a later run is
+# told to judge fully each section new or drawn differently since the last report that recorded them.
+sections_now=""
+if [[ $role == design-check && -f docs/mockup.html ]]; then
+    sections_now=$(section_prints .pod/screenshots/prd)
+    judged="" earlier=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
+        [[ -f $past ]] || continue
+        earlier=$past
+        line=$(sed -n 's/^run-role: sections judged: //p' "$past" | tail -n 1)
+        [[ -z $line ]] || judged=$line
+    done
+    unjudged=""
+    for print in $sections_now; do
+        [[ " $judged " == *" $print "* ]] || unjudged="$unjudged, ${print%%=*}"
+    done
+    if [[ -n $earlier && -n $unjudged ]]; then
+        prompt="$prompt Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: ${unjudged#, }."
     fi
 fi
 if [[ $role == prd-check ]]; then
@@ -942,6 +1027,14 @@ if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
 verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
+# design-check's sure medium findings get one prd fix: the run after a changes report on this mockup is told.
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    looked=""
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do [[ ! -f $past ]] || looked=$past; done
+    if [[ -n $looked && $looked -nt docs/mockup.html && $(verdict_of "$looked") == changes ]]; then
+        prompt="$prompt Fix each sure medium finding in the latest design-check report, \"$prompt_project/$looked\", where its screenshot shows it."
+    fi
+fi
 if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
     completed_rounds=0
     attempted_next_round=0
@@ -1244,7 +1337,7 @@ fi
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
     build|fix|prd|spec|stories|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
-    prd-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    prd-check|design-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
     qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac
@@ -1303,11 +1396,77 @@ if [[ $verdict != "$(verdict_of "$scratch/report")" ]]; then
     awk -v v="$verdict" '!done && /^verdict:/ { print "verdict: " v; done = 1; next } { print }' "$scratch/report" >"$scratch/ruled"
     mv -f "$scratch/ruled" "$scratch/report"
 fi
+# A failed design-check judged nothing, so its sections stay unjudged for the next run.
+if [[ -n $sections_now && ( ${verdict%%[!a-z]*} == pass || ${verdict%%[!a-z]*} == changes ) ]]; then
+    notes+=("run-role: sections judged: $sections_now")
+fi
+if [[ $role == prd ]]; then
+    notes+=("run-role: founder's words $words_id")
+    ((!render_told)) || notes+=("run-role: told to fix the render check's failures first")
+fi
 if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 mv -f "$scratch/report" "$report"
+# The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
+# renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
+# before any reviewer reads it. It also renders the look's preview as design-check's reference, and each
+# section's first screen on a phone, docked bars in place, for design-check's thumb-reach check, and recaptures
+# .pod/screenshots/prd/, so prd-check's and design-check's rechecks read the mockup as it is now. Its failures go
+# back to prd once for each state of the founder's words: the next prd run is told to fix them (above), and what
+# is left after that goes to the stop.
+render_note=""
+if [[ $role == prd && -f docs/mockup.html ]]; then
+    if [[ ! -f docs/design/tokens.json ]]; then
+        render_note="render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
+    elif [[ -n $telemetry_unavailable ]]; then
+        render_note="render check: not run ($telemetry_unavailable)"
+    else
+        # A hard time limit, as the provider has one: a check that stalls (a full pipe, a page that never
+        # loads) is ended with its process group, so it cannot hold this worktree's lock.
+        render_minutes=$(config render.minutes)
+        [[ $render_minutes =~ ^[1-9][0-9]{0,2}$ ]] || render_minutes=15
+        set -m
+        "${python[@]}" -I "$policy/guides/design/render_check.py" docs/mockup.html --json .pod/render-check.json \
+            --look-shots .pod/screenshots/look --preview "$policy/guides/design/preview.html" --phone-shots .pod/screenshots/phone \
+            --shots .pod/screenshots/prd </dev/null >.pod/render-check.txt 2>&1 &
+        render_pid=$!
+        set +m
+        render_ticks=0 render_late=0
+        while kill -0 "$render_pid" 2>/dev/null; do
+            if ((render_ticks >= render_minutes * 60)); then render_late=1; break; fi
+            sleep 1
+            render_ticks=$((render_ticks + 1))
+        done
+        if ((render_late)); then
+            # TERM lets the checker end its Chromium; ten seconds on, KILL ends whatever is left.
+            kill -TERM -- "-$render_pid" 2>/dev/null || :
+            for ((render_ticks = 0; render_ticks < 10; render_ticks++)); do
+                kill -0 -- "-$render_pid" 2>/dev/null || break
+                sleep 1
+            done
+            kill -KILL -- "-$render_pid" 2>/dev/null || :
+        fi
+        render_code=0
+        wait "$render_pid" 2>/dev/null || render_code=$?
+        if ((render_late)); then render_code=124; fi
+        case $render_code in
+            0) render_note="render check: pass" ;;
+            1) render_note="render check: FAIL, $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL [^:]*: //; s/; [0-9]* sections;.*//' | cut -c1-200), listed in .pod/render-check.txt."
+                if ((render_tried)); then
+                    render_note="$render_note prd had its one try at them: show them at the stop."
+                else
+                    render_note="$render_note Run prd again before any check: it is told to fix them."
+                fi ;;
+            124) render_note="render check: not run: stopped at its $render_minutes-minute limit (render.minutes in pod.config)" ;;
+            *) render_note="render check: not run: $(head -n 1 .pod/render-check.txt | sed 's/^render-check: FAIL (not checked) //; s/^docs\/mockup\.html: //' | cut -c1-200)" ;;
+        esac
+    fi
+    printf "%s\n" "$render_note" >>"$report"
+    status_line "$render_note"
+fi
 status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
 # shellcheck disable=SC2034 # read by the exit trap
 status_open=0
 grep '^cost_usd:' "$scratch/usage"
+[[ -z $render_note ]] || printf "%s\n" "$render_note"
 printf "%s\n" "$report"
 case $(verdict_of "$report") in done|pass) exit 0 ;; *) exit 1 ;; esac

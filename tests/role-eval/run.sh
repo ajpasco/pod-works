@@ -100,6 +100,15 @@ new=$(git -C "$kit" rev-parse --short HEAD)
 [[ -z $(git -C "$kit" status --porcelain -- AGENTS.md CLAUDE.md roles guides run-role pod.config) ]] || new="$new+local"
 spent=0 runs=0 stop=""
 
+# fresh_shots <project>: a case's saved screenshots stand for a current render of its mockup, but cp -R copies
+# .pod/ before docs/, and run-role counts no PNG that is not newer than the mockup and its design files. Touch
+# them a second later, so even a coarse clock puts them after the copy.
+fresh_shots() {
+    [[ -n $(find "$1/.pod/screenshots" -name '*.png' -print -quit 2>/dev/null) ]] || return 0
+    sleep 1
+    find "$1/.pod/screenshots" -name '*.png' -exec touch {} +
+}
+
 # run_one <case> <kit dir> <label>: one run in a sealed throwaway project; sets rc to grade's exit, 6 at the cap.
 run_one() {
     local case=$1 from=$2 dir=$results/$1-$3 project=$work/$1-$3/project at="" role story files stops cost
@@ -120,6 +129,7 @@ run_one() {
         rm "$project/pod.config.bak"
         [[ -z $role_bin ]] || printf 'bin.%s=%s\n' "$provider" "$role_bin" >>"$project/pod.config"
         cp -R "$here/cases/${files:-$case}/files/." "$project/"
+        fresh_shots "$project"
         git -C "$project" add -A && git -C "$project" commit -qm "The kit and the $case fixture"
         if [[ -f $here/cases/$case/setup.sh ]]; then (cd "$project" && closed_env "$work" bash "$here/cases/$case/setup.sh"); fi
         at=$project

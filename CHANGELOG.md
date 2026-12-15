@@ -41,6 +41,75 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.2 - unreleased
+
+What changed for you:
+
+- **Mockups are measured in a browser.** After each mockup draft in a chosen look, a free check
+  with no AI draws `docs/mockup.html` in Chromium at phone and desktop width, light and dark, on
+  macOS and Linux with Playwright's headless shell (`npx playwright install chromium`). Where it
+  cannot run, on Windows, without that shell or before a look is chosen, the `prd` report says
+  "render check: not run" and why. It fails a
+  colour, font, type size, corner or shadow that is not the chosen look's, text too faint to read,
+  a button or link too small or too close to the next on a phone, a button drawn under something
+  else, such as a bar over a delete question, text that runs off the screen or spills out of its
+  button, an emoji used as an icon, and a decorative gradient or blur. `prd` redraws once with
+  the failures; any left are named at the stop.
+- **A fresh reviewer looks at the mockup.** After `prd-check`, a new `design-check` role that did
+  not draw the mockup opens screenshots of every screen and of the look used well, and judges what
+  a measurement cannot: whether your eye lands on the main task first, whether things that belong
+  together sit together, whether empty and error states say what to do next, and whether a screen
+  looks generic or unfinished beside the apps the mockup names. `prd` fixes once what the reviewer
+  is sure of and rates medium, and the reviewer checks again.
+- **Only the problems that matter at the stop.** You see only the reviewer's open findings that it
+  is sure of and rates medium or worse, meaning a user could miss the main task or the screen
+  looks broken, each with its screenshot. The rest are filed as backlog bugs
+  (`stories/BUG-<n>.md`) for later.
+- **The phone's first screen.** The reviewer also sees each screen's first 844 pixels on a phone,
+  from the screen's top (below a caption only when the screen is drawn in a frame with its own
+  header), with any bar docked to the bottom where a phone shows it, and checks that the main
+  action is there without scrolling and that the navigation is built for a phone, not squeezed
+  from the desktop.
+- **One mockup in the look you pick.** Pick a built-in look or give your own, and you are promised
+  one full mockup in it. Three directions to choose from come only with a design search. Before,
+  the look question could promise three drafts that never came.
+- **Light and dark, as your device is set.** A mockup follows the device's light or dark setting,
+  and both must work. The render check now fails a mockup that fixes itself to one mode, and `prd`
+  removes it; before, the check switched the mode itself and only noted it.
+- **No screen goes missing.** `prd-check` matches each journey step, and each confirmation, error,
+  empty or loading state a requirement names, to its screen in the mockup, and names any that is
+  missing, such as a delete question the PRD asks for. A reviewer looking at screenshots cannot see
+  a screen that was never drawn.
+- **The redraws stop.** The render check, `mockup-check`, `prd-check` and `design-check` share one
+  budget: five `prd` runs on the same words of yours, then `run-role` refuses a sixth and the loop
+  stops at you with what is left. A change you ask for, recorded under "Founder's words", starts a
+  new budget; a change of spacing alone does not. The render check's failures go back to `prd`
+  once for each state of your words, so a fault the look itself draws is not sent back again, and
+  every recheck reads screenshots taken after the last redraw.
+- **A redesign is reviewed in full.** After a clean `design-check` pass the next one checks every
+  screen again; only a report with findings narrows the recheck to them, and even then each screen
+  added or drawn differently since the reviewer last judged it is judged in full.
+- **The render check is safer and stricter.** The page it draws can read only its own folder and
+  reaches no network, WebRTC included. Chromium keeps its sandbox wherever it starts, and the
+  report says when it cannot, even when the page fails to render. The check stops at
+  `render.minutes` in `pod.config` (default 15), so a page that never finishes cannot hold the
+  project. A screen's `section` id must be a plain name, and an empty or hidden mockup, an empty or
+  hidden screen or a button cut in half by its box fails. Screenshots go only in folders inside the
+  project reached through no link, so clearing old ones cannot remove files elsewhere. Every
+  built-in look passes its own parts; with your own `tokens.json`, a rule it has no values for, or
+  colours or shadows in a form the check cannot read, is skipped and named. Its reports,
+  `.pod/render-check.txt` and `.json`, hold no full paths and are never committed.
+
+For kit maintainers: a new role eval, `prd-clarity`, has `prd` draw the full mockup from an
+approved PRD and grades it with the render check (`clarity=docs/mockup.html` in a case); the
+grader counts a check that could not run as no result. The check is
+`guides/design/render_check.py` with `render_collect.js`. `tests/role-eval/test_render_check.py`
+renders a known-good Clarity page and planted faults for each rule in headless Chromium, and
+`tests/run.sh` runs it; CI installs Playwright's headless shell on both runners and fails if the
+rendered tests cannot run. `run-role`
+runs the check after every `prd` run and saves the screenshots `design-check` reads in
+`.pod/screenshots/`.
+
 ## 0.6.1 - 2026-12-14
 
 What changed for you:
@@ -122,9 +191,10 @@ What changed for you:
   missing and only the role's process group can be ended. (#32) Git for Windows' `ps` cannot list
   processes this way, so on Windows a command a role starts in a session of its own can keep
   running after the role ends; use WSL if that matters to you.
-- **Time limits hold on Windows.** The Codex settings probe (10 seconds) and the `--kit-check`
-  lookup (15 seconds) are timed by the clock. They counted short sleeps, which take longer on
-  Windows: the 10-second probe could take 16 seconds or more.
+- **Short time limits hold on Windows.** The Codex settings probe (10 seconds) and the
+  `--kit-check` lookup (15 seconds) are timed by the clock. They counted short sleeps, which take
+  longer on Windows: the 10-second probe could take 16 seconds or more. `tests.minutes` still counts
+  one-second sleeps, so on Windows a test run can go a few percent past its limit.
 - **Run times read right.** A finish line rounds to the nearest minute, at least 1: a run of 2
   minutes and a few seconds says "finished in 2 min", not 3.
 - **`--tests` reads the committed settings.** `tests.minutes`, `status.updates` and

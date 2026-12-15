@@ -6,6 +6,8 @@
     python3 -I grade.py verdict <before passes> <after passes>  PROVED, ALREADY HELD or NOT PROVED
 
 run exits 0 pass, 1 fail, 2 expected failure, 3 no result, 4 usage limit, 5 expected failure that passed.
+A case with clarity=<mockup> also renders that mockup with render_check.py (its report, JSON and section PNGs
+go in the run directory); a checker that could not run (no Chromium) is no result, never a pass.
 """
 import importlib.util
 import json
@@ -37,7 +39,27 @@ def load(case_dir):
 
 def named_files(case):
     marks = [m.group(1) for m in (re.search(r" in (\S+)$", x) for x in case["expected-fail"]) if m]
-    return {entry.split(": ", 1)[0] for entry in case["has"] + case["lacks"] + case["proves"]} | set(marks)
+    rendered = []
+    if case.get("clarity"):
+        design = str(Path(case["clarity"]).parent / "design")
+        rendered = [case["clarity"]] + [f"{design}/{name}" for name in ("tokens.css", "components.css", "tokens.json")]
+    return {entry.split(": ", 1)[0] for entry in case["has"] + case["lacks"] + case["proves"]} | set(marks) | set(rendered)
+
+
+def clarity(case, run):
+    """Render the collected mockup with render_check.py: (passed, detail), or None when it could not be checked.
+    It runs in the run folder: the checker writes screenshots only inside its working folder."""
+    run = run.resolve()
+    out = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent.parent.parent / "guides" / "design" / "render_check.py"),
+                          str(run / "files" / case["clarity"]), "--json", str(run / "clarity.json"), "--shots", str(run / "shots")],
+                         capture_output=True, text=True, timeout=900, cwd=run)
+    (run / "clarity.txt").write_text(out.stdout + out.stderr)
+    if out.returncode == 2:
+        return None, (out.stdout.splitlines() or [out.stderr.strip()])[0]
+    fails = [line[5:] for line in out.stdout.splitlines() if line.startswith("FAIL ")]
+    if out.returncode == 0:
+        return True, "every render meets Clarity"
+    return False, f"{len(fails)} failures: " + "; ".join(fails[:6])[:900] if fails else out.stdout.strip()[:900]
 
 
 def collect(case, run, project):
@@ -131,6 +153,11 @@ def grade(case, run):
     for entry, want in [(e, True) for e in case["has"]] + [(e, False) for e in case["lacks"]]:
         name, rx = entry.split(": ", 1)
         checks[f"{name} {'has' if want else 'lacks'} {rx}"] = search(rx, read(run / "files" / name), want)
+    if case.get("clarity"):
+        passed, detail = clarity(case, run)
+        if passed is None:
+            return "none", {}, dict(info, why=f"clarity check not run: {detail}")
+        checks["clarity render"] = (passed, detail)
     if case.get("count"):
         info["counted"] = len([line for line in body.splitlines() if re.search(case["count"], line)])
     ok = all(passed for passed, _ in checks.values())

@@ -234,6 +234,21 @@ check("render: before the check", ev.render_before_check(tmp), (True, "22 full-m
 (state / "launches.log").write_text("101.000\tprd-check\tproduct\tclaude\n")
 check("render: no prd-check on the full mockup", ev.render_before_check(tmp), (False, "prd-check never ran on the full mockup"))
 
+# mockup-check's step 6 runs design-check after prd-check: every turn that may run prd-check may run it, and
+# the stand-in provider answers it.
+check("design-check allowed wherever prd-check is",
+      [f"{name} step {n}" for name, case in ev.CASES.items() for n, step in enumerate(case["steps"])
+       if "prd-check" in step["allowed"] and "design-check" not in step["allowed"]], [])
+with tempfile.TemporaryDirectory() as tmp:
+    (Path(tmp) / ".git").mkdir()
+    (Path(tmp) / ".pod" / "reports").mkdir(parents=True)
+    out = Path(tmp) / ".pod" / "reports" / "product-design-check-20260101T000000Z.md"
+    import subprocess
+    subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                    f'Read "{kit}/roles/design-check.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                   capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("the stand-in provider answers design-check", out.read_text().splitlines()[0] if out.exists() else "no report", "verdict: pass")
+
 if fails:
     print("\n".join(fails))
     sys.exit(1)
