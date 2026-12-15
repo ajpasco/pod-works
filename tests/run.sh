@@ -3434,6 +3434,9 @@ contains "$kit/roles/prd-check.md" "Check the guide's mockup rules from the sour
 contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
 contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
 contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
+# A clean design-check pass does not narrow the next review: only a report with findings does.
+contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck only those on new screenshots: fixed or not, nothing new.'
+lacks "$kit/roles/design-check.md" 'After an earlier report, recheck only its findings'
 # A screenshot reviewer cannot see a missing screen: prd-check walks each journey step and named state to the mockup.
 contains "$kit/roles/prd-check.md" 'Each `JRN-<n>` step and each confirmation, error, empty or loading state a requirement names is drawn. Name anything missing or extra.'
 contains "$kit/roles/prd.md" "change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it."
