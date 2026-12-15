@@ -108,7 +108,8 @@ app.chmod(0o755)
 code, text, _ = run(page("full-app", good), {"CLARITY_CHROMIUM": str(app)})
 check("a full browser app is not started: exit 2, FAIL", (code, "not a headless shell" in text), (2, True))
 code, text, _ = run(page("bad-tokens", good, tokens_json="{not json"))
-check("unreadable tokens.json: exit 1, FAIL", (code, text.startswith("render-check: FAIL"), "unreadable token file" in text), (1, True, True))
+check("unreadable tokens.json: exit 2, not checked (never a finding for the drawer)",
+      (code, text.startswith("render-check: FAIL (not checked)"), "unreadable token file" in text), (2, True, True))
 missing = scratch / "missing" / "docs" / "mockup.html"
 missing.parent.mkdir(parents=True)
 code, text, _ = run(missing)
@@ -386,13 +387,17 @@ if browser:
     check("unsafe section ids: nothing written outside the shot folder",
           sorted(str(p.relative_to(scratch / "id-shots")) for p in (scratch / "id-shots").rglob("*") if p.is_file() and p.parent != id_shots), [])
     check("unsafe section ids: the plain ones are still shot", (id_shots / "list-390.png").is_file(), True)
+    (id_shots / "gone-390.png").write_bytes(b"old")
+    run_args(page("recapture", good), "--shots", id_shots)
+    check("--shots removes the folder's old PNGs", (id_shots / "gone-390.png").exists(), False)
     kept = scratch / "id-shots" / "kept.png"
     kept.write_bytes(b"kept")
     linked = scratch / "id-linked"
     linked.mkdir()
     (linked / "list-390.png").symlink_to(kept)
     code, text, _ = run_args(page("linked-shot", good), "--shots", linked)
-    check("a link in the shot folder is refused, not written through", (code, "link" in text, kept.read_bytes() == b"kept"), (2, True, True))
+    check("a link in the shot folder is removed with the old PNGs, never written through",
+          (code, kept.read_bytes() == b"kept", (linked / "list-390.png").is_symlink()), (0, True, False))
     (scratch / "id-folder-link").symlink_to(scratch / "id-shots")
     code, text, _ = run_args(page("linked-folder", good), "--shots", scratch / "id-folder-link")
     check("a shot folder that is a link is refused", (code, "link" in text), (2, True))

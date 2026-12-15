@@ -1741,8 +1741,40 @@ EOF
     cp "$temp/pod.config.render" pod.config
     trust_config
     ok "the render check runs under a hard time limit that ends it and releases the lock"
-    rm -rf docs/design "$CALL_LOG.render"
-    git checkout -q -- docs/mockup.html
+    # The wiring: prd draws, the check renders and recaptures the screenshots every reviewer reads, its failures
+    # go back to prd once, the next failure goes to the stop, and all redraws share one budget per state of the
+    # founder's words.
+    prd_run() {
+        local expected=$1 actual=0
+        shift
+        REAL_PYTHON3=$(command -v python3) PATH="$render_bin:$PATH" invoke_role "$PWD" prd product --provider claude \
+            </dev/null >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
+        cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
+        [[ $actual == "$expected" ]] || { cat "$temp/output" >&2; fail "expected exit $expected, got $actual: prd product"; }
+        report_path=$(tail -n 1 "$temp/role-stdout")
+    }
+    printf 'initial PRD\n\n## Founder'"'"'s words\n\nA to-do list.\n' >docs/prd.md
+    rm -f .pod/reports/product-prd-*.md .pod/render-check.*
+    FAKE_RENDER=fail prd_run 0
+    contains "$CALL_LOG.render" "--shots .pod/screenshots/prd"
+    lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
+    contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. Run prd again before any check: it is told to fix them."
+    FAKE_RENDER=fail prd_run 0
+    contains "$CALL_LOG" "The render check failed on the mockup you drew last"
+    contains "$report_path" "render check: FAIL, 1 failures, listed in .pod/render-check.txt. prd had its one try at them: show them at the stop."
+    lacks "$report_path" "Run prd again"
+    FAKE_RENDER=fail prd_run 0
+    lacks "$CALL_LOG" "The render check failed on the mockup you drew last"
+    FAKE_RENDER=pass prd_run 0
+    FAKE_RENDER=pass prd_run 0
+    # Five prd runs on the same founder's words is the budget; the sixth is refused until the founder speaks.
+    FAKE_RENDER=pass prd_run 2
+    contains "$temp/output" "run-role: prd has drawn 5 times since the founder's words last changed"
+    printf 'More: a due date on each item.\n' >>docs/prd.md
+    FAKE_RENDER=pass prd_run 0
+    ok "after prd the render check recaptures the screenshots, sends its failures back once, and the redraws share one budget"
+    rm -rf docs/design "$CALL_LOG.render" .pod/screenshots .pod/render-check.* .pod/reports/product-prd-*.md
+    git checkout -q -- docs/mockup.html docs/prd.md
 else
     skip_python "the render check's wiring in run-role"
 fi

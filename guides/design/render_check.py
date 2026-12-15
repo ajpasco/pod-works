@@ -17,7 +17,8 @@ gradient or blur; nothing is requested but files in the mockup's own folder, and
 are loaded. The page reaches no network (no WebRTC UDP either). Chromium keeps its sandbox; on Linux, where it
 cannot start one (as root, or with user namespaces blocked), the check renders without it and says so.
 Spacing is reported, not failed.
---shots saves a PNG of every section[id] at 390 and 1280 in light mode as <id>-<width>.png.
+--shots saves a PNG of every section[id] at 390 and 1280 in light mode as <id>-<width>.png, after removing the
+folder's old PNGs.
 --phone-shots saves the first 844px a phone shows of every section, light, bars docked to the bottom of the
 screen in place, as <id>-390-first.png, after removing the folder's old ones.
 --look-shots saves the look's own panel of the preview page, light, at 390 and 1280, as look-<width>-<n>.png,
@@ -25,8 +26,8 @@ one PNG per screen height: the reference a design reviewer compares the mockup w
 A section id must be a plain name (letters, digits, - and _), or it fails and gets no PNG; no PNG is written
 through a link, and a shot folder that is a link is refused.
 
-Exit 0 pass; 1 FAIL (a rule broken, an unreadable token file, a missing mockup or a render error);
-2 FAIL, not checked (no Chromium, or a fault in this checker). Every non-zero exit prints FAIL.
+Exit 0 pass; 1 FAIL (a rule broken, a missing mockup or a render error); 2 FAIL, not checked (no Chromium, an
+unreadable token file, which is the look's and not the drawer's, or a fault in this checker). Every non-zero exit prints FAIL.
 CLARITY_CHROMIUM names a chrome-headless-shell; otherwise the newest Playwright chromium_headless_shell, then one on PATH.
 It never starts a full browser app, and passes --use-mock-keychain --password-store=basic, so no prompt can appear.
 """
@@ -152,10 +153,10 @@ class Look:
         path = design / "tokens.json"
         try:
             data = json.loads(path.read_text())
-        except (OSError, ValueError) as error:
-            raise RenderError(f"unreadable token file {path.name}: {error!r}")
+        except (OSError, ValueError) as error:  # the look's file, not the drawer's: never a finding for prd
+            raise NotChecked(f"unreadable token file {path.name}: {error!r}")
         if not isinstance(data, dict):
-            raise RenderError(f"unreadable token file {path.name}: not a JSON object")
+            raise NotChecked(f"unreadable token file {path.name}: not a JSON object")
         self.skipped = {}  # rule: the tokens it needed and the file lacks
 
         def take(rule, need, read, default=None):
@@ -1031,6 +1032,9 @@ def main():
                 folder.mkdir(parents=True, exist_ok=True)
         if phone:
             for old in phone.glob("*-first.png"):
+                old.unlink()
+        if shots:  # a screen the mockup no longer has leaves no picture behind
+            for old in shots.glob("*.png"):
                 old.unlink()
         for width, mode, script in RENDERS:
             label = f"{width} {mode}" + (" script on" if script else "")
