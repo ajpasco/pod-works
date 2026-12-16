@@ -10,7 +10,7 @@ You are the **founder**. The AI that talks to you is the **orchestrator**. It ne
 
 Quality checks always stay on:
 
-- Tests are written and locked **before** each feature is built, so a builder can't weaken a test to make it pass.
+- Tests are written and locked **before** each feature is built, so a builder can't quietly weaken a test to make it pass.
 - A separate reviewer and a separate tester check every feature.
 - GitHub runs the checks on every change and refuses to merge anything that fails. Merging into your main code is your decision: the orchestrator and its agents are told never to do it. They use your GitHub login, so this is a rule they follow, not a lock.
 

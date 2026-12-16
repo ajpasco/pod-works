@@ -16,6 +16,16 @@ English.
 pod-works on an existing codebase is not supported yet; an adopt step that reads your code and
 brings it under the kit is being built. [Before 1.0](#before-10) lists what else is still open.
 
+## Locked tests
+
+Each story's tests are written before its code, in a commit marked `Tests: STR-<n>`. That commit
+locks those test files. A builder can still change a locked test, but the commit has to say so: a
+`Test-change:` line naming the story, and a `Why:` line saying what is wrong with the test. GitHub
+runs `ci/test-lock.sh` on every pull request to enforce this. It runs the copy on the branch being
+merged into, so a pull request can't change the check that judges it. A separate reviewer then
+rules on each test change, and an invalid one is put back. So a builder can't quietly weaken a
+test to make it pass.
+
 ## Why I built this
 
 I'm a CTO who has led engineering teams of many sizes. Even with a good team, taking a product
@@ -142,7 +152,8 @@ At each one the orchestrator gives a recommendation and its reason.
 
 These hold on every story:
 
-- Tests are written before the code and then locked, so a builder can't weaken a test to pass it.
+- Tests are written before the code and then locked, so a builder can't quietly weaken a test to
+  pass it.
 - GitHub runs the checks on every change and refuses to merge a failure, once the branches are
   protected; your private-or-public answer sets that up.
 - Plain git hooks: no secrets or env files, no direct push to `main` or `release`.
