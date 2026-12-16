@@ -46,7 +46,7 @@ more side effects than benefits.
 
 | | My first kit | pod-works |
 |---|---|---|
-| Instructions written for the agents | 128,488 words | about 11,400 words |
+| Instructions written for the agents | 128,488 words | about 13,100 words |
 | What waits on you | seven planning gates, then an approval before every story | five decisions |
 
 The first real app I put through that kit was a mobile workout timer. Planning it took almost two
