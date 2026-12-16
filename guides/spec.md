@@ -14,7 +14,7 @@ Link each price and sourced stack decision to `## Sources` in `docs/spec.md`. Gi
 
 ## Hosting
 
-Follow the founder's hosting answer. Their own host: design for it; show no hosting price. A budget: recommend a host within it, with the monthly cost. Build only: production-ready and deployable anywhere (settings from the environment, standard database setup, a health check, written deploy steps); no deploy, deploy settings or deploy preview. That answer stands: offer no host to choose until the founder names one. Design around a named host's limits. If a choice is unusually expensive on that host, say so in one sentence.
+Follow the founder's hosting answer. Their own host: design for it; show no hosting price. A budget: recommend a host within it, with the monthly cost. Build only: ready to deploy on a standard host (settings from the environment, standard database setup, a health check, written deploy steps); no deploy, deploy settings or deploy preview. That answer stands: offer no host to choose until the founder names one. Design around a named host's limits. If a choice is unusually expensive on that host, say so in one sentence.
 
 ## Design rules
 

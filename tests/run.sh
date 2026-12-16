@@ -3692,7 +3692,7 @@ contains "$kit/guides/flows/tier-stop.md" 'ask the budget'
 contains "$kit/guides/flows/tier-stop.md" '"Shall we just build the app and you handle deployment?"'
 contains "$kit/guides/spec.md" 'Their own host: design for it; show no hosting price.'
 contains "$kit/guides/spec.md" 'recommend a host within it, with the monthly cost'
-contains "$kit/guides/spec.md" 'Build only: production-ready and deployable anywhere'
+contains "$kit/guides/spec.md" 'Build only: ready to deploy on a standard host'
 contains "$kit/guides/spec.md" 'no deploy'
 contains "$kit/guides/spec.md" "Design around a named host's limits."
 contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one sentence'
