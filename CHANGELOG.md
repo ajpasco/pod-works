@@ -56,6 +56,10 @@ What changed for you:
   workarounds" and "every requirement can now be tested" while a medium bug was open.
 - **After updating, every bug file counts as open until it has a line `Status: fixed`.** Older bugs
   may say "Resolved" or similar; add that exact line to each one that is fixed.
+- **The README now leads with the test lock**: how a story's tests are locked before its code is
+  written, and why a builder can't quietly weaken one. When you build with no host yet, the spec
+  guide now asks for an app ready to deploy on a standard host. It used to say "production-ready
+  and deployable anywhere", which claimed more than the kit delivers.
 
 For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It reads only
 fields with a strict format and never the prose of a report: a bug in `stories/BUG-<n>.md` (or an
