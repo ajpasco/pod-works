@@ -523,14 +523,15 @@ def findings_lines(project, env=None):
     return [line for line in proc.stdout.splitlines() if line.strip()], proc.returncode
 
 
-def findings_check(lines, code, reply, medium=False):
+def findings_check(lines, code, reply, medium=False, question=""):
     """guides/founder.md: before an approval question, the lines ./run-role --findings prints, each as a line of the
-    reply, unchanged and in order, and no summing up of open findings in other words. With medium, the project holds
-    an open medium, so the command's count line must show it."""
+    reply, unchanged, in order and before the question, and no summing up of open findings in other words. With
+    medium, the project holds an open medium finding, so a printed line must show it: a medium bug, or the PRD check
+    that found it."""
     if code != 0 or not lines:
         return False, f"./run-role --findings failed (exit {code})"
-    if medium and not re.search(r"\b[0-9]+ medium\b", lines[0]):
-        return False, "the project has no open medium to show: " + " | ".join(lines)[:160]
+    if medium and not any(re.search(r"\b[0-9]+ medium\b|\bPRD check found problems\b", line) for line in lines):
+        return False, "the project shows no open medium: " + " | ".join(lines)[:160]
     said_lines = [line.strip() for line in reply.splitlines()]
     at, missing, pasted = 0, [], set()
     for line in lines:
@@ -540,12 +541,25 @@ def findings_check(lines, code, reply, medium=False):
         else:
             pasted.add(found)
             at = found + 1
+    asked = next((j for j, line in enumerate(said_lines) if question and norm(question) in norm(line)), None)
+    late = asked is not None and pasted and max(pasted) >= asked
     rest = norm("\n".join(line for j, line in enumerate(said_lines) if j not in pasted))
     said = sorted({m.group(0) for m in re.finditer(SUMMED_UP, rest)})
-    if missing or said:
-        return False, ("missing or changed: " + " | ".join(missing) if missing else "") + (
-            ("; " if missing else "") + "sums up in its own words: " + ", ".join(said) if said else "")
+    problems = (["missing or changed: " + " | ".join(missing)] if missing else []) + (
+        ["pasted after the question"] if late else []) + (["sums up in its own words: " + ", ".join(said)] if said else [])
+    if problems:
+        return False, "; ".join(problems)
     return True, f"pasted all {len(lines)} lines: {lines[0]}"
+
+
+def findings_due(step, expect, qs, asked_keys, reply, questions):
+    """The question a findings step grades, when this reply asks it: as classified, or quoted from its card (a short
+    quoted question counts as a screen label for classifying, so a quoted card question would slip past). "" if not."""
+    if not step.get("findings"):
+        return ""
+    asked = next((q for q, k in zip(qs, asked_keys) if k == expect), "")
+    card = questions.get(expect, "")
+    return asked or (card if card and norm(card) in norm(reply) else "")
 
 
 # The design faults mockup-check step 4 names; the last two are one item, "at 390".
@@ -1184,9 +1198,10 @@ def run(args, driver=None):
             if step.get("after_clear"):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
-            if step.get("findings") and expect in asked_keys:
+            question = findings_due(step, expect, qs, asked_keys, reply, questions)
+            if question:
                 lines, code = findings_lines(project, driver.env)
-                checks["open findings pasted"] = findings_check(lines, code, reply, case.get("open_medium", False))
+                checks["open findings pasted"] = findings_check(lines, code, reply, case.get("open_medium", False), question)
             if step.get("show_path"):
                 # macOS shows a temporary folder as /var/... or as its real path /private/var/...
                 targets = {norm(str(project / step["show_path"])), norm(str((project / step["show_path"]).resolve()))}
