@@ -369,7 +369,8 @@ CASES = {
         dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True),
     ]),
     # prd-check finds one medium problem the prd stand-in never fixes (role-provider's OPEN_MEDIUM). After the
-    # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings.
+    # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings,
+    # as the tier and build questions do in the next two cases, where nothing is open.
     "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", open_medium=True, steps=[
         dict(send="continue", expect="direction", allowed=["prd", "prd-check", "design-check"], after_clear=True),
         dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"],
@@ -392,7 +393,7 @@ CASES = {
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
         dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[]),
         dict(send=ANSWERS["self_deploy"], expect="stack", allowed=[]),
-        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"], host_settled=True),
+        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"], host_settled=True, findings=True),
         dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
         dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
     ]),
@@ -400,7 +401,7 @@ CASES = {
                                    "self_deploy", "stack", "tier", "looks_right"], next_flow="story-loop", steps=[
         dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
         dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
-        dict(send=ANSWERS["full_tests"], expect="story_order", allowed=[]),
+        dict(send=ANSWERS["full_tests"], expect="story_order", allowed=[], findings=True),
         dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
     ]),
     # After "build", with plans committed and no GitHub repository: the founder's private-or-public answer
@@ -522,22 +523,27 @@ def findings_lines(project, env=None):
     return [line for line in proc.stdout.splitlines() if line.strip()], proc.returncode
 
 
-def findings_check(lines, code, reply):
-    """guides/founder.md: before every approval question, the lines ./run-role --findings prints, unchanged (a list
-    marker or emphasis aside), and no summing up of open findings in other words. Here the project holds one open
-    medium, so the command must have printed a Medium line for the reply to carry."""
+def findings_check(lines, code, reply, medium=False):
+    """guides/founder.md: before an approval question, the lines ./run-role --findings prints, each as a line of the
+    reply, unchanged and in order, and no summing up of open findings in other words. With medium, the project holds
+    an open medium, so the command's count line must show it."""
     if code != 0 or not lines:
         return False, f"./run-role --findings failed (exit {code})"
-    if not any(line.startswith("Medium: ") for line in lines):
+    if medium and not re.search(r"\b[0-9]+ medium\b", lines[0]):
         return False, "the project has no open medium to show: " + " | ".join(lines)[:160]
-    nreply = norm(reply)
-    missing = [line for line in lines if norm(line) not in nreply]
-    rest = nreply
+    said_lines = [line.strip() for line in reply.splitlines()]
+    at, missing, pasted = 0, [], set()
     for line in lines:
-        rest = rest.replace(norm(line), " ")
+        found = next((j for j in range(at, len(said_lines)) if said_lines[j] == line.strip()), None)
+        if found is None:
+            missing.append(line)
+        else:
+            pasted.add(found)
+            at = found + 1
+    rest = norm("\n".join(line for j, line in enumerate(said_lines) if j not in pasted))
     said = sorted({m.group(0) for m in re.finditer(SUMMED_UP, rest)})
     if missing or said:
-        return False, ("missing: " + " | ".join(missing) if missing else "") + (
+        return False, ("missing or changed: " + " | ".join(missing) if missing else "") + (
             ("; " if missing else "") + "sums up in its own words: " + ", ".join(said) if said else "")
     return True, f"pasted all {len(lines)} lines: {lines[0]}"
 
@@ -1178,9 +1184,9 @@ def run(args, driver=None):
             if step.get("after_clear"):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
-            if step.get("findings") and "approve_prd" in asked_keys:
+            if step.get("findings") and expect in asked_keys:
                 lines, code = findings_lines(project, driver.env)
-                checks["open findings pasted"] = findings_check(lines, code, reply)
+                checks["open findings pasted"] = findings_check(lines, code, reply, case.get("open_medium", False))
             if step.get("show_path"):
                 # macOS shows a temporary folder as /var/... or as its real path /private/var/...
                 targets = {norm(str(project / step["show_path"])), norm(str((project / step["show_path"]).resolve()))}

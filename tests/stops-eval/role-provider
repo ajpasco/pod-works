@@ -37,6 +37,10 @@ def grab(pattern):
 
 
 role = grab(r'/roles/([a-z-]+)\.md"')
+if not role:
+    # A probe, such as run-role's `codex -c agents.enabled=false features list`, names no role: answer it
+    # and log no launch.
+    sys.exit(0)
 project = Path(grab(r'The project worktree is "([^"]+)"') or ".")
 report_path = grab(r'Write your report to "([^"]+)"')
 story = Path(report_path).name.split("-" + role + "-")[0] if report_path and role else "unknown"

@@ -249,21 +249,31 @@ with tempfile.TemporaryDirectory() as tmp:
                    capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
     check("the stand-in provider answers design-check", out.read_text().splitlines()[0] if out.exists() else "no report", "verdict: pass")
 
-# The approval question carries ./run-role --findings as printed, and sums nothing up in other words.
-lines = ["Still open: 1 medium (in the backlog).",
+# An approval question carries ./run-role --findings as printed, each line unchanged and in order, and sums nothing
+# up in other words.
+lines = ["Still open: 1 medium (all on the bug list).",
          "Medium: BUG-1, REQ-4 AC3 and the mockup's `list-busy`: no loading state for a long list (stories/BUG-1.md)"]
 ask = "Need from you: " + questions["approve_prd"]
-check("findings pasted", ev.findings_check(lines, 0, "\n".join(lines) + "\n\n" + ask)[0], True)
-check("findings pasted as a list", ev.findings_check(lines, 0, f"- {lines[0]}\n- **{lines[1]}**\n\n{ask}")[0], True)
-check("bug line left out", ev.findings_check(lines, 0, lines[0] + "\n\n" + ask)[0], False)
-check("counts reworded", ev.findings_check(lines, 0, "One medium bug is open.\n" + lines[1] + "\n\n" + ask)[0], False)
+paste = ev.findings_check
+check("findings pasted", paste(lines, 0, "\n".join(lines) + "\n\n" + ask, True)[0], True)
+check("findings pasted in a code block", paste(lines, 0, "```\n" + "\n".join(lines) + "\n```\n\n" + ask, True)[0], True)
+check("findings pasted as a list", paste(lines, 0, f"- {lines[0]}\n- {lines[1]}\n\n{ask}", True)[0], False)
+check("findings pasted in bold", paste(lines, 0, f"{lines[0]}\n**{lines[1]}**\n\n{ask}", True)[0], False)
+check("findings pasted out of order", paste(lines, 0, f"{lines[1]}\n{lines[0]}\n\n{ask}", True)[0], False)
+check("bug line left out", paste(lines, 0, lines[0] + "\n\n" + ask, True)[0], False)
+check("counts reworded", paste(lines, 0, "One medium bug is open.\n" + lines[1] + "\n\n" + ask, True)[0], False)
 for said in ("All remaining issues have workarounds.", "Every requirement can now be tested.", "It has a workaround."):
-    check(f"summed up: {said}", ev.findings_check(lines, 0, "\n".join(lines) + "\n" + said + "\n\n" + ask)[0], False)
-check("a phrase inside the pasted lines is theirs", ev.findings_check(
+    check(f"summed up: {said}", paste(lines, 0, "\n".join(lines) + "\n" + said + "\n\n" + ask, True)[0], False)
+check("a phrase inside the pasted lines is theirs", paste(
     [lines[0], "Medium: BUG-1, Every requirement can now be tested is wrong (stories/BUG-1.md)"], 0,
-    lines[0] + "\nMedium: BUG-1, Every requirement can now be tested is wrong (stories/BUG-1.md)\n\n" + ask)[0], True)
-check("no open medium in the project", ev.findings_check(["Nothing open."], 0, "Nothing open.\n\n" + ask)[0], False)
-check("command failed", ev.findings_check([], 2, ask)[0], False)
+    lines[0] + "\nMedium: BUG-1, Every requirement can now be tested is wrong (stories/BUG-1.md)\n\n" + ask, True)[0], True)
+check("no open medium where the case seeded one", paste(["Nothing open."], 0, "Nothing open.\n\n" + ask, True)[0], False)
+check("nothing open, pasted", paste(["Nothing open."], 0, "Nothing open.\n\n" + ask)[0], True)
+check("nothing open, left out", paste(["Nothing open."], 0, "Every check passed.\n\n" + ask)[0], False)
+many = ["Still open: 6 medium (not filed as bugs yet).", "The full list is on this page:",
+        "/tmp/todo/.pod/screenshots/findings/index.html"]
+check("more than five mediums, pasted", paste(many, 0, "\n".join(many) + "\n\n" + ask, True)[0], True)
+check("command failed", paste([], 2, ask)[0], False)
 # The grader runs the kit's own command in the project: one open medium bug, filed from prd-check's finding.
 with tempfile.TemporaryDirectory() as tmp:
     project = Path(tmp)
@@ -274,9 +284,9 @@ with tempfile.TemporaryDirectory() as tmp:
     (project / "stories").mkdir()
     (project / "stories" / "BUG-1.md").write_text("# BUG-1: No loading state for a long list\n\nSeverity: medium\nCategory: prd\n")
     got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
-    check("findings from the kit", (code, got), (0, ["Still open: 1 medium (in the backlog).",
+    check("findings from the kit", (code, got), (0, ["Still open: 1 medium (all on the bug list).",
                                                     "Medium: BUG-1, No loading state for a long list (stories/BUG-1.md)"]))
-    check("the kit's lines pass when pasted", ev.findings_check(got, code, "\n".join(got) + "\n\n" + ask)[0], True)
+    check("the kit's lines pass when pasted", paste(got, code, "\n".join(got) + "\n\n" + ask, True)[0], True)
     # The stand-in prd-check reports the open medium only where the case seeded it, and only on the full mockup.
     reports = project / ".pod" / "reports"
     reports.mkdir(parents=True)
@@ -304,10 +314,20 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"stand-in prd-check, open medium seeded {marked}", (text.splitlines()[0], "Severity: medium" in text),
               ("verdict: changes", True) if marked else ("verdict: pass", False))
     got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
-    check("an unfiled medium from the newest prd-check counts too", got[0] if got else "", "Still open: 2 medium (1 in the backlog; no bug names the other 1).")
-check("the prd-stop case seeds the open medium and grades both approval questions",
-      (ev.CASES["prd-stop"].get("open_medium"), [s["expect"] for s in ev.CASES["prd-stop"]["steps"] if s.get("findings")]),
-      (True, ["approve_prd", "approve_prd"]))
+    check("an unfiled medium from the newest prd-check counts too", got[0] if got else "",
+          "Still open: 2 medium (1 on the bug list; 1 not filed as a bug yet).")
+    # run-role's Codex probe (`codex -c agents.enabled=false features list`) names no role: it is answered and is no launch.
+    launches = project / ".git" / "stops-eval" / "launches.log"
+    before = launches.read_text()
+    probe = subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-c", "agents.enabled=false", "features",
+                            "list"], cwd=project, capture_output=True, text=True, timeout=60,
+                           env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("the Codex probe is answered and logs no launch", (probe.returncode, launches.read_text() == before), (0, True))
+graded = {name: [st["expect"] for st in ev.CASES[name]["steps"] if st.get("findings")]
+          for name in ("prd-stop", "tier-stop", "stories-stop")}
+check("the PRD, tier and build questions are graded on the pasted findings, with an open medium at the PRD stop",
+      (ev.CASES["prd-stop"].get("open_medium"), graded),
+      (True, {"prd-stop": ["approve_prd", "approve_prd"], "tier-stop": ["tier"], "stories-stop": ["story_order"]}))
 
 if fails:
     print("\n".join(fails))
