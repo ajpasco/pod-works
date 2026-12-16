@@ -308,237 +308,189 @@ printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
 expect 0 "$kit/ci/severity-check.sh"
 ok "severity check reads BUG-<n> files as well as B-<n> files"
 
-# ./run-role --findings (ci/findings.sh): what is still open, counted with no model, which the orchestrator pastes
-# unchanged before each approval question (guides/founder.md). Exact counts by severity; a line for every item up
-# to five, else for each critical and high one, with the full list on a page.
+# ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
+# strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
+# page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
 contains "$kit/guides/founder.md" 'Before asking, or asking again, for PRD approval, tier, build, merge or release, paste `./run-role --findings` output unchanged. Never summarize open findings.'
-contains "$kit/guides/defects.md" 'Give each bug filed from a finding a `Source: <file>, finding <n>` line, as `./run-role --findings` names it, including entries in `docs/mockup-findings.md`'
 contains "$kit/guides/defects.md" 'When a bug'"'"'s fix merges, or a PRD or mockup change fixes it, add `Status: fixed` to its file.'
+lacks "$kit/guides/defects.md" 'Source:'
 contains "$kit/guides/flows/story-loop.md" 'After a `fix` merges, add `Status: fixed` to its bug file on the batch.'
 contains "$kit/guides/flows/batch-stop.md" 'Run `./run-role --findings` in the batch worktree.'
 lacks "$kit/guides/flows/mockup-check.md" 'Show only'
 contains "$kit/GUIDE.md" '`ci/findings.sh`'
 new_repo "$temp/findings"
+findings_root=$(git rev-parse --show-toplevel)
+findings_page=.pod/screenshots/findings/index.html
 expect 0 "$kit/run-role" --findings
-equal "$(cat "$temp/output")" "Nothing open."
+cat >"$temp/expected" <<OUT
+No open bugs.
+No check has run yet.
+Read the open bugs and the newest check reports in full: $findings_root/$findings_page
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: nothing open"; }
+contains "$findings_page" '<!DOCTYPE html>'
+contains "$findings_page" '<p>None.</p>'
 expect 2 "$kit/run-role" --findings now
 contains "$temp/output" "| --findings"
-# A bug is open until its file says fixed, resolved or closed: a merged `Tests: BUG-<n>` commit is not enough.
+# A bug is fixed only by a line that is exactly `Status: fixed`; its one strict Severity line rates it, else unrated.
 mkdir stories
 printf '# BUG-1: Tasks vanish after a restart\n\nSeverity: critical\nCategory: data\n' >stories/BUG-1.md
 printf '# BUG-2 — Deploy fails on a fresh host\n\nSeverity: high\nCategory: deploy\n' >stories/BUG-2.md
 printf '# B-3: Empty list has no message\n\nSeverity: medium\nCategory: prd\n' >stories/B-3.md
 printf '# BUG-4: Buttons sit 2px apart\nSeverity: low\nCategory: visual\n' >stories/BUG-4.md
-printf '# BUG-5: Settled in the mockup\nStatus: fixed in prd round 3\nSeverity: medium\nCategory: prd\n' >stories/BUG-5.md
-printf '# BUG-6: Its tests merged, its fix did not\nStatus: open\nSeverity: low\nCategory: visual\n' >stories/BUG-6.md
-printf '# BUG-12: Resolved, as Codex writes it\nStatus: Resolved in planning, verified by a recheck\nSeverity: low\nCategory: prd\n' \
-    >stories/BUG-12.md
-git add -A
-git commit -qm "File the bugs"
-git commit -qm "Test BUG-6" -m "Tests: BUG-6" --allow-empty
+printf '# BUG-5: Settled in the mockup\nStatus: fixed\nSeverity: medium\nCategory: prd\n' >stories/BUG-5.md
+printf '# BUG-6: Waiting for a recheck\nStatus: fixed-pending-verification\nSeverity: low\nCategory: visual\n' >stories/BUG-6.md
+printf '# BUG-7: Capital F\nStatus: Fixed\nSeverity: medium\nCategory: prd\n' >stories/BUG-7.md
+printf '# BUG-8: Resolved, as Codex writes it\nStatus: Resolved in planning\nSeverity: low\nCategory: prd\n' >stories/BUG-8.md
+printf '# BUG-9: No severity\nCategory: prd\n' >stories/BUG-9.md
+printf '# BUG-10: Two severities\nSeverity: low\nSeverity: high\nCategory: core-flow\n' >stories/BUG-10.md
+printf '# BUG-11: Fixed, written on Windows\r\nStatus: fixed\r\nSeverity: low\r\nCategory: visual\r\n' >stories/BUG-11.md
+printf '# BUG-12: Fixed, with a trailing space\nStatus: fixed \nSeverity: low\nCategory: visual\n' >stories/BUG-12.md
+printf '# BUG-13: A capital severity\nSeverity: High\nCategory: prd\n' >stories/BUG-13.md
+printf '# BUG-14: Medium or sure\nSeverity: medium|sure\nCategory: prd\n' >stories/BUG-14.md
 expect 0 "$kit/run-role" --findings
-cat >"$temp/expected" <<'OUT'
-Still open: 1 critical, 1 high, 1 medium, 2 low (all on the bug list).
-Critical: BUG-1, Tasks vanish after a restart (stories/BUG-1.md)
-High: BUG-2, Deploy fails on a fresh host (stories/BUG-2.md)
-Medium: B-3, Empty list has no message (stories/B-3.md)
-Low: BUG-4, Buttons sit 2px apart (stories/BUG-4.md)
-Low: BUG-6, Its tests merged, its fix did not (stories/BUG-6.md)
+cat >"$temp/expected" <<OUT
+Open bugs: 1 critical, 1 high, 2 medium, 3 low, 4 unrated.
+Critical: BUG-1 (stories/BUG-1.md)
+High: BUG-2 (stories/BUG-2.md)
+Unrated: BUG-9 (stories/BUG-9.md)
+Unrated: BUG-10 (stories/BUG-10.md)
+Unrated: BUG-13 (stories/BUG-13.md)
+Unrated: BUG-14 (stories/BUG-14.md)
+No check has run yet.
+Read the open bugs and the newest check reports in full: $findings_root/$findings_page
 OUT
-cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: counts and lines for five open bugs"; }
-[[ ! -e .pod/screenshots ]] || fail "findings wrote a page for five items"
-ok "findings counts open bugs by severity with a line each, leaving out only a bug whose Status: line says fixed or resolved"
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: open bugs"; }
+for n in 1 2 4 6 7 8 9 10 13 14; do contains "$findings_page" "stories/BUG-$n.md</p>"; done
+contains "$findings_page" 'stories/B-3.md</p>'
+for n in 5 11 12; do lacks "$findings_page" "stories/BUG-$n.md"; done
+contains "$findings_page" 'Status: fixed-pending-verification'
+contains "$findings_page" '# BUG-2 — Deploy fails on a fresh host'
+ok "findings counts every bug without an exact Status: fixed line, by its one strict Severity line or as unrated, and shows each in full"
 
-# Check reports: only the newest of each role counts. A finding is on the bug list only when an open bug's Source:
-# line names its file and number; a Source: with no number, or a fixed bug's, files nothing, and a recheck that
-# repeats a filed finding counts until a bug names it too.
-new_repo "$temp/findings-reports"
-mkdir -p stories docs .pod/reports
+# Checks: the newest report of each role with verdict pass or changes, shown in full, findings and all, even when it
+# passed; each newer one that did not finish is named and shown; story review reports and older reports stay out.
+new_repo "$temp/findings-checks"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p docs .pod/reports
 findings_report() {
     local path=$1 verdict=$2
     shift 2
     { printf 'role: check\nstory: product\nverdict: %s\ncommits:\ntests:\nscreenshots:\n---\n' "$verdict"; printf '%s\n' "$@"; } >"$path"
 }
-findings_report .pod/reports/product-prd-check-20261201T100000Z.md changes 'Findings:' '' \
-    '1. REQ-1 AC1, an earlier finding. Severity: high. Category: prd.'
-findings_report .pod/reports/product-prd-check-20261202T100000Z.md changes 'I checked the PRD. Findings:' '' \
-    '1. REQ-2 AC2, the empty list words. Severity: medium. Category: prd.' '   - Cause: the PRD and the mockup differ.' \
-    '2. Mockup `tasks-busy` at 390. Severity: low. Category: visual.' \
-    '3. REQ-4 AC1, sign-up wording. Severity: low. Category: prd.' \
-    '4. REQ-5 AC1, a label. Severity: low. Category: prd.'
-findings_report .pod/reports/product-design-check-20261201T110000Z.md changes 'Category: visual for all findings.' '' \
-    '- Tasks: busy | 390 | .pod/screenshots/prd/tasks-busy-390.png | check 3 | Severity: low | sure | Title and list start at different edges.'
-findings_report .pod/reports/product-design-check-20261202T110000Z.md pass 'A recheck. Category: visual' '' \
-    '- Tasks: busy | 390 | .pod/screenshots/prd/tasks-busy-390.png | check 3 | Severity: low | sure | Still at different edges.'
-printf '%s\n' '# BUG-8: Empty list words differ' 'Severity: medium' 'Category: prd' \
-    'Source: .pod/reports/product-prd-check-20261202T100000Z.md, finding 1' 'Source: docs/mockup-findings.md' >stories/BUG-8.md
-printf '%s\n' '# BUG-10: Edges do not line up' 'Severity: low' 'Category: visual' \
-    'Source: `.pod/reports/product-design-check-20261201T110000Z.md`, finding 1' \
-    'Source: .pod/reports/product-prd-check-20261202T100000Z.md, findings 3 and 4' >stories/BUG-10.md
-printf '%s\n' '# BUG-11: Busy screen at 390' 'Status: fixed' 'Severity: low' 'Category: visual' \
-    'Source: .pod/reports/product-prd-check-20261202T100000Z.md, finding 2' >stories/BUG-11.md
-printf '%s\n' '# Mockup findings' '' '## Design checks' '' '- Cards or tiles with no job: none found.' '' '## Findings' '' \
-    '### Thumb reach on tasks-busy' '' 'Severity: medium' 'Category: visual' '' 'Add task sits at the top at 390.' >docs/mockup-findings.md
-expect 0 "$kit/run-role" --findings
-cat >"$temp/expected" <<'OUT'
-Still open: 2 medium, 3 low (2 on the bug list; 3 not filed as bugs yet).
-Medium: BUG-8, Empty list words differ (stories/BUG-8.md)
-Medium: Thumb reach on tasks-busy (docs/mockup-findings.md, finding 1)
-Low: BUG-10, Edges do not line up (stories/BUG-10.md)
-Low: Tasks: busy, 390: Still at different edges (.pod/reports/product-design-check-20261202T110000Z.md, finding 1)
-Low: Mockup `tasks-busy` at 390 (.pod/reports/product-prd-check-20261202T100000Z.md, finding 2)
-OUT
-cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: report findings"; }
-printf 'Source: .pod/reports/product-design-check-20261202T110000Z.md, finding 1\n' >>stories/BUG-10.md
-printf 'Source: docs/mockup-findings.md, finding 1\n' >>stories/BUG-8.md
-printf '%s\n' '# BUG-13: Busy screen at 390, again' 'Severity: low' 'Category: visual' \
-    'Source: .pod/reports/product-prd-check-20261202T100000Z.md, finding 2' >stories/BUG-13.md
-expect 0 "$kit/run-role" --findings
-equal "$(head -n 1 "$temp/output")" "Still open: 1 medium, 2 low (all on the bug list)."
-ok "findings counts the newest check reports and the mockup findings, leaving out only what an open bug's Source: line names by number"
-
-# A newest report whose verdict is changes but which rates nothing is named, to be read; a rated finding on a line of
-# its own takes its title from the line above; an unknown severity is shown like a serious one; CRLF files read.
-new_repo "$temp/findings-read"
-mkdir -p stories .pod/reports
-findings_report .pod/reports/product-spec-check-20261202T110000Z.md pass 'No problems.'
-findings_report .pod/reports/product-spec-check-20261202T120000Z.md changes 'Medium tier: drop the queue; no requirement needs it.'
-findings_report .pod/reports/batch-1-batch-review-20261203T090000Z.md changes \
-    '1. STR-2 and STR-3 write the tasks table in different orders.' '   Severity: high' '   Category: core-flow'
-findings_report .pod/reports/batch-1-qa-20261203T100000Z.md pass 'Ran every row.' '' 'Sign-in after a password reset  ' \
-    'Severity: medium  ' 'Category: core-flow  ' 'Workaround: sign in twice.'
-findings_report .pod/reports/product-design-check-20261202T130000Z.md pass 'Every screen leads with its main task.'
-printf '# BUG-11: Rated with a word the guide lacks\r\nSeverity: urgent\r\nCategory: prd\r\n' >stories/BUG-11.md
-expect 0 "$kit/run-role" --findings
-findings_root=$(git rev-parse --show-toplevel)
-cat >"$temp/expected" <<OUT
-Still open: 1 high, 1 medium, 1 unrated (1 on the bug list; 2 not filed as bugs yet).
-High: STR-2 and STR-3 write the tasks table in different orders (.pod/reports/batch-1-batch-review-20261203T090000Z.md, finding 1)
-Unrated: BUG-11, Rated with a word the guide lacks (stories/BUG-11.md)
-Medium: Sign-in after a password reset (.pod/reports/batch-1-qa-20261203T100000Z.md, finding 1)
-A check asked for changes but rated no finding, so it is not counted above. Read it:
-$findings_root/.pod/reports/product-spec-check-20261202T120000Z.md
-OUT
-cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: reports to read"; }
-rm stories/BUG-11.md .pod/reports/batch-1-*.md
-expect 0 "$kit/run-role" --findings
-exact "$temp/output" "Nothing rated is open."
-lacks "$temp/output" "Nothing open."
-contains "$temp/output" "$findings_root/.pod/reports/product-spec-check-20261202T120000Z.md"
-ok "findings names a newest report that asks for changes but rates nothing, and shows an unknown severity"
-
-# A newest check that did not finish (verdict failed or blocked) is named, and the one before it still counts.
-new_repo "$temp/findings-unfinished"
-mkdir -p .pod/reports
-findings_report .pod/reports/product-prd-check-20261202T100000Z.md changes 'Findings:' '' \
-    '1. REQ-2 AC2, the empty list words. Severity: medium. Category: prd.'
+findings_report .pod/reports/product-prd-check-20261201T100000Z.md changes '1. An older finding. Severity: high.'
+findings_report .pod/reports/product-prd-check-20261202T100000Z.md pass 'One low problem is left.' '' \
+    '1. REQ-4 AC1, sign-up wording. Severity: low. Category: prd.'
+findings_report .pod/reports/product-design-check-20261202T110000Z.md changes \
+    '- Tasks: busy | 390 | tasks-busy-390.png | check 3 | Severity: medium|sure | Title and list start at different edges.'
 printf 'verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit 1).\n' \
-    >.pod/reports/product-prd-check-20261202T110000Z.md
-printf 'verdict: blocked\n---\nThe app would not start.\n' >.pod/reports/batch-1-qa-20261203T100000Z.md
+    >.pod/reports/product-design-check-20261202T120000Z.md
+printf 'verdict: blocked\n---\nThe browser would not start.\n' >.pod/reports/product-design-check-20261202T130000Z.md
+printf 'verdict: failed\n---\nNo report written (provider exit 1).\n' >.pod/reports/product-spec-check-20261203T090000Z.md
+findings_report .pod/reports/batch-1-qa-20261204T100000Z.md pass 'Ran every row.' '' \
+    'Sign-in after a password reset' 'Severity: medium' 'Category: core-flow' 'Workaround: sign in twice.' \
+    'The reset page echoes <script>alert(1)</script> and <img src=x onerror=y> from https://evil.example/x?a=1&b=2'
+findings_report .pod/reports/STR-2-review-20261205T100000Z.md changes '1. A review finding. Severity: high.'
+printf '%s\n' '# Mockup findings' '' '### Thumb reach on tasks-busy' 'Severity: medium' 'Add task sits at the top at 390.' \
+    >docs/mockup-findings.md
 expect 0 "$kit/run-role" --findings
-findings_root=$(git rev-parse --show-toplevel)
 cat >"$temp/expected" <<OUT
-Still open: 1 medium (not filed as a bug yet).
-Medium: REQ-2 AC2, the empty list words (.pod/reports/product-prd-check-20261202T100000Z.md, finding 1)
-The newest prd-check did not finish, so it is not counted above. Read it:
-$findings_root/.pod/reports/product-prd-check-20261202T110000Z.md
-The newest qa did not finish, so it is not counted above. Read it:
-$findings_root/.pod/reports/batch-1-qa-20261203T100000Z.md
+No open bugs.
+Newest checks: PRD check passed; design check found problems; QA passed.
+A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T120000Z.md
+A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T130000Z.md
+A spec check report did not finish: $findings_root/.pod/reports/product-spec-check-20261203T090000Z.md
+Read the open bugs and the newest check reports in full: $findings_root/$findings_page
 OUT
-cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: unfinished checks"; }
-rm .pod/reports/product-prd-check-20261202T100000Z.md
-expect 0 "$kit/run-role" --findings
-equal "$(head -n 1 "$temp/output")" "Nothing rated is open."
-ok "findings names a newest check that did not finish and still counts the finished one before it"
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: checks"; }
+contains "$findings_page" '<h3>PRD check: passed</h3>'
+contains "$findings_page" '1. REQ-4 AC1, sign-up wording. Severity: low. Category: prd.'
+lacks "$findings_page" 'An older finding'
+contains "$findings_page" '<h3>Design check: found problems</h3>'
+contains "$findings_page" 'check 3 | Severity: medium|sure | Title and list start at different edges.'
+equal "$(grep -c '<h3>Design check: did not finish</h3>' "$findings_page")" 2
+contains "$findings_page" '<h3>Spec check: did not finish</h3>'
+contains "$findings_page" '<h3>QA: passed</h3>'
+contains "$findings_page" '.pod/reports/batch-1-qa-20261204T100000Z.md, 2026-12-04 10:00 UTC'
+contains "$findings_page" 'Workaround: sign in twice.'
+contains "$findings_page" '&lt;script&gt;alert(1)&lt;/script&gt; and &lt;img src&#61;x onerror&#61;y&gt; from https&#58;//evil.example/x?a&#61;1&amp;b&#61;2'
+lacks "$findings_page" 'A review finding'
+contains "$findings_page" 'Add task sits at the top at 390.'
+for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
+ok "findings shows the newest finished report of each check in full, passing ones too, names each newer one that did not finish, and escapes everything"
 
-# Above five items: a line for each critical and high item, and every item on a page whose path prints last. While
-# planning (no stories/STR-<n>.md), a screens page gets the list as a section between marker comments, replaced on
-# every run and removed at five or fewer; otherwise the list has a page of its own. No script, nothing from another
-# site, every text escaped, nothing written through a link, a planted one included.
+# Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
+# else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,
+# and with CR LF markers replaced, not added to.
 new_repo "$temp/findings-page"
-mkdir stories
-printf '# BUG-1: Reset links never expire\nSeverity: high\nCategory: security\n' >stories/BUG-1.md
-for n in 2 3 4 5 6; do printf '# BUG-%s: Small gap number %s\nSeverity: low\nCategory: visual\n' "$n" "$n" >"stories/BUG-$n.md"; done
-printf '%s\n' "# BUG-7: <script>alert(\"x\")</script> & 'q' https://cdn.example/x.js" 'Severity: low' 'Category: visual' >stories/BUG-7.md
-expect 0 "$kit/run-role" --findings
 findings_root=$(git rev-parse --show-toplevel)
-cat >"$temp/expected" <<OUT
-Still open: 1 high, 6 low (all on the bug list).
-High: BUG-1, Reset links never expire (stories/BUG-1.md)
-The full list is on this page:
-$findings_root/.pod/screenshots/findings/index.html
-OUT
-cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: above five items"; }
-findings_page=.pod/screenshots/findings/index.html
-contains "$findings_page" '<!DOCTYPE html>'
-equal "$(grep -c '<tr><td' "$findings_page")" 7
-contains "$findings_page" '<td>Small gap number 6</td>'
-contains "$findings_page" '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &#39;q&#39; https&#58;//cdn.example/x.js'
-lacks "$findings_page" '<script'
-lacks "$findings_page" '://'
-lacks "$findings_page" 'src='
-lacks "$findings_page" 'href='
-lacks "$findings_page" '@import'
-lacks "$findings_page" 'url('
-mkdir -p .pod/screenshots/screens
+mkdir -p stories .pod/screenshots/screens
+printf '# BUG-1: Reset links never expire\nSeverity: high\nCategory: security\n' >stories/BUG-1.md
+findings_screens=.pod/screenshots/screens/index.html
 printf '%s\n' '<!DOCTYPE html>' '<html lang="en">' '<head><title>Every screen</title></head>' '<body>' \
     '<header><h1>Every screen</h1></header>' '<nav aria-label="Sections"><div>' '  <a href="#browser">In a browser</a>' \
     '</div></nav>' '<section id="browser"><img src="home-1280.png" alt="Home"></section>' '</body>' '</html>' \
-    >.pod/screenshots/screens/index.html
-cp .pod/screenshots/screens/index.html "$temp/screens-before.html"
-findings_screens=.pod/screenshots/screens/index.html
+    >"$findings_screens"
+cp "$findings_screens" "$temp/screens-before.html"
+mkdir -p .pod/screenshots/findings
 printf 'untouched\n' >"$temp/findings-target"
-ln -s "$temp/findings-target" "$findings_screens.findings.part"
-ln -s "$temp/findings-target" "$findings_page.part"
+for planted in "$findings_screens.findings.part" "$findings_page.part" .pod/screenshots/screens/.findings.part \
+    .pod/screenshots/findings/.findings.part; do
+    ln -s "$temp/findings-target" "$planted"
+done
 expect 0 "$kit/run-role" --findings
-exact "$temp/output" "$findings_root/$findings_screens"
+exact "$temp/output" "Read the open bugs and the newest check reports in full: $findings_root/$findings_screens"
 [[ ! -e $findings_page ]] || fail "findings left its own page beside the screens page"
 equal "$(grep -c 'pod-works open findings: start' "$findings_screens")" 1
 equal "$(grep -c 'pod-works open findings: end' "$findings_screens")" 1
 equal "$(sed -n '9p' "$findings_screens")" '<!-- pod-works open findings: start -->'
-equal "$(grep -c '<tr><td' "$findings_screens")" 7
-printf '# BUG-8: Another small gap\nSeverity: low\nCategory: visual\n' >stories/BUG-8.md
+contains "$findings_screens" 'stories/BUG-1.md</p>'
+contains "$findings_screens" '<section id="browser"><img src="home-1280.png" alt="Home"></section>'
+printf '# BUG-2: Another gap\nSeverity: low\nCategory: visual\n' >stories/BUG-2.md
+printf 'Status: fixed\n' >>stories/BUG-1.md
 expect 0 "$kit/run-role" --findings
 equal "$(grep -c 'pod-works open findings: start' "$findings_screens")" 1
-equal "$(grep -c '<tr><td' "$findings_screens")" 8
-contains "$findings_screens" 'Another small gap'
-contains "$findings_screens" '<section id="browser"><img src="home-1280.png" alt="Home"></section>'
-lacks "$findings_screens" '<script'
-# Once the stories stop writes stories/STR-<n>.md, the list has its own page and leaves the screens page as it was.
+contains "$findings_screens" 'stories/BUG-2.md</p>'
+lacks "$findings_screens" 'stories/BUG-1.md'
+lacks "$findings_screens" 'Reset links never expire'
+# Once the stories stop writes stories/STR-<n>.md, the page is its own and the screens page is left as it was.
 printf '# STR-1: Sign up\n' >stories/STR-1.md
 expect 0 "$kit/run-role" --findings
-exact "$temp/output" "$findings_root/$findings_page"
+exact "$temp/output" "Read the open bugs and the newest check reports in full: $findings_root/$findings_page"
 cmp -s "$temp/screens-before.html" "$findings_screens" || fail "findings kept its section on the screens page after planning"
-equal "$(grep -c '<tr><td' "$findings_page")" 8
+contains "$findings_page" 'stories/BUG-2.md</p>'
 equal "$(cat "$temp/findings-target")" "untouched"
-equal "$(find .pod/screenshots -name '.findings.*' | wc -l | tr -d ' ')" 0
-rm "$findings_screens.findings.part" "$findings_page.part" stories/STR-1.md
+equal "$(find .pod/screenshots -name '.findings.*' ! -name '.findings.part' | wc -l | tr -d ' ')" 0
+rm "$findings_screens.findings.part" "$findings_page.part" .pod/screenshots/screens/.findings.part \
+    .pod/screenshots/findings/.findings.part stories/STR-1.md
+# A screens page with CR LF line ends: its old section is replaced, not added to.
 expect 0 "$kit/run-role" --findings
-[[ ! -e $findings_page ]] || fail "findings left its own page beside the screens page"
-# A screens page with CR LF line ends: the old section is replaced, not added to, and removed at five or fewer.
 sed 's/$/\r/' "$findings_screens" >"$temp/crlf.html"
 cp "$temp/crlf.html" "$findings_screens"
+printf '# BUG-3: One more gap\nSeverity: low\nCategory: visual\n' >stories/BUG-3.md
 expect 0 "$kit/run-role" --findings
 equal "$(grep -c 'pod-works open findings: start' "$findings_screens")" 1
-equal "$(grep -c '<tr><td' "$findings_screens")" 8
-for n in 2 3 4; do printf 'Status: fixed\n' >>"stories/BUG-$n.md"; done
+contains "$findings_screens" 'stories/BUG-3.md</p>'
+# A link at the page itself, or at its folder, is never written through.
+rm "$findings_screens"
+ln -s "$temp/findings-target" "$findings_screens"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Low: BUG-8, Another small gap (stories/BUG-8.md)"
-lacks "$temp/output" "The full list is on this page:"
-lacks "$findings_screens" 'pod-works open findings'
-contains "$findings_screens" '<section id="browser"><img src="home-1280.png" alt="Home"></section>'
-cp "$temp/screens-before.html" "$findings_screens"
-rm -r .pod/screenshots/screens .pod/screenshots/findings
+exact "$temp/output" "Read the open bugs and the newest check reports in full: $findings_root/$findings_page"
+equal "$(cat "$temp/findings-target")" "untouched"
+printf '# STR-1: Sign up\n' >stories/STR-1.md
+rm "$findings_page"
+ln -s "$temp/findings-target" "$findings_page"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "No page could be written (.pod/screenshots/findings/index.html would be written through a link)."
+contains "$temp/output" "Open bugs: 2 low."
+equal "$(cat "$temp/findings-target")" "untouched"
+rm -r "$findings_page" .pod/screenshots/findings
 mkdir "$temp/findings-elsewhere"
 ln -s "$temp/findings-elsewhere" .pod/screenshots/findings
-printf '# BUG-9: One more gap\nSeverity: low\nCategory: visual\n' >stories/BUG-9.md
-printf '# BUG-13: And one more\nSeverity: low\nCategory: visual\n' >stories/BUG-13.md
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "No page for the full list (.pod/screenshots/findings/index.html would be written through a link), so here is the rest:"
-contains "$temp/output" "Low: BUG-13, And one more (stories/BUG-13.md)"
-equal "$(grep -c '^Low: ' "$temp/output")" 6
+contains "$temp/output" "No page could be written (.pod/screenshots/findings/index.html would be written through a link)."
 [[ -z $(ls -A "$temp/findings-elsewhere") ]] || fail "findings wrote through a link"
-ok "findings puts more than five items on a page: a section of the screens page while planning, replaced in place, else its own; escaped, with no script, never through a link"
+ok "findings writes its page every run: a section of the screens page while planning, else its own, nothing stale, never through a link"
 
 cd "$lock_repo"
 git switch -qc bug-check "$lock"
