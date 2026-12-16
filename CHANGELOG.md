@@ -67,7 +67,7 @@ and nothing loaded; a file that is a link is counted or named but never read, an
 with a script of its own is left alone. `guides/defects.md` asks for the `Status: fixed` line when a fix merges or a PRD
 or mockup change fixes a bug; `story-loop` adds it after a `fix` merges, and `batch-stop` runs the
 check in the batch worktree. `mockup-check` now puts design-check's sure medium findings in "Which
-should I fix now?" rather than "only" at the stop. `guides/founder.md` gains the paste rule; to stay
+should I fix now?" rather than "only" at the stop. `guides/founder.md` gains the paste rule, and the PRD stop card repeats it at its approval question (in a test run Claude asked again without the lines); to stay within 330 words it drops "beside its named apps" from the directions check and "most serious first" from the fix-now question; to stay
 within 1710 standing words, `AGENTS.md` drops a sentence the launcher already gives each read-only
 role, and the orchestrator one that every planning card spells out. The stops eval's PRD stop now has
 a medium finding the founder keeps on the bug list; the PRD, tier and build questions are graded on

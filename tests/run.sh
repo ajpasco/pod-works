@@ -3575,6 +3575,7 @@ done
 ok "the PRD stop shares the screens page the prd report names, else screenshots at each width, and the mockup"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
+contains "$kit/guides/flows/prd-stop.md" 'Before each "Do you approve the PRD and the mockup?" (without screens: "Do you approve the PRD?"), paste `./run-role --findings` output unchanged.'
 contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'
 contains "$kit/guides/flows/prd-stop.md" "Record the requested changes under \`## Founder's words\`"
 contains "$kit/guides/flows/prd-stop.md" "Never start \`spec\` before that approval."
