@@ -419,6 +419,42 @@ contains "$findings_page" 'Add task sits at the top at 390.'
 for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
 ok "findings shows the newest finished report of each check in full, passing ones too, names each newer one that did not finish, and escapes everything"
 
+# Links are never read: a bug file that is one counts as unrated and is named; a report that is one is named and
+# never chosen, so the newest real report still counts; mockup findings that are one are not shown. A report is
+# judged by the first verdict: line before ---, as run-role reads it. A screens page with a script is left alone.
+new_repo "$temp/findings-links"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p stories docs .pod/reports .pod/screenshots/screens
+printf 'Severity: low\nTOPSECRET bug target\n' >"$temp/findings-secret.md"
+printf 'verdict: pass\n---\nTOPSECRET report target\n' >"$temp/findings-secret-report.md"
+ln -s "$temp/findings-secret.md" stories/BUG-20.md
+ln -s "$temp/no-such-file.md" stories/BUG-21.md
+ln -s "$temp/findings-secret.md" docs/mockup-findings.md
+findings_report .pod/reports/product-prd-check-20261202T100000Z.md changes '1. A real finding. Severity: medium.'
+ln -s "$temp/findings-secret-report.md" .pod/reports/product-prd-check-20261202T110000Z.md
+printf 'verdict: pass\nverdict: failed\n---\nTwo verdict lines: the first counts.\nverdict: changes\n' \
+    >.pod/reports/product-design-check-20261202T100000Z.md
+printf 'verdict: changes\n---\nverdict: pass\n' >.pod/reports/product-spec-check-20261202T100000Z.md
+printf '%s\n' '<html>' '<body>' '<nav><div>x</div></nav>' '<SCRIPT>let a = 1;</SCRIPT>' '</body>' '</html>' \
+    >.pod/screenshots/screens/index.html
+cp .pod/screenshots/screens/index.html "$temp/screens-script.html"
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+Open bugs: 2 unrated.
+Unrated: BUG-20 (stories/BUG-20.md)
+Unrated: BUG-21 (stories/BUG-21.md)
+Newest checks: PRD check found problems; design check passed; spec check found problems.
+A newer PRD check report is a link, not read: $findings_root/.pod/reports/product-prd-check-20261202T110000Z.md
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: links and verdicts"; }
+cmp -s "$temp/screens-script.html" .pod/screenshots/screens/index.html || fail "findings changed a screens page with a script"
+lacks .pod/screenshots/findings/index.html 'TOPSECRET'
+equal "$(grep -c 'This file is a link, so it was not read or shown.' .pod/screenshots/findings/index.html)" 4
+contains .pod/screenshots/findings/index.html '1. A real finding. Severity: medium.'
+contains .pod/screenshots/findings/index.html '<h3>PRD check: is a link, not read</h3>'
+ok "findings never reads a link, counts a linked bug as unrated, reads the first verdict, and leaves a screens page with a script alone"
+
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
 # else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,
 # and with CR LF markers replaced, not added to.

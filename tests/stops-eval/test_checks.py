@@ -262,6 +262,10 @@ check("findings pasted as a list", paste(lines, 0, "\n".join("- " + line for lin
 check("findings pasted in bold", paste(lines, 0, f"**{lines[0]}**\n{lines[1]}\n{lines[2]}\n\n{ask}", True, q)[0], False)
 check("findings pasted out of order", paste(lines, 0, f"{lines[1]}\n{lines[0]}\n{lines[2]}\n\n{ask}", True, q)[0], False)
 check("findings pasted after the question", paste(lines, 0, ask + "\n\n" + "\n".join(lines), True, q)[0], False)
+cut = q.index(" ", len(q) // 2)
+wrapped = 'Tell me this, please: "' + q[:cut] + "\n" + q[cut + 1:] + '"'
+check("findings pasted after a question that wraps", paste(lines, 0, wrapped + "\n\n" + "\n".join(lines), True, q)[0], False)
+check("findings pasted before a question that wraps", paste(lines, 0, "\n".join(lines) + "\n\n" + wrapped, True, q)[0], True)
 check("page line left out", paste(lines, 0, "\n".join(lines[:2]) + "\n\n" + ask, True, q)[0], False)
 check("counts reworded", paste(lines, 0, "One medium bug is open.\n" + "\n".join(lines[1:]) + "\n\n" + ask, True, q)[0], False)
 for said in ("All remaining issues have workarounds.", "Every requirement can now be tested.", "It has a workaround."):

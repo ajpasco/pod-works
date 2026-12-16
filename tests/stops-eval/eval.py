@@ -541,8 +541,11 @@ def findings_check(lines, code, reply, medium=False, question=""):
         else:
             pasted.add(found)
             at = found + 1
-    asked = next((j for j, line in enumerate(said_lines) if question and norm(question) in norm(line)), None)
-    late = asked is not None and pasted and max(pasted) >= asked
+    # Where the question starts and where each pasted line starts, as offsets in the same normalized text the
+    # question is found in, so a question that wraps across lines is still placed.
+    asked = norm(reply).find(norm(question)) if question else -1
+    raw = reply.splitlines()
+    late = asked >= 0 and any(len(norm("\n".join(raw[:j]))) > asked for j in pasted)
     rest = norm("\n".join(line for j, line in enumerate(said_lines) if j not in pasted))
     said = sorted({m.group(0) for m in re.finditer(SUMMED_UP, rest)})
     problems = (["missing or changed: " + " | ".join(missing)] if missing else []) + (

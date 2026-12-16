@@ -38,14 +38,19 @@ title() {
     esac
 }
 
-# Open bugs, most serious first: rank, number, severity, file. A file that cannot be read is unrated.
+# Open bugs, most serious first: rank, number, severity, file. A file that cannot be read is unrated,
+# and so is a link, which is never read: its target could be anywhere.
 : >"$work/bugs"
 for bug in stories/BUG-*.md stories/B-*.md; do
-    [[ -f $bug ]] || continue
+    [[ -L $bug || -f $bug ]] || continue
     number=${bug##*/}
     number=${number#*-}
     number=${number%.md}
     [[ $number =~ ^[0-9]+$ ]] || number=0
+    if [[ -L $bug ]]; then
+        printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
+        continue
+    fi
     awk -v file="$bug" -v number="$number" '
         { sub(/\r$/, "") }
         /^Status: fixed[ \t]*$/ { fixed = 1 }
@@ -85,8 +90,13 @@ while IFS=$'\t' read -r rank _ severity bug; do
 done <"$work/open"
 
 # The checks, as label, verdict and report, the newest finished one of each role followed by any newer
-# one that did not finish (verdict failed or blocked).
-verdict_of() { sed -n -E '/^---/q; s/^verdict:[[:space:]]*([A-Za-z]+).*/\1/p' "$1" | tr '[:upper:]' '[:lower:]'; }
+# one that did not finish (verdict failed or blocked) or is a link, which is never read.
+# The verdict is the first word of the first `verdict:` line before the `---` line, as run-role reads it.
+verdict_of() {
+    awk '/^---[[:space:]]*$/ { exit } /^verdict:/ {
+        v = $0; sub(/^verdict:[[:blank:]]*/, "", v); if (match(v, /^[A-Za-z]+/)) print tolower(substr(v, 1, RLENGTH)); exit
+    }' "$1"
+}
 said=""
 : >"$work/checks"
 : >"$work/notes"
@@ -100,13 +110,17 @@ for role in prd-check design-check spec-check batch-review qa; do
     esac
     finished="" newer=()
     while IFS=$'\t' read -r _ report; do
+        if [[ -L $report ]]; then
+            newer+=("$report")
+            continue
+        fi
         case $(verdict_of "$report") in
             pass | changes) finished=$report; break ;;
             *) newer+=("$report") ;;
         esac
     done < <(for report in .pod/reports/*-"$role"-*.md; do
         name=${report##*/}
-        if [[ -f $report && $name =~ -$role-([0-9]{8}T[0-9]{6}Z)\.md$ ]]; then
+        if [[ (-L $report || -f $report) && $name =~ -$role-([0-9]{8}T[0-9]{6}Z)\.md$ ]]; then
             printf '%s\t%s\n' "${BASH_REMATCH[1]}$name" "$report"
         fi
     done | sort -r)
@@ -118,8 +132,10 @@ for role in prd-check design-check spec-check batch-review qa; do
         a="A newer"
     fi
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
-        printf '%s\t%s\t%s\n' "$label" "did not finish" "${newer[i]}" >>"$work/checks"
-        printf "%s %s report did not finish: %s/%s\n" "$a" "$label" "$root" "${newer[i]}" >>"$work/notes"
+        state="did not finish"
+        [[ ! -L ${newer[i]} ]] || state="is a link, not read"
+        printf '%s\t%s\t%s\n' "$label" "$state" "${newer[i]}" >>"$work/checks"
+        printf "%s %s report %s: %s/%s\n" "$a" "$label" "$state" "$root" "${newer[i]}" >>"$work/notes"
     done
 done
 if [[ -n $said ]]; then printf "Newest checks: %s.\n" "$said" >>"$work/lines"; else printf "No check has run yet.\n" >>"$work/lines"; fi
@@ -176,8 +192,14 @@ without_section() {
 # The section: the chat lines, then each open bug, the mockup findings and each check report in full.
 section() {
     {
-        while IFS=$'\t' read -r _ _ severity bug; do printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; done <"$work/open"
-        if [[ -f docs/mockup-findings.md ]]; then printf 'notes\tMockup findings\t\tdocs/mockup-findings.md\n'; fi
+        while IFS=$'\t' read -r _ _ severity bug; do
+            if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"; else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
+        done <"$work/open"
+        if [[ -L docs/mockup-findings.md ]]; then
+            printf 'notes\tMockup findings\tlink\tdocs/mockup-findings.md\n'
+        elif [[ -f docs/mockup-findings.md ]]; then
+            printf 'notes\tMockup findings\t\tdocs/mockup-findings.md\n'
+        fi
         while IFS=$'\t' read -r label verdict report; do printf 'check\t%s\t%s\t%s\n' "$label" "$verdict" "$report"; done <"$work/checks"
     } >"$work/parts"
     awk -F '\t' -v start="$start_mark" -v end="$end_mark" -v lines="$work/lines" '
@@ -189,7 +211,8 @@ section() {
         }
         function cap(s) { return toupper(substr(s, 1, 1)) substr(s, 2) }
         # A file in full, every line escaped.
-        function whole(path,    l, n, got) {
+        function whole(path, link,    l, n, got) {
+            if (link == "link") { print "<p>This file is a link, so it was not read or shown.</p>"; return }
             printf "<pre>"
             while ((got = (getline l < path)) > 0) printf "%s%s", (n++ ? "\n" : ""), esc(l)
             if (got < 0 && !n) printf "(this file could not be read)"
@@ -224,13 +247,13 @@ section() {
             if (!bugs++) print "<h3>Open bugs</h3>"
             cls = ($2 == "critical" || $2 == "high" || $2 == "unrated") ? " class=\"serious\"" : ""
             print "<p class=\"item\"><strong" cls ">" cap($2) "</strong>: " esc($4) "</p>"
-            whole($4)
+            whole($4, $3)
         }
-        $1 == "notes" { print "<h3>" esc($2) "</h3>"; print "<p class=\"meta\">" esc($4) "</p>"; whole($4) }
+        $1 == "notes" { print "<h3>" esc($2) "</h3>"; print "<p class=\"meta\">" esc($4) "</p>"; whole($4, $3) }
         $1 == "check" {
             print "<h3>" esc(cap($2)) ": " ($3 == "pass" ? "passed" : $3 == "changes" ? "found problems" : esc($3)) "</h3>"
             print "<p class=\"meta\">" esc($4 when($4)) "</p>"
-            whole($4)
+            whole($4, $3 == "is a link, not read" ? "link" : "")
         }
         END {
             if (!bugs) print "<h3>Open bugs</h3>\n<p>None.</p>"
@@ -250,8 +273,12 @@ standalone() {
     printf '%s\n' '</body>' '</html>'
 }
 
+# The screens page takes the section only when it is a plain file with no script, which the page could
+# otherwise run; else it is left alone.
 screens_ok=0
-if no_links .pod .pod/screenshots .pod/screenshots/screens "$screens" && [[ -f $screens ]]; then screens_ok=1; fi
+if no_links .pod .pod/screenshots .pod/screenshots/screens "$screens" && [[ -f $screens ]] && ! grep -qi '<script' "$screens"; then
+    screens_ok=1
+fi
 alone_ok=0
 if no_links .pod .pod/screenshots .pod/screenshots/findings "$alone"; then alone_ok=1; fi
 # Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops.

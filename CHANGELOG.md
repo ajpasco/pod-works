@@ -54,6 +54,8 @@ What changed for you:
   the page is a section of the screens page, later a page of its own. The orchestrator no longer sums
   up what is open in its own words. In two test runs it had said "all remaining issues have
   workarounds" and "every requirement can now be tested" while a medium bug was open.
+- **After updating, every bug file counts as open until it has a line `Status: fixed`.** Older bugs
+  may say "Resolved" or similar; add that exact line to each one that is fixed.
 
 For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It reads only
 fields with a strict format and never the prose of a report: a bug in `stories/BUG-<n>.md` (or an
@@ -61,7 +63,8 @@ older bug file named with B) is open until a line says exactly `Status: fixed`, 
 its one `Severity:` line, else as unrated; each checker role's newest report with verdict pass or
 changes gives its verdict, and each newer one that did not finish is named. The page is written on
 every run, through a new temporary file and never through a link, with all text escaped, no script
-and nothing loaded. `guides/defects.md` asks for the `Status: fixed` line when a fix merges or a PRD
+and nothing loaded; a file that is a link is counted or named but never read, and a screens page
+with a script of its own is left alone. `guides/defects.md` asks for the `Status: fixed` line when a fix merges or a PRD
 or mockup change fixes a bug; `story-loop` adds it after a `fix` merges, and `batch-stop` runs the
 check in the batch worktree. `mockup-check` now puts design-check's sure medium findings in "Which
 should I fix now?" rather than "only" at the stop. `guides/founder.md` gains the paste rule; to stay
