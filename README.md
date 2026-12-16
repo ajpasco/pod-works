@@ -108,12 +108,13 @@ What still needs work, most important first:
 - **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.
 - **Phone apps.** One native Android app is being built. iOS has not been tried.
 - **Linux.** The kit's own tests pass, but no full app has been built there.
-- **Leftover processes.** On macOS, a command a role detaches, such as a dev server started in the
-  background, can keep running after the role ends; on Linux it ends with the role while it keeps
-  the role's environment mark. A command the full tests start in a session of their own can keep
-  running on both. On Windows, Git Bash's `ps` cannot list processes for the kit, so a command a
-  role starts in a session of its own, as Codex does with each shell command, can keep running
-  after the role ends; `run-role` says so when it starts. WSL does not have this limit.
+- **Leftover processes.** On macOS, a program a role leaves running in the background, such as a
+  dev server, can keep running after the role ends. On Linux the kit stops it with the role, as
+  long as the program keeps the mark the kit puts in the role's environment.
+  On both, a program the full tests start in a separate session can keep running.
+  On Windows, Git Bash cannot list processes the way the kit needs. There, a program a role starts
+  in a separate session can keep running after the role ends, and Codex starts every shell command
+  that way. `run-role` warns about this when it starts. WSL does not have this limit.
 - **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
 - **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
   it into the rules the reviewers enforce.
