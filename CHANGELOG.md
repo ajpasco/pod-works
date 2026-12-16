@@ -71,6 +71,11 @@ What changed for you:
   words already answer, including the stack question when your spec names the language, framework
   and database. In a test with a three-page spec, both agents had read it and still asked "Do you
   have a tech stack in mind?"
+- **On Codex, questions come in the reply.** Codex has a question box that let the orchestrator ask
+  you something while it kept working: the question waited behind a keypress (`? 1 question ⇧← to
+  answer`). In a test run one waited 8 minutes unseen. `init` now writes an untracked
+  `.codex/config.toml` that turns the box off, so the orchestrator asks in its reply. Codex reads it
+  only in a folder you trusted. A project you update gets it from `init . --force`.
 
 For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It reads only
 fields with a strict format and never the prose of a report: a bug in `stories/BUG-<n>.md` (or an
@@ -99,6 +104,16 @@ time."), "Wait for the answer." (its handoff acts only after a yes) and "recomme
 assumptions" after "Show the choices" (`guides/founder.md` lists the assumptions at the tier stop and
 recommends one choice at every stop). The stops eval gains `welcome-spec` and `tier-stop-spec`, run
 only when named.
+`init`'s `register_hook` becomes `register_file`, with the same messages for both hooks, and writes
+`[tools.experimental_request_user_input]` `enabled = false` to `.codex/config.toml`. Checked on Codex
+0.177.4 against a local stand-in model, through the TUI's trust screen with and without
+`--dangerously-bypass-approvals-and-sandbox`: in a trusted folder the tools sent to the model lose
+`request_user_input_async`, also when the user's own config turns it on; an untrusted folder's file
+is ignored, and so is a key Codex does not know. Codex's `send_message_to_user_async`, which also
+messages the founder while the turn goes on, has no switch. The stops eval's `codex exec` never
+trusts the throwaway project, so it passes the same setting itself, and a Codex turn fails if its
+session file shows a call to either tool: `codex exec` shows such a question only as one more
+message.
 
 ## 0.6.3 - 2026-12-15
 

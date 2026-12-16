@@ -287,6 +287,8 @@ The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the chec
 
 Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, offers **Trust and continue**. Then **Hooks need review** offers **Trust all and continue** or **Continue without trusting (hooks won't run)**; trust it to get the hook. Codex asks the hook question again at every start until you trust it. Once trusted, Codex does not review later edits to `hooks/session-start`, so whoever can change that script changes what runs at each session start. Start Codex from the project root. Without the hook, the orchestrator still re-reads the note and its card at each story and stop, and after a summary.
 
+`init` also writes an untracked `.codex/config.toml`, when it is new, that turns off Codex's question box (`[tools.experimental_request_user_input]` with `enabled = false`). With the box on, the orchestrator can ask you something in a box that waits behind a keypress (`? 1 question ⇧← to answer`) while it keeps working, so a question can sit unseen; with it off, it asks in its reply. Codex reads the file only in a folder you trusted. If the file already exists, `init` keeps it and prints the lines to add.
+
 ## What is in the kit
 
 | Path | What it is |

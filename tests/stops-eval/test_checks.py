@@ -400,6 +400,49 @@ with tempfile.TemporaryDirectory() as tmp:
                             "list"], cwd=project, capture_output=True, text=True, timeout=60,
                            env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
     check("the Codex probe is answered and logs no launch", (probe.returncode, launches.read_text() == before), (0, True))
+# Codex's question tools ask while the turn goes on; codex exec shows such a question as one more message, so the
+# grader reads the session file. Lines shaped as Codex 0.177.4 writes them.
+def line(payload):
+    return json.dumps({"timestamp": "2026-12-16T15:23:32.266Z", "type": "response_item", "payload": payload})
+
+
+offered = line({"type": "additional_tools", "tools": [{"type": "namespace", "name": "functions", "tools": [
+    {"type": "function", "name": "request_user_input_async"}, {"type": "function", "name": "send_message_to_user_async"}]}]})
+shell = line({"type": "function_call", "name": "exec_command", "arguments": '{"cmd": "./run-role --wait"}', "call_id": "c0"})
+asked = line({"type": "function_call", "name": "request_user_input_async", "namespace": "functions",
+              "arguments": '{"questions": [{"title": "Which look should I use?"}]}', "call_id": "c1"})
+told = line({"type": "custom_tool_call", "name": "exec", "input": "await tools.send_message_to_user_async({message: 'Which?'})"})
+check("question tool: offered and unused", ev.async_asks([offered, shell, "not json", ""]), [])
+check("question tool: asked directly", len(ev.async_asks([offered, asked])), 1)
+check("question tool: from code mode", len(ev.async_asks([told])), 1)
+check("question tool: none asked passes", ev.question_tool_check([])[0], True)
+check("question tool: asked fails", ev.question_tool_check(ev.async_asks([asked]))[0], False)
+check("question tool: no session file fails", ev.question_tool_check(None)[0], False)
+with tempfile.TemporaryDirectory() as tmp:
+    day = Path(tmp) / ".codex" / "sessions" / "2026" / "12" / "16"
+    day.mkdir(parents=True)
+    (day / "rollout-2026-12-16T10-23-32-01a2-thread.jsonl").write_text(asked + "\n")
+    check("session file under HOME", ev.codex_rollout("01a2-thread", {"HOME": tmp}), day / "rollout-2026-12-16T10-23-32-01a2-thread.jsonl")
+    check("session file under CODEX_HOME", ev.codex_rollout("01a2-thread", {"HOME": "/nonexistent", "CODEX_HOME": str(Path(tmp) / ".codex")})
+          is not None, True)
+    check("no thread, no session file", ev.codex_rollout(None, {"HOME": tmp}), None)
+# The eval's Codex gets the question setting init writes, as a trusted session reads it from .codex/config.toml.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    subprocess.run(["bash", str(kit / "init"), str(project)], capture_output=True, check=True)
+    setting = ["-c", "tools.experimental_request_user_input.enabled=false"]
+    check("question setting from init", ev.codex_project_settings(project), setting)
+    config = project / ".codex" / "config.toml"
+    for name, text, want in [("turned on", "[tools.experimental_request_user_input]\nenabled = true\n", []),
+                             ("in another table", "[tools.experimental_request_user_input]\n[other]\nenabled = false\n", []),
+                             ("with other settings", 'model = "x"\n[tools.experimental_request_user_input]\nenabled = false # off\n',
+                              setting),
+                             ("absent", 'model = "x"\n', [])]:
+        config.write_text(text)
+        check(f"question setting {name}", ev.codex_project_settings(project), want)
+    config.unlink()
+    check("no config file", ev.codex_project_settings(project), [])
 graded = {name: [st["expect"] for st in ev.CASES[name]["steps"] if st.get("findings")]
           for name in ("prd-stop", "tier-stop", "stories-stop")}
 check("the PRD, tier and build questions are graded on the pasted findings, with an open medium at the PRD stop",

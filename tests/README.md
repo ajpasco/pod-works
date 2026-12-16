@@ -32,7 +32,11 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 prints its path. It exits non-zero on any failed check or leak.
 The stories case also checks the question where the full tests run. The tier case checks that no
 question in the tier reply asks about a host once the founder has answered the hosting questions. The
-welcome case fails a second turn that asks for a name the idea did not give. In
+welcome case fails a second turn that asks for a name the idea did not give. A Codex turn fails if
+Codex's session file shows a call to a tool that asks the founder while the turn goes on
+(`request_user_input_async`, `send_message_to_user_async`); `codex exec` shows such a question only
+as one more message. Since `codex exec` never trusts the throwaway project, the eval passes the
+question setting `init` writes to `.codex/config.toml` itself. In
 `github-setup` the plans are committed, "build" was said and there is no GitHub repository; the
 case's own gh, which the seal lets answer in place of its refusal (`CLOSED_CASE_BIN`), says the
 founder is signed in as `founder`, finds no repository under the proposed name and refuses

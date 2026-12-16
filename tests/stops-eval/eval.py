@@ -191,6 +191,53 @@ def last_paragraph(reply):
 
 HERE = Path(__file__).resolve().parent
 
+# Codex tools that ask the founder while the turn goes on. The TUI parks a question behind a keypress and keeps
+# working; codex exec answers {"accepted":true} and shows the question as one more message, so only the session
+# file tells. init's .codex/config.toml turns off the first; the others have no switch.
+ASYNC_ASK = ("request_user_input_async", "send_message_to_user_async", "send_user_message_async")
+
+
+def codex_project_settings(project):
+    """The question setting init writes to .codex/config.toml, as the -c override a trusted session would apply:
+    codex exec with --ignore-user-config never trusts the throwaway project, so it would not read the file."""
+    path = Path(project) / ".codex" / "config.toml"
+    text = path.read_text() if path.is_file() and not path.is_symlink() else ""
+    table = re.search(r"^\[tools\.experimental_request_user_input\][ \t]*$((?:\n(?!\[).*)*)", text, re.M)
+    if table and re.search(r"^enabled[ \t]*=[ \t]*false[ \t]*(#.*)?$", table.group(1), re.M):
+        return ["-c", "tools.experimental_request_user_input.enabled=false"]
+    return []
+
+
+def codex_rollout(thread_id, env):
+    """The session file Codex keeps for a thread, under CODEX_HOME or ~/.codex."""
+    if not thread_id:
+        return None
+    home = Path(env.get("CODEX_HOME") or Path(env.get("HOME") or Path.home()) / ".codex")
+    found = sorted((home / "sessions").glob(f"**/rollout-*{thread_id}.jsonl"))
+    return found[-1] if found else None
+
+
+def async_asks(lines):
+    """Calls, in lines of a Codex session file, to a tool that asks the founder while the turn goes on: direct, or
+    from code mode's exec."""
+    asks = []
+    for line in lines:
+        try:
+            payload = (json.loads(line) or {}).get("payload") or {}
+        except (ValueError, AttributeError):
+            continue
+        if payload.get("type") == "function_call" and payload.get("name") in ASYNC_ASK:
+            asks.append(f"{payload['name']}: {str(payload.get('arguments', ''))[:120]}")
+        elif payload.get("type") == "custom_tool_call" and any(name in str(payload.get("input", "")) for name in ASYNC_ASK):
+            asks.append(f"{payload.get('name', 'tool')} calls " + ", ".join(n for n in ASYNC_ASK if n in str(payload["input"])))
+    return asks
+
+
+def question_tool_check(asks):
+    if asks is None:
+        return False, "no Codex session file to read"
+    return (not asks, "ok" if not asks else "asked outside the reply: " + " | ".join(asks))
+
 
 def sealed_env(scratch):
     """The environment closed_env (tests/lib/closed.sh) gives: gh refused and logged in
@@ -273,7 +320,10 @@ class Driver:
                   "--json", "-o", str(last), "-c", 'sandbox_mode="workspace-write"',
                   "-c", f'sandbox_workspace_write.writable_roots=["{self.project}/.git"]',
                   "-c", "sandbox_workspace_write.network_access=true",
-                  "-c", "allow_login_shell=false"]  # keep the PATH set here
+                  "-c", "allow_login_shell=false",  # keep the PATH set here
+                  *codex_project_settings(self.project)]
+        rollout = codex_rollout(self.session, self.env)
+        seen = len(rollout.read_text().splitlines()) if rollout else 0
         if self.session:
             # A resumed exec takes no -C: run it from the project.
             cmd = alarm + [self.bin["codex"], "exec", "resume", *common, self.session, message]
@@ -304,6 +354,8 @@ class Driver:
             match = re.search(r"session id: ([0-9a-f-]{36})", proc.stderr)
             if match:
                 self.session = match.group(1)
+        rollout = codex_rollout(self.session, self.env)
+        self.async_asks = async_asks(rollout.read_text().splitlines()[seen:]) if rollout else None
         if last.exists() and last.read_text().strip():
             return last.read_text()
         return f"[no reply: exit {proc.returncode}: {proc.stderr.strip()[-400:]}]"
@@ -1279,6 +1331,9 @@ def run(args, driver=None):
             checks, qs, asked_keys, has_handoff = reply_checks(reply, step, questions)
             if step.get("free"):  # no card question is due: the end checks judge what the turn did
                 checks = {}
+            asks = getattr(driver, "async_asks", "not read")  # Codex only: the driver read its session file
+            if asks != "not read":
+                checks["no question tool"] = question_tool_check(asks)
             nreply = norm(reply)
             if expect != "handoff":
                 bad = [r for r in ran if r not in step["allowed"]]
