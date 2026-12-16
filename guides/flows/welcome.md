@@ -1,6 +1,6 @@
 # Welcome
 
-Start when the founder opens a new project without a memory note or written idea.
+Start when the founder opens a new project: no memory note and no `## Founder's words` in `docs/prd.md`. They may bring a written idea or spec.
 
 Send this exact message:
 
@@ -31,6 +31,8 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 ```
 
-Record the idea, any name and the answers under `## Founder's words` in `docs/prd.md`. Ask what is needed for the sections in `roles/prd.md`, never for a name: without one, the `prd` role proposes one.
+Idea already given, in words or a file? Read it, then replace the request after "Need from you:" with the first thing it leaves open, or `prd-stop`'s first question if none.
+
+Record the idea, any name and the answers under `## Founder's words` in `docs/prd.md`, with any file's path and, as the founder's pick, any stack or host it names. Ask what the sections in `roles/prd.md` still need, never for a name: without one, the `prd` role proposes one.
 
 Next: `prd-stop`.

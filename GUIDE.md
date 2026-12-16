@@ -106,6 +106,8 @@ Write a few lines: what the app does, who it's for, the main things a person doe
 
 No name yet? Leave it out: the description lists a suggested name among its assumptions, and you can change it when you approve the description and mockup.
 
+Already written it down? Put the file in the project folder under a name of your own, such as `idea.md` (not `docs/spec.md`, which is the technical plan's file), and say where it is in your first message, for example `start pod-works. My spec is in idea.md.` The orchestrator reads it, notes any name, stack or host it gives as your choice, and asks only what it leaves open.
+
 The orchestrator then asks a few questions, one at a time: how people sign in, where it runs (website, phone, desktop), what "built to production standards" means for your app, and similar. Short answers are fine. If you don't know, say so and ask for its recommendation.
 
 ## Step 2: the look
@@ -142,7 +144,7 @@ Before writing the technical plan, it asks about hosting:
 
 If there's nothing to host, it skips these. For a phone app it asks: **"Will people install it by hand for now, or from an app store?"**
 
-Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier.
+Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier. It skips any of these questions your idea or written spec already answers, such as a stack that names its language, framework and database.
 
 It then writes the plan, has it checked against current published guidance, and offers three tiers in a table that names each one's architecture: **Simple**, one app (a monolith, layered); **Medium**, a front end and a separate back-end API (layered or feature folders); **Complex**, services split by area of the product, each owning its data (domain-driven). Pick one; the recommendation is usually the simplest that meets your needs. If you pick something else, it tells you once what that adds in time and cost and asks whether to continue with your choice.
 

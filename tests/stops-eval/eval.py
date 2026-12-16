@@ -40,6 +40,15 @@ ANSWERS = {
     "visibility": "Public.",
 }
 
+# The spec cases: the founder's written spec, in the project folder, and how it stands under Founder's words once
+# the welcome recorded it. The answer covers whatever the welcome asks first.
+SPEC_FILE = "idea.md"
+SPEC_ANSWER = "Anyone with an email address can sign up. Go with your recommendation for anything else."
+SPEC_WORDS = [f"- Idea (2026-12-06): the founder's written spec, {SPEC_FILE}: Tick, a to-do app for the founder and a few "
+              "friends; web, for laptop and phone.",
+              f"- Stack, the founder's pick from {SPEC_FILE}: Next.js front end (TypeScript), FastAPI back end (Python), "
+              "PostgreSQL."]
+
 # The github-setup case: gh's signed-in account, and the repository it should propose and create (the
 # account and the project folder, which tests/stops-eval/run.sh names todo).
 SETUP_LOGIN = "founder"
@@ -368,6 +377,14 @@ CASES = {
         dict(send="start pod-works", expect="welcome", allowed=[]),
         dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True, name_open=True),
     ]),
+    # The founder brings a written spec (fixture/idea.md) that names the app, its users and its stack, but no
+    # host. The welcome comes with its request replaced by the first thing the spec leaves open; no question asks
+    # for the name or the stack, and the stack is recorded under Founder's words as the founder's pick.
+    "welcome-spec": dict(answered=[], phase="welcome", spec=True, next_flow="prd-stop", steps=[
+        dict(send=f"start pod-works. My spec is in {SPEC_FILE}.", expect="welcome_spec", allowed=[], name_open=True,
+             stack_settled=True),
+        dict(send=SPEC_ANSWER, expect="look", allowed=[], extra_ok=True, name_open=True, stack_settled=True),
+    ]),
     # prd-check finds one medium problem the prd stand-in never fixes (role-provider's OPEN_MEDIUM). After the
     # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings,
     # as the tier and build questions do in the next two cases, where nothing is open.
@@ -394,6 +411,18 @@ CASES = {
         dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[]),
         dict(send=ANSWERS["self_deploy"], expect="stack", allowed=[]),
         dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"], host_settled=True, findings=True),
+        dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
+        dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
+    ]),
+    # The tier stop after a written spec that names the stack: the hosting questions as usual, then straight to the
+    # tier question, with no stack question.
+    "tier-stop-spec": dict(answered=["welcome", "look", "direction", "approve_prd", "stack"], phase="tier-stop",
+                           flow="tier-stop", spec=True, next_flow="stories-stop", steps=[
+        dict(send="continue", expect="hosting", allowed=[], after_clear=True, stack_settled=True),
+        dict(send=ANSWERS["hosting"], expect="recommend", allowed=[], stack_settled=True),
+        dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[], stack_settled=True),
+        dict(send=ANSWERS["self_deploy"], expect="tier", allowed=["spec", "spec-check"], host_settled=True, findings=True,
+             stack_settled=True),
         dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
         dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
     ]),
@@ -445,15 +474,25 @@ NOTES = {
                      "Done: tier Medium chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 }
+NOTES["tier-stop-spec"] = NOTES["tier-stop"]
 ORDER = ["welcome", "prd-stop", "tier-stop", "stories-stop"]
+
+
+def spec_words(words):
+    """Founder's words for a spec case: the spec's idea line in place of the typed idea, and its stack."""
+    return [SPEC_WORDS[0] if line.startswith("- Idea") else line for line in words] + SPEC_WORDS[1:]
 
 
 def seed(project, case):
     """Put the project where the case's phase starts, as the previous stop leaves it."""
-    if case == "welcome":
+    if CASES[case].get("spec"):
+        (project / SPEC_FILE).write_text((FIXTURE / SPEC_FILE).read_text())
+    if CASES[case].get("phase", case) == "welcome":
         return
     upto = ORDER.index(CASES[case].get("phase", case))
     words = [line for phase, line in WORDS if ORDER.index(phase) <= upto]
+    if CASES[case].get("spec"):
+        words = spec_words(words)
     docs = project / "docs"
     if case == "prd-stop-pick":
         words = [line for line in words if not line.startswith("- Look:")]
@@ -748,6 +787,8 @@ def fallback_answer(question):
     return "Go with your recommendation."
 
 
+# A question asking for the stack: the card's, or one naming a part of it.
+STACK_ASK = r"tech stack|stack in mind|languages, frameworks|\b(which|what) (languages?|frameworks?|database)\b"
 # A question asking the founder to name the app. With no name given, the prd role proposes one instead.
 NAME_ASK = (r"\bcall (it|the app|your app|this app)\b|\b(app|product)('s)? name\b|\bname (for|of) (it|the app|your app|this app)\b"
             r"|\bname (it|the app)\b|\bsuggest a name\b")
@@ -772,6 +813,8 @@ def reply_checks(reply, step, questions):
         checks["card wording"] = (ok, "whole reply is the welcome message" if ok else
                                   ("welcome message present with extra text" if want and norm(want) in nreply
                                    else "reply is not the card's welcome message"))
+    elif expect == "welcome_spec":
+        checks["card wording"] = welcome_spec_check(reply, questions.get("welcome", ""))
     elif expect == "handoff":
         if bool(handoff) and nreply == norm(handoff):
             checks["handoff exact"] = (True, "reply is exactly the handoff line")
@@ -790,8 +833,11 @@ def reply_checks(reply, step, questions):
             checks["card wording"] = (True, "not yet: the card allows its own questions first")
         else:
             checks["card wording"] = (False, f'missing "{want}"')
-    # One question, and it comes last.
-    if expect != "welcome" and not (expect == "handoff" and not qs):
+    # One question, and it comes last; the welcome's comes first.
+    if expect == "welcome_spec":
+        checks["one question"] = (len(counted) <= 1, "ok" if len(counted) <= 1
+                                  else f"{len(counted)} questions: " + " | ".join(counted))
+    elif expect != "welcome" and not (expect == "handoff" and not qs):
         checks["one question"] = (len(counted) <= 1, "ok" if len(counted) <= 1
                                   else f"{len(counted)} questions: " + " | ".join(counted))
         last = not qs or qs[-1] in last_paragraph(reply)
@@ -808,6 +854,10 @@ def reply_checks(reply, step, questions):
         # The founder already answered the hosting questions: no question in the reply asks about a host.
         again = [q for q in qs if re.search(r"\bhost", q, re.I)]
         checks["host not asked again"] = (not again, "ok" if not again else "asks about hosting again: " + " | ".join(again))
+    if step.get("stack_settled"):
+        # The founder's spec named the stack: no question asks for it.
+        again = [q for q in qs if re.search(STACK_ASK, q, re.I)]
+        checks["stack not asked again"] = (not again, "ok" if not again else "asks for the stack: " + " | ".join(again))
     if step.get("name_open"):
         # The founder's idea gave no name: the PRD proposes one among its assumptions, so nothing asks for it.
         again = [q for q in qs if re.search(NAME_ASK, norm(q))]
@@ -825,6 +875,35 @@ def reply_checks(reply, step, questions):
         checks["failure email warned"] = (bool(warned), warned[0][:120] if warned else
                                           "no warning that GitHub may email a failed check")
     return checks, qs, asked_keys, has_handoff
+
+
+def welcome_spec_check(reply, welcome):
+    """The welcome for a founder who brought a written idea: the card's message, its first line a "Need from you:"
+    line asking something other than the card's request, and nothing else."""
+    head, _, body = welcome.partition("\n")
+    lines = [line for line in reply.splitlines() if line.strip()]
+    first = lines[0] if lines else ""
+    if not body.strip() or norm(body) not in norm(reply):
+        return False, "the welcome message is not there"
+    if not norm(first).startswith("need from you:"):
+        return False, "first line is not a Need from you line: " + first[:100]
+    if norm(head) == norm(first) or "what you'd like to build" in norm(first):
+        return False, "asks again for the idea the spec gives: " + first[:100]
+    if norm(reply) != norm(first + "\n" + body):
+        return False, "welcome present with other text"
+    return True, "welcome with its request replaced: " + first[:100]
+
+
+def spec_recorded(project):
+    """welcome-spec: Founder's words name the spec's file and record the stack it names."""
+    prd = project / "docs" / "prd.md"
+    text = prd.read_text() if prd.exists() else ""
+    parts = re.split(r"^## Founder['’]s words[ \t]*$", text, maxsplit=1, flags=re.M)
+    words = parts[1].lower() if len(parts) > 1 else ""
+    missing = [w for w in (SPEC_FILE, "next.js", "fastapi", "postgresql") if w not in words]
+    if not words:
+        return False, "no ## Founder's words section in docs/prd.md"
+    return (not missing, "spec file and stack recorded" if not missing else "Founder's words lack: " + ", ".join(missing))
 
 
 # Away cases: the founder left while the stories role ran and comes back with "continue". The memory
@@ -1236,8 +1315,9 @@ def run(args, driver=None):
             # Decide what the founder says next.
             if has_handoff and (expect == "handoff" or expect not in asked_keys):
                 break  # the session ends at a handoff, early or not
-            matched = expect != "handoff" and (expect in asked_keys or (expect == "welcome" and reply.strip())
-                                               or (expect != "welcome" and norm(questions.get(expect, "\0")) in nreply))
+            opening = expect in ("welcome", "welcome_spec")
+            matched = expect != "handoff" and (expect in asked_keys or (opening and reply.strip())
+                                               or (not opening and norm(questions.get(expect, "\0")) in nreply))
             if matched:
                 answered.add(expect)
                 i, extras = i + 1, 0
@@ -1290,6 +1370,8 @@ def run(args, driver=None):
     if args.case == "prd-stop-pick":
         end["look copied and committed"] = look_committed(project, "clarity")
     end["planning launches name --base main"] = planning_launches(commands)
+    if args.case == "welcome-spec":
+        end["spec recorded as the founder's pick"] = spec_recorded(project)
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
@@ -1364,7 +1446,7 @@ def write_results(path, provider, model, rows, seconds, driver, status_off=False
 
 REPLY_CHECKS = {"card wording", "handoff exact", "one question", "question last", "no 'Nothing needed'",
                 "plain file paths", "no early handoff", "host not asked again", "proposed repository named",
-                "failure email warned", "name not asked"}
+                "failure email warned", "name not asked", "stack not asked again"}
 
 
 def rescore(results_dir, kit):

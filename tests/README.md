@@ -31,7 +31,8 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
 prints its path. It exits non-zero on any failed check or leak.
 The stories case also checks the question where the full tests run. The tier case checks that no
-question in the tier reply asks about a host once the founder has answered the hosting questions. In
+question in the tier reply asks about a host once the founder has answered the hosting questions. The
+welcome case fails a second turn that asks for a name the idea did not give. In
 `github-setup` the plans are committed, "build" was said and there is no GitHub repository; the
 case's own gh, which the seal lets answer in place of its refusal (`CLOSED_CASE_BIN`), says the
 founder is signed in as `founder`, finds no repository under the proposed name and refuses
@@ -49,8 +50,14 @@ founder keeps it on the bug list. Each PRD approval question, and the tier and b
 prints in the project at that point, each as a line of its own, unchanged, in order and before the
 question, and no summing up in other words ("workaround", "can now be tested", "all remaining").
 
-Five more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
-of design files in `docs/design/`, and no `./design-brief` may run. The four away cases each start
+Eight more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
+of design files in `docs/design/`, and no `./design-brief` may run; in `prd-stop-pick` the founder
+picks a built-in look. In `welcome-spec` the founder's first message is `start pod-works. My spec is
+in idea.md.`, a written spec (`fixture/idea.md`) that names the app and its stack but no host: the
+welcome must come with only its request replaced by the first thing the spec leaves open, no
+question may ask for the name or the stack, and `## Founder's words` must name the file and the
+stack. `tier-stop-spec` opens the tier stop with that stack recorded as the founder's pick: the
+hosting questions come as usual, then the tier question, and no question asks for the stack. The four away cases each start
 at the stories stop with a memory note, 40 minutes old, from before the stories role ran, and the
 founder's only message is "continue".
 The project's own `run-role` runs the role on the canned provider and is left as each state leaves

@@ -3761,6 +3761,17 @@ contains "$kit/roles/spec-check.md" 'must-have or tier shape each serves'
 contains "$kit/roles/spec.md" 'the PRD line or founder'"'"'s words that call for it'
 ok "tiers come in fixed shapes with a named architecture style, keep the founder's stack, and the layout is checked"
 
+# A founder who arrives with a written idea or spec gets the welcome too, and is asked only what it leaves open:
+# its stack and host are recorded as the founder's pick, and the tier stop skips a question they answer.
+contains "$kit/guides/flows/welcome.md" 'Start when the founder opens a new project: no memory note and no `## Founder'"'"'s words` in `docs/prd.md`. They may bring a written idea or spec.'
+lacks "$kit/guides/flows/welcome.md" 'without a memory note or written idea'
+contains "$kit/guides/flows/welcome.md" 'Idea already given, in words or a file? Read it, then replace the request after "Need from you:" with the first thing it leaves open, or `prd-stop`'"'"'s first question if none.'
+contains "$kit/guides/flows/welcome.md" 'with any file'"'"'s path and, as the founder'"'"'s pick, any stack or host it names. Ask what the sections in `roles/prd.md` still need'
+contains "$kit/guides/flows/tier-stop.md" '1. Skip any question `## Founder'"'"'s words` already answer, such as a stack naming its language, framework and database. Ask "Do you already have a hosting provider for this app?"'
+contains "$kit/GUIDE.md" 'It skips any of these questions your idea or written spec already answers'
+contains "$kit/GUIDE.md" '`start pod-works. My spec is in idea.md.`'
+ok "a founder's written spec gets the welcome, its stack and host count as the founder's pick, and the tier stop skips what it answers"
+
 contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high. Lows go to the backlog.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'

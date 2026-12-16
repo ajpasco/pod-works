@@ -9,8 +9,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-CASE_NAMES = {"welcome": "Welcome", "prd-stop": "PRD stop", "tier-stop": "Tier stop",
-              "stories-stop": "Stories stop", "away-done": "Back after a role finished",
+CASE_NAMES = {"welcome": "Welcome", "welcome-spec": "Welcome with a written spec", "prd-stop": "PRD stop",
+              "tier-stop": "Tier stop", "tier-stop-spec": "Tier stop after a written spec", "stories-stop": "Stories stop", "away-done": "Back after a role finished",
               "away-running": "Back while a role runs", "away-failed": "Back after a role died",
               "away-stopped": "Back after a role was stopped"}
 ORDER = list(CASE_NAMES)

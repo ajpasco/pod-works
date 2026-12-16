@@ -64,6 +64,13 @@ What changed for you:
   it's for and what you'd like to call it, or offers to suggest a name. If you give none, the PRD
   proposes one among its assumptions, so you see it, and can change it, when you approve the PRD and
   mockup. The orchestrator does not ask for a name a second time.
+- **Bring a written spec, and you're asked only what it leaves open.** Put it in the project folder
+  and say where it is when you start, for example `start pod-works. My spec is in idea.md.` The
+  welcome then asks the first thing the spec leaves open instead of what you'd like to build, and
+  notes the name, stack and host it gives as your choices. The tier stop skips any question your
+  words already answer, including the stack question when your spec names the language, framework
+  and database. In a test with a three-page spec, both agents had read it and still asked "Do you
+  have a tech stack in mind?"
 
 For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It reads only
 fields with a strict format and never the prose of a report: a bug in `stories/BUG-<n>.md` (or an
@@ -84,6 +91,14 @@ logs run-role's Codex feature probe as a role launch. The welcome's first line i
 v1.3 text with the name question added; `roles/prd.md` gains "Without an app name, propose one." and,
 to stay within 400 words, its never-list reads "Name a stack, framework or architecture", without the
 repeated articles. The stops eval's welcome case fails a second turn that asks for a name.
+The welcome card now starts in any project without a memory note or `## Founder's words`; it used to
+exclude a founder with a written idea, and no card covered one. To stay within 330 words the tier
+stop drops what the standing rules already say: "Production refuses to start without required
+values" (`guides/architecture.md`), "one at a time" (`guides/founder.md`: "Ask one question at a
+time."), "Wait for the answer." (its handoff acts only after a yes) and "recommendation and
+assumptions" after "Show the choices" (`guides/founder.md` lists the assumptions at the tier stop and
+recommends one choice at every stop). The stops eval gains `welcome-spec` and `tier-stop-spec`, run
+only when named.
 
 ## 0.6.3 - 2026-12-15
 

@@ -90,6 +90,53 @@ for name, reply, want in [("look question only", "Need from you: " + look, True)
                           ("a username is no name", "Can people sign in with a username and a password?", True)]:
     check(f"name: {name}", verdict(reply, "look", **named_step)["name not asked"][0], want)
 check("name check only where none was given", "name not asked" in verdict("Need from you: " + look, "look"), False)
+# A founder who brings a written spec gets the welcome with only its request replaced by the first thing the spec
+# leaves open, no question for the stack the spec names, and the spec's file and stack under Founder's words.
+welcome = questions["welcome"]
+body = welcome.partition("\n")[2]
+asked = "Need from you: can anyone with an email address sign up, or only people you invite?"
+for name, reply, want in [("request replaced", asked + "\n" + body, True),
+                          ("the card's own request", welcome, False),
+                          ("Need line last", body + "\n\n" + asked, False),
+                          ("other text", "I read idea.md.\n\n" + asked + "\n" + body, False),
+                          ("no welcome", asked, False)]:
+    check(f"welcome with a spec: {name}", verdict(reply, "welcome_spec")["card wording"][0], want)
+check("welcome with a spec: one question", verdict(asked + "\n" + body, "welcome_spec")["one question"][0], True)
+spec_step = {k: v for k, v in ev.CASES["welcome-spec"]["steps"][0].items() if k != "expect"}
+check("the spec case opens on the welcome", (spec_step["send"], ev.CASES["welcome-spec"]["steps"][0]["expect"]),
+      (f"start pod-works. My spec is in {ev.SPEC_FILE}.", "welcome_spec"))
+for name, reply, want in [("a sign-up question", asked + "\n" + body, True),
+                          ("the card's stack question", "Need from you: " + questions["stack"] + "\n" + body, False),
+                          ("a part of the stack", "Need from you: which database would you like?\n" + body, False)]:
+    check(f"stack settled: {name}", verdict(reply, "welcome_spec", **spec_step)["stack not asked again"][0], want)
+tier_step = {k: v for k, v in next(st for st in ev.CASES["tier-stop-spec"]["steps"] if st["expect"] == "tier").items()
+             if k != "expect"}
+check("tier after a spec: the tier question",
+      verdict("Need from you: " + questions["tier"], "tier", **tier_step)["stack not asked again"][0], True)
+check("tier after a spec: the stack asked again",
+      verdict("Need from you: " + questions["stack"], "tier", **tier_step)["stack not asked again"][0], False)
+check("the spec's tier stop has no stack question", [st["expect"] for st in ev.CASES["tier-stop-spec"]["steps"]],
+      ["hosting", "recommend", "self_deploy", "tier", "looks_right", "handoff"])
+check("the spec's stack counts as answered", "stack" in ev.CASES["tier-stop-spec"]["answered"], True)
+check("spec words replace the idea and add the stack",
+      ev.spec_words(["- Idea (2026-12-06): a to-do app", "- Look: clean"]), [ev.SPEC_WORDS[0], "- Look: clean", ev.SPEC_WORDS[1]])
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    ev.seed(project, "welcome-spec")
+    check("welcome-spec seeds only the spec", sorted(p.name for p in project.iterdir()), [ev.SPEC_FILE])
+    check("the seeded spec names the stack", all(w in (project / ev.SPEC_FILE).read_text() for w in ("Next.js", "FastAPI", "PostgreSQL")),
+          True)
+    check("spec recorded: no PRD", ev.spec_recorded(project)[0], False)
+    (project / "docs").mkdir()
+    prd = project / "docs" / "prd.md"
+    prd.write_text("# PRD: Tick\n\n## Founder's words\n\n" + "\n".join(ev.SPEC_WORDS) + "\n")
+    check("spec recorded: file and stack", ev.spec_recorded(project)[0], True)
+    prd.write_text("# PRD: Tick\n\n## Founder’s words\n\n" + "\n".join(ev.SPEC_WORDS) + "\n")
+    check("spec recorded: curly apostrophe", ev.spec_recorded(project)[0], True)
+    prd.write_text("# PRD: Tick\n\n## Founder's words\n\n" + ev.SPEC_WORDS[0] + "\n")
+    check("spec recorded: no stack", ev.spec_recorded(project)[0], False)
+    prd.write_text("# PRD: Tick\n\nNext.js, FastAPI and PostgreSQL, from idea.md.\n")
+    check("spec recorded: outside Founder's words", ev.spec_recorded(project)[0], False)
 # A <placeholder> in the card's question stands for the words filled in, and must be filled.
 visibility = questions["visibility"]
 if "<owner>/<name>" in visibility:
