@@ -74,7 +74,7 @@ set aside each with its reason. For blocked: each question for the founder, with
 recommendation (prd may list several).
 ```
 
-Write the whole report. `run-role` fills `role` through `cost_usd`, using `unknown` for missing usage or pricing and `not recorded` for tokens without Python 3. Leave unused `commits:`, `tests:` and `screenshots:` empty. Read-only roles return the report as their final answer for the launcher to save.
+Write the whole report. `run-role` fills `role` through `cost_usd`, using `unknown` for missing usage or pricing and `not recorded` for tokens without Python 3. Leave unused `commits:`, `tests:` and `screenshots:` empty.
 
 ## Where files live
 

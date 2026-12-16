@@ -41,6 +41,32 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.4 - unreleased
+
+What changed for you:
+
+- **Every approval question shows what is still open, counted by the kit.** Before it asks you to
+  approve anything, the orchestrator pastes, unchanged, what a free check with no AI prints: how
+  many bugs and check findings are still open at each severity, a line for each critical or high
+  one, and a line for every one when there are five or fewer. With more, the full list goes on a
+  page, and the check prints its path: at the PRD stop a section of the screens page, else a page
+  of its own. The orchestrator no longer sums up what is open in its own words. In two test runs
+  it had said "all remaining issues have workarounds" and "every requirement can now be tested"
+  while a medium bug was open.
+
+For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It counts
+each `stories/BUG-<n>.md` (or an older bug file named with B) not yet fixed, the rated entries of
+`docs/mockup-findings.md`, and the rated findings of the newest report of each checker role that no
+bug's `Source:` line names, counting a recheck's repeat of a filed finding once. A bug is fixed when
+its `Tests: BUG-<n>` commit is in the branch's history, or its file has a `Status: fixed` line (or
+resolved or closed); `guides/defects.md` now asks for that line when a bug is fixed without its own
+`fix` run. A newest report that asks for changes but rates nothing is named, to be read. The page
+has no script, loads nothing and escapes all text. `guides/founder.md` gains the paste rule; to stay
+within 1710 standing words, `AGENTS.md` drops a sentence the launcher already gives each read-only
+role, and the orchestrator one that every planning card spells out. The stops eval's PRD stop now
+has a medium finding the founder keeps on the bug list, and grades both approval questions on the
+command's lines.
+
 ## 0.6.3 - 2026-12-15
 
 What changed for you:

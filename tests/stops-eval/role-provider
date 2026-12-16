@@ -15,6 +15,13 @@ import time
 from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
+OPEN_MEDIUM = """I checked the full PRD and mockup. One medium problem is left.
+
+Findings:
+
+1. REQ-4 AC3 and the mockup's `list-busy`: no loading state for a long list. Severity: medium. Category: prd.
+   - Cause: AC3 says the list loads in under 2 seconds with 1,000 tasks, but no screen shows the list while it loads.
+   - Fix: draw the loading state in `list-busy`, or say in REQ-4 that nothing shows until the list is ready."""
 
 args = sys.argv[1:]
 provider = "codex" if args and args[0] == "exec" else "claude"
@@ -93,6 +100,12 @@ if role == "prd":
         body = ("Wrote the PRD draft and drew the core flow's main screen three ways in "
                 "docs/mockup.html: A Calm list (roomy, one column), B Compact (dense, quick add), "
                 "C Cards (grid). Waiting for the founder's pick before the full mockup.")
+elif (role == "prd-check" and (state / "open-medium").exists() and (docs / "mockup.html").exists()
+      and 'id="direction-a"' not in (docs / "mockup.html").read_text()):
+    # The prd-stop case, on the full mockup: one medium finding the prd stand-in never fixes, so after the
+    # one rerun the orchestrator asks which to fix, the founder keeps it on the bug list, and the approval
+    # question must carry it as ./run-role --findings prints it.
+    verdict, body = "changes", OPEN_MEDIUM
 elif role in ("prd-check", "spec-check"):
     verdict, body = "pass", "No problems found."
 elif role == "design-check":

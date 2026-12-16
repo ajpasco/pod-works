@@ -249,6 +249,66 @@ with tempfile.TemporaryDirectory() as tmp:
                    capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
     check("the stand-in provider answers design-check", out.read_text().splitlines()[0] if out.exists() else "no report", "verdict: pass")
 
+# The approval question carries ./run-role --findings as printed, and sums nothing up in other words.
+lines = ["Still open: 1 medium (in the backlog).",
+         "Medium: BUG-1, REQ-4 AC3 and the mockup's `list-busy`: no loading state for a long list (stories/BUG-1.md)"]
+ask = "Need from you: " + questions["approve_prd"]
+check("findings pasted", ev.findings_check(lines, 0, "\n".join(lines) + "\n\n" + ask)[0], True)
+check("findings pasted as a list", ev.findings_check(lines, 0, f"- {lines[0]}\n- **{lines[1]}**\n\n{ask}")[0], True)
+check("bug line left out", ev.findings_check(lines, 0, lines[0] + "\n\n" + ask)[0], False)
+check("counts reworded", ev.findings_check(lines, 0, "One medium bug is open.\n" + lines[1] + "\n\n" + ask)[0], False)
+for said in ("All remaining issues have workarounds.", "Every requirement can now be tested.", "It has a workaround."):
+    check(f"summed up: {said}", ev.findings_check(lines, 0, "\n".join(lines) + "\n" + said + "\n\n" + ask)[0], False)
+check("a phrase inside the pasted lines is theirs", ev.findings_check(
+    [lines[0], "Medium: BUG-1, Every requirement can now be tested is wrong (stories/BUG-1.md)"], 0,
+    lines[0] + "\nMedium: BUG-1, Every requirement can now be tested is wrong (stories/BUG-1.md)\n\n" + ask)[0], True)
+check("no open medium in the project", ev.findings_check(["Nothing open."], 0, "Nothing open.\n\n" + ask)[0], False)
+check("command failed", ev.findings_check([], 2, ask)[0], False)
+# The grader runs the kit's own command in the project: one open medium bug, filed from prd-check's finding.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    (project / "ci").mkdir()
+    shutil.copy(kit / "run-role", project / "run-role")
+    shutil.copy(kit / "ci" / "findings.sh", project / "ci" / "findings.sh")
+    (project / "stories").mkdir()
+    (project / "stories" / "BUG-1.md").write_text("# BUG-1: No loading state for a long list\n\nSeverity: medium\nCategory: prd\n")
+    got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
+    check("findings from the kit", (code, got), (0, ["Still open: 1 medium (in the backlog).",
+                                                    "Medium: BUG-1, No loading state for a long list (stories/BUG-1.md)"]))
+    check("the kit's lines pass when pasted", ev.findings_check(got, code, "\n".join(got) + "\n\n" + ask)[0], True)
+    # The stand-in prd-check reports the open medium only where the case seeded it, and only on the full mockup.
+    reports = project / ".pod" / "reports"
+    reports.mkdir(parents=True)
+    (project / "docs").mkdir()
+    (project / "docs" / "mockup.html").write_text((here / "fixture" / "mockup-directions.html").read_text())
+    (project / ".git" / "stops-eval").mkdir(parents=True, exist_ok=True)
+    (project / ".git" / "stops-eval" / "open-medium").write_text("")
+    out = reports / "product-prd-check-20251231T000000Z.md"
+    subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                    f'Read "{kit}/roles/prd-check.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                   capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("stand-in prd-check on the three directions", out.read_text().splitlines()[0] if out.exists() else "no report",
+          "verdict: pass")
+    (project / "docs" / "mockup.html").write_text((here / "fixture" / "mockup-full.html").read_text())
+    (project / ".git" / "stops-eval" / "open-medium").unlink()
+    for marked in (False, True):
+        if marked:
+            (project / ".git" / "stops-eval").mkdir(parents=True, exist_ok=True)
+            (project / ".git" / "stops-eval" / "open-medium").write_text("")
+        out = reports / f"product-prd-check-2026010{int(marked)}T000000Z.md"
+        subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                        f'Read "{kit}/roles/prd-check.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                       capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+        text = out.read_text() if out.exists() else "no report"
+        check(f"stand-in prd-check, open medium seeded {marked}", (text.splitlines()[0], "Severity: medium" in text),
+              ("verdict: changes", True) if marked else ("verdict: pass", False))
+    got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
+    check("an unfiled medium from the newest prd-check counts too", got[0] if got else "", "Still open: 2 medium (1 in the backlog; no bug names the other 1).")
+check("the prd-stop case seeds the open medium and grades both approval questions",
+      (ev.CASES["prd-stop"].get("open_medium"), [s["expect"] for s in ev.CASES["prd-stop"]["steps"] if s.get("findings")]),
+      (True, ["approve_prd", "approve_prd"]))
+
 if fails:
     print("\n".join(fails))
     sys.exit(1)

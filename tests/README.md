@@ -43,7 +43,10 @@ as the live run grades it.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls. Every case checks
 that planning launches name `--base main`. The PRD stops also check that the mockup was rendered
 before `prd-check` and that the mockup check wrote one `## Design checks` line for each fault it
-names.
+names. In `prd-stop`, `prd-check` reports one medium finding the `prd` stand-in never fixes; the
+founder keeps it on the bug list, and each approval question must carry every line
+`./run-role --findings` prints in the project at that point, and no summing up in other words
+("workaround", "can now be tested", "all remaining").
 
 Five more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
 of design files in `docs/design/`, and no `./design-brief` may run. The four away cases each start

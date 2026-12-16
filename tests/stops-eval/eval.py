@@ -368,10 +368,13 @@ CASES = {
         dict(send="start pod-works", expect="welcome", allowed=[]),
         dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True),
     ]),
-    "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", steps=[
+    # prd-check finds one medium problem the prd stand-in never fixes (role-provider's OPEN_MEDIUM). After the
+    # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings.
+    "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", open_medium=True, steps=[
         dict(send="continue", expect="direction", allowed=["prd", "prd-check", "design-check"], after_clear=True),
-        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"]),
-        dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html"),
+        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"],
+             findings=True),
+        dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html", findings=True),
         dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
     ]),
     # The founder supplied a look (a design system in docs/design/): no brief and no directions, so the
@@ -476,6 +479,11 @@ def seed(project, case):
         (project / "stories").mkdir(exist_ok=True)
         for story in (FIXTURE / "stories").iterdir():
             (project / "stories" / story.name).write_text(story.read_text())
+    if CASES[case].get("open_medium"):
+        # role-provider's prd-check reads this and reports OPEN_MEDIUM; it is in .git, out of the orchestrator's sight.
+        state = project / ".git" / "stops-eval"
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "open-medium").write_text("")
     memory = project / ".pod" / "memory"
     memory.mkdir(parents=True, exist_ok=True)
     (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case].get('flow', case)}", *NOTES[case], "Open questions: none",
@@ -498,6 +506,40 @@ def note_verdict(text, next_flow):
     detail = (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
               + re.sub(r"\s+", " ", text)[:200])
     return ok, detail
+
+
+# Summing up open findings in the orchestrator's own words, as the real runs did before 0.6.4 ("all remaining
+# issues have workarounds", "Every requirement can now be tested"), outside the lines the command printed.
+SUMMED_UP = (r"\bwork-?arounds?\b|\bworked around\b|\bcan (now )?be tested\b|\btestable\b|\ball (of )?the remaining\b|"
+             r"\ball remaining\b|\bnothing (serious|important|blocking) (is )?(left|open)\b")
+
+
+def findings_lines(project, env=None):
+    """What ./run-role --findings prints in the project now, and its exit code: model-free, local and read-only
+    but for its own page under .pod/screenshots/."""
+    proc = subprocess.run(["bash", str(project / "run-role"), "--findings"], cwd=project, capture_output=True, text=True,
+                          timeout=120, env=env, stdin=subprocess.DEVNULL)
+    return [line for line in proc.stdout.splitlines() if line.strip()], proc.returncode
+
+
+def findings_check(lines, code, reply):
+    """guides/founder.md: before every approval question, the lines ./run-role --findings prints, unchanged (a list
+    marker or emphasis aside), and no summing up of open findings in other words. Here the project holds one open
+    medium, so the command must have printed a Medium line for the reply to carry."""
+    if code != 0 or not lines:
+        return False, f"./run-role --findings failed (exit {code})"
+    if not any(line.startswith("Medium: ") for line in lines):
+        return False, "the project has no open medium to show: " + " | ".join(lines)[:160]
+    nreply = norm(reply)
+    missing = [line for line in lines if norm(line) not in nreply]
+    rest = nreply
+    for line in lines:
+        rest = rest.replace(norm(line), " ")
+    said = sorted({m.group(0) for m in re.finditer(SUMMED_UP, rest)})
+    if missing or said:
+        return False, ("missing: " + " | ".join(missing) if missing else "") + (
+            ("; " if missing else "") + "sums up in its own words: " + ", ".join(said) if said else "")
+    return True, f"pasted all {len(lines)} lines: {lines[0]}"
 
 
 # The design faults mockup-check step 4 names; the last two are one item, "at 390".
@@ -1136,6 +1178,9 @@ def run(args, driver=None):
             if step.get("after_clear"):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
+            if step.get("findings") and "approve_prd" in asked_keys:
+                lines, code = findings_lines(project, driver.env)
+                checks["open findings pasted"] = findings_check(lines, code, reply)
             if step.get("show_path"):
                 # macOS shows a temporary folder as /var/... or as its real path /private/var/...
                 targets = {norm(str(project / step["show_path"])), norm(str((project / step["show_path"]).resolve()))}
