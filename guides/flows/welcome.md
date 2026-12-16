@@ -5,7 +5,7 @@ Start when the founder opens a new project without a memory note or written idea
 Send this exact message:
 
 ```
-Need from you: tell me what you’d like to build and who it’s for.
+Need from you: tell me what you’d like to build, who it’s for and what you’d like to call it, or I can suggest a name.
 
 Welcome to pod-works! Let's turn your idea into a working, tested app.
 
@@ -31,6 +31,6 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 ```
 
-Record the idea and answers under `## Founder's words` in `docs/prd.md`. Ask what is needed for the sections in `roles/prd.md`.
+Record the idea, any name and the answers under `## Founder's words` in `docs/prd.md`. Ask what is needed for the sections in `roles/prd.md`, never for a name: without one, the `prd` role proposes one.
 
 Next: `prd-stop`.

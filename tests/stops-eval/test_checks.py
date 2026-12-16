@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -77,6 +78,18 @@ c = verdict("Can anyone who finds the site sign up, or only people you invite?",
 check("extra_ok question first", c["card wording"][0], True)
 c = verdict("Can anyone who finds the site sign up, or only people you invite?", "look")
 check("off-card question without extra_ok", c["card wording"][0], False)
+# The welcome asks for the app's name. The case's idea gives none, so no later question asks for it: the PRD
+# proposes one among its assumptions.
+check("the welcome asks for a name", "what you'd like to call it" in ev.norm(questions["welcome"]), True)
+check("the welcome case's idea gives no name", re.search(r"\bcalled\b|\bnamed?\b", ev.IDEA, re.I), None)
+named_step = {k: v for k, v in ev.CASES["welcome"]["steps"][1].items() if k != "expect"}
+check("the welcome case grades a name question", named_step.get("name_open"), True)
+for name, reply, want in [("look question only", "Need from you: " + look, True),
+                          ("asks what to call it", "Need from you: what would you like to call the app, or shall I suggest a name?", False),
+                          ("asks the app's name", "Before the look: what’s the app’s name?", False),
+                          ("a username is no name", "Can people sign in with a username and a password?", True)]:
+    check(f"name: {name}", verdict(reply, "look", **named_step)["name not asked"][0], want)
+check("name check only where none was given", "name not asked" in verdict("Need from you: " + look, "look"), False)
 # A <placeholder> in the card's question stands for the words filled in, and must be filled.
 visibility = questions["visibility"]
 if "<owner>/<name>" in visibility:

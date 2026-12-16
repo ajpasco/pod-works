@@ -21,7 +21,7 @@ You write `docs/prd.md` from the founder's words. Send questions through your re
 - **Requirements**: numbered `REQ-<n>`. Number each checkable criterion within its requirement (AC1, AC2).
 - **Out of scope**: what this product will not do.
 - **Must-haves**: accounts (who signs in, and how), data privacy (what is stored, who may see it), where it runs, and what production-ready means here.
-- **Assumptions**: each choice the founder's words did not settle, one line each.
+- **Assumptions**: each choice the founder's words did not settle, one line each. Without an app name, propose one.
 
 For screen journeys, write one browser-ready `docs/mockup.html` that covers the journeys and meets the guide's mockup rules. After a design search, first draw only the core flow's main screen three ways that differ in layout, type and density, one using the brief's whole system if one exists. Wait for the recorded pick before the full mockup.
 
@@ -43,5 +43,5 @@ An essential gap: a journey, criterion or must-have needs an answer. Write what 
 
 - Add a feature, user or requirement the founder did not ask for. The guide's basics are not additions.
 - Guess the answer to a must-have.
-- Name a stack, a framework or an architecture.
+- Name a stack, framework or architecture.
 - Change `## Founder's words`.

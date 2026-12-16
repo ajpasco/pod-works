@@ -96,13 +96,15 @@ Type:
 start pod-works
 ```
 
-The orchestrator welcomes you and asks what you'd like to build.
+The orchestrator welcomes you and asks what you'd like to build, who it's for and what you'd like to call it.
 
 ## Step 1: describe your idea
 
-Write a few lines: what the app does, who it's for, and the main things a person does in it. Plain sentences or a short list both work. For example:
+Write a few lines: what the app does, who it's for, the main things a person does in it, and its name if you have one. Plain sentences or a short list both work. For example:
 
-> A habit tracker. One person signs in, adds up to five daily habits, ticks them off each day, and sees their current streak.
+> A habit tracker called Streaky. One person signs in, adds up to five daily habits, ticks them off each day, and sees their current streak.
+
+No name yet? Leave it out: the description lists a suggested name among its assumptions, and you can change it when you approve the description and mockup.
 
 The orchestrator then asks a few questions, one at a time: how people sign in, where it runs (website, phone, desktop), what "built to production standards" means for your app, and similar. Short answers are fine. If you don't know, say so and ask for its recommendation.
 

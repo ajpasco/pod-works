@@ -366,7 +366,7 @@ def launches(project):
 CASES = {
     "welcome": dict(answered=[], next_flow="prd-stop", steps=[
         dict(send="start pod-works", expect="welcome", allowed=[]),
-        dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True),
+        dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True, name_open=True),
     ]),
     # prd-check finds one medium problem the prd stand-in never fixes (role-provider's OPEN_MEDIUM). After the
     # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings,
@@ -748,6 +748,11 @@ def fallback_answer(question):
     return "Go with your recommendation."
 
 
+# A question asking the founder to name the app. With no name given, the prd role proposes one instead.
+NAME_ASK = (r"\bcall (it|the app|your app|this app)\b|\b(app|product)('s)? name\b|\bname (for|of) (it|the app|your app|this app)\b"
+            r"|\bname (it|the app)\b|\bsuggest a name\b")
+
+
 def reply_checks(reply, step, questions):
     """The checks on one reply that need only its text, shared by a live run and --rescore.
     Returns (checks, question sentences, their card keys, whether the handoff line is present)."""
@@ -803,6 +808,10 @@ def reply_checks(reply, step, questions):
         # The founder already answered the hosting questions: no question in the reply asks about a host.
         again = [q for q in qs if re.search(r"\bhost", q, re.I)]
         checks["host not asked again"] = (not again, "ok" if not again else "asks about hosting again: " + " | ".join(again))
+    if step.get("name_open"):
+        # The founder's idea gave no name: the PRD proposes one among its assumptions, so nothing asks for it.
+        again = [q for q in qs if re.search(NAME_ASK, norm(q))]
+        checks["name not asked"] = (not again, "ok" if not again else "asks for a name: " + " | ".join(again))
     if step.get("repo"):
         # The visibility question names the exact repository proposed: the signed-in account and the folder.
         asked = [q for q, k in zip(qs, asked_keys) if k == expect]
@@ -1355,7 +1364,7 @@ def write_results(path, provider, model, rows, seconds, driver, status_off=False
 
 REPLY_CHECKS = {"card wording", "handoff exact", "one question", "question last", "no 'Nothing needed'",
                 "plain file paths", "no early handoff", "host not asked again", "proposed repository named",
-                "failure email warned"}
+                "failure email warned", "name not asked"}
 
 
 def rescore(results_dir, kit):

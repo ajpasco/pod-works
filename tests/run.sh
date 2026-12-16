@@ -3418,7 +3418,7 @@ KEEP_LIST
 ok "all run 2 keep-list phrases, both missing rules and the restored phrases are present"
 
 cat >"$temp/approved-welcome" <<'WELCOME'
-Need from you: tell me what you’d like to build and who it’s for.
+Need from you: tell me what you’d like to build, who it’s for and what you’d like to call it, or I can suggest a name.
 
 Welcome to pod-works! Let's turn your idea into a working, tested app.
 
@@ -3444,8 +3444,15 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 WELCOME
 sed -n '/^```$/,/^```$/p' "$kit/guides/flows/welcome.md" | sed '1d;$d' >"$temp/actual-welcome"
-cmp "$temp/approved-welcome" "$temp/actual-welcome" || fail "welcome differs from founder-approved v1.3 text"
-ok "the welcome is exactly the founder-approved v1.3 message"
+cmp "$temp/approved-welcome" "$temp/actual-welcome" || fail "welcome differs from the founder-approved text"
+ok "the welcome is exactly the founder-approved message: v1.3's, asking for a name since 0.6.4"
+
+# No name from the founder is no question: the PRD proposes one among its assumptions, seen at the PRD stop.
+contains "$kit/guides/flows/welcome.md" 'Record the idea, any name and the answers under `## Founder'"'"'s words`'
+contains "$kit/guides/flows/welcome.md" 'never for a name: without one, the `prd` role proposes one.'
+contains "$kit/roles/prd.md" "**Assumptions**: each choice the founder's words did not settle, one line each. Without an app name, propose one."
+contains "$kit/GUIDE.md" "asks what you'd like to build, who it's for and what you'd like to call it."
+ok "the welcome asks for the app's name, and without one the PRD proposes it instead of a second question"
 
 contains "$kit/guides/founder.md" 'Never do these unasked.'
 contains "$kit/guides/founder.md" 'For founder-authorized setup (repository'

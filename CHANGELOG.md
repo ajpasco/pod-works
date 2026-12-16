@@ -60,6 +60,10 @@ What changed for you:
   written, and why a builder can't quietly weaken one. When you build with no host yet, the spec
   guide now asks for an app ready to deploy on a standard host. It used to say "production-ready
   and deployable anywhere", which claimed more than the kit delivers.
+- **The welcome asks what to call your app.** Its first line now asks what you'd like to build, who
+  it's for and what you'd like to call it, or offers to suggest a name. If you give none, the PRD
+  proposes one among its assumptions, so you see it, and can change it, when you approve the PRD and
+  mockup. The orchestrator does not ask for a name a second time.
 
 For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It reads only
 fields with a strict format and never the prose of a report: a bug in `stories/BUG-<n>.md` (or an
@@ -76,7 +80,10 @@ within 1710 standing words, `AGENTS.md` drops a sentence the launcher already gi
 role, and the orchestrator one that every planning card spells out. The stops eval's PRD stop now has
 a medium finding the founder keeps on the bug list; the PRD, tier and build questions are graded on
 the command's lines, exactly, in order and before the question, and the stand-in provider no longer
-logs run-role's Codex feature probe as a role launch.
+logs run-role's Codex feature probe as a role launch. The welcome's first line is the founder-approved
+v1.3 text with the name question added; `roles/prd.md` gains "Without an app name, propose one." and,
+to stay within 400 words, its never-list reads "Name a stack, framework or architecture", without the
+repeated articles. The stops eval's welcome case fails a second turn that asks for a name.
 
 ## 0.6.3 - 2026-12-15
 
