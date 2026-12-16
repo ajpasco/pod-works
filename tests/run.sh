@@ -427,6 +427,30 @@ lacks "$temp/output" "Nothing open."
 contains "$temp/output" "$findings_root/.pod/reports/product-spec-check-20261202T120000Z.md"
 ok "findings names a newest report that asks for changes but rates nothing, and shows an unknown severity"
 
+# A newest check that did not finish (verdict failed or blocked) is named, and the one before it still counts.
+new_repo "$temp/findings-unfinished"
+mkdir -p .pod/reports
+findings_report .pod/reports/product-prd-check-20261202T100000Z.md changes 'Findings:' '' \
+    '1. REQ-2 AC2, the empty list words. Severity: medium. Category: prd.'
+printf 'verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit 1).\n' \
+    >.pod/reports/product-prd-check-20261202T110000Z.md
+printf 'verdict: blocked\n---\nThe app would not start.\n' >.pod/reports/batch-1-qa-20261203T100000Z.md
+expect 0 "$kit/run-role" --findings
+findings_root=$(git rev-parse --show-toplevel)
+cat >"$temp/expected" <<OUT
+Still open: 1 medium (not filed as a bug yet).
+Medium: REQ-2 AC2, the empty list words (.pod/reports/product-prd-check-20261202T100000Z.md, finding 1)
+The newest prd-check did not finish, so it is not counted above. Read it:
+$findings_root/.pod/reports/product-prd-check-20261202T110000Z.md
+The newest qa did not finish, so it is not counted above. Read it:
+$findings_root/.pod/reports/batch-1-qa-20261203T100000Z.md
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: unfinished checks"; }
+rm .pod/reports/product-prd-check-20261202T100000Z.md
+expect 0 "$kit/run-role" --findings
+equal "$(head -n 1 "$temp/output")" "Nothing rated is open."
+ok "findings names a newest check that did not finish and still counts the finished one before it"
+
 # Above five items: a line for each critical and high item, and every item on a page whose path prints last. While
 # planning (no stories/STR-<n>.md), a screens page gets the list as a section between marker comments, replaced on
 # every run and removed at five or fewer; otherwise the list has a page of its own. No script, nothing from another

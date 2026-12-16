@@ -64,7 +64,8 @@ the newest report of each checker role that no open bug names by number in a
 filed from a finding, again when a recheck repeats it, and for the `Status: fixed` line when a fix
 merges or a PRD or mockup change fixes the bug; `story-loop` adds it after a `fix` merges, and
 `batch-stop` runs the check in the batch worktree. A newest report that asks for changes but rates
-nothing is named, to be read. The page has no script, loads nothing, escapes all text and is written
+nothing is named, to be read, and so is a newer one that did not finish, while the finished one
+before it still counts. The page has no script, loads nothing, escapes all text and is written
 through a new temporary file, never through a link. `mockup-check` now puts design-check's sure
 medium findings in "Which should I fix now?" rather than "only" at the stop. `guides/founder.md`
 gains the paste rule; to stay within 1710 standing words, `AGENTS.md` drops a sentence the launcher

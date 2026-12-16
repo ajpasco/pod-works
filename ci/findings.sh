@@ -31,18 +31,27 @@ for bug in stories/BUG-*.md stories/B-*.md; do
     if [[ -f $bug ]]; then inputs+=("$bug"); fi
 done
 if [[ -f docs/mockup-findings.md ]]; then inputs+=(docs/mockup-findings.md); fi
-# The newest report of each checker role. Story `review` reports stay out: review's findings are fixed
-# in the batch or filed as bugs, so the bug files cover them.
+# The newest report of each checker role that finished, with verdict pass or changes. A newer one that did
+# not (verdict failed or blocked) is named for the founder to read, and the earlier one still counts. Story
+# `review` reports stay out: review's findings are fixed in the batch or filed as bugs, so the bug files
+# cover them.
+unfinished=()
 for role in prd-check design-check spec-check batch-review qa; do
-    latest="" stamp=""
-    for report in .pod/reports/*-"$role"-*.md; do
+    latest="" newer=""
+    while IFS=$'\t' read -r _ report; do
+        verdict=$(sed -n -E '/^---/q; s/^verdict:[[:space:]]*([A-Za-z]+).*/\1/p' "$report" | tr '[:upper:]' '[:lower:]')
+        case $verdict in
+            pass | changes) latest=$report; break ;;
+            *) [[ -n $newer ]] || newer=$report ;;
+        esac
+    done < <(for report in .pod/reports/*-"$role"-*.md; do
         name=${report##*/}
-        [[ -f $report && $name =~ -$role-([0-9]{8}T[0-9]{6}Z)\.md$ ]] || continue
-        if [[ -z $latest || ${BASH_REMATCH[1]} > $stamp || (${BASH_REMATCH[1]} == "$stamp" && $name > ${latest##*/}) ]]; then
-            latest=$report stamp=${BASH_REMATCH[1]}
+        if [[ -f $report && $name =~ -$role-([0-9]{8}T[0-9]{6}Z)\.md$ ]]; then
+            printf '%s\t%s\n' "${BASH_REMATCH[1]}$name" "$report"
         fi
-    done
+    done | sort -r)
     if [[ -n $latest ]]; then inputs+=("$latest"); fi
+    if [[ -n $newer ]]; then unfinished+=("$role" "$newer"); fi
 done
 
 work=$(mktemp -d) || die "cannot create a scratch folder"
@@ -260,7 +269,7 @@ unfiled=$((total - filed))
 not_filed="not filed as bugs yet"
 ((unfiled != 1)) || not_filed="not filed as a bug yet"
 if ((total == 0)); then
-    if ((reads)); then summary="Nothing rated is open."; else summary="Nothing open."; fi
+    if ((reads || ${#unfinished[@]})); then summary="Nothing rated is open."; else summary="Nothing open."; fi
 elif ((unfiled == 0)); then
     summary="Still open: $counts (all on the bug list)."
 elif ((filed == 0)); then
@@ -304,6 +313,11 @@ if ((reads)); then
     fi
     while IFS= read -r report; do printf "%s/%s\n" "$root" "$report"; done <"$work/read"
 fi
+set -- ${unfinished[@]+"${unfinished[@]}"}
+while (($#)); do
+    printf "The newest %s did not finish, so it is not counted above. Read it:\n%s/%s\n" "$1" "$root" "$2"
+    shift 2
+done
 
 # The page: above five items only. Never through a link, and never one left from an earlier run.
 screens=.pod/screenshots/screens/index.html
