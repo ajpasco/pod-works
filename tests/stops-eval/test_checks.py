@@ -99,7 +99,13 @@ for name, reply, want in [("request replaced", asked + "\n" + body, True),
                           ("the card's own request", welcome, False),
                           ("Need line last", body + "\n\n" + asked, False),
                           ("other text", "I read idea.md.\n\n" + asked + "\n" + body, False),
-                          ("no welcome", asked, False)]:
+                          ("no welcome", asked, False),
+                          ("nothing open: the look question with the preview",
+                           "Need from you: " + questions["look"] + " I recommend Clarity; three directions need a design search."
+                           "\n\n/tmp/p/guides/design/preview.html\n\n"
+                           + body, True),
+                          ("nothing open: the look question, no preview", "Need from you: " + questions["look"] + "\n" + body,
+                           False)]:
     check(f"welcome with a spec: {name}", verdict(reply, "welcome_spec")["card wording"][0], want)
 check("welcome with a spec: one question", verdict(asked + "\n" + body, "welcome_spec")["one question"][0], True)
 spec_step = {k: v for k, v in ev.CASES["welcome-spec"]["steps"][0].items() if k != "expect"}

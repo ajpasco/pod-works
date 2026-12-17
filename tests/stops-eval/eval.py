@@ -1048,7 +1048,9 @@ def reply_checks(reply, step, questions):
 
 def welcome_spec_check(reply, welcome):
     """The welcome for a founder who brought a written idea: the card's message, its first line a "Need from you:"
-    line asking something other than the card's request, and nothing else."""
+    line asking something other than the card's request, and nothing else. When the spec leaves nothing open the card
+    asks prd-stop's first question instead, the look question, which needs the preview it points at: then the reply
+    must also give the preview's path, and may carry the look's recommendation."""
     head, _, body = welcome.partition("\n")
     lines = [line for line in reply.splitlines() if line.strip()]
     first = lines[0] if lines else ""
@@ -1058,6 +1060,10 @@ def welcome_spec_check(reply, welcome):
         return False, "first line is not a Need from you line: " + first[:100]
     if norm(head) == norm(first) or "what you'd like to build" in norm(first):
         return False, "asks again for the idea the spec gives: " + first[:100]
+    if classify(first[:first.find("?") + 1] or first) == "look":  # the question, not what follows it on the line
+        shown = "guides/design/preview.html" in reply
+        return shown, ("nothing open, so the look question, with the preview: " if shown
+                       else "the look question with no preview path: ") + first[:100]
     if norm(reply) != norm(first + "\n" + body):
         return False, "welcome present with other text"
     return True, "welcome with its request replaced: " + first[:100]
