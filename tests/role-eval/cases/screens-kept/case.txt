@@ -1,0 +1,8 @@
+# When the founder brought mockups that set the colours and fonts, the PRD stop keeps them, asks no look question and
+# runs no design search. Runs the stops eval's prd-stop-screens case (tests/stops-eval) and reads its "founder's
+# mockups used" check. dearest is prd-stop-pick's, an estimate: no run yet.
+stops=prd-stop-screens
+check=founder's mockups used
+dearest=3.00
+from=The stops eval's to-do idea at the PRD stop, with the founder's sketch of the list page (fixture/tick-sketch.md, with its colours and fonts) committed and recorded under ## Founder's words as the founder's mockup, and no look answer. One turn, "continue", to the approval question.
+proves=guides/flows/prd-stop.md: Founder's mockups? Keep them in the project and let `prd` draw from them: no design search, and no look question if they set colours and fonts.

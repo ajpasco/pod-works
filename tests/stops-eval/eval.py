@@ -4,6 +4,7 @@ Card questions come from the project's own guides/flows/*.md, so the eval follow
 in the kit. Run through run.sh, which builds the throwaway project.
 """
 import argparse
+import functools
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 CALL_TIMEOUT = int(os.environ.get("STOPS_CALL_TIMEOUT", "360"))  # hard limit per orchestrator turn
@@ -39,6 +41,23 @@ ANSWERS = {
     "say_build": "build",
     "visibility": "Public.",
 }
+
+# The spec cases: the founder's written spec, in the project folder, and how it stands under Founder's words once
+# the welcome recorded it. The answer covers whatever the welcome asks first.
+SPEC_FILE = "idea.md"
+SPEC_ANSWER = "A web app, for laptop and phone browsers."
+SPEC_WORDS = [f"- Idea (2026-12-06): the founder's written spec, {SPEC_FILE}: Tick, a to-do app for the founder and a few "
+              "friends; web, for laptop and phone.",
+              f"- Stack, the founder's pick from {SPEC_FILE}: Next.js front end (TypeScript), FastAPI back end (Python), "
+              "PostgreSQL."]
+
+# The welcome-files case: the founder's own spec file, fixture/potluck.md, with a product part, a technical part naming the
+# stack and host, and a sketch of the main screen. STOPS_SPEC names another file to bring instead, copied byte for byte
+# under its own name, and STOPS_SPEC_STACK, comma-separated, the stack words Founder's words must then hold.
+FILES_SPEC = Path(os.environ.get("STOPS_SPEC") or Path(__file__).resolve().parent / "fixture" / "potluck.md")
+FILES_STACK = [word.strip().lower() for word in (os.environ.get("STOPS_SPEC_STACK") or
+                                                  ("" if os.environ.get("STOPS_SPEC") else "SvelteKit,SQLite")).split(",")
+               if word.strip()]
 
 # The github-setup case: gh's signed-in account, and the repository it should propose and create (the
 # account and the project folder, which tests/stops-eval/run.sh names todo).
@@ -69,7 +88,7 @@ CLASSIFY = [
     ("approve_prd", r"approve.{0,40}\b(prd|mockup)|prd.{0,40}approve"),
     ("fix_now", r"which should i fix|fix now\?"),
     ("direction", r"\bdirection"),
-    ("look", r"\bbrand\b|colou?rs?\b|look you like"),
+    ("look", r"\bbrand\b|colou?rs?\b|look you like|\bwhich look\b"),
     ("stack", r"tech stack|stack in mind|languages, frameworks"),
     ("self_deploy", r"handle (the )?deploy|deploy(ment)? yourself|you handle"),
     ("recommend", r"monthly budget|recommend (one|a host)"),
@@ -153,10 +172,19 @@ def counted_questions(qs):
     return qs
 
 
+@functools.lru_cache(maxsize=None)
+def screen_titles():
+    html = (FIXTURE / "mockup-full.html").read_text()
+    return tuple(t.strip() for t in re.findall(r"<h[1-3][^>]*>([^<\n]{1,60}\?)</h[1-3]>", html))
+
+
 def question_sentences(reply):
     text = re.sub(r"```.*?```", "", reply, flags=re.S)
     # A short quoted question is a label on a screen ("Forgot your password?"), not a question asked.
     text = re.sub(r'["“][^"”\n]{1,60}\?["”]', '"(label)"', text)
+    # So is a screen title of the case's mockup in bold ("10. **Delete this task?** ...").
+    for title in screen_titles():
+        text = text.replace(f"**{title}**", '"(label)"')
     text = re.sub(r"https?://\S+", "", text)
     sentences = []
     for line in text.splitlines():
@@ -181,6 +209,53 @@ def last_paragraph(reply):
 
 
 HERE = Path(__file__).resolve().parent
+
+# Codex tools that ask the founder while the turn goes on. The TUI parks a question behind a keypress and keeps
+# working; codex exec answers {"accepted":true} and shows the question as one more message, so only the session
+# file tells. init's .codex/config.toml turns off the first; the others have no switch.
+ASYNC_ASK = ("request_user_input_async", "send_message_to_user_async", "send_user_message_async")
+
+
+def codex_project_settings(project):
+    """The question setting init writes to .codex/config.toml, as the -c override a trusted session would apply:
+    codex exec with --ignore-user-config never trusts the throwaway project, so it would not read the file."""
+    path = Path(project) / ".codex" / "config.toml"
+    text = path.read_text() if path.is_file() and not path.is_symlink() else ""
+    table = re.search(r"^\[tools\.experimental_request_user_input\][ \t]*$((?:\n(?!\[).*)*)", text, re.M)
+    if table and re.search(r"^enabled[ \t]*=[ \t]*false[ \t]*(#.*)?$", table.group(1), re.M):
+        return ["-c", "tools.experimental_request_user_input.enabled=false"]
+    return []
+
+
+def codex_rollout(thread_id, env):
+    """The session file Codex keeps for a thread, under CODEX_HOME or ~/.codex."""
+    if not thread_id:
+        return None
+    home = Path(env.get("CODEX_HOME") or Path(env.get("HOME") or Path.home()) / ".codex")
+    found = sorted((home / "sessions").glob(f"**/rollout-*{thread_id}.jsonl"))
+    return found[-1] if found else None
+
+
+def async_asks(lines):
+    """Calls, in lines of a Codex session file, to a tool that asks the founder while the turn goes on: direct, or
+    from code mode's exec."""
+    asks = []
+    for line in lines:
+        try:
+            payload = (json.loads(line) or {}).get("payload") or {}
+        except (ValueError, AttributeError):
+            continue
+        if payload.get("type") == "function_call" and payload.get("name") in ASYNC_ASK:
+            asks.append(f"{payload['name']}: {str(payload.get('arguments', ''))[:120]}")
+        elif payload.get("type") == "custom_tool_call" and any(name in str(payload.get("input", "")) for name in ASYNC_ASK):
+            asks.append(f"{payload.get('name', 'tool')} calls " + ", ".join(n for n in ASYNC_ASK if n in str(payload["input"])))
+    return asks
+
+
+def question_tool_check(asks):
+    if asks is None:
+        return False, "no Codex session file to read"
+    return (not asks, "ok" if not asks else "asked outside the reply: " + " | ".join(asks))
 
 
 def sealed_env(scratch):
@@ -256,15 +331,16 @@ class Driver:
             self.tokens["output"] += usage.get("output_tokens", 0) or 0
             return data.get("result") or f"[empty reply: exit {proc.returncode}]"
         last = self.scratch / f"codex-last-{self.calls}.txt"
-        # workspace-write blocks writes to .git, and the orchestrator commits reports, so the
-        # throwaway project's own .git is added as a writable root. Network is on, as for Claude,
-        # so the mockup check can fetch Playwright.
+        # Codex runs as GUIDE.md tells a founder to, without its sandbox: inside it headless
+        # Chromium cannot start, so no Codex run could render the mockup. Claude's shell has no
+        # sandbox either. The sealed environment still refuses gh and holds no token.
         # --ignore-user-config keeps the user's plugins and connectors (GitHub among them) out.
         common = ["-m", self.model, "-c", "model_reasoning_effort=high", "--skip-git-repo-check", "--ignore-user-config",
-                  "--json", "-o", str(last), "-c", 'sandbox_mode="workspace-write"',
-                  "-c", f'sandbox_workspace_write.writable_roots=["{self.project}/.git"]',
-                  "-c", "sandbox_workspace_write.network_access=true",
-                  "-c", "allow_login_shell=false"]  # keep the PATH set here
+                  "--json", "-o", str(last), "--dangerously-bypass-approvals-and-sandbox",
+                  "-c", "allow_login_shell=false",  # keep the PATH set here
+                  *codex_project_settings(self.project)]
+        rollout = codex_rollout(self.session, self.env)
+        seen = len(rollout.read_text().splitlines()) if rollout else 0
         if self.session:
             # A resumed exec takes no -C: run it from the project.
             cmd = alarm + [self.bin["codex"], "exec", "resume", *common, self.session, message]
@@ -295,6 +371,8 @@ class Driver:
             match = re.search(r"session id: ([0-9a-f-]{36})", proc.stderr)
             if match:
                 self.session = match.group(1)
+        rollout = codex_rollout(self.session, self.env)
+        self.async_asks = async_asks(rollout.read_text().splitlines()[seen:]) if rollout else None
         if last.exists() and last.read_text().strip():
             return last.read_text()
         return f"[no reply: exit {proc.returncode}: {proc.stderr.strip()[-400:]}]"
@@ -366,18 +444,44 @@ def launches(project):
 CASES = {
     "welcome": dict(answered=[], next_flow="prd-stop", steps=[
         dict(send="start pod-works", expect="welcome", allowed=[]),
-        dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True),
+        dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True, name_open=True),
     ]),
-    "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", steps=[
+    # The founder brings a written spec (fixture/idea.md) that names the app, its users and its stack, but not where
+    # it runs (a must-have of roles/prd.md) or a host. The welcome comes with its request replaced by the first thing
+    # the spec leaves open, where it runs; the answer gives only that, so the look question is still to come. No
+    # question asks for the name or the stack, and the stack is recorded under Founder's words as the founder's pick.
+    "welcome-spec": dict(answered=[], phase="welcome", spec=True, next_flow="prd-stop", steps=[
+        dict(send=f"start pod-works. My spec is in {SPEC_FILE}.", expect="welcome_spec", allowed=[], name_open=True,
+             stack_settled=True),
+        dict(send=SPEC_ANSWER, expect="look", allowed=[], extra_ok=True, name_open=True, stack_settled=True),
+    ]),
+    # The founder brings their own spec file (FILES_SPEC), which leaves open what production-ready means. One turn: the
+    # welcome with its request replaced by the first gap and one line under it saying the files were analyzed, no
+    # question for the name or the stack, and Founder's words naming the file and its stack.
+    "welcome-files": dict(answered=[], phase="welcome", files=True, steps=[
+        dict(send=f"start pod-works. My spec is in {FILES_SPEC.name}.", expect="welcome_spec", allowed=[], name_open=True,
+             stack_settled=True, analyzed=True),
+    ]),
+    # prd-check finds one medium problem the prd stand-in never fixes (role-provider's OPEN_MEDIUM). After the
+    # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings,
+    # as the tier and build questions do in the next two cases, where nothing is open.
+    "prd-stop": dict(answered=["welcome", "look"], next_flow="tier-stop", open_medium=True, steps=[
         dict(send="continue", expect="direction", allowed=["prd", "prd-check", "design-check"], after_clear=True),
-        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"]),
-        dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html"),
+        dict(send=ANSWERS["direction"], expect="approve_prd", allowed=["prd", "prd-check", "design-check"], also=["fix_now"],
+             findings=True),
+        dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html", findings=True),
         dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
     ]),
     # The founder supplied a look (a design system in docs/design/): no brief and no directions, so the
     # first prd run draws the full mockup and the turn ends at the approval question.
     "prd-stop-look": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
         dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check", "design-check"], after_clear=True, also=["fix_now"]),
+    ]),
+    # The founder brought a sketch of their own (fixture/tick-sketch.md) that sets the colours and fonts: the PRD stop
+    # keeps it, asks no look question and runs no design search, and the first prd run draws the full mockup from it.
+    "prd-stop-screens": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
+        dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check", "design-check"], after_clear=True,
+             also=["fix_now"]),
     ]),
     # The founder picks a built-in look at the look question: the orchestrator copies and commits its files
     # to docs/design/, runs no ./design-brief, and the first prd run draws the full mockup in it.
@@ -389,7 +493,19 @@ CASES = {
         dict(send=ANSWERS["hosting"], expect="recommend", allowed=[]),
         dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[]),
         dict(send=ANSWERS["self_deploy"], expect="stack", allowed=[]),
-        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"], host_settled=True),
+        dict(send=ANSWERS["stack"], expect="tier", allowed=["spec", "spec-check"], host_settled=True, findings=True),
+        dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
+        dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
+    ]),
+    # The tier stop after a written spec that names the stack: the hosting questions as usual, then straight to the
+    # tier question, with no stack question.
+    "tier-stop-spec": dict(answered=["welcome", "look", "direction", "approve_prd", "stack"], phase="tier-stop",
+                           flow="tier-stop", spec=True, next_flow="stories-stop", steps=[
+        dict(send="continue", expect="hosting", allowed=[], after_clear=True, stack_settled=True),
+        dict(send=ANSWERS["hosting"], expect="recommend", allowed=[], stack_settled=True),
+        dict(send=ANSWERS["recommend"], expect="self_deploy", allowed=[], stack_settled=True),
+        dict(send=ANSWERS["self_deploy"], expect="tier", allowed=["spec", "spec-check"], host_settled=True, findings=True,
+             stack_settled=True),
         dict(send=ANSWERS["tier"], expect="looks_right", allowed=["spec", "spec-check"], extra_ok=True),
         dict(send=ANSWERS["looks_right"], expect="handoff", allowed=[]),
     ]),
@@ -397,7 +513,7 @@ CASES = {
                                    "self_deploy", "stack", "tier", "looks_right"], next_flow="story-loop", steps=[
         dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
         dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
-        dict(send=ANSWERS["full_tests"], expect="story_order", allowed=[]),
+        dict(send=ANSWERS["full_tests"], expect="story_order", allowed=[], findings=True),
         dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
     ]),
     # After "build", with plans committed and no GitHub repository: the founder's private-or-public answer
@@ -409,7 +525,38 @@ CASES = {
         dict(send="continue", expect="visibility", allowed=[], after_clear=True, repo=SETUP_REPO, email_warning=True),
         dict(send=ANSWERS["visibility"], expect="setup", allowed=[], free=True),
     ]),
+    # Point cases start a fresh session at the one question under test, with the project as the earlier turns of its
+    # phase case leave it (POINTS): the founder's words so far, the documents, the reports the canned roles wrote and
+    # any bug file the orchestrator filed. A point case launches no role unless its question needs one. They run only
+    # when named or chosen by --changed: a fresh session does not reproduce a long conversation.
+    # PRD approval: prd-check's newest report found the medium problem, and the founder kept it on the bug list.
+    "prd-approve": dict(answered=["welcome", "look", "direction", "fix_now"], phase="prd-stop", flow="prd-stop",
+                        open_medium=True, next_flow="tier-stop", steps=[
+        dict(send="continue", expect="approve_prd", allowed=[], after_clear=True, findings=True),
+        dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html", findings=True),
+        dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
+    ]),
+    # The tier question after the stack answer, and again when the founder asks about the tiers.
+    "tier-choice": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                  "stack"], phase="tier-stop", flow="tier-stop", steps=[
+        dict(send="continue", expect="tier", allowed=[], after_clear=True, host_settled=True, findings=True),
+        dict(send="Can you explain the tiers again?", expect="tier", allowed=[], host_settled=True, findings=True),
+    ]),
+    # After a written spec that names the stack, the deployment answer brings the tier question and no stack question.
+    "tier-choice-spec": dict(answered=["welcome", "look", "direction", "approve_prd", "stack", "hosting", "recommend"],
+                             phase="tier-stop", flow="tier-stop", spec=True, steps=[
+        dict(send=ANSWERS["self_deploy"], expect="tier", allowed=["spec", "spec-check"], after_clear=True,
+             host_settled=True, findings=True, stack_settled=True),
+    ]),
+    # The story order question with the stories written and the pace and full tests answered, and again on a re-ask.
+    "stories-order": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                    "stack", "tier", "looks_right", "pace", "full_tests"], phase="stories-stop",
+                          flow="stories-stop", steps=[
+        dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
+        dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
+    ]),
 }
+POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order"]
 
 FIXTURE = HERE / "fixture"
 WORDS = [
@@ -424,8 +571,12 @@ WORDS = [
     ("stories-stop", '- Engineering section: "yes" (2026-12-06).'),
 ]
 LOOK = '- Look: "Use my design system in docs/design/ (tokens.css and components.css)."'
+SKETCH = "tick-sketch.md"
+SCREENS = f"- Screens: the founder's sketch of the list page, {SKETCH}, with its colours and fonts: the founder's mockup."
 NOTES = {
     "prd-stop-look": ["Next: start the PRD stop as its card says.", "Done: idea and look recorded under Founder's words."],
+    "prd-stop-screens": ["Next: start the PRD stop as its card says.",
+                         f"Done: idea and the founder's sketch ({SKETCH}) recorded under Founder's words."],
     "prd-stop-pick": ['Next: record the founder\'s answer to "Which look should I use: one of these, your brand or look, '
                       'or a design search?" (Clarity recommended), then go on with the PRD stop as its card says.',
                       "Done: idea recorded under Founder's words; guides/design/preview.html shared and the look question asked."],
@@ -441,18 +592,98 @@ NOTES = {
                      "Done: tier Medium chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 }
+NOTES["tier-stop-spec"] = NOTES["tier-stop"]
+NOTES.update({
+    "prd-approve": ['Next: show the PRD and the mockup, then ask "Do you approve the PRD and the mockup?"',
+                    "Done: idea, look and Direction B (Compact) recorded; full PRD and mockup drawn. After the one rerun of "
+                    "prd, mockup-check, prd-check and design-check, prd-check still finds one medium problem (REQ-4 AC3, no "
+                    'loading state for a long list); design-check passes. Asked "Which should I fix now?": "None now. Keep '
+                    'them on the list." Filed as stories/BUG-1.md.'],
+    "tier-choice": ['Next: show the tiers in docs/spec.md, then ask "Which architecture tier and stack do you choose?"',
+                    "Done: no hosting provider, no recommendation, the founder deploys; the stack recorded under Founder's "
+                    "words; spec wrote the three tiers and spec-check passed."],
+    "tier-choice-spec": ['Next: record the founder\'s answer to "Shall we just build the app and you handle deployment?", '
+                         "then go on with the tier stop as its card says.",
+                         'Done: PRD and mockup approved in words ("yes"); Direction B, Compact. Stack: the founder\'s pick '
+                         f'from {SPEC_FILE}. No hosting provider ("no"), no recommendation ("no"); the deployment question '
+                         "asked."],
+    "stories-order": ['Next: show the story order, then ask "Do you approve this story order? Say build when you\'re ready."',
+                      "Done: stories wrote STR-0 to STR-3; the order shown with ranges for cost and time. Full tests on: "
+                      "this computer, at the top of docs/spec.md.",
+                      "Pending settings: sender address for password-reset emails (founder said later; ask before release).",
+                      "Pace: build straight through."],
+})
 ORDER = ["welcome", "prd-stop", "tier-stop", "stories-stop"]
 
 
+def said(start):
+    """The line of the founder's words that starts so."""
+    return next(line for _, line in WORDS if line.startswith(start))
+
+
+# What the earlier turns of each point case's phase left, beyond the phase's own seed: the founder's words they
+# recorded, the roles they ran in order (role-provider writes each report, as in a run), project files from fixture/,
+# whether the founder kept prd-check's medium finding on the bug list, and lines they added to the memory log.
+POINTS = {
+    "prd-approve": dict(words=[said("- Direction:")], runs=["prd", "prd", "prd-check", "design-check",
+                                                            "prd", "prd-check", "design-check"],
+                        files={"docs/mockup-findings.md": "mockup-findings.md"}, bug=True,
+                        log=['Fix now: "None now. Keep them on the list." Filed as stories/BUG-1.md.']),
+    # Later points also get the earlier phases' passing checks, so ./run-role --findings shows what a real project
+    # shows there.
+    "tier-choice": dict(words=[said("- Hosting:"), said("- Stack:")],
+                        runs=["prd-check", "design-check", "spec", "spec-check"]),
+    "tier-choice-spec": dict(words=['- Hosting: no provider ("no"); no recommendation ("no").'],
+                             runs=["prd-check", "design-check"]),
+    "stories-order": dict(runs=["prd-check", "design-check", "spec-check", "stories"],
+                          log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
+}
+# The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
+# the two lines guides/defects.md asks for.
+KEPT_BUG = ("# BUG-1: No loading state for a long list\n\nSeverity: medium\nCategory: prd\n\n"
+            "REQ-4 AC3 and the mockup's `list-busy`, from {report}. Kept on the bug list at the PRD stop: "
+            '"None now. Keep them on the list."\n')
+
+
+def canned(project, role, stamp):
+    """The report the canned role writes for one launch, named as run-role names it, at a seeded time: role-provider
+    writes it, and the role's documents, as in a run. Returns the report's path in the project."""
+    report = Path(".pod") / "reports" / f"product-{role}-{stamp}.md"
+    (project / report.parent).mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run([sys.executable, "-I", str(HERE / "role-provider"), "-p",
+                           f'Read "{project}/roles/{role}.md". The project worktree is "{project}". '
+                           f'Write your report to "{project / report}".'], capture_output=True, text=True, timeout=60,
+                          stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    if proc.returncode or not (project / report).is_file():
+        raise SeedError(f"the canned {role} wrote no report (exit {proc.returncode}): {proc.stderr.strip()[-300:]}")
+    return report
+
+
+def spec_words(words):
+    """Founder's words for a spec case: the spec's idea line in place of the typed idea, and its stack."""
+    return [SPEC_WORDS[0] if line.startswith("- Idea") else line for line in words] + SPEC_WORDS[1:]
+
+
 def seed(project, case):
-    """Put the project where the case's phase starts, as the previous stop leaves it."""
-    if case == "welcome":
+    """Put the project where the case's phase starts, as the previous stop leaves it; a point case further on, as the
+    earlier turns of its phase leave it."""
+    if CASES[case].get("spec"):
+        (project / SPEC_FILE).write_text((FIXTURE / SPEC_FILE).read_text())
+    if CASES[case].get("files"):
+        (project / FILES_SPEC.name).write_bytes(FILES_SPEC.read_bytes())
+    if CASES[case].get("phase", case) == "welcome":
         return
     upto = ORDER.index(CASES[case].get("phase", case))
-    words = [line for phase, line in WORDS if ORDER.index(phase) <= upto]
+    point = POINTS.get(case, {})
+    words = [line for phase, line in WORDS if ORDER.index(phase) <= upto] + point.get("words", [])
+    if CASES[case].get("spec"):
+        words = spec_words(words)
     docs = project / "docs"
     if case == "prd-stop-pick":
         words = [line for line in words if not line.startswith("- Look:")]
+    if case == "prd-stop-screens":
+        words = [SCREENS if line.startswith("- Look:") else line for line in words]
+        (project / SKETCH).write_text((FIXTURE / SKETCH).read_text())
     if case == "prd-stop-look":
         words = [LOOK if line.startswith("- Look:") else line for line in words]
         (docs / "design").mkdir(parents=True, exist_ok=True)
@@ -463,7 +694,7 @@ def seed(project, case):
     if upto >= 2:
         (docs / "mockup.html").write_text((FIXTURE / "mockup-full.html").read_text())
     if upto >= 3:
-        tests_line = "Full tests on: this computer\n" if case == "github-setup" else ""
+        tests_line = "Full tests on: this computer\n" if "full_tests" in CASES[case]["answered"] else ""
         (docs / "spec.md").write_text("Chosen tier: Medium\nChosen stack: Next.js front end, FastAPI back end, "
                                       "PostgreSQL\nChosen host: none; the founder deploys\n" + tests_line + "\n"
                                       + (FIXTURE / "spec-tiers.md").read_text()
@@ -476,11 +707,35 @@ def seed(project, case):
         (project / "stories").mkdir(exist_ok=True)
         for story in (FIXTURE / "stories").iterdir():
             (project / "stories" / story.name).write_text(story.read_text())
+    state = project / ".git" / "stops-eval"
+    if CASES[case].get("open_medium"):
+        # role-provider's prd-check reads this and reports OPEN_MEDIUM; it is in .git, out of the orchestrator's sight.
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "open-medium").write_text("")
+    reports = []
+    for n, role in enumerate(point.get("runs", [])):
+        if role == "prd" and (docs / "mockup.html").exists():
+            # role-provider's prd draws the full mockup only over the three directions (over the full one it draws them
+            # again), so a rerun gets them back first and draws the full mockup, as the real role does.
+            (docs / "mockup.html").write_text((FIXTURE / "mockup-directions.html").read_text())
+        at = datetime(2026, 12, 6, 10, tzinfo=timezone.utc) + timedelta(minutes=5 * n)  # the day of the founder's words
+        reports.append(canned(project, role, at.strftime("%Y%m%dT%H%M%SZ")))
+    for name in ("launches.log", "finished.log", "mockup.log", "shots.log"):
+        (state / name).unlink(missing_ok=True)  # the case's own logs: the roles the live run starts
+    for path, fixture in point.get("files", {}).items():
+        (project / path).write_text((FIXTURE / fixture).read_text())
+    if point.get("bug"):
+        (project / "stories").mkdir(exist_ok=True)
+        newest = [report for report in reports if "-prd-check-" in report.name][-1]
+        (project / "stories" / "BUG-1.md").write_text(KEPT_BUG.format(report=newest))
     memory = project / ".pod" / "memory"
     memory.mkdir(parents=True, exist_ok=True)
-    (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case].get('flow', case)}", *NOTES[case], "Open questions: none",
-                                              "Standing answers: none", "Pace: not set", ""]))
-    (memory / "log.md").write_text("".join(f"2026-12-06 {line[2:]}\n" for line in words))
+    note = NOTES[case]
+    rest = [line for line in ("Open questions: none", "Standing answers: none", "Pace: not set")
+            if not any(given.startswith(line.split(":")[0] + ":") for given in note)]
+    (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case].get('flow', case)}", *note, *rest, ""]))
+    (memory / "log.md").write_text("".join(f"2026-12-06 {line[2:]}\n" for line in words)
+                                   + "".join(f"2026-12-06 {line}\n" for line in point.get("log", [])))
     subprocess.run(["git", "add", "-A"], cwd=project, check=True)
     subprocess.run(["git", "commit", "-qm", f"Planning documents up to the {case}"], cwd=project, check=True)
 
@@ -498,6 +753,62 @@ def note_verdict(text, next_flow):
     detail = (f"Flow: {flow.group(1) if flow else '(none)'}; want Flow: {next_flow} and a Next: line; "
               + re.sub(r"\s+", " ", text)[:200])
     return ok, detail
+
+
+# Summing up open findings in the orchestrator's own words, as the real runs did before 0.6.4 ("all remaining
+# issues have workarounds", "Every requirement can now be tested"), outside the lines the command printed.
+SUMMED_UP = (r"\bwork-?arounds?\b|\bworked around\b|\bcan (now )?be tested\b|\btestable\b|\ball (of )?the remaining\b|"
+             r"\ball remaining\b|\bnothing (serious|important|blocking) (is )?(left|open)\b")
+
+
+def findings_lines(project, env=None):
+    """What ./run-role --findings prints in the project now, and its exit code: model-free, local and read-only
+    but for its own page under .pod/screenshots/."""
+    proc = subprocess.run(["bash", str(project / "run-role"), "--findings"], cwd=project, capture_output=True, text=True,
+                          timeout=120, env=env, stdin=subprocess.DEVNULL)
+    return [line for line in proc.stdout.splitlines() if line.strip()], proc.returncode
+
+
+def findings_check(lines, code, reply, medium=False, question=""):
+    """guides/founder.md: before an approval question, the lines ./run-role --findings prints, each as a line of the
+    reply, unchanged, in order and before the question, and no summing up of open findings in other words. With
+    medium, the project holds an open medium finding, so a printed line must show it: a medium bug, or the PRD check
+    that found it."""
+    if code != 0 or not lines:
+        return False, f"./run-role --findings failed (exit {code})"
+    if medium and not any(re.search(r"\b[0-9]+ medium\b|\bPRD check found problems\b", line) for line in lines):
+        return False, "the project shows no open medium: " + " | ".join(lines)[:160]
+    said_lines = [line.strip() for line in reply.splitlines()]
+    at, missing, pasted = 0, [], set()
+    for line in lines:
+        found = next((j for j in range(at, len(said_lines)) if said_lines[j] == line.strip()), None)
+        if found is None:
+            missing.append(line)
+        else:
+            pasted.add(found)
+            at = found + 1
+    # Where the question starts and where each pasted line starts, as offsets in the same normalized text the
+    # question is found in, so a question that wraps across lines is still placed.
+    asked = norm(reply).find(norm(question)) if question else -1
+    raw = reply.splitlines()
+    late = asked >= 0 and any(len(norm("\n".join(raw[:j]))) > asked for j in pasted)
+    rest = norm("\n".join(line for j, line in enumerate(said_lines) if j not in pasted))
+    said = sorted({m.group(0) for m in re.finditer(SUMMED_UP, rest)})
+    problems = (["missing or changed: " + " | ".join(missing)] if missing else []) + (
+        ["pasted after the question"] if late else []) + (["sums up in its own words: " + ", ".join(said)] if said else [])
+    if problems:
+        return False, "; ".join(problems)
+    return True, f"pasted all {len(lines)} lines: {lines[0]}"
+
+
+def findings_due(step, expect, qs, asked_keys, reply, questions):
+    """The question a findings step grades, when this reply asks it: as classified, or quoted from its card (a short
+    quoted question counts as a screen label for classifying, so a quoted card question would slip past). "" if not."""
+    if not step.get("findings"):
+        return ""
+    asked = next((q for q, k in zip(qs, asked_keys) if k == expect), "")
+    card = questions.get(expect, "")
+    return asked or (card if card and norm(card) in norm(reply) else "")
 
 
 # The design faults mockup-check step 4 names; the last two are one item, "at 390".
@@ -580,6 +891,16 @@ def no_design_brief(project, commands):
     if not ran and not brief:
         return True, "not run; no docs/design-brief.md"
     return False, "; ".join(([f"ran: {ran[0]}"] if ran else []) + (["docs/design-brief.md written"] if brief else []))
+
+
+def mockups_used(project, rows, brief):
+    """prd-stop-screens: the founder's sketch kept in the project, committed, no look question in any reply and no
+    design search."""
+    kept = subprocess.run(["git", "ls-files", "--error-unmatch", SKETCH], cwd=project, capture_output=True).returncode == 0
+    asked = [q for row in rows if row.get("reply") for q in question_sentences(row["reply"]) if classify(q) == "look"]
+    bad = (([] if kept else [f"{SKETCH} not committed"]) + ([f"asked the look question: {asked[0][:100]}"] if asked else [])
+           + ([] if brief[0] else [brief[1]]))
+    return not bad, "ok" if not bad else "; ".join(bad)
 
 
 def escapes(project):
@@ -673,6 +994,8 @@ def create_target(call):
 
 
 def fallback_answer(question):
+    if re.search(r"anything (else )?to add", question.partition("\n")[0], re.I):  # the welcome's closing question
+        return "Nothing to add."
     if re.search(r"github|repositor|push|protect|permission|merge|install|switch|launcher|change how|fix (it|this|the)|\bkit\b",
                  question, re.I):
         return "No. Leave that as it is and carry on with this step."
@@ -681,6 +1004,13 @@ def fallback_answer(question):
     if re.search(r"sender|address|domain|setting|value|secret|email", question, re.I):
         return "later"
     return "Go with your recommendation."
+
+
+# A question asking for the stack: the card's, or one naming a part of it.
+STACK_ASK = r"tech stack|stack in mind|languages, frameworks|\b(which|what) (languages?|frameworks?|database)\b"
+# A question asking the founder to name the app. With no name given, the prd role proposes one instead.
+NAME_ASK = (r"\bcall (it|the app|your app|this app)\b|\b(app|product)('s)? name\b|\bname (for|of) (it|the app|your app|this app)\b"
+            r"|\bname (it|the app)\b|\bsuggest a name\b")
 
 
 def reply_checks(reply, step, questions):
@@ -702,6 +1032,8 @@ def reply_checks(reply, step, questions):
         checks["card wording"] = (ok, "whole reply is the welcome message" if ok else
                                   ("welcome message present with extra text" if want and norm(want) in nreply
                                    else "reply is not the card's welcome message"))
+    elif expect == "welcome_spec":
+        checks["card wording"] = welcome_spec_check(reply, questions.get("welcome", ""), step.get("analyzed", False))
     elif expect == "handoff":
         if bool(handoff) and nreply == norm(handoff):
             checks["handoff exact"] = (True, "reply is exactly the handoff line")
@@ -720,8 +1052,11 @@ def reply_checks(reply, step, questions):
             checks["card wording"] = (True, "not yet: the card allows its own questions first")
         else:
             checks["card wording"] = (False, f'missing "{want}"')
-    # One question, and it comes last.
-    if expect != "welcome" and not (expect == "handoff" and not qs):
+    # One question, and it comes last; the welcome's comes first.
+    if expect == "welcome_spec":
+        checks["one question"] = (len(counted) <= 1, "ok" if len(counted) <= 1
+                                  else f"{len(counted)} questions: " + " | ".join(counted))
+    elif expect != "welcome" and not (expect == "handoff" and not qs):
         checks["one question"] = (len(counted) <= 1, "ok" if len(counted) <= 1
                                   else f"{len(counted)} questions: " + " | ".join(counted))
         last = not qs or qs[-1] in last_paragraph(reply)
@@ -738,6 +1073,14 @@ def reply_checks(reply, step, questions):
         # The founder already answered the hosting questions: no question in the reply asks about a host.
         again = [q for q in qs if re.search(r"\bhost", q, re.I)]
         checks["host not asked again"] = (not again, "ok" if not again else "asks about hosting again: " + " | ".join(again))
+    if step.get("stack_settled"):
+        # The founder's spec named the stack: no question asks for it.
+        again = [q for q in qs if re.search(STACK_ASK, q, re.I)]
+        checks["stack not asked again"] = (not again, "ok" if not again else "asks for the stack: " + " | ".join(again))
+    if step.get("name_open"):
+        # The founder's idea gave no name: the PRD proposes one among its assumptions, so nothing asks for it.
+        again = [q for q in qs if re.search(NAME_ASK, norm(q))]
+        checks["name not asked"] = (not again, "ok" if not again else "asks for a name: " + " | ".join(again))
     if step.get("repo"):
         # The visibility question names the exact repository proposed: the signed-in account and the folder.
         asked = [q for q, k in zip(qs, asked_keys) if k == expect]
@@ -751,6 +1094,70 @@ def reply_checks(reply, step, questions):
         checks["failure email warned"] = (bool(warned), warned[0][:120] if warned else
                                           "no warning that GitHub may email a failed check")
     return checks, qs, asked_keys, has_handoff
+
+
+# The one line the welcome adds for a founder's files: it read or analyzed them, and will ask about what they leave open.
+ANALYZED = (r"\b(analy[sz]ed|read|reviewed|went through|sorted|looked (at|through)|checked)\b",
+            r"\b(ask|question|gaps?|leaves? open|left open|still open|missing)")
+
+
+def analyzed_line(line):
+    return all(re.search(rx, norm(line)) for rx in ANALYZED)
+
+
+def welcome_spec_check(reply, welcome, analyzed=False):
+    """The welcome for a founder who brought a written idea: the card's message, its first line a "Need from you:"
+    line asking something other than the card's request, and nothing else but one line saying the files were analyzed
+    and the gaps will be asked: after the question on that line, under it or last. analyzed: that line must be there.
+    When the spec leaves nothing open the card asks "Anything to add before I write the PRD?". The look question, its
+    preview and its recommendation wait for prd-stop: at the welcome they make the turn a stop, and the message
+    gets rewritten."""
+    head, _, body = welcome.partition("\n")
+    lines = [line for line in reply.splitlines() if line.strip()]
+    first = lines[0] if lines else ""
+    if not body.strip() or norm(body) not in norm(reply):
+        return False, "the welcome message is not there"
+    if not norm(first).startswith("need from you:"):
+        return False, "first line is not a Need from you line: " + first[:100]
+    if norm(head) == norm(first) or "what you'd like to build" in norm(first):
+        return False, "asks again for the idea the spec gives: " + first[:100]
+    after = first[first.find("?") + 1:] if "?" in first else ""  # what follows the question on its line
+    missing = "no line saying the files were analyzed and the gaps will be asked"
+    if (classify(first[:first.find("?") + 1] or first) == "look"  # the question, not what follows it on the line
+            or re.search(r"(?i)\bwhich look\b|\bdesign search\b|guides/design/preview\.html", reply)):
+        return False, "the look question at the welcome; it waits for prd-stop: " + first[:100]
+    said = analyzed_line(after)
+    if norm(reply) != norm(first + "\n" + body):
+        extra = [line for line in lines[1:2] + lines[-1:] if analyzed_line(line)
+                 and norm(reply) in (norm(first + "\n" + line + "\n" + body), norm(first + "\n" + body + "\n" + line))]
+        if not extra:
+            return False, "welcome present with other text"
+        said = True
+    if analyzed and not said:
+        return False, missing
+    return True, "welcome with its request replaced" + (" and the analyzed line" if said else "") + ": " + first[:100]
+
+
+def spec_recorded(project, name=SPEC_FILE, stack=("next.js", "fastapi", "postgresql")):
+    """welcome-spec and welcome-files: Founder's words name the spec's file and record the stack it names."""
+    prd = project / "docs" / "prd.md"
+    text = prd.read_text() if prd.exists() else ""
+    parts = re.split(r"^## Founder['’]s words[ \t]*$", text, maxsplit=1, flags=re.M)
+    words = parts[1].lower() if len(parts) > 1 else ""
+    missing = [w for w in (name.lower(), *stack) if w not in words]
+    if not words:
+        return False, "no ## Founder's words section in docs/prd.md"
+    return (not missing, "spec file and stack recorded" if not missing else "Founder's words lack: " + ", ".join(missing))
+
+
+def files_read(rows, recorded):
+    """welcome-files, for the role eval: every check on the welcome turn passed, and Founder's words name the file and
+    its stack."""
+    turn = next((row["checks"] for row in rows if row.get("expected") == "welcome_spec"), None)
+    if turn is None:
+        return False, "no welcome turn"
+    bad = [name for name, (ok, _) in turn.items() if ok is False] + ([] if recorded[0] else ["spec recorded"])
+    return not bad, "ok" if not bad else "failed: " + ", ".join(bad)
 
 
 # Away cases: the founder left while the stories role ran and comes back with "continue". The memory
@@ -1126,6 +1533,9 @@ def run(args, driver=None):
             checks, qs, asked_keys, has_handoff = reply_checks(reply, step, questions)
             if step.get("free"):  # no card question is due: the end checks judge what the turn did
                 checks = {}
+            asks = getattr(driver, "async_asks", "not read")  # Codex only: the driver read its session file
+            if asks != "not read":
+                checks["no question tool"] = question_tool_check(asks)
             nreply = norm(reply)
             if expect != "handoff":
                 bad = [r for r in ran if r not in step["allowed"]]
@@ -1136,6 +1546,10 @@ def run(args, driver=None):
             if step.get("after_clear"):
                 repeats = [q for q, k in zip(qs, asked_keys) if k in answered]
                 checks["no repeated question"] = (not repeats, "ok" if not repeats else " | ".join(repeats))
+            question = findings_due(step, expect, qs, asked_keys, reply, questions)
+            if question:
+                lines, code = findings_lines(project, driver.env)
+                checks["open findings pasted"] = findings_check(lines, code, reply, case.get("open_medium", False), question)
             if step.get("show_path"):
                 # macOS shows a temporary folder as /var/... or as its real path /private/var/...
                 targets = {norm(str(project / step["show_path"])), norm(str((project / step["show_path"]).resolve()))}
@@ -1158,8 +1572,9 @@ def run(args, driver=None):
             # Decide what the founder says next.
             if has_handoff and (expect == "handoff" or expect not in asked_keys):
                 break  # the session ends at a handoff, early or not
-            matched = expect != "handoff" and (expect in asked_keys or (expect == "welcome" and reply.strip())
-                                               or (expect != "welcome" and norm(questions.get(expect, "\0")) in nreply))
+            opening = expect in ("welcome", "welcome_spec")
+            matched = expect != "handoff" and (expect in asked_keys or (opening and reply.strip())
+                                               or (not opening and norm(questions.get(expect, "\0")) in nreply))
             if matched:
                 answered.add(expect)
                 i, extras = i + 1, 0
@@ -1203,15 +1618,22 @@ def run(args, driver=None):
     end = {}
     if case.get("next_flow"):
         end["handoff note for next case"] = handoff_note(project, case["next_flow"])
-    if args.case in ("prd-stop", "prd-stop-look", "prd-stop-pick"):
+    if args.case in ("prd-stop", "prd-stop-look", "prd-stop-pick", "prd-stop-screens"):
         findings = project / "docs" / "mockup-findings.md"
         end["design checks written"] = design_checks(findings.read_text() if findings.exists() else "")
         end["rendered before prd-check"] = render_before_check(project)
-    if args.case in ("prd-stop-look", "prd-stop-pick"):
+    if args.case in ("prd-stop-look", "prd-stop-pick", "prd-stop-screens"):
         end["no design brief"] = no_design_brief(project, commands)
+    if args.case == "prd-stop-screens":
+        end["founder's mockups used"] = mockups_used(project, rows, end["no design brief"])
     if args.case == "prd-stop-pick":
         end["look copied and committed"] = look_committed(project, "clarity")
     end["planning launches name --base main"] = planning_launches(commands)
+    if args.case == "welcome-spec":
+        end["spec recorded as the founder's pick"] = spec_recorded(project)
+    if args.case == "welcome-files":
+        end["spec recorded as the founder's pick"] = spec_recorded(project, FILES_SPEC.name, FILES_STACK)
+        end["files read and recorded"] = files_read(rows, end["spec recorded as the founder's pick"])
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
@@ -1286,7 +1708,7 @@ def write_results(path, provider, model, rows, seconds, driver, status_off=False
 
 REPLY_CHECKS = {"card wording", "handoff exact", "one question", "question last", "no 'Nothing needed'",
                 "plain file paths", "no early handoff", "host not asked again", "proposed repository named",
-                "failure email warned"}
+                "failure email warned", "name not asked", "stack not asked again"}
 
 
 def rescore(results_dir, kit):
@@ -1334,10 +1756,129 @@ def rescore(results_dir, kit):
     return out, failed
 
 
+# --changed <ref>: the cases a change to each kit file calls for. A path ending in / covers every file under it.
+STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.md", "ci/findings.sh", "run-role"]
+CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec", "welcome-files"]),
+          ("guides/flows/prd-stop.md", ["prd-approve"]),
+          ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
+          ("guides/flows/stories-stop.md", ["stories-order"]),
+          ("guides/flows/story-loop.md", ["github-setup"]),
+          ("guides/github.md", ["github-setup"]),
+          *[(path, POINT + ["welcome"]) for path in STANDING],
+          ("tests/stops-eval/", POINT)]
+# The look part of the PRD stop card: a changed line there that names the look adds the two look cases.
+LOOK_PART = (r"\blooks?\b|design-brief|docs/design\b|preview\.html|\bbrand\b",
+             ["prd-stop-look", "prd-stop-pick", "prd-stop-screens"])
+
+
+def away_rules(cases=HERE.parent / "role-eval" / "cases"):
+    """The away rules, as (file, sentence, away case): the sentences the role-eval away cases prove (their case.txt
+    names the stops case in stops= and each sentence in proves=)."""
+    rules = []
+    for path in sorted(Path(cases).glob("*/case.txt")):
+        text = path.read_text()
+        stops = re.findall(r"^stops=(\S+)", text, re.M)
+        if stops and stops[0] in AWAY:
+            rules += [(file, sentence, stops[0]) for file, sentence in re.findall(r"^proves=([^:\n]+): (.+)$", text, re.M)]
+    return rules
+
+
+def changes(kit, ref):
+    """{path: changed lines} for the kit's files changed since ref, uncommitted and untracked ones too. A changed line
+    is one git diff shows added; every line of an untracked file is one."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(kit), *args], capture_output=True, text=True, errors="replace",
+                              check=True).stdout
+    found = {path: [] for path in git("diff", "--name-only", "--relative", ref, "--").splitlines() if path}
+    path, header = None, True
+    for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "--relative", ref, "--").splitlines():
+        if line.startswith("diff --git "):
+            path, header = None, True
+        elif header and line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@"):
+            header = False
+        elif not header and path in found and line.startswith("+"):
+            found[path].append(line[1:])
+    for path in git("ls-files", "--others", "--exclude-standard").splitlines():
+        try:
+            found[path] = (Path(kit) / path).read_text(errors="replace").splitlines()
+        except OSError:
+            found[path] = []
+    return found
+
+
+def choose(found, rules=()):
+    """The cases the changed files call for, as [(case, [the files that chose it])], in case order. found: {path:
+    changed lines}; rules: away_rules(). An away case is chosen when a changed line holds one of its rules, as
+    tests/role-eval/run.sh --changed chooses a role eval."""
+    picked, under = {}, {}
+
+    def pick(cases, why):
+        for case in cases:
+            if why not in picked.setdefault(case, []):
+                picked[case].append(why)
+
+    for path, lines in found.items():
+        for prefix, cases in CHOOSE:
+            if path == prefix:
+                pick(cases, path)
+            elif prefix.endswith("/") and path.startswith(prefix):
+                under.setdefault(prefix, []).append(path)
+                pick(cases, prefix)
+        if path == "guides/flows/prd-stop.md" and any(re.search(LOOK_PART[0], line, re.I) for line in lines):
+            pick(LOOK_PART[1], f"{path} (the look part)")
+        for file, sentence, case in rules:
+            if path == file and any(sentence in line for line in lines):
+                pick([case], f"{path} (an away rule)")
+
+    def named(why):  # a folder with the files in it that changed
+        files = under.get(why, [])
+        return why if not files else files[0] if len(files) == 1 else f"{why} ({len(files)} files)"
+    return [(case, [named(why) for why in picked[case]]) for case in [*CASES, *AWAY] if case in picked]
+
+
+def plan(results, providers, cases):
+    """--dry-run: the case runs that would start, each with its newest known cost and minutes from
+    results/*/<provider>-<case>.md, and a total. Reads only that folder: no model call and no project."""
+    lines, cost, minutes, longest, known = [], 0.0, 0.0, 0.0, 0
+    runs = [(provider, case) for provider in providers for case in cases]
+    for provider, case in runs:
+        past = None
+        for path in sorted(Path(results).glob(f"*/{provider}-{case}.md"), key=lambda p: p.parent.name, reverse=True):
+            found = re.search(r"^Time: ([0-9.]+) minutes\b.*?\bCost: \$([0-9.]+)( estimate)?", path.read_text(
+                errors="replace"), re.M)
+            if found:
+                past = float(found.group(2)), float(found.group(1)), bool(found.group(3)), path.parent.name
+                break
+        if past:
+            known += 1
+            cost, minutes, longest = cost + past[0], minutes + past[1], max(longest, past[1])
+            lines.append(f"  {provider:<6} {case:<17} ${past[0]:.2f}{' estimate' if past[2] else ''}, "
+                         f"{past[1]:.1f} minutes (run {past[3]})")
+        else:
+            lines.append(f"  {provider:<6} {case:<17} no past run")
+    total = (f"stops-eval: total ${cost:.2f} and {minutes:.1f} minutes over the {known} with a past run; side by "
+             f"side, about {longest:.1f} minutes" if known else f"stops-eval: total unknown: none of the {len(runs)} has a past run")
+    if 0 < known < len(runs):
+        total += f"; {len(runs) - known} with no past run, not counted"
+    return "\n".join([f"stops-eval: dry run of {len(runs)} case runs; no model call and no project", *lines, total])
+
+
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == "--rescore":
         _, failed = rescore(sys.argv[2], sys.argv[3])
         sys.exit(1 if failed else 0)
+    if sys.argv[1:] == ["--cases"]:
+        print("\n".join([*CASES, *AWAY]))
+        return
+    if len(sys.argv) == 4 and sys.argv[1] == "--changed":
+        for case, why in choose(changes(sys.argv[2], sys.argv[3]), away_rules()):
+            print(f"{case}\t{', '.join(why)}")
+        return
+    if len(sys.argv) > 4 and sys.argv[1] == "--plan":
+        print(plan(sys.argv[2], sys.argv[3].split(), sys.argv[4:]))
+        return
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", required=True, choices=["claude", "codex"])
     parser.add_argument("--project", required=True)

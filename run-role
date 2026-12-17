@@ -3,7 +3,7 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --tests <story-id> | --wait [seconds] | --kit-check"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --tests <story-id> | --wait [seconds] | --kit-check | --findings"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
@@ -83,6 +83,15 @@ config() {
         sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
     } END { print found }" "${2:-$policy/pod.config}"
 }
+# ./run-role --findings: what is still open in this worktree, counted with no model by the kit's
+# ci/findings.sh beside this launcher, for the orchestrator to paste unchanged before every approval
+# question (guides/founder.md).
+if [[ ${1:-} == --findings ]]; then
+    [[ $# -eq 1 ]] || usage
+    findings=$(cd -P -- "$(dirname -- "$0")" && pwd)/ci/findings.sh
+    [[ -f $findings ]] || die "no ci/findings.sh beside this run-role"
+    exec bash "$findings"
+fi
 # ./run-role --kit-check: say in one line when a newer pod-works release is tagged than this
 # project's ci/kit-version. Silent when up to date, offline or unsure. POD_KIT_REMOTE overrides
 # where releases are read from.

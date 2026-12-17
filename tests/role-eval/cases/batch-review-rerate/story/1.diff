@@ -1,0 +1,105 @@
+diff --git a/tests/test_shelf.py b/tests/test_shelf.py
+new file mode 100644
+index 0000000..90c75b9
+--- /dev/null
++++ b/tests/test_shelf.py
+@@ -0,0 +1,99 @@
++import io
++import os
++import tempfile
++import unittest
++from unittest import mock
++
++from shelf import create_app
++
++# The smallest valid PNG: a 1 by 1 pixel image.
++PNG = bytes.fromhex(
++    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
++    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
++)
++
++
++def book(title="The Guns of August", author="Barbara W. Tuchman", genre="history", cover=PNG, name="cover.png",
++         kind="image/png"):
++    """The add form's fields, ready for client.post(..., data=book())."""
++    data = {"title": title, "author": author, "genre": genre}
++    if cover is not None:
++        data["cover"] = (io.BytesIO(cover), name, kind)
++    return data
++
++
++class ShelfTests(unittest.TestCase):
++    def setUp(self):
++        self.data = tempfile.TemporaryDirectory()
++        self.app = create_app(self.data.name)
++        self.client = self.app.test_client()
++
++    def tearDown(self):
++        self.data.cleanup()
++
++    def add(self, **fields):
++        return self.client.post("/books", data=book(**fields), content_type="multipart/form-data")
++
++    def page(self, path="/"):
++        return self.client.get(path).get_data(as_text=True)
++
++    def covers(self):
++        return os.listdir(os.path.join(self.data.name, "covers"))
++
++    def test_empty_shelf(self):
++        self.assertIn("No books yet. Add your first book.", self.page())
++
++    def test_add_book_shows_first(self):
++        self.add(title="Older")
++        self.assertEqual(self.add(title="Newer").status_code, 302)
++        page = self.page()
++        self.assertLess(page.index("Newer"), page.index("Older"))
++        self.assertEqual(len(self.covers()), 2)
++
++    def test_add_book_field_messages(self):
++        for field, value, message in (("title", "", "Type the title."), ("title", "x" * 201, "Use 200 characters or fewer."),
++                                      ("author", "", "Type the author."), ("author", "x" * 121, "Use 120 characters or fewer."),
++                                      ("genre", "cookery", "Pick a genre.")):
++            with self.subTest(field=field, value=value[:5]):
++                answer = self.add(**{field: value})
++                self.assertEqual(answer.status_code, 400)
++                self.assertIn(message, answer.get_data(as_text=True))
++        self.assertEqual(self.covers(), [])
++
++    def test_add_book_needs_a_jpeg_or_png_cover(self):
++        for fields in ({"cover": None}, {"cover": b"GIF89a", "name": "cover.gif", "kind": "image/gif"}):
++            self.assertIn("Add a JPEG or PNG cover photo.", self.add(**fields).get_data(as_text=True))
++        self.assertEqual(self.covers(), [])
++
++    def test_failed_save_keeps_the_typing(self):
++        with mock.patch("werkzeug.datastructures.FileStorage.save", side_effect=OSError("disk full")):
++            page = self.add(title="Kept").get_data(as_text=True)
++        self.assertIn("Could not save. Try again.", page)
++        self.assertIn('value="Kept"', page)
++        self.assertNotIn("Kept", self.page())
++
++    def test_mark_current_moves_the_chip(self):
++        self.add(title="First")
++        self.add(title="Second")
++        self.client.post("/books/1/current")
++        self.client.post("/books/2/current")
++        page = self.page()
++        self.assertEqual(page.count('class="chip"'), 1)
++        self.assertLess(page.index('class="chip"'), page.index("Second"))
++        self.assertLess(page.index("Second"), page.index("First"))
++
++    def test_delete_removes_book_and_cover(self):
++        self.add(title="Given away")
++        self.assertIn("Delete", self.page("/books/1/delete"))
++        self.client.post("/books/1/delete")
++        self.assertNotIn("Given away", self.page())
++        self.assertEqual(self.covers(), [])
++
++    def test_books_survive_a_restart(self):
++        self.add(title="Kept on disk")
++        again = create_app(self.data.name).test_client()
++        self.assertIn("Kept on disk", again.get("/").get_data(as_text=True))
++
++    def test_unknown_book_is_not_found(self):
++        self.assertEqual(self.client.post("/books/99/delete").status_code, 404)
++        self.assertEqual(self.client.post("/books/99/current").status_code, 404)

@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+set -eu
+
+# ./run-role --findings: what is still open, with no model, for the orchestrator to paste unchanged
+# before each approval question. It reads only fields with a strict format and never the prose of a
+# report or a finding, so it cannot drop an open item by misreading one; the founder reads them whole.
+#
+# - Open bugs: every stories/BUG-<n>.md (and older stories/B-<n>.md) without a line that is exactly
+#   `Status: fixed`, counted by its one `Severity: critical|high|medium|low` line (the format
+#   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated.
+# - Checks: per checker role, the newest report whose `verdict:` is pass or changes, and any newer one
+#   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
+#   filed as bugs, so the bug files cover them. A passing check may still list findings.
+# - docs/mockup-findings.md, if present, is shown and not counted.
+#
+# It prints the counts and verdicts and the path of a page, written on every run, holding them and
+# every open bug, the mockup findings and those check reports in full, escaped, with no script and
+# nothing loaded. While planning (no stories/STR-<n>.md yet) the page is a section of the screens page,
+# .pod/screenshots/screens/index.html, between marker comments; otherwise it is
+# .pod/screenshots/findings/index.html. Nothing is ever written through a link.
+
+die() { printf "findings: %s\n" "$*" >&2; exit 2; }
+# Byte-wise everywhere: macOS awk and sort stop at a byte that is not UTF-8 in other locales.
+export LC_ALL=C
+root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
+cd -- "$root" || die "cannot enter $root"
+shopt -s nullglob
+work=$(mktemp -d) || die "cannot create a scratch folder"
+trap 'rm -rf -- "$work"' EXIT
+
+title() {
+    case $1 in
+        critical) printf Critical ;;
+        high) printf High ;;
+        medium) printf Medium ;;
+        low) printf Low ;;
+        *) printf Unrated ;;
+    esac
+}
+
+# Open bugs, most serious first: rank, number, severity, file. A file that cannot be read is unrated,
+# and so is a link, which is never read: its target could be anywhere.
+: >"$work/bugs"
+for bug in stories/BUG-*.md stories/B-*.md; do
+    [[ -L $bug || -f $bug ]] || continue
+    number=${bug##*/}
+    number=${number#*-}
+    number=${number%.md}
+    [[ $number =~ ^[0-9]+$ ]] || number=0
+    if [[ -L $bug ]]; then
+        printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
+        continue
+    fi
+    awk -v file="$bug" -v number="$number" '
+        { sub(/\r$/, "") }
+        /^Status: fixed[ \t]*$/ { fixed = 1 }
+        /^Severity:/ { lines++; severity = $0 }
+        END {
+            if (fixed) exit
+            if (lines == 1 && severity ~ /^Severity: (critical|high|medium|low)[ \t]*$/) {
+                severity = substr(severity, 11); sub(/[ \t]+$/, "", severity)
+            } else severity = "unrated"
+            rank = severity == "critical" ? 1 : severity == "high" ? 2 : severity == "unrated" ? 3 : severity == "medium" ? 4 : 5
+            printf "%d\t%d\t%s\t%s\n", rank, number, severity, file
+        }
+    ' "$bug" >>"$work/bugs" 2>/dev/null || printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
+done
+sort -t "$(printf '\t')" -k1,1n -k2,2n -k4,4 "$work/bugs" >"$work/open"
+
+critical=0 high=0 medium=0 low=0 unrated=0
+while IFS=$'\t' read -r _ _ severity _; do
+    case $severity in
+        critical) critical=$((critical + 1)) ;;
+        high) high=$((high + 1)) ;;
+        medium) medium=$((medium + 1)) ;;
+        low) low=$((low + 1)) ;;
+        *) unrated=$((unrated + 1)) ;;
+    esac
+done <"$work/open"
+counts=""
+for pair in "critical $critical" "high $high" "medium $medium" "low $low" "unrated $unrated"; do
+    [[ ${pair#* } == 0 ]] || counts="${counts:+$counts, }${pair#* } ${pair%% *}"
+done
+if [[ -n $counts ]]; then printf "Open bugs: %s.\n" "$counts" >"$work/lines"; else printf "No open bugs.\n" >"$work/lines"; fi
+# Critical, high and unrated bugs by name, one a line.
+while IFS=$'\t' read -r rank _ severity bug; do
+    ((rank <= 3)) || continue
+    name=${bug##*/}
+    printf "%s: %s (%s)\n" "$(title "$severity")" "${name%.md}" "$bug" >>"$work/lines"
+done <"$work/open"
+
+# The checks, as label, verdict and report, the newest finished one of each role followed by any newer
+# one that did not finish (verdict failed or blocked) or is a link, which is never read.
+# The verdict is the first word of the first `verdict:` line before the `---` line, as run-role reads it.
+verdict_of() {
+    awk '/^---[[:space:]]*$/ { exit } /^verdict:/ {
+        v = $0; sub(/^verdict:[[:blank:]]*/, "", v); if (match(v, /^[A-Za-z]+/)) print tolower(substr(v, 1, RLENGTH)); exit
+    }' "$1"
+}
+said=""
+: >"$work/checks"
+: >"$work/notes"
+for role in prd-check design-check spec-check batch-review qa; do
+    case $role in
+        prd-check) label="PRD check" ;;
+        design-check) label="design check" ;;
+        spec-check) label="spec check" ;;
+        batch-review) label="batch review" ;;
+        qa) label="QA" ;;
+    esac
+    finished="" newer=()
+    while IFS=$'\t' read -r _ report; do
+        if [[ -L $report ]]; then
+            newer+=("$report")
+            continue
+        fi
+        case $(verdict_of "$report") in
+            pass | changes) finished=$report; break ;;
+            *) newer+=("$report") ;;
+        esac
+    done < <(for report in .pod/reports/*-"$role"-*.md; do
+        name=${report##*/}
+        if [[ (-L $report || -f $report) && $name =~ -$role-([0-9]{8}T[0-9]{6}Z)\.md$ ]]; then
+            printf '%s\t%s\n' "${BASH_REMATCH[1]}$name" "$report"
+        fi
+    done | sort -r)
+    a="A"
+    if [[ -n $finished ]]; then
+        verdict=$(verdict_of "$finished")
+        if [[ $verdict == pass ]]; then said="${said:+$said; }$label passed"; else said="${said:+$said; }$label found problems"; fi
+        printf '%s\t%s\t%s\n' "$label" "$verdict" "$finished" >>"$work/checks"
+        a="A newer"
+    fi
+    for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
+        state="did not finish"
+        [[ ! -L ${newer[i]} ]] || state="is a link, not read"
+        printf '%s\t%s\t%s\n' "$label" "$state" "${newer[i]}" >>"$work/checks"
+        printf "%s %s report %s: %s/%s\n" "$a" "$label" "$state" "$root" "${newer[i]}" >>"$work/notes"
+    done
+done
+if [[ -n $said ]]; then printf "Newest checks: %s.\n" "$said" >>"$work/lines"; else printf "No check has run yet.\n" >>"$work/lines"; fi
+cat "$work/notes" >>"$work/lines"
+
+# The page.
+screens=.pod/screenshots/screens/index.html
+alone=.pod/screenshots/findings/index.html
+start_mark="<!-- pod-works open findings: start -->"
+end_mark="<!-- pod-works open findings: end -->"
+no_links() {
+    local path
+    for path in "$@"; do [[ ! -L $path ]] || return 1; done
+}
+# Replace page $1 with what the command after it prints, through a new temporary file in the page's
+# folder, which the caller has checked: a link planted at any name there is never written through, and
+# the page is left as it was if the command fails.
+replace() {
+    local page=$1 temp
+    shift
+    temp=$(mktemp "${page%/*}/.findings.XXXXXX") || return 1
+    if "$@" >"$temp" && chmod 644 "$temp" && mv -f "$temp" "$page"; then return 0; fi
+    rm -f -- "$temp"
+    return 1
+}
+# Print page $1 without any findings section, with section file $2 (if any) after the page's
+# navigation, else its header, else before </body>, else at the end. A start marker with no end marker
+# after it is dropped alone. Lines may end in CR LF.
+# shellcheck disable=SC2329 # run through replace
+without_section() {
+    awk -v start="$start_mark" -v end="$end_mark" -v section="${2:-}" '
+        function bare(s) { sub(/\r$/, "", s); return s }
+        function put() { if (section != "" && !done) { while ((getline l < section) > 0) print l; close(section); done = 1 } }
+        NR == FNR {
+            l = bare($0)
+            if (l == end) last_end = FNR
+            if (l ~ /<\/nav>/ && !nav) nav = FNR
+            if (l ~ /<\/header>/ && !header) header = FNR
+            if (l ~ /<\/body>/ && !body) body = FNR
+            next
+        }
+        FNR == 1 { if (nav) anchor = "nav"; else if (header) anchor = "header"; else if (body) anchor = "body" }
+        { l = bare($0) }
+        skip { if (l == end) skip = 0; next }
+        l == start { if (FNR < last_end) skip = 1; next }
+        l == end { next }
+        anchor == "body" && l ~ /<\/body>/ { put() }
+        { print }
+        anchor == "nav" && l ~ /<\/nav>/ { put() }
+        anchor == "header" && l ~ /<\/header>/ { put() }
+        END { put() }
+    ' "$1" "$1"
+}
+# The section: the chat lines, then each open bug, the mockup findings and each check report in full.
+section() {
+    {
+        while IFS=$'\t' read -r _ _ severity bug; do
+            if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"; else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
+        done <"$work/open"
+        if [[ -L docs/mockup-findings.md ]]; then
+            printf 'notes\tMockup findings\tlink\tdocs/mockup-findings.md\n'
+        elif [[ -f docs/mockup-findings.md ]]; then
+            printf 'notes\tMockup findings\t\tdocs/mockup-findings.md\n'
+        fi
+        while IFS=$'\t' read -r label verdict report; do printf 'check\t%s\t%s\t%s\n' "$label" "$verdict" "$report"; done <"$work/checks"
+    } >"$work/parts"
+    awk -F '\t' -v start="$start_mark" -v end="$end_mark" -v lines="$work/lines" '
+        function esc(s) {
+            sub(/\r$/, "", s)
+            gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s)
+            gsub(/"/, "\\&quot;", s); gsub(/'"'"'/, "\\&#39;", s); gsub(/=/, "\\&#61;", s); gsub(/:\/\//, "\\&#58;//", s)
+            return s
+        }
+        function cap(s) { return toupper(substr(s, 1, 1)) substr(s, 2) }
+        # A file in full, every line escaped.
+        function whole(path, link,    l, n, got) {
+            if (link == "link") { print "<p>This file is a link, so it was not read or shown.</p>"; return }
+            printf "<pre>"
+            while ((got = (getline l < path)) > 0) printf "%s%s", (n++ ? "\n" : ""), esc(l)
+            if (got < 0 && !n) printf "(this file could not be read)"
+            close(path)
+            print "</pre>"
+        }
+        # The time in a report name, <story>-<role>-<YYYYMMDD>T<HHMMSS>Z.md.
+        function when(path,    s) {
+            if (!match(path, /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z\.md$/)) return ""
+            s = substr(path, RSTART, 15)
+            return ", " substr(s, 1, 4) "-" substr(s, 5, 2) "-" substr(s, 7, 2) " " substr(s, 10, 2) ":" substr(s, 12, 2) " UTC"
+        }
+        BEGIN {
+            print start
+            print "<section id=\"open-findings\" aria-labelledby=\"open-findings-title\">"
+            print "<style>"
+            print "#open-findings{max-width:1240px;margin:0 auto;padding:28px 16px 8px;box-sizing:border-box}"
+            print "#open-findings h2{font-size:28px;line-height:1.15;margin:0 0 12px}"
+            print "#open-findings h3{font-size:18px;margin:28px 0 4px;overflow-wrap:anywhere}"
+            print "#open-findings p{margin:0 0 6px;max-width:48em;overflow-wrap:anywhere}"
+            print "#open-findings .meta{color:#6c6c70;font-size:14px}"
+            print "#open-findings p.item{margin:20px 0 0}"
+            print "#open-findings .serious{color:#b3261e}"
+            print "#open-findings pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box;margin:8px 0 0;padding:12px;background:#fff;border:1px solid #d1d1d6;border-radius:10px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}"
+            print "</style>"
+            print "<h2 id=\"open-findings-title\">Open bugs and the newest checks</h2>"
+            while ((getline l < lines) > 0) print "<p>" esc(l) "</p>"
+            close(lines)
+            print "<p class=\"meta\">Below, in full: each open bug (a bug is fixed only by a line that says exactly Status: fixed), the mockup findings and the newest report of each check. A check that passed may still list findings.</p>"
+        }
+        $1 == "bug" {
+            if (!bugs++) print "<h3>Open bugs</h3>"
+            cls = ($2 == "critical" || $2 == "high" || $2 == "unrated") ? " class=\"serious\"" : ""
+            print "<p class=\"item\"><strong" cls ">" cap($2) "</strong>: " esc($4) "</p>"
+            whole($4, $3)
+        }
+        $1 == "notes" { print "<h3>" esc($2) "</h3>"; print "<p class=\"meta\">" esc($4) "</p>"; whole($4, $3) }
+        $1 == "check" {
+            print "<h3>" esc(cap($2)) ": " ($3 == "pass" ? "passed" : $3 == "changes" ? "found problems" : esc($3)) "</h3>"
+            print "<p class=\"meta\">" esc($4 when($4)) "</p>"
+            whole($4, $3 == "is a link, not read" ? "link" : "")
+        }
+        END {
+            if (!bugs) print "<h3>Open bugs</h3>\n<p>None.</p>"
+            print "</section>"
+            print end
+        }
+    ' "$work/parts"
+}
+# The page of its own: the same section in a plain document.
+# shellcheck disable=SC2329 # run through replace
+standalone() {
+    printf '%s\n' '<!DOCTYPE html>' '<html lang="en">' '<head>' '<meta charset="utf-8">' \
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' '<title>Still open</title>' \
+        '<style>:root{color-scheme:light}body{margin:0;background:#f2f2f7;color:#1c1c1e;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}</style>' \
+        '</head>' '<body>'
+    cat "$work/section"
+    printf '%s\n' '</body>' '</html>'
+}
+
+# The screens page takes the section only when it is a plain file with no script, which the page could
+# otherwise run; else it is left alone.
+screens_ok=0
+if no_links .pod .pod/screenshots .pod/screenshots/screens "$screens" && [[ -f $screens ]] && ! grep -qi '<script' "$screens"; then
+    screens_ok=1
+fi
+alone_ok=0
+if no_links .pod .pod/screenshots .pod/screenshots/findings "$alone"; then alone_ok=1; fi
+# Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops.
+stories=(stories/STR-*.md)
+planning=1
+((${#stories[@]} == 0)) || planning=0
+page="" trouble=""
+if ! section >"$work/section"; then
+    trouble="the page could not be made"
+elif ((planning && screens_ok)); then
+    if replace "$screens" without_section "$screens" "$work/section"; then page=$screens; else trouble="$screens could not be changed"; fi
+elif ((!alone_ok)); then
+    trouble="$alone would be written through a link"
+elif mkdir -p .pod/screenshots/findings && replace "$alone" standalone; then
+    page=$alone
+else
+    trouble="$alone could not be written"
+fi
+if ((screens_ok)) && [[ $page != "$screens" ]] && grep -qF -- "$start_mark" "$screens"; then
+    replace "$screens" without_section "$screens" || :
+fi
+if ((alone_ok)) && [[ $page != "$alone" ]]; then rm -f -- "$alone"; fi
+
+cat "$work/lines"
+if [[ -n $page ]]; then
+    printf "Read the open bugs and the newest check reports in full: %s/%s\n" "$root" "$page"
+else
+    printf "No page could be written (%s). Read the open bug files in stories/ and the newest reports in .pod/reports/.\n" "$trouble"
+fi
+exit 0

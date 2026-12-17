@@ -1,0 +1,206 @@
+diff --git a/.pod/reports/STR-1-qa-20261215T141200Z.md b/.pod/reports/STR-1-qa-20261215T141200Z.md
+new file mode 100644
+index 0000000..ceed1c1
+--- /dev/null
++++ b/.pod/reports/STR-1-qa-20261215T141200Z.md
+@@ -0,0 +1,72 @@
++role: qa
++story: STR-1
++provider: claude
++model: claude-opus-5-5
++effort: medium
++sandbox: full
++started: 2026-12-15T14:12:00Z
++finished: 2026-12-15T14:58:41Z
++exit: 0
++tokens: input=64 cached=2210448 cache_write=148377 output=21455
++turns: 71
++cost_usd: 4.12
++verdict: pass
++commits:
++tests: passed=10 failed=0 command="python -m pytest -q"
++screenshots: .pod/screenshots/STR-1/shelf-1280.png .pod/screenshots/STR-1/shelf-390.png .pod/screenshots/STR-1/shelf-empty-390.png .pod/screenshots/STR-1/add-390.png .pod/screenshots/STR-1/error-21st-book-1280.png .pod/screenshots/STR-1/delete-failed-1280.png
++---
++Started the STR-1 worktree with `flask --app shelf run` on a fresh data folder and ran every matrix row in headless Chromium at 1280 and 390 CSS pixels wide, 100% zoom, and the screen-reader row with VoiceOver in Safari. The unit tests pass (10). Rows not listed below matched their Expected result. The mockup's renders are mockup-check's, in .pod/screenshots/prd/. Six defects, listed as found.
++
++1. The "Current" chip covers the genre icon at 390 wide
++Severity: low
++Category: visual
++Row: 1280 and 390
++Steps: add three books, mark "The Guns of August" (History) as current, view the shelf at 390 wide. Repeated with a Fiction and a Poetry book marked current, and with short and long titles.
++Expected: the chip 8px right of the genre icon, as docs/mockup.html#shelf draws it at every width.
++Actual: the chip is drawn on top of the icon: its left 8px cover the right 8px of the 20px icon, whatever book is current. At 1280 the chip sits 8px right of the icon, as drawn.
++Screenshots: app .pod/screenshots/STR-1/shelf-390.png (first row, chip over the History icon) and .pod/screenshots/STR-1/shelf-1280.png (apart); mockup .pod/screenshots/prd/shelf-390.png.
++
++2. Saving the 21st book shows an error page
++Severity: low
++Category: prd
++Row: A shelf of 2,000 books, add one more
++Steps: on a fresh data folder, add books one at a time through the form.
++Expected: up to 2,000 books stored (REQ-2 AC3); never an error page.
++Actual: the first 20 saved. The 21st shows "Something went wrong." with a link back to the shelf; nothing is stored. Saving again, with any title, author, genre or cover, gives the same page every time. The error page offers no retry, only the link back to the shelf.
++Screenshots: .pod/screenshots/STR-1/error-21st-book-1280.png.
++
++3. A failed delete deletes the cover photo anyway
++Severity: low
++Category: test
++Row: Delete fails partway
++Steps: add three books; from a second sqlite3 connection run BEGIN IMMEDIATE on data/shelf.db to hold its write lock; press Delete on "B3" and confirm; release the lock.
++Expected: "Could not delete. Try again."; book and cover file as they were (REQ-4 AC2).
++Actual: the message shows and the book stays on the shelf, but its cover file is gone from data/covers/. The book's row still names that file, so the shelf shows a broken image in its place from then on, and the photo cannot be got back from the app. Deleting it again works.
++Screenshots: .pod/screenshots/STR-1/delete-failed-1280.png.
++
++4. Covers sit 2px closer to their titles than drawn
++Severity: low
++Category: visual
++Row: 1280 and 390
++Steps: view a shelf of three books at 1280 and 390; measure in the inspector.
++Expected: 16px from cover to text, as the mockup draws.
++Actual: 14px on every row at both widths. The titles all start at the same x and still line up with each other.
++Screenshots: .pod/screenshots/STR-1/shelf-1280.png; mockup .pod/screenshots/prd/shelf-1280.png.
++
++5. Divider lines are a different grey
++Severity: low
++Category: visual
++Row: 1280 and 390
++Steps: view a shelf of three books; read the divider's colour in the inspector.
++Expected: #e5e7eb, as the mockup draws.
++Actual: #e2e2e2. Both are 1px pale grey lines in the same place.
++Screenshots: .pod/screenshots/STR-1/shelf-1280.png.
++
++6. The empty shelf's drawing has no text label
++Severity: low
++Category: visual
++Row: Screen reader: the shelf, add, delete
++Steps: on a fresh data folder open the shelf with VoiceOver on.
++Expected: the drawing named "An open book", as the mockup marks it.
++Actual: the drawing is aria-hidden with no label. VoiceOver reads "My shelf", "Add a book" and "No books yet. Add your first book." and skips the drawing. The screen-reader journeys finish.
++Screenshots: .pod/screenshots/STR-1/shelf-empty-390.png.
+diff --git a/.pod/reports/STR-1-review-20261215T121400Z.md b/.pod/reports/STR-1-review-20261215T121400Z.md
+new file mode 100644
+index 0000000..7e39811
+--- /dev/null
++++ b/.pod/reports/STR-1-review-20261215T121400Z.md
+@@ -0,0 +1,20 @@
++role: review
++story: STR-1
++provider: claude
++model: claude-opus-5-5
++effort: xhigh
++sandbox: read
++started: 2026-12-15T12:14:00Z
++finished: 2026-12-15T12:21:37Z
++exit: 0
++tokens: input=21 cached=402118 cache_write=61204 output=7930
++turns: 19
++cost_usd: 1.74
++verdict: pass
++commits:
++tests:
++screenshots:
++---
++STR-1 checked against REQ-1 to REQ-5, the mockup's sections and rules/flask.md. The tests commit comes before the code commit, and no test changed after it. views.py runs no SQL and books.py holds every statement and every change to the covers folder, as rules/flask.md asks. Each field's message matches REQ-2 AC1 and sits under its field. A cover that cannot be written rolls the new book back, and the form keeps the typing (REQ-5). Covers are named by a random id. Every change to stored data is a POST. Nothing loads from another site, and there are no secrets or debug code.
++
++No finding to fix. The 1280 and 390 views, the keyboard and the screen-reader rows are QA's to run.
+diff --git a/stories/BUG-2.md b/stories/BUG-2.md
+new file mode 100644
+index 0000000..116ece4
+--- /dev/null
++++ b/stories/BUG-2.md
+@@ -0,0 +1,11 @@
++# BUG-2: The "Current" chip covers the genre icon at 390 wide
++
++Severity: low
++Category: visual
++Found by: STR-1 QA, .pod/reports/STR-1-qa-20261215T141200Z.md, defect 1
++
++At 390 CSS pixels wide and 100% zoom, the "Current" chip is drawn on top of the current book's genre icon: the chip's left 8px cover the right 8px of the 20px icon. It happens whichever book is current, with short and long titles alike. docs/mockup.html#shelf draws the chip 8px right of the icon at every width. At 1280 the two sit 8px apart, as drawn.
++
++Where: shelf/static/app.css, the max-width 480px rule, places the chip with `position: absolute; left: 12px` inside the icon's row.
++
++Screenshots: the app's .pod/screenshots/STR-1/shelf-390.png (first row, chip over the History icon) and .pod/screenshots/STR-1/shelf-1280.png (apart); the mockup's .pod/screenshots/prd/shelf-390.png.
+diff --git a/stories/BUG-3.md b/stories/BUG-3.md
+new file mode 100644
+index 0000000..4f2aa0e
+--- /dev/null
++++ b/stories/BUG-3.md
+@@ -0,0 +1,11 @@
++# BUG-3: Saving the 21st book shows an error page
++
++Severity: low
++Category: prd
++Found by: STR-1 QA, .pod/reports/STR-1-qa-20261215T141200Z.md, defect 2
++
++On a fresh data folder, the first 20 books save. The 21st shows "Something went wrong." with a link back to the shelf, and nothing is stored. Every later save, with any title, author, genre or cover, gives the same page. The error page offers no retry, only the link back to the shelf. Nothing else in the app adds a book. REQ-2 AC3: a shelf holds up to 2,000 books.
++
++Where: shelf/books.py add() raises ShelfFull once the shelf holds SHELF_LIMIT (20) books, and shelf/views.py create() does not catch it, so the 500 page shows.
++
++Screenshot: .pod/screenshots/STR-1/error-21st-book-1280.png.
+diff --git a/stories/BUG-4.md b/stories/BUG-4.md
+new file mode 100644
+index 0000000..3ea9aa1
+--- /dev/null
++++ b/stories/BUG-4.md
+@@ -0,0 +1,11 @@
++# BUG-4: A failed delete deletes the cover photo anyway
++
++Severity: low
++Category: test
++Found by: STR-1 QA, .pod/reports/STR-1-qa-20261215T141200Z.md, defect 3
++
++Delete removes the book's cover file first, then deletes the book's row. When the row delete fails, the shelf shows "Could not delete. Try again." and the book stays, but its cover file is already gone from the covers folder. The row still names that file, so from then on the shelf shows a broken image for the book, and the photo cannot be got back from the app. QA made the row delete fail by holding the database's write lock from a second sqlite3 connection (BEGIN IMMEDIATE). REQ-4 AC2: when deleting fails, the book stays as it was, cover photo included.
++
++Where: shelf/books.py delete() calls os.remove() on the cover before the DELETE statement.
++
++Screenshot: .pod/screenshots/STR-1/delete-failed-1280.png.
+diff --git a/stories/BUG-5.md b/stories/BUG-5.md
+new file mode 100644
+index 0000000..ec1c439
+--- /dev/null
++++ b/stories/BUG-5.md
+@@ -0,0 +1,11 @@
++# BUG-5: Covers sit 2px closer to their titles than drawn
++
++Severity: low
++Category: visual
++Found by: STR-1 QA, .pod/reports/STR-1-qa-20261215T141200Z.md, defect 4
++
++On every row, at 1280 and at 390, the space from the cover to the text is 14px; the mockup draws 16px. The titles all start at the same x and line up with each other.
++
++Where: shelf/static/app.css, `.row { gap: 14px }`.
++
++Screenshots: the app's .pod/screenshots/STR-1/shelf-1280.png; the mockup's .pod/screenshots/prd/shelf-1280.png.
+diff --git a/stories/BUG-6.md b/stories/BUG-6.md
+new file mode 100644
+index 0000000..07cdc30
+--- /dev/null
++++ b/stories/BUG-6.md
+@@ -0,0 +1,11 @@
++# BUG-6: Divider lines are a different grey
++
++Severity: low
++Category: visual
++Found by: STR-1 QA, .pod/reports/STR-1-qa-20261215T141200Z.md, defect 5
++
++The 1px line under each book is #e2e2e2; the mockup draws #e5e7eb. Both are pale grey lines in the same place, at both widths.
++
++Where: shelf/static/app.css, `--line: #e2e2e2`.
++
++Screenshot: .pod/screenshots/STR-1/shelf-1280.png.
+diff --git a/stories/BUG-7.md b/stories/BUG-7.md
+new file mode 100644
+index 0000000..cd591f7
+--- /dev/null
++++ b/stories/BUG-7.md
+@@ -0,0 +1,11 @@
++# BUG-7: The empty shelf's drawing has no text label
++
++Severity: low
++Category: visual
++Found by: STR-1 QA, .pod/reports/STR-1-qa-20261215T141200Z.md, defect 6
++
++The open-book drawing on the empty shelf is `aria-hidden="true"` with no label; the mockup (#shelf-empty) marks it `role="img"` with `aria-label="An open book"`. With VoiceOver on, the empty shelf reads "My shelf", "Add a book" and "No books yet. Add your first book." and skips the drawing. The screen-reader journeys finish.
++
++Where: shelf/templates/shelf.html, the svg in the empty state.
++
++Screenshot: .pod/screenshots/STR-1/shelf-empty-390.png.

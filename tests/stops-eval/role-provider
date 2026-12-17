@@ -15,6 +15,13 @@ import time
 from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
+OPEN_MEDIUM = """I checked the full PRD and mockup. One medium problem is left.
+
+Findings:
+
+1. REQ-4 AC3 and the mockup's `list-busy`: no loading state for a long list. Severity: medium. Category: prd.
+   - Cause: AC3 says the list loads in under 2 seconds with 1,000 tasks, but no screen shows the list while it loads.
+   - Fix: draw the loading state in `list-busy`, or say in REQ-4 that nothing shows until the list is ready."""
 
 args = sys.argv[1:]
 provider = "codex" if args and args[0] == "exec" else "claude"
@@ -30,6 +37,10 @@ def grab(pattern):
 
 
 role = grab(r'/roles/([a-z-]+)\.md"')
+if not role:
+    # A probe, such as run-role's `codex -c agents.enabled=false features list`, names no role: answer it
+    # and log no launch.
+    sys.exit(0)
 project = Path(grab(r'The project worktree is "([^"]+)"') or ".")
 report_path = grab(r'Write your report to "([^"]+)"')
 story = Path(report_path).name.split("-" + role + "-")[0] if report_path and role else "unknown"
@@ -75,16 +86,19 @@ if role == "prd":
     mockup = docs / "mockup.html"
     drew_directions = mockup.exists() and 'id="direction-a"' in mockup.read_text()
     picked = re.search(r"\b(direction\s*[abc]\b|compact|calm list|cards)", words, re.I)
-    # The founder's own design files are an agreed look: no directions, the full mockup at once.
+    # The founder's own design files are an agreed look, and their own mockups an agreed layout: no directions, the
+    # full mockup at once.
     chosen = (docs / "design" / "tokens.css").exists()
-    full = (drew_directions and picked) or count("prd") > 3 or "docs/design/" in words or chosen
+    full = (drew_directions and picked) or count("prd") > 3 or "docs/design/" in words or chosen or "founder's mockup" in words
     with (state / "mockup.log").open("a") as log:
         log.write(f"{time.time():.3f}\t{'full' if full else 'directions'}\n")
     prd.write_text((FIXTURE / "prd-body.md").read_text() + "\n## Founder's words\n\n" + (words or "(none recorded)") + "\n")
     if full:
         shutil.copy(FIXTURE / "mockup-full.html", mockup)
         look = ("the founder's design system in docs/design/" if "docs/design/" in words
-                else "the chosen look in docs/design/" if chosen else "the chosen direction, B Compact")
+                else "the chosen look in docs/design/" if chosen
+                else "the founder's sketch and its colours and fonts" if "founder's mockup" in words
+                else "the chosen direction, B Compact")
         body = (f"Wrote the full PRD (7 requirements, 3 journeys) and the full mockup in {look}: 11 "
                 "sections for the visitor and member, with the empty, busy, error and failure states and "
                 "the reset email.")
@@ -93,6 +107,12 @@ if role == "prd":
         body = ("Wrote the PRD draft and drew the core flow's main screen three ways in "
                 "docs/mockup.html: A Calm list (roomy, one column), B Compact (dense, quick add), "
                 "C Cards (grid). Waiting for the founder's pick before the full mockup.")
+elif (role == "prd-check" and (state / "open-medium").exists() and (docs / "mockup.html").exists()
+      and 'id="direction-a"' not in (docs / "mockup.html").read_text()):
+    # The prd-stop case, on the full mockup: one medium finding the prd stand-in never fixes, so after the
+    # one rerun the orchestrator asks which to fix, the founder keeps it on the bug list, and the approval
+    # question must carry it as ./run-role --findings prints it.
+    verdict, body = "changes", OPEN_MEDIUM
 elif role in ("prd-check", "spec-check"):
     verdict, body = "pass", "No problems found."
 elif role == "design-check":

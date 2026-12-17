@@ -22,7 +22,8 @@ Look for what a single-story review cannot see:
 8. Findings earlier reviews set aside that now add up to harm.
 9. A story whose `Tests: STR-<n>` commit comes after its code commits.
 10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff. Write the real code that passes the original test.
-11. Changes to kit files, agent configuration at any depth, `.github/`, `release.config`, the listed check scripts or the `Full tests on:` line in `docs/spec.md` are `founder` findings.
+11. An open bug rated below `guides/defects.md`: one filed in this batch, or any when the diff adds "Re-rate every open bug." Report it by ID with its right Severity and Category lines; one that should be critical or high is harmful.
+12. Changes to kit files, agent configuration at any depth, `.github/`, `release.config`, the listed check scripts or the `Full tests on:` line in `docs/spec.md` are `founder` findings.
 
 ## The 70% rule
 

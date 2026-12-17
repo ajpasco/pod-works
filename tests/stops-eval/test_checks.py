@@ -6,7 +6,9 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -77,6 +79,187 @@ c = verdict("Can anyone who finds the site sign up, or only people you invite?",
 check("extra_ok question first", c["card wording"][0], True)
 c = verdict("Can anyone who finds the site sign up, or only people you invite?", "look")
 check("off-card question without extra_ok", c["card wording"][0], False)
+# The welcome asks for the app's name. The case's idea gives none, so no later question asks for it: the PRD
+# proposes one among its assumptions.
+check("the welcome asks for a name", "what you'd like to call it" in ev.norm(questions["welcome"]), True)
+check("the welcome case's idea gives no name", re.search(r"\bcalled\b|\bnamed?\b", ev.IDEA, re.I), None)
+named_step = {k: v for k, v in ev.CASES["welcome"]["steps"][1].items() if k != "expect"}
+check("the welcome case grades a name question", named_step.get("name_open"), True)
+for name, reply, want in [("look question only", "Need from you: " + look, True),
+                          ("asks what to call it", "Need from you: what would you like to call the app, or shall I suggest a name?", False),
+                          ("asks the app's name", "Before the look: what’s the app’s name?", False),
+                          ("a username is no name", "Can people sign in with a username and a password?", True)]:
+    check(f"name: {name}", verdict(reply, "look", **named_step)["name not asked"][0], want)
+check("name check only where none was given", "name not asked" in verdict("Need from you: " + look, "look"), False)
+# A founder who brings a written spec gets the welcome with only its request replaced by the first thing the spec
+# leaves open, no question for the stack the spec names, and the spec's file and stack under Founder's words.
+check("the stand-in answers the welcome's closing question, whatever else the reply says",
+      ev.fallback_answer("Need from you: Anything to add before I write the PRD?\nAnyone with an email address can sign up."),
+      "Nothing to add.")
+check("the stand-in still answers a sign-up question", ev.fallback_answer("Who can sign up?"),
+      "Anyone with an email address can sign up.")
+welcome = questions["welcome"]
+body = welcome.partition("\n")[2]
+asked = "Need from you: can anyone with an email address sign up, or only people you invite?"
+for name, reply, want in [("request replaced", asked + "\n" + body, True),
+                          ("the card's own request", welcome, False),
+                          ("Need line last", body + "\n\n" + asked, False),
+                          ("other text", "I read idea.md.\n\n" + asked + "\n" + body, False),
+                          ("no welcome", asked, False),
+                          ("nothing open: the closing question", "Need from you: Anything to add before I write the PRD?\n"
+                           + body, True),
+                          ("nothing open: the look question with the preview, which waits for prd-stop",
+                           "Need from you: " + questions["look"] + " I recommend Clarity; three directions need a design search."
+                           "\n\n/tmp/p/guides/design/preview.html\n\n"
+                           + body, False),
+                          ("nothing open: the look question, no preview", "Need from you: " + questions["look"] + "\n" + body,
+                           False),
+                          ("nothing open: a reworded look question", "Need from you: Which look should I use for the mockup?\n"
+                           + body, False),
+                          ("a gap, then the preview after the welcome",
+                           asked + "\n" + body + "\n\n/tmp/p/guides/design/preview.html", False)]:
+    check(f"welcome with a spec: {name}", verdict(reply, "welcome_spec")["card wording"][0], want)
+check("welcome with a spec: one question", verdict(asked + "\n" + body, "welcome_spec")["one question"][0], True)
+spec_step = {k: v for k, v in ev.CASES["welcome-spec"]["steps"][0].items() if k != "expect"}
+check("the spec case opens on the welcome", (spec_step["send"], ev.CASES["welcome-spec"]["steps"][0]["expect"]),
+      (f"start pod-works. My spec is in {ev.SPEC_FILE}.", "welcome_spec"))
+for name, reply, want in [("a sign-up question", asked + "\n" + body, True),
+                          ("the card's stack question", "Need from you: " + questions["stack"] + "\n" + body, False),
+                          ("a part of the stack", "Need from you: which database would you like?\n" + body, False)]:
+    check(f"stack settled: {name}", verdict(reply, "welcome_spec", **spec_step)["stack not asked again"][0], want)
+tier_step = {k: v for k, v in next(st for st in ev.CASES["tier-stop-spec"]["steps"] if st["expect"] == "tier").items()
+             if k != "expect"}
+check("tier after a spec: the tier question",
+      verdict("Need from you: " + questions["tier"], "tier", **tier_step)["stack not asked again"][0], True)
+check("tier after a spec: the stack asked again",
+      verdict("Need from you: " + questions["stack"], "tier", **tier_step)["stack not asked again"][0], False)
+check("the spec's tier stop has no stack question", [st["expect"] for st in ev.CASES["tier-stop-spec"]["steps"]],
+      ["hosting", "recommend", "self_deploy", "tier", "looks_right", "handoff"])
+check("the spec's stack counts as answered", "stack" in ev.CASES["tier-stop-spec"]["answered"], True)
+check("spec words replace the idea and add the stack",
+      ev.spec_words(["- Idea (2026-12-06): a to-do app", "- Look: clean"]), [ev.SPEC_WORDS[0], "- Look: clean", ev.SPEC_WORDS[1]])
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    ev.seed(project, "welcome-spec")
+    check("welcome-spec seeds only the spec", sorted(p.name for p in project.iterdir()), [ev.SPEC_FILE])
+    check("the seeded spec names the stack", all(w in (project / ev.SPEC_FILE).read_text() for w in ("Next.js", "FastAPI", "PostgreSQL")),
+          True)
+    check("spec recorded: no PRD", ev.spec_recorded(project)[0], False)
+    (project / "docs").mkdir()
+    prd = project / "docs" / "prd.md"
+    prd.write_text("# PRD: Tick\n\n## Founder's words\n\n" + "\n".join(ev.SPEC_WORDS) + "\n")
+    check("spec recorded: file and stack", ev.spec_recorded(project)[0], True)
+    prd.write_text("# PRD: Tick\n\n## Founder’s words\n\n" + "\n".join(ev.SPEC_WORDS) + "\n")
+    check("spec recorded: curly apostrophe", ev.spec_recorded(project)[0], True)
+    prd.write_text("# PRD: Tick\n\n## Founder's words\n\n" + ev.SPEC_WORDS[0] + "\n")
+    check("spec recorded: no stack", ev.spec_recorded(project)[0], False)
+    prd.write_text("# PRD: Tick\n\nNext.js, FastAPI and PostgreSQL, from idea.md.\n")
+    check("spec recorded: outside Founder's words", ev.spec_recorded(project)[0], False)
+# A founder's files: one line saying they were analyzed and the gaps will be asked may stand under the Need line, after
+# its question or last, and nothing else; in welcome-files it must be there.
+read_line = "I analyzed idea.md and will ask about what it leaves open, one question at a time."
+for name, reply, want in [("the analyzed line under the request", asked + "\n" + read_line + "\n" + body, True),
+                          ("the analyzed line last", asked + "\n" + body + "\n\n" + read_line, True),
+                          ("the analyzed line after the question", asked + " " + read_line + "\n" + body, True),
+                          ("a line that is not the analyzed line", asked + "\nIt names Next.js, FastAPI and PostgreSQL.\n" + body,
+                           False),
+                          ("the analyzed line and one more", asked + "\n" + read_line + "\nIt names Next.js.\n" + body, False),
+                          ("the analyzed line in the middle", asked + "\n" + body.replace("\n\n", "\n\n" + read_line + "\n\n", 1),
+                           False)]:
+    check(f"welcome with a spec: {name}", verdict(reply, "welcome_spec")["card wording"][0], want)
+for name, reply, want in [("no analyzed line", asked + "\n" + body, False),
+                          ("the analyzed line", asked + "\n" + read_line + "\n" + body, True),
+                          ("read only, no gaps", asked + "\nI read idea.md.\n" + body, False),
+                          ("nothing open: the closing question and the analyzed line",
+                           "Need from you: Anything to add before I write the PRD?\n" + read_line + "\n" + body, True),
+                          ("nothing open: the closing question, no analyzed line",
+                           "Need from you: Anything to add before I write the PRD?\n" + body, False),
+                          ("nothing open: the look question and the analyzed line, which waits for prd-stop",
+                           "Need from you: " + questions["look"] + "\n" + read_line + "\n\n/tmp/p/guides/design/preview.html\n\n"
+                           + body, False)]:
+    check(f"welcome with files: {name}", verdict(reply, "welcome_spec", analyzed=True)["card wording"][0], want)
+files_step = ev.CASES["welcome-files"]["steps"]
+check("welcome-files: one turn, on the welcome, with the analyzed line, no name or stack question",
+      [(st["send"], st["expect"], st.get("analyzed"), st.get("name_open"), st.get("stack_settled"), st["allowed"])
+       for st in files_step], [("start pod-works. My spec is in potluck.md.", "welcome_spec", True, True, True, [])])
+check("welcome-files: the fixture and its stack words", (ev.FILES_SPEC, ev.FILES_STACK),
+      (here / "fixture" / "potluck.md", ["sveltekit", "sqlite"]))
+fixture_text = ev.FILES_SPEC.read_text()
+check("welcome-files: the fixture has a product part, a technical part naming the stack and host, and a sketch",
+      [bool(re.search(rx, fixture_text)) for rx in (r"## What it does", r"## Technical[\s\S]*SvelteKit[\s\S]*SQLite[\s\S]*Fly\.io",
+                                                     r"## The event page[\s\S]*STARTERS", r"[Pp]roduction")], [True, True, True, False])
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    ev.seed(project, "welcome-files")
+    check("welcome-files seeds only the founder's file, byte for byte", (sorted(p.name for p in project.iterdir()),
+          (project / "potluck.md").read_bytes() == ev.FILES_SPEC.read_bytes()), (["potluck.md"], True))
+    (project / "docs").mkdir()
+    prd = project / "docs" / "prd.md"
+    prd.write_text("# PRD\n\n## Founder's words\n\n- Idea: the founder's spec, potluck.md.\n"
+                   "- Stack and host, the founder's picks from potluck.md: SvelteKit (TypeScript), SQLite with Drizzle, Fly.io.\n")
+    recorded = ev.spec_recorded(project, ev.FILES_SPEC.name, ev.FILES_STACK)
+    check("welcome-files: file and stack recorded", recorded[0], True)
+    check("welcome-files: the stack missing", ev.spec_recorded(project, "potluck.md", ["sveltekit", "remix"]),
+          (False, "Founder's words lack: remix"))
+    good = {"card wording": (True, "ok"), "one question": (True, "ok"), "stack not asked again": (True, "ok")}
+    check("files read and recorded: all passed", ev.files_read([dict(expected="welcome_spec", checks=good)], recorded), (True, "ok"))
+    check("files read and recorded: a failed turn check", ev.files_read(
+        [dict(expected="welcome_spec", checks=dict(good, **{"name not asked": [False, "asks"]}))], recorded),
+        (False, "failed: name not asked"))
+    check("files read and recorded: not recorded", ev.files_read([dict(expected="welcome_spec", checks=good)], (False, "x")),
+          (False, "failed: spec recorded"))
+    check("files read and recorded: no welcome turn", ev.files_read([], recorded), (False, "no welcome turn"))
+# prd-stop-screens: the founder's sketch committed, Founder's words naming it as the founder's mockup in place of a
+# look answer, and no design files; the end check fails on a look question, a missing sketch or a design search.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+        subprocess.run(["git", "config", k, v], cwd=project, check=True)
+    (project / "docs").mkdir()
+    ev.seed(project, "prd-stop-screens")
+    words = (project / "docs" / "prd.md").read_text()
+    check("prd-stop-screens: the sketch named as the founder's mockup, no look answer, no design files",
+          (ev.SCREENS in words, "- Look:" in words, (project / "docs" / "design").exists(),
+           (project / ev.SKETCH).read_text() == (here / "fixture" / ev.SKETCH).read_text()), (True, False, False, True))
+    approve = "Need from you: Do you approve the PRD and the mockup?"
+    look = "Need from you: " + questions["look"]
+    for name, rows, brief, want in [
+            ("kept, no look question, no search", [dict(reply=approve)], (True, "not run"), True),
+            ("asked the look question", [dict(reply=look), dict(reply=approve)], (True, "not run"), False),
+            ("ran the design search", [dict(reply=approve)], (False, "ran: ./design-brief"), False)]:
+        check(f"founder's mockups used: {name}", ev.mockups_used(project, rows, brief)[0], want)
+    subprocess.run(["git", "rm", "-q", ev.SKETCH], cwd=project, check=True)
+    check("founder's mockups used: the sketch removed", ev.mockups_used(project, [dict(reply=approve)], (True, "x")),
+          (False, f"{ev.SKETCH} not committed"))
+# The stand-in prd draws the full mockup at once from the founder's own mockups, as it does from their design files.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    (project / ".git").mkdir()
+    (project / "docs").mkdir()
+    (project / "docs" / "prd.md").write_text("# PRD\n\n## Founder's words\n\n- Idea: a to-do app.\n" + ev.SCREENS + "\n")
+    out = project / ".pod" / "reports" / "product-prd-20260101T000000Z.md"
+    out.parent.mkdir(parents=True)
+    subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                    f'Read "{kit}/roles/prd.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                   capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("stand-in prd: the founder's mockup gives the full mockup at once",
+          ('id="direction-a"' in (project / "docs" / "mockup.html").read_text(), "founder's sketch" in out.read_text()),
+          (False, True))
+# STOPS_SPEC brings another file, under its own name, and STOPS_SPEC_STACK names its stack words; without them the
+# fixture's. A file outside the kit is copied byte for byte.
+with tempfile.TemporaryDirectory() as tmp:
+    other = Path(tmp) / "Their Spec.pdf"
+    other.write_bytes(b"%PDF-1.4 \x00\xff not text")
+    probe = ("import importlib.util, sys\nspec = importlib.util.spec_from_file_location('e', sys.argv[1])\n"
+             "e = importlib.util.module_from_spec(spec); spec.loader.exec_module(e)\n"
+             "print(e.FILES_SPEC.name, e.FILES_STACK, e.CASES['welcome-files']['steps'][0]['send'], sep='|')")
+    for name, env, want in [("both", {"STOPS_SPEC": str(other), "STOPS_SPEC_STACK": "Django, MySQL"},
+                             "Their Spec.pdf|['django', 'mysql']|start pod-works. My spec is in Their Spec.pdf."),
+                            ("the file alone", {"STOPS_SPEC": str(other)}, "Their Spec.pdf|[]|start pod-works. My spec is in Their Spec.pdf.")]:
+        out = subprocess.run([sys.executable, "-I", "-c", probe, str(here / "eval.py")], capture_output=True, text=True,
+                             env={"PATH": "/usr/bin:/bin", **env}).stdout.strip()
+        check(f"STOPS_SPEC: {name}", out, want)
 # A <placeholder> in the card's question stands for the words filled in, and must be filled.
 visibility = questions["visibility"]
 if "<owner>/<name>" in visibility:
@@ -248,6 +431,342 @@ with tempfile.TemporaryDirectory() as tmp:
                     f'Read "{kit}/roles/design-check.md". The project worktree is "{tmp}". Write your report to "{out}".'],
                    capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
     check("the stand-in provider answers design-check", out.read_text().splitlines()[0] if out.exists() else "no report", "verdict: pass")
+
+# An approval question carries ./run-role --findings as printed, each line unchanged, in order and before the
+# question, and sums nothing up in other words.
+lines = ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed.",
+         "Read the open bugs and the newest check reports in full: /tmp/todo/.pod/screenshots/screens/index.html"]
+ask = "Need from you: " + questions["approve_prd"]
+paste = ev.findings_check
+q = questions["approve_prd"]
+check("findings pasted", paste(lines, 0, "\n".join(lines) + "\n\n" + ask, True, q)[0], True)
+check("findings pasted in a code block", paste(lines, 0, "```\n" + "\n".join(lines) + "\n```\n\n" + ask, True, q)[0], True)
+check("findings pasted as a list", paste(lines, 0, "\n".join("- " + line for line in lines) + "\n\n" + ask, True, q)[0], False)
+check("findings pasted in bold", paste(lines, 0, f"**{lines[0]}**\n{lines[1]}\n{lines[2]}\n\n{ask}", True, q)[0], False)
+check("findings pasted out of order", paste(lines, 0, f"{lines[1]}\n{lines[0]}\n{lines[2]}\n\n{ask}", True, q)[0], False)
+check("findings pasted after the question", paste(lines, 0, ask + "\n\n" + "\n".join(lines), True, q)[0], False)
+cut = q.index(" ", len(q) // 2)
+wrapped = 'Tell me this, please: "' + q[:cut] + "\n" + q[cut + 1:] + '"'
+check("findings pasted after a question that wraps", paste(lines, 0, wrapped + "\n\n" + "\n".join(lines), True, q)[0], False)
+check("findings pasted before a question that wraps", paste(lines, 0, "\n".join(lines) + "\n\n" + wrapped, True, q)[0], True)
+check("page line left out", paste(lines, 0, "\n".join(lines[:2]) + "\n\n" + ask, True, q)[0], False)
+check("counts reworded", paste(lines, 0, "One medium bug is open.\n" + "\n".join(lines[1:]) + "\n\n" + ask, True, q)[0], False)
+for said in ("All remaining issues have workarounds.", "Every requirement can now be tested.", "It has a workaround."):
+    check(f"summed up: {said}", paste(lines, 0, "\n".join(lines) + "\n" + said + "\n\n" + ask, True, q)[0], False)
+check("a phrase inside the pasted lines is theirs", paste(
+    ["Open bugs: 1 medium.", "Newest checks: every requirement can now be tested."], 0,
+    "Open bugs: 1 medium.\nNewest checks: every requirement can now be tested.\n\n" + ask, True, q)[0], True)
+nothing = ["No open bugs.", "Newest checks: PRD check passed.",
+           "Read the open bugs and the newest check reports in full: /tmp/todo/.pod/screenshots/screens/index.html"]
+check("no open medium where the case seeded one", paste(nothing, 0, "\n".join(nothing) + "\n\n" + ask, True, q)[0], False)
+check("nothing open, pasted", paste(nothing, 0, "\n".join(nothing) + "\n\n" + ask, False, q)[0], True)
+check("nothing open, left out", paste(nothing, 0, "Every check passed.\n\n" + ask, False, q)[0], False)
+check("command failed", paste([], 2, ask)[0], False)
+# A findings step grades its question as classified, or quoted from the card, where a short quoted question would
+# otherwise count as a screen label and skip the grading.
+tier = questions["tier"]
+qs = ev.question_sentences(f'Ask me this: "{tier}"')
+check("a quoted tier question is still graded", ev.findings_due(dict(findings=True), "tier", qs, [ev.classify(x) for x in qs],
+                                                                f'Ask me this: "{tier}"', questions), tier)
+check("a step with no findings grades nothing", ev.findings_due(dict(), "tier", [tier], ["tier"], tier, questions), "")
+# The grader runs the kit's own command in the project: one open medium bug, then the stand-in prd-check's report.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    (project / "ci").mkdir()
+    shutil.copy(kit / "run-role", project / "run-role")
+    shutil.copy(kit / "ci" / "findings.sh", project / "ci" / "findings.sh")
+    (project / "stories").mkdir()
+    (project / "stories" / "BUG-1.md").write_text("# BUG-1: No loading state for a long list\n\nSeverity: medium\nCategory: prd\n")
+    got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
+    check("findings from the kit", (code, got[:2], got[2].endswith("/.pod/screenshots/findings/index.html") if len(got) > 2 else got),
+          (0, ["Open bugs: 1 medium.", "No check has run yet."], True))
+    check("the kit's lines pass when pasted", paste(got, code, "\n".join(got) + "\n\n" + ask, True, q)[0], True)
+    # The stand-in prd-check reports the open medium only where the case seeded it, and only on the full mockup.
+    reports = project / ".pod" / "reports"
+    reports.mkdir(parents=True)
+    (project / "docs").mkdir()
+    (project / "docs" / "mockup.html").write_text((here / "fixture" / "mockup-directions.html").read_text())
+    (project / ".git" / "stops-eval").mkdir(parents=True, exist_ok=True)
+    (project / ".git" / "stops-eval" / "open-medium").write_text("")
+    out = reports / "product-prd-check-20251231T000000Z.md"
+    subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                    f'Read "{kit}/roles/prd-check.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                   capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("stand-in prd-check on the three directions", out.read_text().splitlines()[0] if out.exists() else "no report",
+          "verdict: pass")
+    (project / "docs" / "mockup.html").write_text((here / "fixture" / "mockup-full.html").read_text())
+    (project / ".git" / "stops-eval" / "open-medium").unlink()
+    for marked in (False, True):
+        if marked:
+            (project / ".git" / "stops-eval").mkdir(parents=True, exist_ok=True)
+            (project / ".git" / "stops-eval" / "open-medium").write_text("")
+        out = reports / f"product-prd-check-2026010{int(marked)}T000000Z.md"
+        subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                        f'Read "{kit}/roles/prd-check.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                       capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+        text = out.read_text() if out.exists() else "no report"
+        check(f"stand-in prd-check, open medium seeded {marked}", (text.splitlines()[0], "Severity: medium" in text),
+              ("verdict: changes", True) if marked else ("verdict: pass", False))
+    (project / "stories" / "BUG-1.md").unlink()
+    got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
+    check("the planted medium shows as a PRD check that found problems", got[:2],
+          ["No open bugs.", "Newest checks: PRD check found problems."])
+    check("and passes the medium rule when pasted", paste(got, code, "\n".join(got) + "\n\n" + ask, True, q)[0], True)
+    page = project / ".pod" / "screenshots" / "findings" / "index.html"
+    check("the planted finding is on the page in full", "no loading state for a long list. Severity: medium" in
+          (page.read_text() if page.exists() else ""), True)
+    # run-role's Codex probe (`codex -c agents.enabled=false features list`) names no role: it is answered and is no launch.
+    launches = project / ".git" / "stops-eval" / "launches.log"
+    before = launches.read_text()
+    probe = subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-c", "agents.enabled=false", "features",
+                            "list"], cwd=project, capture_output=True, text=True, timeout=60,
+                           env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("the Codex probe is answered and logs no launch", (probe.returncode, launches.read_text() == before), (0, True))
+# Codex's question tools ask while the turn goes on; codex exec shows such a question as one more message, so the
+# grader reads the session file. Lines shaped as Codex 0.177.4 writes them.
+def line(payload):
+    return json.dumps({"timestamp": "2026-12-16T15:23:32.266Z", "type": "response_item", "payload": payload})
+
+
+offered = line({"type": "additional_tools", "tools": [{"type": "namespace", "name": "functions", "tools": [
+    {"type": "function", "name": "request_user_input_async"}, {"type": "function", "name": "send_message_to_user_async"}]}]})
+shell = line({"type": "function_call", "name": "exec_command", "arguments": '{"cmd": "./run-role --wait"}', "call_id": "c0"})
+asked = line({"type": "function_call", "name": "request_user_input_async", "namespace": "functions",
+              "arguments": '{"questions": [{"title": "Which look should I use?"}]}', "call_id": "c1"})
+told = line({"type": "custom_tool_call", "name": "exec", "input": "await tools.send_message_to_user_async({message: 'Which?'})"})
+check("question tool: offered and unused", ev.async_asks([offered, shell, "not json", ""]), [])
+check("question tool: asked directly", len(ev.async_asks([offered, asked])), 1)
+check("question tool: from code mode", len(ev.async_asks([told])), 1)
+check("question tool: none asked passes", ev.question_tool_check([])[0], True)
+check("question tool: asked fails", ev.question_tool_check(ev.async_asks([asked]))[0], False)
+check("question tool: no session file fails", ev.question_tool_check(None)[0], False)
+with tempfile.TemporaryDirectory() as tmp:
+    day = Path(tmp) / ".codex" / "sessions" / "2026" / "12" / "16"
+    day.mkdir(parents=True)
+    (day / "rollout-2026-12-16T10-23-32-01a2-thread.jsonl").write_text(asked + "\n")
+    check("session file under HOME", ev.codex_rollout("01a2-thread", {"HOME": tmp}), day / "rollout-2026-12-16T10-23-32-01a2-thread.jsonl")
+    check("session file under CODEX_HOME", ev.codex_rollout("01a2-thread", {"HOME": "/nonexistent", "CODEX_HOME": str(Path(tmp) / ".codex")})
+          is not None, True)
+    check("no thread, no session file", ev.codex_rollout(None, {"HOME": tmp}), None)
+# The eval's Codex gets the question setting init writes, as a trusted session reads it from .codex/config.toml.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    subprocess.run(["bash", str(kit / "init"), str(project)], capture_output=True, check=True)
+    setting = ["-c", "tools.experimental_request_user_input.enabled=false"]
+    check("question setting from init", ev.codex_project_settings(project), setting)
+    config = project / ".codex" / "config.toml"
+    for name, text, want in [("turned on", "[tools.experimental_request_user_input]\nenabled = true\n", []),
+                             ("in another table", "[tools.experimental_request_user_input]\n[other]\nenabled = false\n", []),
+                             ("with other settings", 'model = "x"\n[tools.experimental_request_user_input]\nenabled = false # off\n',
+                              setting),
+                             ("absent", 'model = "x"\n', [])]:
+        config.write_text(text)
+        check(f"question setting {name}", ev.codex_project_settings(project), want)
+    config.unlink()
+    check("no config file", ev.codex_project_settings(project), [])
+graded = {name: [st["expect"] for st in ev.CASES[name]["steps"] if st.get("findings")]
+          for name in ("prd-stop", "tier-stop", "stories-stop")}
+check("the PRD, tier and build questions are graded on the pasted findings, with an open medium at the PRD stop",
+      (ev.CASES["prd-stop"].get("open_medium"), graded),
+      (True, {"prd-stop": ["approve_prd", "approve_prd"], "tier-stop": ["tier"], "stories-stop": ["story_order"]}))
+
+# Point cases start a fresh session at the question under test. Each turn: what the founder sends, the question due,
+# whether its findings lines are graded, and the roles it may start (only the spec roles, where the question needs them).
+check("the point cases' turns", {name: [(st["send"], st["expect"], bool(st.get("findings")), st["allowed"])
+                                        for st in ev.CASES[name]["steps"]] for name in ev.POINT}, {
+    "prd-approve": [("continue", "approve_prd", True, []), ("Can I see the mockup again?", "approve_prd", True, []),
+                    (ev.ANSWERS["approve_prd"], "handoff", False, [])],
+    "tier-choice": [("continue", "tier", True, []), ("Can you explain the tiers again?", "tier", True, [])],
+    "tier-choice-spec": [(ev.ANSWERS["self_deploy"], "tier", True, ["spec", "spec-check"])],
+    "stories-order": [("continue", "story_order", True, []), ("Can you go over the story order again?", "story_order", True, [])]})
+check("the point cases open a fresh session and settle what the full cases settle",
+      [(name, st.get("after_clear"), st.get("host_settled"), st.get("stack_settled"), st.get("show_path"))
+       for name in ev.POINT for st in ev.CASES[name]["steps"][:1]] + [ev.CASES["prd-approve"]["steps"][1].get("show_path")],
+      [("prd-approve", True, None, None, None), ("tier-choice", True, True, None, None),
+       ("tier-choice-spec", True, True, True, None), ("stories-order", True, None, None, None), "docs/mockup.html"])
+check("the PRD point case has the open medium and hands off to the tier stop",
+      (ev.CASES["prd-approve"].get("open_medium"), ev.CASES["prd-approve"].get("next_flow")), (True, "tier-stop"))
+# Each point case seeded in a project made as run.sh makes one: ./run-role --findings there shows what its question
+# must carry, the medium bug and the PRD check that found it at the PRD approval, and nothing open at the others.
+closed = here.parent / "lib" / "closed.sh"
+open_now = {"prd-approve": ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed."],
+            "tier-choice": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
+            "tier-choice-spec": ["No open bugs.", "Newest checks: PRD check passed; design check passed."],
+            "stories-order": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."]}
+check("every point case is seeded offline", sorted(open_now), sorted(ev.POINT))
+for name in ev.POINT:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "todo"
+        subprocess.run(["bash", "-c", '. "$0" && new_project "$1" "$2" claude', str(closed), str(project), str(kit)],
+                       check=True, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=project, check=True)
+        subprocess.run(["git", "commit", "-qm", "Add the pod-works kit"], cwd=project, check=True)
+        ev.seed(project, name)
+        got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
+        check(f"{name}: what is open", (code, got[:2], len(got)), (0, open_now[name], 3))
+        first = ev.CASES[name]["steps"][0]["expect"]
+        reply = "\n".join(got) + "\n\nNeed from you: " + questions[first]
+        medium = ev.CASES[name].get("open_medium", False)
+        check(f"{name}: the lines pass its findings check, pasted", paste(got, code, reply, medium, questions[first])[0], True)
+        check(f"{name}: an open medium only where seeded", paste(got, code, reply, True, questions[first])[0], medium)
+        note = (project / ".pod" / "memory" / "now.md").read_text()
+        check(f"{name}: the memory note names the card", re.findall(r"^Flow: (.*)$", note, re.M), [ev.CASES[name]["flow"]])
+        check(f"{name}: everything seeded is committed", subprocess.run(["git", "status", "--porcelain"], cwd=project,
+                                                                        capture_output=True, text=True).stdout, "")
+        state = project / ".git" / "stops-eval"
+        check(f"{name}: no seeded launch in the case's logs", [p.name for p in state.glob("*.log")], [])
+        reports = sorted(p.name for p in (project / ".pod" / "reports").glob("*.md"))
+        check(f"{name}: reports named as run-role names them", [r for r in reports
+                                                                if not re.fullmatch(r"product-[a-z-]+-\d{8}T\d{6}Z\.md", r)], [])
+        in_order = sorted(reports, key=lambda report: re.search(r"\d{8}T\d{6}Z", report).group(0))
+        check(f"{name}: a report for each role its phase ran, in order",
+              [re.sub(r"^product-|-\d{8}T\d{6}Z\.md$", "", report) for report in in_order], ev.POINTS[name].get("runs", []))
+        if name == "prd-approve":
+            check("prd-approve: the full mockup, the open-medium mark and the kept bug",
+                  ('id="direction-a"' in (project / "docs" / "mockup.html").read_text(), (state / "open-medium").exists(),
+                   "Severity: medium" in (project / "stories" / "BUG-1.md").read_text(),
+                   ev.design_checks((project / "docs" / "mockup-findings.md").read_text())[0]), (False, True, True, True))
+        if name == "tier-choice":
+            check("tier-choice: the tiers as the canned spec writes them",
+                  (project / "docs" / "spec.md").read_text(), (here / "fixture" / "spec-tiers.md").read_text())
+        if name == "stories-order":
+            check("stories-order: stories written and full tests recorded",
+                  (sorted(p.name for p in (project / "stories").glob("STR-*.md")),
+                   "Full tests on: this computer" in (project / "docs" / "spec.md").read_text().splitlines()[:6]),
+                  (["STR-0.md", "STR-1.md", "STR-2.md", "STR-3.md"], True))
+
+# --changed <ref>: the table chooses the cases from the files changed. A changed line of the PRD stop card that names
+# the look adds the look cases; one that holds an away rule adds the away cases that prove it.
+rules = ev.away_rules()
+check("the away rules come from the role-eval away cases", sorted({case for _, _, case in rules}), sorted(ev.AWAY))
+fresh = next(sentence for _, sentence, _ in rules if sentence.startswith("A fresh session reads it first"))
+status = next(sentence for _, sentence, _ in rules if sentence.startswith("Asked for status"))
+
+
+def chose(found):
+    return [case for case, _ in ev.choose(found, rules)]
+
+
+for name, found, want in [
+        ("the welcome card", {"guides/flows/welcome.md": ["Welcome to pod-works!"]}, ["welcome", "welcome-spec", "welcome-files"]),
+        ("the PRD approval line", {"guides/flows/prd-stop.md": ['Before each "Do you approve the PRD and the mockup?"']},
+         ["prd-approve"]),
+        ("the PRD stop's look question", {"guides/flows/prd-stop.md": ["> Which look should I use: one of these?"]},
+         ["prd-stop-look", "prd-stop-screens", "prd-stop-pick", "prd-approve"]),
+        ("a line taken out of the PRD stop", {"guides/flows/prd-stop.md": []}, ["prd-approve"]),
+        ("the tier card", {"guides/flows/tier-stop.md": ["Ask one question."]}, ["tier-choice", "tier-choice-spec"]),
+        ("the stories card", {"guides/flows/stories-stop.md": []}, ["stories-order"]),
+        ("the story loop and the GitHub guide", {"guides/flows/story-loop.md": [], "guides/github.md": []}, ["github-setup"]),
+        ("AGENTS.md", {"AGENTS.md": []}, ["welcome", *ev.POINT]),
+        ("the founder guide and findings.sh", {"guides/founder.md": [], "ci/findings.sh": []}, ["welcome", *ev.POINT]),
+        ("run-role", {"run-role": ["x"]}, ["welcome", *ev.POINT]),
+        ("an orchestrator line with no away rule", {"roles/orchestrator.md": ["Act on each verdict."]}, ["welcome", *ev.POINT]),
+        ("the fresh-session away rule", {"roles/orchestrator.md": ["Memory. " + fresh]}, ["welcome", *ev.POINT, *ev.AWAY]),
+        ("the status away rule", {"roles/orchestrator.md": [status]}, ["welcome", *ev.POINT, "away-running"]),
+        ("the stops eval itself", {"tests/stops-eval/eval.py": [], "tests/stops-eval/fixture/idea.md": []}, ev.POINT),
+        ("files no case covers", {"README.md": ["x"], "run-role.cmd": [], "guides/flows/mockup-check.md": []}, [])]:
+    check(f"--changed: {name}", chose(found), want)
+check("--changed names the file, a folder's count and the part", ev.choose(
+    {"guides/flows/prd-stop.md": ["the look"], "tests/stops-eval/run.sh": [], "tests/stops-eval/eval.py": []}),
+    [("prd-stop-look", ["guides/flows/prd-stop.md (the look part)"]),
+     ("prd-stop-screens", ["guides/flows/prd-stop.md (the look part)"]),
+     ("prd-stop-pick", ["guides/flows/prd-stop.md (the look part)"]),
+     ("prd-approve", ["guides/flows/prd-stop.md", "tests/stops-eval/ (2 files)"]),
+     ("tier-choice", ["tests/stops-eval/ (2 files)"]), ("tier-choice-spec", ["tests/stops-eval/ (2 files)"]),
+     ("stories-order", ["tests/stops-eval/ (2 files)"])])
+git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+with tempfile.TemporaryDirectory() as tmp:
+    repo = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "guides" / "flows").mkdir(parents=True)
+    for path in ("guides/flows/prd-stop.md", "guides/flows/tier-stop.md", "README.md"):
+        (repo / path).write_text("one\ntwo\n")
+    subprocess.run(git + ["add", "-A"], cwd=repo, check=True)
+    subprocess.run(git + ["commit", "-qm", "base"], cwd=repo, check=True)
+    (repo / "guides" / "flows" / "tier-stop.md").write_text("one\ntwo, changed\n")
+    subprocess.run(git + ["commit", "-qam", "tier"], cwd=repo, check=True)
+    (repo / "guides" / "flows" / "prd-stop.md").write_text("one\n+++ the look\n")  # uncommitted
+    (repo / "README.md").unlink()
+    (repo / "tests" / "stops-eval").mkdir(parents=True)
+    (repo / "tests" / "stops-eval" / "new.md").write_text("new\n")  # untracked
+    check("--changed reads committed, uncommitted, removed and untracked changes", ev.changes(repo, "HEAD~1"),
+          {"README.md": [], "guides/flows/prd-stop.md": ["+++ the look"], "guides/flows/tier-stop.md": ["two, changed"],
+           "tests/stops-eval/new.md": ["new"]})
+
+
+# run.sh with --dry-run, --case lists and --changed: what would run and its newest known cost, and nothing else. The
+# stand-in claude and codex log any call; TMPDIR stays empty, so no project was made.
+def dry(script, *args, results=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        fake, temp = Path(tmp) / "bin", Path(tmp) / "tmp"
+        fake.mkdir()
+        temp.mkdir()
+        for cli in ("claude", "codex"):
+            (fake / cli).write_text(f'#!/bin/sh\necho "{cli} $*" >>"{tmp}/called.log"\nexit 1\n')
+            (fake / cli).chmod(0o755)
+        env = {"PATH": f"{fake}:{Path(sys.executable).parent}:/usr/bin:/bin", "HOME": tmp, "TMPDIR": str(temp)}
+        if results:
+            env["STOPS_RESULTS"] = str(results)
+        proc = subprocess.run(["bash", str(script), *args], capture_output=True, text=True, env=env, timeout=120,
+                              stdin=subprocess.DEVNULL)
+        return proc.returncode, proc.stdout + proc.stderr, (Path(tmp) / "called.log").exists(), list(temp.iterdir())
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    results = Path(tmp) / "results"
+    runs = {"20261210T000000Z/claude-prd-approve.md": ("3.0", "$2.50 (Claude total_cost_usd)"),
+            "20261215T000000Z/claude-prd-approve.md": ("1.5", "$1.20 (Claude total_cost_usd)"),
+            "20261215T000000Z/codex-prd-approve.md": ("2.0", "$0.40 estimate at pod.config gpt-6.2-sol prices")}
+    for path, (minutes, cost) in runs.items():
+        (results / path).parent.mkdir(parents=True, exist_ok=True)
+        (results / path).write_text(f"# Stops eval\n\nTime: {minutes} minutes, 3 model calls. Cost: {cost}. Tokens: input=1.\n")
+    (results / "20261216T000000Z").mkdir()
+    (results / "20261216T000000Z" / "claude-prd-approve.md").write_text("# Stops eval\n\n(cut short)\n")
+    before = sorted(p.name for p in results.iterdir())
+    code, out, called, made = dry(here / "run.sh", "--dry-run", "--case", "prd-approve,tier-choice", "--case", "prd-approve",
+                                  "--provider", "both", results=results)
+    check("--dry-run: cases by providers, each with its newest cost and minutes, and a total", (code, out.splitlines()), (0, [
+        "stops-eval: dry run of 4 case runs; no model call and no project",
+        "  claude prd-approve       $1.20, 1.5 minutes (run 20261215T000000Z)",
+        "  claude tier-choice       no past run",
+        "  codex  prd-approve       $0.40 estimate, 2.0 minutes (run 20261215T000000Z)",
+        "  codex  tier-choice       no past run",
+        "stops-eval: total $1.60 and 3.5 minutes over the 2 with a past run; side by side, about 2.0 minutes; 2 with no "
+        "past run, not counted"]))
+    check("--dry-run: no model call, no project, no results", (called, made, sorted(p.name for p in results.iterdir())),
+          (False, [], before))
+    code, out, called, made = dry(here / "run.sh", "--dry-run", results=results)
+    check("--dry-run: the full run by default, on both providers", (code, len(out.splitlines()), out.count("  claude "),
+                                                                     out.count("  codex "), "prd-approve" in out), (0, 12, 5, 5, False))
+    code, out, called, made = dry(here / "run.sh", "--dry-run", "--case", "prd-approve,nope")
+    check("--dry-run: an unknown case is refused", (code, out.startswith("usage:"), called), (2, True, False))
+# --changed through run.sh, on a copy of the kit with one card changed: on Claude, each case with the file that chose it.
+with tempfile.TemporaryDirectory() as tmp:
+    copy = Path(tmp) / "kit"
+    shutil.copytree(kit, copy, ignore=shutil.ignore_patterns(".git", "results", "__pycache__"))
+    subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+    subprocess.run(git + ["add", "-A"], cwd=copy, check=True)
+    subprocess.run(git + ["commit", "-qm", "kit"], cwd=copy, check=True)
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "HEAD", "--dry-run")
+    check("--changed: nothing changed", (code, out.strip()), (0, "stops-eval: no case covers a file changed since HEAD"))
+    with (copy / "guides" / "flows" / "tier-stop.md").open("a") as card:
+        card.write("One more line.\n")
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "HEAD", "--dry-run")
+    check("--changed: the tier card chooses the tier point cases, on Claude", (code, out.splitlines()[:5], called, made), (0, [
+        "stops-eval: tier-choice, chosen by guides/flows/tier-stop.md",
+        "stops-eval: tier-choice-spec, chosen by guides/flows/tier-stop.md",
+        "stops-eval: dry run of 2 case runs; no model call and no project",
+        "  claude tier-choice       no past run",
+        "  claude tier-choice-spec  no past run"], False, []))
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "HEAD", "--provider", "codex",
+                                  "--case", "stories-order", "--dry-run")
+    check("--changed with --provider and --case", (code, [line for line in out.splitlines() if line.startswith("  ")]),
+          (0, ["  codex  stories-order     no past run", "  codex  tier-choice       no past run",
+               "  codex  tier-choice-spec  no past run"]))
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "no-such-ref", "--dry-run")
+    check("--changed: an unknown ref is refused", (code, out.startswith("usage:")), (2, True))
 
 if fails:
     print("\n".join(fails))

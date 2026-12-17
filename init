@@ -175,7 +175,7 @@ exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/excl
 ensure_dir "$(dirname -- "$exclude")"
 [[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
 for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.pod/status/ /.pod/render-check.txt /.pod/render-check.json \
-    /.claude/settings.local.json /.codex/hooks.json; do
+    /.claude/settings.local.json /.codex/hooks.json /.codex/config.toml; do
     if [[ ! -f $exclude ]] || ! grep -Fxq -- "$local_path" "$exclude"; then
         printf "\n%s\n" "$local_path" >>"$exclude"
     fi
@@ -198,23 +198,31 @@ case $OSTYPE in
         ;;
 esac
 
-register_hook() {
-    local name=$1 dir=$target/$2 rel=$2/$3 hook=$4
+# A provider's local file, written only when new: never over a file, through a link or on a tracked path.
+# what: what the file turns on; kind and text: what to add by hand to a file that is kept.
+register_file() {
+    local what=$1 dir=$target/$2 rel=$2/$3 kind=$4 text=$5
     if [[ -L $dir || ( -e $dir && ! -d $dir ) ]]; then
-        printf 'init: skipping %s SessionStart because %s is a symlink or is not a directory.\n' "$name" "$2"
+        printf 'init: skipping %s because %s is a symlink or is not a directory.\n' "$what" "$2"
     elif [[ -e $target/$rel || -L $target/$rel ]] ||
         git -C "$target" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
-        printf 'init: preserved %s. To enable %s SessionStart if needed, add this hook to it: %s\n' "$rel" "$name" "$hook"
-    elif ! (mkdir -p -- "$dir" && set -C && printf '%s\n' "$hook" >"$target/$rel") 2>/dev/null; then
-        printf 'init: skipping %s SessionStart because %s could not be created.\n' "$name" "$rel"
+        printf 'init: preserved %s. To enable %s if needed, add this %s to it: %s\n' "$rel" "$what" "$kind" "$text"
+    elif ! (mkdir -p -- "$dir" && set -C && printf '%s\n' "$text" >"$target/$rel") 2>/dev/null; then
+        printf 'init: skipping %s because %s could not be created.\n' "$what" "$rel"
     fi
 }
 # shellcheck disable=SC2016 # Each provider expands its command when the hook runs.
-register_hook Claude .claude settings.local.json \
+register_file "Claude SessionStart" .claude settings.local.json hook \
     '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hooks/session-start"}]}]}}'
 # shellcheck disable=SC2016
-register_hook Codex .codex hooks.json \
+register_file "Codex SessionStart" .codex hooks.json hook \
     '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$(git rev-parse --show-toplevel)\"/hooks/session-start"}]}]}}'
+# Codex's question tool (request_user_input_async) asks the founder while the turn goes on, behind a
+# keypress the founder may never see; without it, Codex asks in its reply. Codex reads a project's
+# .codex/config.toml only once the folder is trusted.
+register_file "Codex questions in the reply" .codex config.toml setting \
+    "$(printf '%s\n' '# pod-works: no question box, so Codex asks you in its reply.' \
+        '[tools.experimental_request_user_input]' 'enabled = false')"
 printf '%s\n' 'pod-works is installed.' \
     'Using Codex? Set provider.default=codex in pod.config before git add.' \
     'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \

@@ -41,6 +41,156 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.4 - 2026-12-17
+
+What changed for you:
+
+- **Visual bugs you would notice now stop the build.** In the built app, an overlap, cut-off content,
+  a stretched or broken image, edges 4 pixels or more out of line, a missing part or a hover or focus
+  state that never shows is rated high and fixed in the batch (`guides/defects.md`). Smaller visual
+  differences, and any in a mockup, stay at most medium. Batch review re-rates bugs filed too low, and
+  the batch stop writes the corrected lines into each bug file. Bugs filed before you upgrade keep their
+  ratings: say "re-rate my bugs" and the next batch review checks every open bug once.
+- **Every approval question shows what is still open, counted by the kit.** Before it asks you to
+  approve the PRD, a tier, the build, a merge or a release, the orchestrator pastes, unchanged, what a
+  free check with no AI prints: how many bugs are open at each severity, naming each critical and
+  high one, and whether each check's newest run passed or found problems. It also gives you a page
+  with every open bug, the mockup findings and each check's newest report in full, so you read the
+  problems in their own words; a check that passed can still list smaller problems. While planning
+  the page is a section of the screens page, later a page of its own. The orchestrator no longer sums
+  up what is open in its own words. In two test runs it had said "all remaining issues have
+  workarounds" and "every requirement can now be tested" while a medium bug was open.
+- **After updating, every bug file counts as open until it has a line `Status: fixed`.** Older bugs
+  may say "Resolved" or similar; add that exact line to each one that is fixed.
+- **The README now leads with the test lock**: how a story's tests are locked before its code is
+  written, and why a builder can't quietly weaken one. When you build with no host yet, the spec
+  guide now asks for an app ready to deploy on a standard host. It used to say "production-ready
+  and deployable anywhere", which claimed more than the kit delivers.
+- **The welcome asks what to call your app.** Its first line now asks what you'd like to build, who
+  it's for and what you'd like to call it, or offers to suggest a name. If you give none, the PRD
+  proposes one among its assumptions, so you see it, and can change it, when you approve the PRD and
+  mockup. The orchestrator does not ask for a name a second time.
+- **Bring a written spec, and you're asked only what it leaves open.** Put it in the project folder
+  and say where it is when you start, for example `start pod-works. My spec is in idea.md.` The
+  welcome then asks the first thing the spec leaves open instead of what you'd like to build, and
+  notes the name, stack and host it gives as your choices. The tier stop skips only a question your
+  words fully answer, such as the stack question when your spec names the language, framework and
+  database, and asks the others word for word. In a test with a three-page spec, both agents had read it and still asked "Do you
+  have a tech stack in mind?"
+- **Bring your own files, and nothing in them is lost.** Put your spec, PDF or notes, and any mockups,
+  sketches or screenshots, in the project folder and say where they are when you start. The
+  orchestrator reads every file, sorting what the product must do, the technical needs (stack, host,
+  services, data, limits) and the screens, and tells you in one line that it analyzed them and will ask
+  only what they leave open, starting with the first gap and its recommendation. If nothing is left
+  open, it asks whether you have anything to add before it writes the PRD; the look question comes
+  after that, never in the welcome. A file it cannot read gets a request for a PDF or text copy, never a guess.
+  The PRD and the technical plan are written from your files, a stack or host you name is your choice,
+  and the checkers flag any point the plan dropped or changed. Mockups you bring set the layout: no
+  design search, and no look question if they already set colours and fonts.
+- **On Codex, questions come in the reply.** Codex has a question box that let the orchestrator ask
+  you something while it kept working: the question waited behind a keypress (`? 1 question ⇧← to
+  answer`). In a test run one waited 8 minutes unseen. `init` now writes an untracked
+  `.codex/config.toml` that turns the box off, so the orchestrator asks in its reply. Codex reads it
+  only in a folder you trusted. A project you update gets it from `init . --force`.
+
+For kit maintainers: `./run-role --findings` runs `ci/findings.sh` (bash and awk only). It reads only
+fields with a strict format and never the prose of a report: a bug in `stories/BUG-<n>.md` (or an
+older bug file named with B) is open until a line says exactly `Status: fixed`, and is counted by
+its one `Severity:` line, else as unrated; each checker role's newest report with verdict pass or
+changes gives its verdict, and each newer one that did not finish is named. The page is written on
+every run, through a new temporary file and never through a link, with all text escaped, no script
+and nothing loaded; a file that is a link is counted or named but never read, and a screens page
+with a script of its own is left alone. `guides/defects.md` asks for the `Status: fixed` line when a fix merges or a PRD
+or mockup change fixes a bug; `story-loop` adds it after a `fix` merges, and `batch-stop` runs the
+check in the batch worktree. `mockup-check` now puts design-check's sure medium findings in "Which
+should I fix now?" rather than "only" at the stop. `guides/founder.md` gains the paste rule, and the PRD stop card repeats it at its approval question (in a test run Claude asked again without the lines); to stay within 330 words it drops "beside its named apps" from the directions check and "most serious first" from the fix-now question; to stay
+within 1710 standing words, `AGENTS.md` drops a sentence the launcher already gives each read-only
+role, and the orchestrator one that every planning card spells out. The stops eval's PRD stop now has
+a medium finding the founder keeps on the bug list; the PRD, tier and build questions are graded on
+the command's lines, exactly, in order and before the question, and the stand-in provider no longer
+logs run-role's Codex feature probe as a role launch. The welcome's first line is the founder-approved
+v1.3 text with the name question added; `roles/prd.md` gains "Without an app name, propose one." and,
+to stay within 400 words, its never-list reads "Name a stack, framework or architecture", without the
+repeated articles. The stops eval's welcome case fails a second turn that asks for a name.
+The welcome card now starts in any project without a memory note or `## Founder's words`; it used to
+exclude a founder with a written idea, and no card covered one. To stay within 330 words the tier
+stop drops what the standing rules already say: "Production refuses to start without required
+values" (`guides/architecture.md`), "one at a time" (`guides/founder.md`: "Ask one question at a
+time."), "Wait for the answer." (its handoff acts only after a yes) and "recommendation and
+assumptions" after "Show the choices" (`guides/founder.md` lists the assumptions at the tier stop and
+recommends one choice at every stop). The stops eval gains `welcome-spec` and `tier-stop-spec`, run
+only when named.
+The tier and stories stop cards repeat the paste rule at the tier and story-order questions, as the PRD
+stop card does: in test runs Claude asked the tier question without the lines twice out of two, and
+Codex pasted them both times. The tier card's skip rule became "Ask each question below word for word,
+skipping only those `## Founder's words` fully answer": with "Skip any question ... already answer",
+Claude cut the stack question down to what the idea left open ("such as a programming language or
+framework?"). To stay within 330 words the tier card's opening became "Start after PRD approval in
+words." and the stories card's "After the tier stop, run" became "Run" (each card opens from its
+`Flow:` line). The `welcome-spec` fixture no longer says where the app runs, a must-have of
+`roles/prd.md`, and its answer gives only that: with "where it runs" written down, both agents found
+nothing open and asked the look question, and the old answer's "go with your recommendation for
+anything else" picked the look for them.
+`init`'s `register_hook` becomes `register_file`, with the same messages for both hooks, and writes
+`[tools.experimental_request_user_input]` `enabled = false` to `.codex/config.toml`. Checked on Codex
+0.177.4 against a local stand-in model, through the TUI's trust screen with and without
+`--dangerously-bypass-approvals-and-sandbox`: in a trusted folder the tools sent to the model lose
+`request_user_input_async`, also when the user's own config turns it on; an untrusted folder's file
+is ignored, and so is a key Codex does not know. Codex's `send_message_to_user_async`, which also
+messages the founder while the turn goes on, has no switch. The stops eval's `codex exec` never
+trusts the throwaway project, so it passes the same setting itself, and a Codex turn fails if its
+session file shows a call to either tool: `codex exec` shows such a question only as one more
+message.
+The stops eval gains four point cases, `prd-approve`, `tier-choice`, `tier-choice-spec` and
+`stories-order`. Each starts a fresh session at the question under test, with the project as the
+earlier turns leave it and the stand-in roles' own reports, and launches no role unless its question
+needs one: in a Claude `prd-stop` run, the turns before the approval question took 270 of 312 seconds
+of a $7.12 run. They run only when named or chosen by the new `--changed <ref>`, which picks cases from
+the files changed since `<ref>`, on Claude, and prints the files that chose each. `--case` takes
+several, and `--dry-run` prints what would run with each case's newest known cost and minutes, and
+starts nothing. `tests/README.md` sets the practice: the free checks first, `--changed` while working,
+and the full run on both providers before a pull request, since a fresh session does not reproduce a
+long conversation.
+A founder's own files are read by each role from the paths under `## Founder's words`, not copied into
+the PRD. The welcome card reads every file, sorts product, technical and screen needs, asks for a
+copy of one it cannot read, replaces the message's request with the first gap plus one line saying it
+analyzed them, and records files by path, a named stack or host as the founder's pick and screens as
+the founder's mockups. `roles/prd.md` keeps every product point in the files as a requirement, out of
+scope or an assumption, and follows the founder's mockups; `roles/spec.md` reads the files and takes
+their technical requirements as the founder's picks; `prd-check` and `spec-check` read the files and
+flag a point dropped or changed, or a stack piece or limit dropped or swapped without a reason. The
+PRD stop keeps the founder's mockups and skips the design search, and the look question when they set
+colours and fonts. Every added sentence has a matching cut of something said elsewhere:
+the welcome drops "They may bring a written idea or spec." (its "Idea or files already given?"), "the
+founder opens a new project" (the start line's two absences define it) and "without one, the `prd`
+role proposes one." (`roles/prd.md`: "Without an app name, propose one."); the PRD stop drops "and
+inspect them", "Lows go to the backlog." (`roles/orchestrator.md`: "File medium and low defects in the
+backlog."), "Recheck and ask again." (its "Before each ..." line and the count restart), "Never start
+`spec` before that approval." (the tier card starts after PRD approval in words) and "Put costs and
+recommendations in the message that asks." (`guides/founder.md` shows the cost and a recommendation
+at every stop); `roles/prd.md` drops "Send questions through your report." (`AGENTS.md`'s report
+section), "List it under **Assumptions**." (the Assumptions bullet), "The guide's basics are not
+additions." and "Guess the answer to a must-have." (`guides/prd.md` and its own essential-gap rule);
+`roles/spec.md` drops its step "Check the stack's current practice first" (`guides/spec.md`, which it
+follows, asks for that search) and "Write a rule a reviewer cannot check." (`guides/spec.md` and
+`spec-check` item 8); `prd-check` drops "as a fresh agent" (`AGENTS.md`: a separate agent does every
+check), "The guide's basics are not additions." (`guides/prd.md`) and "Each broken rule is a finding."
+(its Report section); `spec-check` drops "Ask what you would remove." (its item 1), ", including the
+cost source or estimate label" (its uncited-price line and `guides/spec.md`) and "The spec role fixes
+them once, unchecked; your notes go to the founder." (the tier card says the same). No standing word
+is added. The role eval gains `ROLE_EVAL_CASES`, a cases folder outside the kit for a founder's real
+files, and cases on a synthetic spec (`tests/stops-eval/fixture/potluck.md`): `prd-from-files`,
+`prd-check-dropped`, `spec-from-files`, `spec-check-dropped`, and the stops wrappers `welcome-files`
+and `screens-kept`. The stops eval gains `welcome-files` (`STOPS_SPEC` and `STOPS_SPEC_STACK` bring
+another file) and `prd-stop-screens`, run only when named or chosen by `--changed`, and the welcome's
+one analyzed line is allowed under the request, after its question or last; nothing else is loosened.
+
+The stops eval runs Codex without its sandbox, as `GUIDE.md` tells a founder to. Inside it headless
+Chromium could not start, so no Codex run had rendered the mockup; the sealed environment still refuses
+`gh` and holds no token. Two grader false fails are fixed: a bold screen title of the case's mockup is a
+label, not a question to the founder, and `prd-from-files` finds "12 of 20 dishes claimed" across an
+HTML tag. The look question also matches "which look".
+
 ## 0.6.3 - 2026-12-15
 
 What changed for you:

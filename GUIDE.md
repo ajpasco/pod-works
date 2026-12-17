@@ -10,7 +10,7 @@ You are the **founder**. The AI that talks to you is the **orchestrator**. It ne
 
 Quality checks always stay on:
 
-- Tests are written and locked **before** each feature is built, so a builder can't weaken a test to make it pass.
+- Tests are written and locked **before** each feature is built, so a builder can't quietly weaken a test to make it pass.
 - A separate reviewer and a separate tester check every feature.
 - GitHub runs the checks on every change and refuses to merge anything that fails. Merging into your main code is your decision: the orchestrator and its agents are told never to do it. They use your GitHub login, so this is a rule they follow, not a lock.
 
@@ -96,13 +96,17 @@ Type:
 start pod-works
 ```
 
-The orchestrator welcomes you and asks what you'd like to build.
+The orchestrator welcomes you and asks what you'd like to build, who it's for and what you'd like to call it.
 
 ## Step 1: describe your idea
 
-Write a few lines: what the app does, who it's for, and the main things a person does in it. Plain sentences or a short list both work. For example:
+Write a few lines: what the app does, who it's for, the main things a person does in it, and its name if you have one. Plain sentences or a short list both work. For example:
 
-> A habit tracker. One person signs in, adds up to five daily habits, ticks them off each day, and sees their current streak.
+> A habit tracker called Streaky. One person signs in, adds up to five daily habits, ticks them off each day, and sees their current streak.
+
+No name yet? Leave it out: the description lists a suggested name among its assumptions, and you can change it when you approve the description and mockup.
+
+Already written it down? Put the files in the project folder under names of your own, such as `idea.md` (not `docs/spec.md`, which is the technical plan's file), and say where they are in your first message, for example `start pod-works. My spec is in idea.md.` A PDF, Markdown or text file works, and so do mockups, sketches and screenshots. The orchestrator reads every file, tells you in one line that it analyzed them, and asks only what they leave open. It notes any name, stack or host they give as your choice and your screens as the mockups to follow; it doesn't copy the files into the description. The description and the technical plan are written from your files, and their checks flag any point from them that was dropped or changed. If it can't read a file, such as a scan or a link that needs a sign-in, it says so and asks for a PDF or text copy.
 
 The orchestrator then asks a few questions, one at a time: how people sign in, where it runs (website, phone, desktop), what "built to production standards" means for your app, and similar. Short answers are fine. If you don't know, say so and ask for its recommendation.
 
@@ -113,6 +117,8 @@ It shows you four built-in looks side by side on one page, `guides/design/previe
 You can answer instead with your own brand or a look you describe (colours, fonts or an app whose look you like), or ask for a design search: open-source [design guidance](#optional-mockup-design-guidance) for apps like yours and **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
 
 A chosen look's files (`tokens.css`, `components.css`, `tokens.json`) are copied to `docs/design/`, and the mockup and the built app take every colour, font, type size and corner from them. The looks use your device's own fonts: the mockup loads nothing from another site.
+
+Brought mockups or sketches with your spec? They stay in the project and the mockup follows their layout, with no design search. It asks which look to use only if they don't already set colours and fonts.
 
 Have design files of your own (colours, fonts, stylesheets)? Put them in `docs/design/`, commit them and say so when it asks; it then skips the design guidance, and builders get them with the approved mockup.
 
@@ -140,7 +146,7 @@ Before writing the technical plan, it asks about hosting:
 
 If there's nothing to host, it skips these. For a phone app it asks: **"Will people install it by hand for now, or from an app store?"**
 
-Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier.
+Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier. It skips any of these questions your idea or written spec already answers, such as a stack that names its language, framework and database.
 
 It then writes the plan, has it checked against current published guidance, and offers three tiers in a table that names each one's architecture: **Simple**, one app (a monolith, layered); **Medium**, a front end and a separate back-end API (layered or feature folders); **Complex**, services split by area of the product, each owning its data (domain-driven). Pick one; the recommendation is usually the simplest that meets your needs. If you pick something else, it tells you once what that adds in time and cost and asks whether to continue with your choice.
 
@@ -283,6 +289,8 @@ The orchestrator keeps `.pod/memory/now.md` and `.pod/memory/log.md` in the chec
 
 Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, offers **Trust and continue**. Then **Hooks need review** offers **Trust all and continue** or **Continue without trusting (hooks won't run)**; trust it to get the hook. Codex asks the hook question again at every start until you trust it. Once trusted, Codex does not review later edits to `hooks/session-start`, so whoever can change that script changes what runs at each session start. Start Codex from the project root. Without the hook, the orchestrator still re-reads the note and its card at each story and stop, and after a summary.
 
+`init` also writes an untracked `.codex/config.toml`, when it is new, that turns off Codex's question box (`[tools.experimental_request_user_input]` with `enabled = false`). With the box on, the orchestrator can ask you something in a box that waits behind a keypress (`? 1 question ⇧← to answer`) while it keeps working, so a question can sit unseen; with it off, it asks in its reply. Codex reads the file only in a folder you trusted. If the file already exists, `init` keeps it and prints the lines to add.
+
 ## What is in the kit
 
 | Path | What it is |
@@ -301,6 +309,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
 | `ci/severity-check.sh` | Checks bug stories before batch review |
+| `ci/findings.sh` | Counts open bugs by severity and gives each check's newest verdict, with no AI, and writes a page with every open bug, the mockup findings and the newest check reports in full. The orchestrator shows its lines before each approval question; `./run-role --findings` runs it |
 | `ci/kit-version` | The kit's version, so each project knows which kit it has |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |
 | `hooks/` | Plain Git hooks: no secrets or env files, no direct push to `main` or `release`. Also includes the session-start memory hook for Claude Code and Codex. |

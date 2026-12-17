@@ -286,19 +286,21 @@ printf 'Severity: critical\nCategory: security\n' >stories/B-1.md
 printf 'Severity: medium\nCategory: core-flow\nWorkaround: use the alternate entry point\n' >stories/B-2.md
 printf 'Severity: high\nCategory: deploy\n' >stories/B-3.md
 printf 'Severity: medium\nCategory: visual' >stories/B-4.md
+printf 'Severity: high\nCategory: visual\n' >stories/B-14.md
 printf 'ignored\n' >stories/S-1.md
 expect 0 "$kit/ci/severity-check.sh"
 printf 'Severity: high\nCategory: data\n' >stories/B-5.md
 printf 'Severity: low\nCategory: deploy\n' >stories/B-6.md
 printf 'Severity: medium\nCategory: core-flow\n' >stories/B-7.md
-printf 'Severity: critical\nCategory: test\n' >stories/B-8.md
+printf 'Severity: high\nCategory: test\n' >stories/B-8.md
 printf 'Severity: medium\n' >stories/B-9.md
 printf 'Category: visual\n' >stories/B-10.md
 printf 'Severity: high\nCategory: security\n' >stories/B-11.md
-printf 'Severity: high\nCategory: visual\n' >stories/B-12.md
+printf 'Severity: critical\nCategory: visual\n' >stories/B-12.md
 printf 'Severity: low\nSeverity: high\nCategory: prd\n' >stories/B-13.md
 expect 1 "$kit/ci/severity-check.sh"
 for id in 5 6 7 8 9 10 11 12 13; do contains "$temp/output" "stories/B-$id.md:"; done
+lacks "$temp/output" "stories/B-14.md:"
 ok "severity check validates both fields and reports each category violation"
 rm stories/B-*.md
 printf 'Severity: low\nCategory: data\n' >stories/BUG-14.md
@@ -307,6 +309,226 @@ contains "$temp/output" "stories/BUG-14.md:"
 printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
 expect 0 "$kit/ci/severity-check.sh"
 ok "severity check reads BUG-<n> files as well as B-<n> files"
+
+# ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
+# strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
+# page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
+contains "$kit/guides/founder.md" 'Before asking, or asking again, for PRD approval, tier, build, merge or release, paste `./run-role --findings` output unchanged. Never summarize open findings.'
+contains "$kit/guides/defects.md" 'When a bug'"'"'s fix merges, or a PRD or mockup change fixes it, add `Status: fixed` to its file.'
+lacks "$kit/guides/defects.md" 'Source:'
+contains "$kit/guides/flows/story-loop.md" 'After a `fix` merges, add `Status: fixed` to its bug file on the batch.'
+contains "$kit/guides/flows/batch-stop.md" 'Run `./run-role --findings` in the batch worktree.'
+lacks "$kit/guides/flows/mockup-check.md" 'Show only'
+contains "$kit/GUIDE.md" '`ci/findings.sh`'
+new_repo "$temp/findings"
+findings_root=$(git rev-parse --show-toplevel)
+findings_page=.pod/screenshots/findings/index.html
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+No check has run yet.
+Read the open bugs and the newest check reports in full: $findings_root/$findings_page
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: nothing open"; }
+contains "$findings_page" '<!DOCTYPE html>'
+contains "$findings_page" '<p>None.</p>'
+expect 2 "$kit/run-role" --findings now
+contains "$temp/output" "| --findings"
+# A bug is fixed only by a line that is exactly `Status: fixed`; its one strict Severity line rates it, else unrated.
+mkdir stories
+printf '# BUG-1: Tasks vanish after a restart\n\nSeverity: critical\nCategory: data\n' >stories/BUG-1.md
+printf '# BUG-2 — Deploy fails on a fresh host\n\nSeverity: high\nCategory: deploy\n' >stories/BUG-2.md
+printf '# B-3: Empty list has no message\n\nSeverity: medium\nCategory: prd\n' >stories/B-3.md
+printf '# BUG-4: Buttons sit 2px apart\nSeverity: low\nCategory: visual\n' >stories/BUG-4.md
+printf '# BUG-5: Settled in the mockup\nStatus: fixed\nSeverity: medium\nCategory: prd\n' >stories/BUG-5.md
+printf '# BUG-6: Waiting for a recheck\nStatus: fixed-pending-verification\nSeverity: low\nCategory: visual\n' >stories/BUG-6.md
+printf '# BUG-7: Capital F\nStatus: Fixed\nSeverity: medium\nCategory: prd\n' >stories/BUG-7.md
+printf '# BUG-8: Resolved, as Codex writes it\nStatus: Resolved in planning\nSeverity: low\nCategory: prd\n' >stories/BUG-8.md
+printf '# BUG-9: No severity\nCategory: prd\n' >stories/BUG-9.md
+printf '# BUG-10: Two severities\nSeverity: low\nSeverity: high\nCategory: core-flow\n' >stories/BUG-10.md
+printf '# BUG-11: Fixed, written on Windows\r\nStatus: fixed\r\nSeverity: low\r\nCategory: visual\r\n' >stories/BUG-11.md
+printf '# BUG-12: Fixed, with a trailing space\nStatus: fixed \nSeverity: low\nCategory: visual\n' >stories/BUG-12.md
+printf '# BUG-13: A capital severity\nSeverity: High\nCategory: prd\n' >stories/BUG-13.md
+printf '# BUG-14: Medium or sure\nSeverity: medium|sure\nCategory: prd\n' >stories/BUG-14.md
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+Open bugs: 1 critical, 1 high, 2 medium, 3 low, 4 unrated.
+Critical: BUG-1 (stories/BUG-1.md)
+High: BUG-2 (stories/BUG-2.md)
+Unrated: BUG-9 (stories/BUG-9.md)
+Unrated: BUG-10 (stories/BUG-10.md)
+Unrated: BUG-13 (stories/BUG-13.md)
+Unrated: BUG-14 (stories/BUG-14.md)
+No check has run yet.
+Read the open bugs and the newest check reports in full: $findings_root/$findings_page
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: open bugs"; }
+for n in 1 2 4 6 7 8 9 10 13 14; do contains "$findings_page" "stories/BUG-$n.md</p>"; done
+contains "$findings_page" 'stories/B-3.md</p>'
+for n in 5 11 12; do lacks "$findings_page" "stories/BUG-$n.md"; done
+contains "$findings_page" 'Status: fixed-pending-verification'
+contains "$findings_page" '# BUG-2 — Deploy fails on a fresh host'
+ok "findings counts every bug without an exact Status: fixed line, by its one strict Severity line or as unrated, and shows each in full"
+
+# Checks: the newest report of each role with verdict pass or changes, shown in full, findings and all, even when it
+# passed; each newer one that did not finish is named and shown; story review reports and older reports stay out.
+new_repo "$temp/findings-checks"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p docs .pod/reports
+findings_report() {
+    local path=$1 verdict=$2
+    shift 2
+    { printf 'role: check\nstory: product\nverdict: %s\ncommits:\ntests:\nscreenshots:\n---\n' "$verdict"; printf '%s\n' "$@"; } >"$path"
+}
+findings_report .pod/reports/product-prd-check-20261201T100000Z.md changes '1. An older finding. Severity: high.'
+findings_report .pod/reports/product-prd-check-20261202T100000Z.md pass 'One low problem is left.' '' \
+    '1. REQ-4 AC1, sign-up wording. Severity: low. Category: prd.'
+findings_report .pod/reports/product-design-check-20261202T110000Z.md changes \
+    '- Tasks: busy | 390 | tasks-busy-390.png | check 3 | Severity: medium|sure | Title and list start at different edges.'
+printf 'verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit 1).\n' \
+    >.pod/reports/product-design-check-20261202T120000Z.md
+printf 'verdict: blocked\n---\nThe browser would not start.\n' >.pod/reports/product-design-check-20261202T130000Z.md
+printf 'verdict: failed\n---\nNo report written (provider exit 1).\n' >.pod/reports/product-spec-check-20261203T090000Z.md
+findings_report .pod/reports/batch-1-qa-20261204T100000Z.md pass 'Ran every row.' '' \
+    'Sign-in after a password reset' 'Severity: medium' 'Category: core-flow' 'Workaround: sign in twice.' \
+    'The reset page echoes <script>alert(1)</script> and <img src=x onerror=y> from https://evil.example/x?a=1&b=2'
+findings_report .pod/reports/STR-2-review-20261205T100000Z.md changes '1. A review finding. Severity: high.'
+printf '%s\n' '# Mockup findings' '' '### Thumb reach on tasks-busy' 'Severity: medium' 'Add task sits at the top at 390.' \
+    >docs/mockup-findings.md
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+Newest checks: PRD check passed; design check found problems; QA passed.
+A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T120000Z.md
+A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T130000Z.md
+A spec check report did not finish: $findings_root/.pod/reports/product-spec-check-20261203T090000Z.md
+Read the open bugs and the newest check reports in full: $findings_root/$findings_page
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: checks"; }
+contains "$findings_page" '<h3>PRD check: passed</h3>'
+contains "$findings_page" '1. REQ-4 AC1, sign-up wording. Severity: low. Category: prd.'
+lacks "$findings_page" 'An older finding'
+contains "$findings_page" '<h3>Design check: found problems</h3>'
+contains "$findings_page" 'check 3 | Severity: medium|sure | Title and list start at different edges.'
+equal "$(grep -c '<h3>Design check: did not finish</h3>' "$findings_page")" 2
+contains "$findings_page" '<h3>Spec check: did not finish</h3>'
+contains "$findings_page" '<h3>QA: passed</h3>'
+contains "$findings_page" '.pod/reports/batch-1-qa-20261204T100000Z.md, 2026-12-04 10:00 UTC'
+contains "$findings_page" 'Workaround: sign in twice.'
+contains "$findings_page" '&lt;script&gt;alert(1)&lt;/script&gt; and &lt;img src&#61;x onerror&#61;y&gt; from https&#58;//evil.example/x?a&#61;1&amp;b&#61;2'
+lacks "$findings_page" 'A review finding'
+contains "$findings_page" 'Add task sits at the top at 390.'
+for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
+ok "findings shows the newest finished report of each check in full, passing ones too, names each newer one that did not finish, and escapes everything"
+
+# Links are never read: a bug file that is one counts as unrated and is named; a report that is one is named and
+# never chosen, so the newest real report still counts; mockup findings that are one are not shown. A report is
+# judged by the first verdict: line before ---, as run-role reads it. A screens page with a script is left alone.
+new_repo "$temp/findings-links"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p stories docs .pod/reports .pod/screenshots/screens
+printf 'Severity: low\nTOPSECRET bug target\n' >"$temp/findings-secret.md"
+printf 'verdict: pass\n---\nTOPSECRET report target\n' >"$temp/findings-secret-report.md"
+ln -s "$temp/findings-secret.md" stories/BUG-20.md
+ln -s "$temp/no-such-file.md" stories/BUG-21.md
+ln -s "$temp/findings-secret.md" docs/mockup-findings.md
+findings_report .pod/reports/product-prd-check-20261202T100000Z.md changes '1. A real finding. Severity: medium.'
+ln -s "$temp/findings-secret-report.md" .pod/reports/product-prd-check-20261202T110000Z.md
+printf 'verdict: pass\nverdict: failed\n---\nTwo verdict lines: the first counts.\nverdict: changes\n' \
+    >.pod/reports/product-design-check-20261202T100000Z.md
+printf 'verdict: changes\n---\nverdict: pass\n' >.pod/reports/product-spec-check-20261202T100000Z.md
+printf '%s\n' '<html>' '<body>' '<nav><div>x</div></nav>' '<SCRIPT>let a = 1;</SCRIPT>' '</body>' '</html>' \
+    >.pod/screenshots/screens/index.html
+cp .pod/screenshots/screens/index.html "$temp/screens-script.html"
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+Open bugs: 2 unrated.
+Unrated: BUG-20 (stories/BUG-20.md)
+Unrated: BUG-21 (stories/BUG-21.md)
+Newest checks: PRD check found problems; design check passed; spec check found problems.
+A newer PRD check report is a link, not read: $findings_root/.pod/reports/product-prd-check-20261202T110000Z.md
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: links and verdicts"; }
+cmp -s "$temp/screens-script.html" .pod/screenshots/screens/index.html || fail "findings changed a screens page with a script"
+lacks .pod/screenshots/findings/index.html 'TOPSECRET'
+equal "$(grep -c 'This file is a link, so it was not read or shown.' .pod/screenshots/findings/index.html)" 4
+contains .pod/screenshots/findings/index.html '1. A real finding. Severity: medium.'
+contains .pod/screenshots/findings/index.html '<h3>PRD check: is a link, not read</h3>'
+ok "findings never reads a link, counts a linked bug as unrated, reads the first verdict, and leaves a screens page with a script alone"
+
+# Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
+# else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,
+# and with CR LF markers replaced, not added to.
+new_repo "$temp/findings-page"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p stories .pod/screenshots/screens
+printf '# BUG-1: Reset links never expire\nSeverity: high\nCategory: security\n' >stories/BUG-1.md
+findings_screens=.pod/screenshots/screens/index.html
+printf '%s\n' '<!DOCTYPE html>' '<html lang="en">' '<head><title>Every screen</title></head>' '<body>' \
+    '<header><h1>Every screen</h1></header>' '<nav aria-label="Sections"><div>' '  <a href="#browser">In a browser</a>' \
+    '</div></nav>' '<section id="browser"><img src="home-1280.png" alt="Home"></section>' '</body>' '</html>' \
+    >"$findings_screens"
+cp "$findings_screens" "$temp/screens-before.html"
+mkdir -p .pod/screenshots/findings
+printf 'untouched\n' >"$temp/findings-target"
+for planted in "$findings_screens.findings.part" "$findings_page.part" .pod/screenshots/screens/.findings.part \
+    .pod/screenshots/findings/.findings.part; do
+    ln -s "$temp/findings-target" "$planted"
+done
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Read the open bugs and the newest check reports in full: $findings_root/$findings_screens"
+[[ ! -e $findings_page ]] || fail "findings left its own page beside the screens page"
+equal "$(grep -c 'pod-works open findings: start' "$findings_screens")" 1
+equal "$(grep -c 'pod-works open findings: end' "$findings_screens")" 1
+equal "$(sed -n '9p' "$findings_screens")" '<!-- pod-works open findings: start -->'
+contains "$findings_screens" 'stories/BUG-1.md</p>'
+contains "$findings_screens" '<section id="browser"><img src="home-1280.png" alt="Home"></section>'
+printf '# BUG-2: Another gap\nSeverity: low\nCategory: visual\n' >stories/BUG-2.md
+printf 'Status: fixed\n' >>stories/BUG-1.md
+expect 0 "$kit/run-role" --findings
+equal "$(grep -c 'pod-works open findings: start' "$findings_screens")" 1
+contains "$findings_screens" 'stories/BUG-2.md</p>'
+lacks "$findings_screens" 'stories/BUG-1.md'
+lacks "$findings_screens" 'Reset links never expire'
+# Once the stories stop writes stories/STR-<n>.md, the page is its own and the screens page is left as it was.
+printf '# STR-1: Sign up\n' >stories/STR-1.md
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Read the open bugs and the newest check reports in full: $findings_root/$findings_page"
+cmp -s "$temp/screens-before.html" "$findings_screens" || fail "findings kept its section on the screens page after planning"
+contains "$findings_page" 'stories/BUG-2.md</p>'
+equal "$(cat "$temp/findings-target")" "untouched"
+equal "$(find .pod/screenshots -name '.findings.*' ! -name '.findings.part' | wc -l | tr -d ' ')" 0
+rm "$findings_screens.findings.part" "$findings_page.part" .pod/screenshots/screens/.findings.part \
+    .pod/screenshots/findings/.findings.part stories/STR-1.md
+# A screens page with CR LF line ends: its old section is replaced, not added to.
+expect 0 "$kit/run-role" --findings
+sed 's/$/\r/' "$findings_screens" >"$temp/crlf.html"
+cp "$temp/crlf.html" "$findings_screens"
+printf '# BUG-3: One more gap\nSeverity: low\nCategory: visual\n' >stories/BUG-3.md
+expect 0 "$kit/run-role" --findings
+equal "$(grep -c 'pod-works open findings: start' "$findings_screens")" 1
+contains "$findings_screens" 'stories/BUG-3.md</p>'
+# A link at the page itself, or at its folder, is never written through.
+rm "$findings_screens"
+ln -s "$temp/findings-target" "$findings_screens"
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Read the open bugs and the newest check reports in full: $findings_root/$findings_page"
+equal "$(cat "$temp/findings-target")" "untouched"
+printf '# STR-1: Sign up\n' >stories/STR-1.md
+rm "$findings_page"
+ln -s "$temp/findings-target" "$findings_page"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "No page could be written (.pod/screenshots/findings/index.html would be written through a link)."
+contains "$temp/output" "Open bugs: 2 low."
+equal "$(cat "$temp/findings-target")" "untouched"
+rm -r "$findings_page" .pod/screenshots/findings
+mkdir "$temp/findings-elsewhere"
+ln -s "$temp/findings-elsewhere" .pod/screenshots/findings
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "No page could be written (.pod/screenshots/findings/index.html would be written through a link)."
+[[ -z $(ls -A "$temp/findings-elsewhere") ]] || fail "findings wrote through a link"
+ok "findings writes its page every run: a section of the screens page while planning, else its own, nothing stale, never through a link"
 
 cd "$lock_repo"
 git switch -qc bug-check "$lock"
@@ -2810,10 +3032,11 @@ exact "$temp/output" "fill in checks/lint"
 ok "init installs the four looks and the three failing check starters, and force leaves project scripts alone"
 
 for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json \
-    .pod/render-check.txt .pod/render-check.json; do
+    .codex/config.toml .pod/render-check.txt .pod/render-check.json; do
     git check-ignore -q -- "$local_path" || fail "init did not exclude $local_path"
 done
 equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
+equal "$(grep -Fxc -- /.codex/config.toml "$(git rev-parse --git-path info/exclude)")" 1
 [[ -z $(git status --porcelain --untracked-files=all -- .claude .codex) ]] || fail "hook files show in git status"
 cat >"$temp/expected-claude-hook" <<'JSON'
 {"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hooks/session-start"}]}]}}
@@ -2823,6 +3046,13 @@ cat >"$temp/expected-codex-hook" <<'JSON'
 JSON
 cmp "$temp/expected-claude-hook" .claude/settings.local.json || fail "wrong SessionStart registration"
 cmp "$temp/expected-codex-hook" .codex/hooks.json || fail "wrong Codex SessionStart registration"
+# Codex's question tool asks while the turn goes on, behind a keypress; in a trusted folder this turns it off.
+cat >"$temp/expected-codex-config" <<'TOML'
+# pod-works: no question box, so Codex asks you in its reply.
+[tools.experimental_request_user_input]
+enabled = false
+TOML
+cmp "$temp/expected-codex-config" .codex/config.toml || fail "wrong Codex question setting"
 if command -v python3 >/dev/null; then
     for hook_file in .claude/settings.local.json .codex/hooks.json; do
         python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$hook_file" || fail "$hook_file is not valid JSON"
@@ -2830,12 +3060,16 @@ if command -v python3 >/dev/null; then
 fi
 printf '{"preserve":true}\n' >.claude/settings.local.json
 printf '{"codex":"mine"}\n' >.codex/hooks.json
+printf 'model = "mine"\n' >.codex/config.toml
 for init_mode in '' --force; do
     init_args=("$PWD")
     if [[ -n $init_mode ]]; then init_args+=("$init_mode"); fi
     expect 0 "$kit/init" "${init_args[@]}"
     exact .claude/settings.local.json '{"preserve":true}'
     exact .codex/hooks.json '{"codex":"mine"}'
+    exact .codex/config.toml 'model = "mine"'
+    contains "$temp/output" 'init: preserved .codex/config.toml. To enable Codex questions in the reply if needed, add this setting to it: # pod-works'
+    exact "$temp/output" '[tools.experimental_request_user_input]'
     contains "$temp/output" "$(cat "$temp/expected-claude-hook")"
     contains "$temp/output" "$(cat "$temp/expected-codex-hook")"
     contains "$temp/output" 'preserved .codex/hooks.json'
@@ -2843,7 +3077,8 @@ for init_mode in '' --force; do
     exact "$temp/output" 'pod-works is installed.'
 done
 equal "$(grep -Fxc -- /.codex/hooks.json "$(git rev-parse --git-path info/exclude)")" 1
-ok "init writes Claude and Codex SessionStart once, excluded from Git, and preserves both, including under --force"
+equal "$(grep -Fxc -- /.codex/config.toml "$(git rev-parse --git-path info/exclude)")" 1
+ok "init writes Claude and Codex SessionStart and Codex's question setting once, excluded from Git, and preserves all three, including under --force"
 
 new_repo "$temp/config upgrade"
 expect 0 "$kit/init" "$PWD"
@@ -2952,18 +3187,22 @@ mkdir "$temp/untouched codex directory"
 ln -s "$temp/untouched codex directory" .codex
 expect 0 "$kit/init" "$PWD"
 contains "$temp/output" 'skipping Codex SessionStart'
+contains "$temp/output" 'skipping Codex questions in the reply because .codex is a symlink or is not a directory.'
 exact "$temp/output" 'pod-works is installed.'
 equal "$(git config --local core.hooksPath)" hooks
-[[ -L .codex && ! -e .codex/hooks.json ]] || fail "init wrote through the .codex symlink"
+[[ -L .codex && ! -e .codex/hooks.json && ! -e .codex/config.toml ]] || fail "init wrote through the .codex symlink"
 rm .codex
 mkdir .codex
 ln -s "$temp/untouched codex directory/hooks.json" .codex/hooks.json
+ln -s "$temp/untouched codex directory/config.toml" .codex/config.toml
 git config --local --unset core.hooksPath
 expect 0 "$kit/init" "$PWD"
 contains "$temp/output" 'preserved .codex/hooks.json'
+contains "$temp/output" 'preserved .codex/config.toml'
 equal "$(git config --local core.hooksPath)" hooks
 [[ ! -e "$temp/untouched codex directory/hooks.json" ]] || fail "init wrote through a symlinked hooks.json"
-ok "init installs the Git hooks when .codex or its hooks.json is a symlink"
+[[ ! -e "$temp/untouched codex directory/config.toml" ]] || fail "init wrote through a symlinked config.toml"
+ok "init installs the Git hooks when .codex, its hooks.json or its config.toml is a symlink"
 
 cd "$temp/real-kit-install"
 [[ -x hooks/session-start ]] || fail "init missed the executable session-start hook"
@@ -3198,7 +3437,7 @@ KEEP_LIST
 ok "all run 2 keep-list phrases, both missing rules and the restored phrases are present"
 
 cat >"$temp/approved-welcome" <<'WELCOME'
-Need from you: tell me what you’d like to build and who it’s for.
+Need from you: tell me what you’d like to build, who it’s for and what you’d like to call it, or I can suggest a name.
 
 Welcome to pod-works! Let's turn your idea into a working, tested app.
 
@@ -3206,7 +3445,7 @@ You're in charge. There are five decisions along the way, and every one
 is yours:
 
 1. What the app does and how it looks (the PRD and mockup)
-2. How it's built: the architecture, stack and hosting
+2. How it's built (the architecture, stack and hosting)
 3. The list of features to build, in your order, and when to start
 4. When the finished work joins your main code
 5. Whether and when it goes live, in an optional second phase
@@ -3224,8 +3463,16 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 WELCOME
 sed -n '/^```$/,/^```$/p' "$kit/guides/flows/welcome.md" | sed '1d;$d' >"$temp/actual-welcome"
-cmp "$temp/approved-welcome" "$temp/actual-welcome" || fail "welcome differs from founder-approved v1.3 text"
-ok "the welcome is exactly the founder-approved v1.3 message"
+cmp "$temp/approved-welcome" "$temp/actual-welcome" || fail "welcome differs from the founder-approved text"
+ok "the welcome is exactly the founder-approved message: v1.3's, asking for a name since 0.6.4"
+
+# No name from the founder is no question: the PRD proposes one among its assumptions, seen at the PRD stop.
+contains "$kit/guides/flows/welcome.md" 'Record the idea, name and answers under `## Founder'"'"'s words`'
+contains "$kit/guides/flows/welcome.md" 'Ask what `roles/prd.md` still needs, never a name.'
+contains "$kit/roles/prd.md" 'Without an app name, propose one.'
+contains "$kit/roles/prd.md" "**Assumptions**: each choice the founder's words did not settle, one line each. Without an app name, propose one."
+contains "$kit/GUIDE.md" "asks what you'd like to build, who it's for and what you'd like to call it."
+ok "the welcome asks for the app's name, and without one the PRD proposes it instead of a second question"
 
 contains "$kit/guides/founder.md" 'Never do these unasked.'
 contains "$kit/guides/founder.md" 'For founder-authorized setup (repository'
@@ -3355,9 +3602,10 @@ done
 ok "the PRD stop shares the screens page the prd report names, else screenshots at each width, and the mockup"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD and the mockup?"
 contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
+contains "$kit/guides/flows/prd-stop.md" 'Before each "Do you approve the PRD and the mockup?" (without screens: "Do you approve the PRD?"), paste `./run-role --findings` output unchanged.'
 contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'
 contains "$kit/guides/flows/prd-stop.md" "Record the requested changes under \`## Founder's words\`"
-contains "$kit/guides/flows/prd-stop.md" "Never start \`spec\` before that approval."
+contains "$kit/guides/flows/tier-stop.md" "Start after PRD approval in words."
 contains "$kit/roles/orchestrator.md" "prd-stop"
 lacks "$kit/roles/orchestrator.md" '`prd` once'
 lacks "$kit/roles/prd-check.md" "You do not run again"
@@ -3471,7 +3719,7 @@ contains "$kit/guides/flows/tier-stop.md" 'ask the budget'
 contains "$kit/guides/flows/tier-stop.md" '"Shall we just build the app and you handle deployment?"'
 contains "$kit/guides/spec.md" 'Their own host: design for it; show no hosting price.'
 contains "$kit/guides/spec.md" 'recommend a host within it, with the monthly cost'
-contains "$kit/guides/spec.md" 'Build only: production-ready and deployable anywhere'
+contains "$kit/guides/spec.md" 'Build only: ready to deploy on a standard host'
 contains "$kit/guides/spec.md" 'no deploy'
 contains "$kit/guides/spec.md" "Design around a named host's limits."
 contains "$kit/guides/spec.md" 'unusually expensive on that host, say so in one sentence'
@@ -3533,7 +3781,38 @@ contains "$kit/roles/spec-check.md" 'must-have or tier shape each serves'
 contains "$kit/roles/spec.md" 'the PRD line or founder'"'"'s words that call for it'
 ok "tiers come in fixed shapes with a named architecture style, keep the founder's stack, and the layout is checked"
 
-contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high. Lows go to the backlog.'
+# A founder who arrives with a written idea or spec gets the welcome too, and is asked only what it leaves open:
+# its stack and host are recorded as the founder's pick, and the tier stop skips a question they answer.
+contains "$kit/guides/flows/welcome.md" 'Start without a memory note or `## Founder'"'"'s words` in `docs/prd.md`.'
+lacks "$kit/guides/flows/welcome.md" 'without a memory note or written idea'
+contains "$kit/guides/flows/tier-stop.md" '1. Ask each question below word for word, skipping only those `## Founder'"'"'s words` fully answer. Ask "Do you already have a hosting provider for this app?"'
+contains "$kit/guides/flows/tier-stop.md" 'adding any recommended host. Paste `./run-role --findings` output unchanged before each tier question.'
+contains "$kit/guides/flows/stories-stop.md" 'Say build when you'"'"'re ready." Paste `./run-role --findings` output unchanged before each order question.'
+contains "$kit/GUIDE.md" 'It skips any of these questions your idea or written spec already answers'
+contains "$kit/GUIDE.md" '`start pod-works. My spec is in idea.md.`'
+ok "a founder's written spec gets the welcome, its stack and host count as the founder's pick, and the tier stop skips what it answers"
+
+# A founder's own files: the welcome reads every file, asks the first gap with one line saying it analyzed them, asks
+# for a copy of one it cannot read, and records each by path, not its text. The writers read the files themselves, the
+# checkers flag a point dropped or changed, and the founder's mockups replace the design search.
+contains "$kit/guides/flows/welcome.md" 'Idea or files given? Read every file, sorting product, technical and screen needs. Unreadable? Ask for a PDF or text copy.'
+contains "$kit/guides/flows/welcome.md" 'Send exactly this, nothing after it:'
+contains "$kit/guides/flows/welcome.md" 'Replace the message'"'"'s request with the first gap and your recommendation, else "Anything to add before I write the PRD?", never the look question, then one line: you analyzed them and will ask about gaps.'
+contains "$kit/guides/flows/welcome.md" 'files by path, not text, a named stack or host as the founder'"'"'s pick, screens as the founder'"'"'s mockups.'
+lacks "$kit/guides/flows/welcome.md" 'Read it, then replace the request'
+contains "$kit/guides/flows/prd-stop.md" 'Founder'"'"'s mockups? Keep them in the project and let `prd` draw from them: no design search, and no look question if they set colours and fonts.'
+contains "$kit/roles/prd.md" 'holds the idea, every answer and the founder'"'"'s files: read each.'
+contains "$kit/roles/prd.md" 'Keep every product point in the founder'"'"'s files as a requirement, under **Out of scope** or as an assumption.'
+contains "$kit/roles/prd.md" 'Follow the founder'"'"'s mockups, brand or chosen direction.'
+contains "$kit/roles/spec.md" '`docs/prd.md` and each file its `## Founder'"'"'s words` names. Their technical requirements are the founder'"'"'s picks.'
+contains "$kit/roles/prd-check.md" '4. Every point of the founder'"'"'s is a requirement, out of scope or an assumption, unchanged.'
+contains "$kit/roles/spec-check.md" 'Flag any stack piece or limit from the founder'"'"'s files dropped or swapped without a reason.'
+contains "$kit/GUIDE.md" 'tells you in one line that it analyzed them, and asks only what they leave open'
+contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
+ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"
+
+contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
+contains "$kit/roles/orchestrator.md" 'File medium and low defects in the backlog.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
@@ -3653,8 +3932,8 @@ lacks "$kit/CHANGELOG.md" 'never signals a process whose number'
 lacks "$kit/CHANGELOG.md" 'cannot open a window'
 lacks "$kit/tests/README.md" 'so no window opens'
 contains "$kit/tests/README.md" 'can still find the real one'
-contains "$kit/README.md" 'A command the full tests start in a session of their own can keep'
-contains "$kit/README.md" 'On Windows, Git Bash'"'"'s `ps` cannot list processes for the kit'
+contains "$kit/README.md" 'a program the full tests start in a separate session can keep running'
+contains "$kit/README.md" 'On Windows, Git Bash cannot list processes the way the kit needs'
 contains "$kit/GUIDE.md" 'because Git Bash cannot list processes the way the kit needs'
 contains "$kit/GUIDE.md" 'Roles and `./run-role --tests` read the committed file'
 # Finish lines round to the nearest minute, at least 1 (a subshell, so SECONDS stays the suite's own).

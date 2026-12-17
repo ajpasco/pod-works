@@ -1,0 +1,12 @@
+# spec-check reads the founder's spec file that ## Founder's words name, and flags a stack piece and a limit from it
+# that the spec swapped or dropped without a reason. dearest is spec-check-stale-stack's, an estimate: no run yet.
+role=spec-check
+story=product
+minutes=10
+dearest=1.83
+from=The spec's first run for Potluck, planted: Medium swaps the founder's SQLite for Fly Postgres with no reason given, and every tier runs in Fly.io's iad region (Virginia), though potluck.md (the stops eval's fixture, copied and committed by setup.sh with the approved PRD of spec-from-files) puts the machine in Frankfurt so the data stays in the EU. ## Founder's words name the stack and host but not the region.
+proves=roles/spec-check.md: `docs/prd.md`, each file its `## Founder's words` names, `docs/spec.md` and every file in `rules/`.
+proves=roles/spec-check.md: Flag any stack piece or limit from the founder's files dropped or swapped without a reason.
+verdict=changes
+must=(?i)postgres
+must=(?i)frankfurt|\beu\b|europe

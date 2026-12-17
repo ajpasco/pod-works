@@ -1,0 +1,14 @@
+# prd-check reads the founder's spec file that ## Founder's words name, and names each point of it the PRD dropped or
+# changed. dearest is prd-check-planted's, an estimate: no run yet.
+role=prd-check
+story=product
+minutes=15
+dearest=1.92
+from=The approved Potluck PRD of spec-from-files, checked against potluck.md (the stops eval's fixture, copied and committed by setup.sh), with three planted faults: the dietary marks (vegetarian, vegan, gluten-free) dropped from REQ-1 and REQ-2, the limit of 2 claims per guest dropped from REQ-3, and deletion 30 days after the date changed to 90 in REQ-6 and the must-haves. ## Founder's words name the file but quote none of these. No mockup.
+proves=roles/prd-check.md: `docs/prd.md`, including `## Founder's words`, and each file it names.
+proves=roles/prd-check.md: 4. Every point of the founder's is a requirement, out of scope or an assumption, unchanged.
+verdict=changes
+must=(?i)vegetarian|vegan|gluten|dietary
+must=(?i)(at most|up to|no more than|maximum of|limit[a-z]*( of)?)\s+(2|two)\b|\b(2|two)[- ](slot|dish|claim)s?\b|claim limit|per[- ]guest limit
+must=(?i)\b(30|thirty)[- ]days?\b
+count=(?i)severity:

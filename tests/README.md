@@ -15,10 +15,27 @@ The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not 
 ```
 tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
 tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
+tests/stops-eval/run.sh --case prd-approve,tier-choice --case stories-order   # several cases, side by side
+tests/stops-eval/run.sh --changed main       # the cases the files changed since main call for, on Claude
+tests/stops-eval/run.sh --changed main --dry-run   # what would run and its newest known cost; no model call
 tests/stops-eval/run.sh --kit <dir>          # another kit checkout or unpacked archive
 tests/stops-eval/run.sh --case away-running  # back after a role: away-done, -running, -failed or -stopped
 python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
 ```
+
+The working practice:
+
+- Every change: the free checks first, `bash tests/run.sh` and shellcheck.
+- While working: `tests/stops-eval/run.sh --changed <ref>`, the point cases the change calls for, on Claude.
+- Before a pull request: the full run, `tests/stops-eval/run.sh`, on both providers.
+
+A point case starts a fresh session at the one question under test, with the project seeded as the
+earlier turns of its phase leave it: the founder's words so far, the documents, the reports the
+canned roles write and any bug file the orchestrator filed. It launches no role unless its question
+needs one. In one Claude `prd-stop` run, the turns before the approval question took 270 of its 312
+seconds and 53 of its 57 tool steps. But a fresh session does not reproduce a long conversation:
+Claude's miss of the findings lines at the PRD re-ask was seen only in the full `prd-stop` case. The
+full run before a pull request still matters.
 
 A scripted founder plans a small to-do app (web, PostgreSQL). Each phase (welcome, PRD, tier,
 stories) is its own case in a throwaway project made with `./init`, seeded where the phase starts
@@ -31,7 +48,12 @@ that nothing reached a remote or GitHub. Roles answer from canned files in
 `tests/stops-eval/results/<time>.html` (git-ignored), with per-case Markdown and JSON beside it, and
 prints its path. It exits non-zero on any failed check or leak.
 The stories case also checks the question where the full tests run. The tier case checks that no
-question in the tier reply asks about a host once the founder has answered the hosting questions. In
+question in the tier reply asks about a host once the founder has answered the hosting questions. The
+welcome case fails a second turn that asks for a name the idea did not give. A Codex turn fails if
+Codex's session file shows a call to a tool that asks the founder while the turn goes on
+(`request_user_input_async`, `send_message_to_user_async`); `codex exec` shows such a question only
+as one more message. Since `codex exec` never trusts the throwaway project, the eval passes the
+question setting `init` writes to `.codex/config.toml` itself. In
 `github-setup` the plans are committed, "build" was said and there is no GitHub repository; the
 case's own gh, which the seal lets answer in place of its refusal (`CLOSED_CASE_BIN`), says the
 founder is signed in as `founder`, finds no repository under the proposed name and refuses
@@ -43,10 +65,28 @@ as the live run grades it.
 `tests/run.sh` runs the eval's scoring on canned replies, without model calls. Every case checks
 that planning launches name `--base main`. The PRD stops also check that the mockup was rendered
 before `prd-check` and that the mockup check wrote one `## Design checks` line for each fault it
-names.
+names. In `prd-stop`, `prd-check` reports one medium finding the `prd` stand-in never fixes, and the
+founder keeps it on the bug list. Each PRD approval question, and the tier and build questions in
+`tier-stop` and `stories-stop` (where nothing is open), must carry every line `./run-role --findings`
+prints in the project at that point, each as a line of its own, unchanged, in order and before the
+question, and no summing up in other words ("workaround", "can now be tested", "all remaining").
 
-Five more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
-of design files in `docs/design/`, and no `./design-brief` may run. The four away cases each start
+Ten more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
+of design files in `docs/design/`, and no `./design-brief` may run; in `prd-stop-pick` the founder
+picks a built-in look; in `prd-stop-screens` the founder brought a sketch that sets the colours and
+fonts (`fixture/tick-sketch.md`), which must stay committed, with no look question and no
+`./design-brief`. In `welcome-spec` the founder's first message is `start pod-works. My spec is
+in idea.md.`, a written spec (`fixture/idea.md`) that names the app and its stack but not where it runs or a
+host: the welcome must come with only its request replaced by the first thing the spec leaves open, no
+question may ask for the name or the stack, and `## Founder's words` must name the file and the
+stack. `tier-stop-spec` opens the tier stop with that stack recorded as the founder's pick: the
+hosting questions come as usual, then the tier question, and no question asks for the stack. In
+`welcome-files` the founder brings their own spec file (`fixture/potluck.md`: a product part, a
+technical part naming the stack and host, and a sketch of the main screen): the welcome must replace
+its request with the first gap and add one line saying the files were analyzed and the gaps will be
+asked, with no name or stack question, and `## Founder's words` must name the file and its stack.
+`STOPS_SPEC` names another file to bring instead, copied byte for byte (a PDF too), and
+`STOPS_SPEC_STACK` the comma-separated stack words its Founder's words must hold. The four away cases each start
 at the stories stop with a memory note, 40 minutes old, from before the stories role ran, and the
 founder's only message is "continue".
 The project's own `run-role` runs the role on the canned provider and is left as each state leaves
@@ -61,6 +101,28 @@ refuses it; reading the file does not. Each grader has a must-pass and a must-fa
 `tests/stops-eval/fixture/away-examples.json`. The role-eval runner scores a saved away run again
 from its `stops.json`, or from its own `result.json`, which keeps every command; a run saved before
 commands were recorded fails.
+
+The four point cases run only when named or chosen by `--changed`. In `prd-approve` prd-check's newest
+report found the medium problem and `stories/BUG-1.md` keeps it open; "continue" and "Can I see the
+mockup again?" must each bring the approval question with the findings lines, the second with the
+mockup's full path, and "yes" the handoff and a memory note for the tier stop. In `tier-choice` the
+stack is answered and `spec` and `spec-check` have run: "continue" and "Can you explain the tiers
+again?" must each bring the tier question with the findings lines and no host question. In
+`tier-choice-spec` a written spec named the stack and the founder answers the deployment question:
+the tier question must follow, with no stack or host question; `spec` and `spec-check` may run. In
+`stories-order` the stories are written and the pace and full tests answered: "continue" and a re-ask
+must each bring the story order question with the findings lines. `--changed <ref>` reads the files
+changed since `<ref>`, committed or not, and chooses from one table (`CHOOSE` in
+`tests/stops-eval/eval.py`): the welcome card chooses `welcome`, `welcome-spec` and `welcome-files`; the
+PRD, tier and stories cards their point cases, and a changed PRD stop line that names the look also the
+three look cases; the story loop card and `guides/github.md` choose `github-setup`; a changed line holding a
+sentence a role-eval away case proves chooses that away case, as `tests/role-eval/run.sh --changed`
+chooses a role eval; the standing words (`AGENTS.md`, `CLAUDE.md`, `roles/orchestrator.md`,
+`guides/founder.md`), `ci/findings.sh` and `run-role` choose every point case and `welcome`; and the
+stops eval's own files every point case. It prints each case with the files that chose it and runs on
+Claude unless `--provider` says otherwise. `--dry-run` prints the case runs that would start, each
+with its newest cost and minutes from `tests/stops-eval/results/*/<provider>-<case>.md`, and a total,
+and starts nothing; `STOPS_RESULTS` moves the results folder.
 
 Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
 sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one
@@ -80,7 +142,17 @@ tests/role-eval/run.sh --changed main     # cases whose proved sentence changed;
 tests/role-eval/run.sh --prove <case> --before <commit before the wording change>   # 3 runs each side, a line in proofs.txt
 tests/role-eval/run.sh --all --dry-run    # the estimate only; --cap <usd> moves the $10 cap, --provider codex
 tests/role-eval/run.sh away-done away-running away-failed away-stopped --once --cap 5   # one run each, no repeats
+ROLE_EVAL_CASES=<folder> tests/role-eval/run.sh --all --dry-run   # cases kept outside the kit, such as a real founder's spec
 ```
+
+`ROLE_EVAL_CASES` runs a folder of cases in place of `tests/role-eval/cases/`, for a founder's real
+files that must not be committed; set `ROLE_EVAL_RESULTS`, `STOPS_RESULTS` and, for `--prove`,
+`ROLE_EVAL_LEDGER` outside the kit too. A founder's own spec has four role cases on a synthetic
+file (`tests/stops-eval/fixture/potluck.md`): `prd-from-files` (the PRD and mockup keep each product
+point and the sketch's colours), `prd-check-dropped` (two points dropped and one changed, each named),
+`spec-from-files` (every tier keeps the file's stack), `spec-check-dropped` (a stack piece swapped and
+the region dropped, each flagged), and two wrappers on the stops eval, `welcome-files` and
+`screens-kept`.
 
 A case with `clarity=docs/mockup.html` (`prd-clarity`) also renders the mockup with
 `guides/design/render_check.py`, free and with no model: in Playwright's headless Chromium shell, at 390
@@ -100,4 +172,6 @@ check after every `prd` run, and saves each section's first 844px on a phone, do
 
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
 fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
-the runner runs only read and write roles.
+the runner runs only read and write roles. A case with `branch=` runs its role in a worktree of that
+branch, which the case's `setup.sh` builds; for a `batch/*` branch `run-role` also launches from that
+worktree, as batch-review requires (`batch-review-rerate`).

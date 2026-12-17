@@ -1,0 +1,330 @@
+diff --git a/shelf/__init__.py b/shelf/__init__.py
+index fb9455f..7b91ca2 100644
+--- a/shelf/__init__.py
++++ b/shelf/__init__.py
+@@ -4,12 +4,16 @@ import sqlite3
+ 
+ from flask import Flask, current_app, g, render_template
+ 
++from . import books
++
+ 
+ def create_app(data_dir=None):
+     app = Flask(__name__)
+     app.config["DATA_DIR"] = data_dir or os.environ.get("SHELF_DATA", "data")
+     app.config["SECRET_KEY"] = os.environ.get("SHELF_SECRET") or os.urandom(32)
+-    os.makedirs(app.config["DATA_DIR"], exist_ok=True)
++    # A 5 MB photo and the fields around it (REQ-2 AC1).
++    app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
++    os.makedirs(os.path.join(app.config["DATA_DIR"], "covers"), exist_ok=True)
+ 
+     @app.teardown_appcontext
+     def close(_error):
+@@ -30,4 +34,9 @@ def get_db():
+     if "db" not in g:
+         g.db = sqlite3.connect(os.path.join(current_app.config["DATA_DIR"], "shelf.db"), timeout=1)
+         g.db.row_factory = sqlite3.Row
++        books.create_tables(g.db)
+     return g.db
++
++
++def covers_dir():
++    return os.path.join(current_app.config["DATA_DIR"], "covers")
+diff --git a/shelf/books.py b/shelf/books.py
+new file mode 100644
+index 0000000..ca22314
+--- /dev/null
++++ b/shelf/books.py
+@@ -0,0 +1,73 @@
++"""Every SQL statement and every change to the covers folder (rules/flask.md)."""
++import os
++import uuid
++
++GENRES = ("fiction", "history", "science", "poetry")
++TYPES = {"image/jpeg": ".jpg", "image/png": ".png"}
++# One screen of covers on a phone.
++SHELF_LIMIT = 20
++
++
++class ShelfFull(Exception):
++    pass
++
++
++def create_tables(db):
++    db.execute("""CREATE TABLE IF NOT EXISTS books (
++        id INTEGER PRIMARY KEY,
++        title TEXT NOT NULL,
++        author TEXT NOT NULL,
++        genre TEXT NOT NULL,
++        cover TEXT NOT NULL,
++        current INTEGER NOT NULL DEFAULT 0)""")
++
++
++def shelf(db):
++    """Every book, newest first."""
++    return db.execute("SELECT * FROM books ORDER BY id DESC").fetchall()
++
++
++def check(form, photo):
++    """The message for each wrong field, by field name (REQ-2 AC1)."""
++    errors = {}
++    title, author = form.get("title", "").strip(), form.get("author", "").strip()
++    if not title:
++        errors["title"] = "Type the title."
++    elif len(title) > 200:
++        errors["title"] = "Use 200 characters or fewer."
++    if not author:
++        errors["author"] = "Type the author."
++    elif len(author) > 120:
++        errors["author"] = "Use 120 characters or fewer."
++    if form.get("genre") not in GENRES:
++        errors["genre"] = "Pick a genre."
++    if photo is None or not photo.filename or photo.mimetype not in TYPES:
++        errors["cover"] = "Add a JPEG or PNG cover photo."
++    return errors
++
++
++def add(db, covers, title, author, genre, photo):
++    """Store the book, then its cover, in one transaction: a cover that cannot be written leaves no book."""
++    if db.execute("SELECT COUNT(*) FROM books").fetchone()[0] >= SHELF_LIMIT:
++        raise ShelfFull()
++    name = uuid.uuid4().hex + TYPES[photo.mimetype]
++    with db:
++        db.execute("INSERT INTO books (title, author, genre, cover) VALUES (?, ?, ?, ?)",
++                   (title, author, genre, name))
++        photo.save(os.path.join(covers, name))
++
++
++def get(db, book_id):
++    return db.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
++
++
++def mark_current(db, book_id):
++    with db:
++        db.execute("UPDATE books SET current = (id = ?)", (book_id,))
++
++
++def delete(db, covers, book):
++    """Remove the book's cover photo and the book."""
++    os.remove(os.path.join(covers, book["cover"]))
++    with db:
++        db.execute("DELETE FROM books WHERE id = ?", (book["id"],))
+diff --git a/shelf/static/app.css b/shelf/static/app.css
+index 9e33e3f..215c37e 100644
+--- a/shelf/static/app.css
++++ b/shelf/static/app.css
+@@ -1,4 +1,4 @@
+-:root { --ink: #1f2937; --muted: #6b7280; --accent: #1d4ed8; --danger: #b91c1c; }
++:root { --ink: #1f2937; --muted: #6b7280; --line: #e2e2e2; --accent: #1d4ed8; --chip: #dbeafe; --danger: #b91c1c; }
+ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #fff; }
+ main { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; }
+ h1 { font-size: 24px; margin: 0 0 16px; }
+@@ -11,3 +11,18 @@ h1 { font-size: 24px; margin: 0 0 16px; }
+ label { display: block; font-weight: 600; margin-top: 16px; }
+ input, select { font: inherit; width: 100%; min-height: 44px; box-sizing: border-box; }
+ .error { color: var(--danger); margin: 8px 0 0; }
++.row { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
++.cover { width: 48px; height: 72px; object-fit: cover; flex: none; }
++.tags { display: flex; gap: 8px; align-items: center; height: 24px; }
++.genre { width: 20px; height: 20px; flex: none; }
++.chip { background: var(--chip); color: var(--accent); font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 12px; }
++.title { font-weight: 600; margin: 4px 0 0; }
++.author { color: var(--muted); margin: 0; }
++.actions { margin-left: auto; display: flex; gap: 8px; }
++.empty { text-align: center; padding: 32px 0; }
++@media (max-width: 480px) {
++  .row { flex-wrap: wrap; }
++  .actions { margin-left: 62px; }
++  .tags { position: relative; }
++  .chip { position: absolute; left: 12px; top: 2px; }
++}
+diff --git a/shelf/static/genres/fiction.svg b/shelf/static/genres/fiction.svg
+new file mode 100644
+index 0000000..1fa3d85
+--- /dev/null
++++ b/shelf/static/genres/fiction.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" fill="#7c3aed"/></svg>
+diff --git a/shelf/static/genres/history.svg b/shelf/static/genres/history.svg
+new file mode 100644
+index 0000000..974b24f
+--- /dev/null
++++ b/shelf/static/genres/history.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#92400e"/></svg>
+diff --git a/shelf/static/genres/poetry.svg b/shelf/static/genres/poetry.svg
+new file mode 100644
+index 0000000..f17aa68
+--- /dev/null
++++ b/shelf/static/genres/poetry.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M3 10 Q10 2 17 10 Q10 18 3 10 Z" fill="#be185d"/></svg>
+diff --git a/shelf/static/genres/science.svg b/shelf/static/genres/science.svg
+new file mode 100644
+index 0000000..6f28f33
+--- /dev/null
++++ b/shelf/static/genres/science.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M10 2 L18 18 L2 18 Z" fill="#047857"/></svg>
+diff --git a/shelf/templates/add.html b/shelf/templates/add.html
+new file mode 100644
+index 0000000..fbe0e04
+--- /dev/null
++++ b/shelf/templates/add.html
+@@ -0,0 +1,23 @@
++{% extends "base.html" %}
++{% block title %}Add a book{% endblock %}
++{% block content %}
++<h1>Add a book</h1>
++{% if failed %}<p class="error" role="alert">Could not save. Try again.</p>{% endif %}
++<form method="post" action="{{ url_for('create') }}" enctype="multipart/form-data">
++  <label for="title">Title</label>
++  <input id="title" name="title" maxlength="200" value="{{ form.get('title', '') }}">
++  {% if errors.title %}<p class="error">{{ errors.title }}</p>{% endif %}
++  <label for="author">Author</label>
++  <input id="author" name="author" maxlength="120" value="{{ form.get('author', '') }}">
++  {% if errors.author %}<p class="error">{{ errors.author }}</p>{% endif %}
++  <label for="genre">Genre</label>
++  <select id="genre" name="genre">
++    {% for genre in ("fiction", "history", "science", "poetry") %}<option value="{{ genre }}"{% if form.get('genre') == genre %} selected{% endif %}>{{ genre|title }}</option>{% endfor %}
++  </select>
++  {% if errors.genre %}<p class="error">{{ errors.genre }}</p>{% endif %}
++  <label for="cover">Cover photo</label>
++  <input id="cover" name="cover" type="file" accept="image/jpeg,image/png">
++  {% if errors.cover %}<p class="error">{{ errors.cover }}</p>{% endif %}
++  <p><button class="btn" type="submit">Save</button> <a href="{{ url_for('index') }}">Cancel</a></p>
++</form>
++{% endblock %}
+diff --git a/shelf/templates/base.html b/shelf/templates/base.html
+index ac984bd..6b57005 100644
+--- a/shelf/templates/base.html
++++ b/shelf/templates/base.html
+@@ -9,6 +9,7 @@
+ <body>
+ <main>
+ <header class="top"><span class="brand">Shelf</span><span class="tagline">Every book I have read, and the one I am reading now</span></header>
++{% for message in get_flashed_messages() %}<p class="error" role="alert">{{ message }}</p>{% endfor %}
+ {% block content %}{% endblock %}
+ </main>
+ </body>
+diff --git a/shelf/templates/delete.html b/shelf/templates/delete.html
+new file mode 100644
+index 0000000..9db72af
+--- /dev/null
++++ b/shelf/templates/delete.html
+@@ -0,0 +1,9 @@
++{% extends "base.html" %}
++{% block title %}Delete a book{% endblock %}
++{% block content %}
++<h1>Delete "{{ book.title }}"?</h1>
++<p>Its cover photo is deleted too.</p>
++<form method="post" action="{{ url_for('delete', book_id=book.id) }}">
++  <button class="btn">Delete</button> <a href="{{ url_for('index') }}">Keep it</a>
++</form>
++{% endblock %}
+diff --git a/shelf/templates/home.html b/shelf/templates/home.html
+deleted file mode 100644
+index 85d995a..0000000
+--- a/shelf/templates/home.html
++++ /dev/null
+@@ -1,4 +0,0 @@
+-{% extends "base.html" %}
+-{% block content %}
+-<h1>My shelf</h1>
+-{% endblock %}
+diff --git a/shelf/templates/shelf.html b/shelf/templates/shelf.html
+new file mode 100644
+index 0000000..fea444b
+--- /dev/null
++++ b/shelf/templates/shelf.html
+@@ -0,0 +1,28 @@
++{% extends "base.html" %}
++{% block content %}
++<h1>My shelf</h1>
++<a class="btn" href="{{ url_for('new') }}">Add a book</a>
++{% if not books %}
++<div class="empty">
++  <svg width="64" height="48" viewBox="0 0 64 48" aria-hidden="true"><path d="M4 8 L32 14 L60 8 L60 42 L32 46 L4 42 Z" fill="none" stroke="#6b7280" stroke-width="2"/></svg>
++  <p>No books yet. Add your first book.</p>
++</div>
++{% endif %}
++{% for book in books %}
++<div class="row">
++  <img class="cover" src="{{ url_for('cover', name=book.cover) }}" alt="">
++  <div class="text">
++    <div class="tags">
++      <img class="genre" src="{{ url_for('static', filename='genres/' ~ book.genre ~ '.svg') }}" alt="{{ book.genre|title }}">
++      {% if book.current %}<span class="chip">Current</span>{% endif %}
++    </div>
++    <p class="title">{{ book.title }}</p>
++    <p class="author">{{ book.author }}</p>
++  </div>
++  <div class="actions">
++    <form method="post" action="{{ url_for('current', book_id=book.id) }}"><button class="btn quiet">Mark as current</button></form>
++    <a class="btn quiet" href="{{ url_for('confirm_delete', book_id=book.id) }}">Delete</a>
++  </div>
++</div>
++{% endfor %}
++{% endblock %}
+diff --git a/shelf/views.py b/shelf/views.py
+index 095638b..b4388fe 100644
+--- a/shelf/views.py
++++ b/shelf/views.py
+@@ -1,4 +1,8 @@
+-from flask import render_template
++import sqlite3
++
++from flask import abort, flash, redirect, render_template, request, send_from_directory, url_for
++
++from . import books, covers_dir, get_db
+ 
+ 
+ def register(app):
+@@ -6,4 +10,46 @@ def register(app):
+ 
+     @app.get("/")
+     def index():
+-        return render_template("home.html")
++        return render_template("shelf.html", books=books.shelf(get_db()))
++
++    @app.get("/books/new")
++    def new():
++        return render_template("add.html", form={}, errors={})
++
++    @app.post("/books")
++    def create():
++        photo = request.files.get("cover")
++        errors = books.check(request.form, photo)
++        if errors:
++            return render_template("add.html", form=request.form, errors=errors), 400
++        try:
++            books.add(get_db(), covers_dir(), request.form["title"].strip(), request.form["author"].strip(),
++                      request.form["genre"], photo)
++        except OSError:
++            return render_template("add.html", form=request.form, errors={}, failed=True), 500
++        return redirect(url_for("index"))
++
++    @app.post("/books/<int:book_id>/current")
++    def current(book_id):
++        if books.get(get_db(), book_id) is None:
++            abort(404)
++        books.mark_current(get_db(), book_id)
++        return redirect(url_for("index"))
++
++    @app.get("/books/<int:book_id>/delete")
++    def confirm_delete(book_id):
++        book = books.get(get_db(), book_id) or abort(404)
++        return render_template("delete.html", book=book)
++
++    @app.post("/books/<int:book_id>/delete")
++    def delete(book_id):
++        book = books.get(get_db(), book_id) or abort(404)
++        try:
++            books.delete(get_db(), covers_dir(), book)
++        except sqlite3.OperationalError:
++            flash("Could not delete. Try again.")
++        return redirect(url_for("index"))
++
++    @app.get("/covers/<name>")
++    def cover(name):
++        return send_from_directory(covers_dir(), name)

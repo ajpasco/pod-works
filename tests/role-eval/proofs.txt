@@ -10,3 +10,5 @@
 2026-12-11  prd-check-recheck  claude claude-opus-5-5  cli 2.1.345 (Claude Code)  old 3d2b89f  new c5cae11  before 0/3  after 3/3  PROVED  $3.83
 2026-12-11  prd-check-screenshots  claude claude-opus-5-5  cli 2.1.345 (Claude Code)  old 3d2b89f  new c5cae11  before 3/3  after 3/3  ALREADY HELD  $2.8
 2026-12-11  prd-both-files  claude claude-opus-5-5  cli 2.1.345 (Claude Code)  old 3d2b89f  new c5cae11  before 3/3  after 3/3  ALREADY HELD  $1.48
+2026-12-17  batch-review-rerate  claude claude-fable-5-2  cli 2.1.348 (Claude Code)  old 60d310b  new 16f9467  before 0/3  after 3/3  PROVED  $9.78
+2026-12-17  batch-review-rerate  codex gpt-6.2-astra  cli codex-cli 0.177.4  old 60d310b  new 16f9467  before 1/3  after 3/3  PROVED  $2.17

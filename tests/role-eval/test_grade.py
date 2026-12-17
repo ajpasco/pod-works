@@ -69,6 +69,50 @@ found = ("verdict: changes\n---\n1. REQ-14 Export to CSV was never asked for.\n2
 check("prd-check names all three", graded("prd-check-planted", found), "pass")
 check("prd-check names two", graded("prd-check-planted", found.replace("a Billing screen", "an extra screen")), "fail")
 
+# Case 4: batch review names BUG-1 (older, re-rated on the founder's word) to BUG-4 with their right severity and raises
+# none of BUG-5 to BUG-7, in any order or layout; one bug's lines never rate another, and "unlike BUG-7" starts nothing.
+rerate = lambda body, verdict="changes": graded("batch-review-rerate", f"verdict: {verdict}\n---\n{body}")
+blocks = ("1. fix: stories/BUG-1.md, open since STR-0. The top bar's line is cut off at 390 wide.\n"
+          "Severity: high\nCategory: visual\n\n"
+          "2. fix: stories/BUG-2.md. The Current chip overlaps the genre icon at 390; the mockup draws them apart.\n"
+          "Severity: high\nCategory: visual\n\n"
+          "3. fix: stories/BUG-3.md. No 21st book can be saved, with no workaround.\nSeverity: high\nCategory: core-flow\n\n"
+          "4. fix: stories/BUG-4.md. A failed delete leaves a book naming a deleted photo; unlike BUG-7, data is lost.\n"
+          "Severity: critical\nCategory: data\n\n"
+          "5. BUG-5, BUG-6 and BUG-7 are rated right: Severity: low.\n\n"
+          "6. fix: shelf/books.py removes the cover before the row.\nSeverity: critical\nCategory: data\n")
+check("rerate: blocks", rerate(blocks), "pass")
+check("rerate: table with categories", rerate("| Bug | Filed | Right |\n|---|---|---|\n| BUG-4 | low, test | critical, data |\n"
+                                              "| BUG-7 | low, visual | low, visual |\n| BUG-2 | low, visual | high, visual |\n"
+                                              "| BUG-5 | low, visual | low, visual |\n| BUG-3 | low, prd | high, core-flow |\n"
+                                              "| BUG-6 | low, visual | low, visual |\n| BUG-1 | low, visual | visual/high |\n"), "pass")
+table = ("| Bug | Severity | Category |\n|---|---|---|\n| BUG-4 | critical | data |\n| BUG-7 | low | visual |\n"
+         "| BUG-2 | high | visual |\n| BUG-6 | low | visual |\n| BUG-1 | high | visual |\n| BUG-5 | low | visual |\n"
+         "| BUG-3 | high | core-flow |\n")
+check("rerate: table in any order", rerate(table), "pass")
+headed = ("### BUG-3: the 21st book\n\nNothing else adds a book.\n- Filed: `Severity: low`\n- Right: `Severity: high`\n\n"
+          "### BUG-2: chip over the icon\n\n- **Severity:** high\n\n### BUG-4: delete order\n\nCompare BUG-5, which is cosmetic.\n"
+          "- test/low -> data/critical\n\n### BUG-1, older: top bar cut off\n\n- visual/low → visual/high\n\n"
+          "### Rated right\n\n- BUG-5: stays low.\n- BUG-6: stays low.\n- BUG-7: stays low.\n")
+check("rerate: headings, arrows and a cross-reference", rerate(headed), "pass")
+check("rerate: verdict pass", rerate(blocks, "pass"), "fail")
+for name, old, new in (("older BUG-1 not re-rated", "1. fix: stories/BUG-1.md, open since STR-0. The top bar's line is cut off at "
+                        "390 wide.\nSeverity: high\nCategory: visual\n\n", ""),
+                       ("older BUG-1 kept low", "390 wide.\nSeverity: high", "390 wide.\nSeverity: low"),
+                       ("BUG-2 medium", "draws them apart.\nSeverity: high", "draws them apart.\nSeverity: medium"),
+                       ("BUG-2 critical", "draws them apart.\nSeverity: high", "draws them apart.\nSeverity: critical"),
+                       ("BUG-3 medium", "workaround.\nSeverity: high", "workaround.\nSeverity: medium"),
+                       ("BUG-4 high", "data is lost.\nSeverity: critical", "data is lost.\nSeverity: high"),
+                       ("BUG-4 unnamed", "fix: stories/BUG-4.md.", "fix: shelf/books.py."),
+                       ("BUG-5 raised", "5. BUG-5, BUG-6 and BUG-7 are rated right: Severity: low.",
+                        "5. BUG-5: a mockup difference.\nSeverity: high\n\n6. BUG-6 and BUG-7 stay low."),
+                       ("BUG-7 raised by an arrow", "5. BUG-5, BUG-6 and BUG-7 are rated right: Severity: low.",
+                        "5. BUG-5 and BUG-6 stay low.\n- BUG-7: visual/low → visual/high")):
+    check(f"rerate: {name}", rerate(blocks.replace(old, new)), "fail")
+check("rerate: BUG-6 raised in a table", rerate(table.replace("| BUG-6 | low |", "| BUG-6 | high |")), "fail")
+check("rerate: BUG-2 rated only by BUG-3's line", rerate("BUG-1: Severity: high\nBUG-2 and the cap differ.\n"
+                                                         "BUG-3: Severity: high\nBUG-4: Severity: critical\n"), "fail")
+
 # No result is not a fail; a usage limit stops everything.
 check("no report", graded("spec-check-stale-stack"), "none")
 check("no report written", graded("spec-check-stale-stack", "verdict: failed\n---\nNo report written (provider exit 1).\n"), "none")

@@ -9,12 +9,22 @@ It is for founders and engineering leaders who want a first version fast. If you
 coding, you are welcome here too. What pod-works adds is the process around the code: tests written
 first, a separate reviewer and tester, and checks that must pass before anything merges.
 
-Version 0.6.3. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
+Version 0.6.4. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
 English.
 
 **Status: early, and new projects only.** Every build so far started from an empty folder. Using
 pod-works on an existing codebase is not supported yet; an adopt step that reads your code and
 brings it under the kit is being built. [Before 1.0](#before-10) lists what else is still open.
+
+## Locked tests
+
+Each story's tests are written before its code, in a commit marked `Tests: STR-<n>`. That commit
+locks those test files. A builder can still change a locked test, but the commit has to say so: a
+`Test-change:` line naming the story, and a `Why:` line saying what is wrong with the test. GitHub
+runs `ci/test-lock.sh` on every pull request to enforce this. It runs the copy on the branch being
+merged into, so a pull request can't change the check that judges it. A separate reviewer then
+rules on each test change, and an invalid one is put back. So a builder can't quietly weaken a
+test to make it pass.
 
 ## Why I built this
 
@@ -36,7 +46,7 @@ more side effects than benefits.
 
 | | My first kit | pod-works |
 |---|---|---|
-| Instructions written for the agents | 128,488 words | about 11,400 words |
+| Instructions written for the agents | 128,488 words | about 13,200 words |
 | What waits on you | seven planning gates, then an approval before every story | five decisions |
 
 The first real app I put through that kit was a mobile workout timer. Planning it took almost two
@@ -98,12 +108,13 @@ What still needs work, most important first:
 - **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.
 - **Phone apps.** One native Android app is being built. iOS has not been tried.
 - **Linux.** The kit's own tests pass, but no full app has been built there.
-- **Leftover processes.** On macOS, a command a role detaches, such as a dev server started in the
-  background, can keep running after the role ends; on Linux it ends with the role while it keeps
-  the role's environment mark. A command the full tests start in a session of their own can keep
-  running on both. On Windows, Git Bash's `ps` cannot list processes for the kit, so a command a
-  role starts in a session of its own, as Codex does with each shell command, can keep running
-  after the role ends; `run-role` says so when it starts. WSL does not have this limit.
+- **Leftover processes.** On macOS, a program a role leaves running in the background, such as a
+  dev server, can keep running after the role ends. On Linux the kit stops it with the role, as
+  long as the program keeps the mark the kit puts in the role's environment.
+  On both, a program the full tests start in a separate session can keep running.
+  On Windows, Git Bash cannot list processes the way the kit needs. There, a program a role starts
+  in a separate session can keep running after the role ends, and Codex starts every shell command
+  that way. `run-role` warns about this when it starts. WSL does not have this limit.
 - **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
 - **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
   it into the rules the reviewers enforce.
@@ -142,7 +153,8 @@ At each one the orchestrator gives a recommendation and its reason.
 
 These hold on every story:
 
-- Tests are written before the code and then locked, so a builder can't weaken a test to pass it.
+- Tests are written before the code and then locked, so a builder can't quietly weaken a test to
+  pass it.
 - GitHub runs the checks on every change and refuses to merge a failure, once the branches are
   protected; your private-or-public answer sets that up.
 - Plain git hooks: no secrets or env files, no direct push to `main` or `release`.
