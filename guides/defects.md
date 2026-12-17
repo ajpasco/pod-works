@@ -12,7 +12,15 @@ Pick one category and one severity. Use the category that describes the harm.
 - Data loss or wrong data and security defects, including privacy breaches, are critical.
 - Broken deploy or CI is at least high. This includes a test that will fail on a fixed date.
 - A broken core flow is at least high without a workaround. For a lower severity, add `Workaround: <steps>` to the report and bug story.
-- Visual or test-only defects are at most medium.
+- Test-only defects are at most medium. Visual defects are at most high. In the built app a visual defect is at least high when any of these shows at 100% zoom, 1280 or 390 CSS pixels wide or a `guides/mobile.md` device size:
+  1. Parts overlap that the mockup draws apart.
+  2. Content is cut off, or the page scrolls sideways.
+  3. An image is stretched or broken.
+  4. Edges the mockup lines up sit 4 pixels or more apart.
+  5. A part the mockup draws is missing or in another section.
+  6. A hover or focus state the mockup draws never shows.
+
+  5 and 6 count only with the app's and the mockup's screenshots cited; without both, report the difference for QA to check. Differences due only to sample content do not count. Other visual defects, and any in a mockup, are at most medium.
 - Rate other broken PRD criteria by impact. A main path broken with no workaround is at least high.
 
 Rarity changes severity only within those bounds. A privacy breach exposes data the person was never entitled to at the time of the request. If the request was authorized when it began, revoking access milliseconds later does not make that response a breach.

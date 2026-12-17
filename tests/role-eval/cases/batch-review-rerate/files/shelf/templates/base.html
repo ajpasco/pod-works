@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}My shelf{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<main>
+<header class="top"><span class="brand">Shelf</span><span class="tagline">Every book I have read, and the one I am reading now</span></header>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

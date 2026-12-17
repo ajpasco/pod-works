@@ -45,6 +45,12 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Visual bugs you would notice now stop the build.** In the built app, an overlap, cut-off content,
+  a stretched or broken image, edges 4 pixels or more out of line, a missing part or a hover or focus
+  state that never shows is rated high and fixed in the batch (`guides/defects.md`). Smaller visual
+  differences, and any in a mockup, stay at most medium. Batch review re-rates bugs filed too low, and
+  the batch stop writes the corrected lines into each bug file. Bugs filed before you upgrade keep their
+  ratings: say "re-rate my bugs" and the next batch review checks every open bug once.
 - **Every approval question shows what is still open, counted by the kit.** Before it asks you to
   approve the PRD, a tier, the build, a merge or a release, the orchestrator pastes, unchanged, what a
   free check with no AI prints: how many bugs are open at each severity, naming each critical and

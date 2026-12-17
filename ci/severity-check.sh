@@ -26,8 +26,10 @@ for story in "${stories[@]}"; do
                 if ((category == "deploy" || (category == "core-flow" && !workaround)) &&
                     severity !~ /^(critical|high)$/)
                     problem(category " must be at least high")
-                if (category ~ /^(visual|test)$/ && severity !~ /^(medium|low)$/)
+                if (category == "test" && severity !~ /^(medium|low)$/)
                     problem(category " must be at most medium")
+                if (category == "visual" && severity == "critical")
+                    problem(category " must be at most high")
             }
             exit failed
         }

@@ -114,7 +114,7 @@ fresh_shots() {
 
 # run_one <case> <kit dir> <label>: one run in a sealed throwaway project; sets rc to grade's exit, 6 at the cap.
 run_one() {
-    local case=$1 from=$2 dir=$results/$1-$3 project=$work/$1-$3/project at="" role story files stops cost
+    local case=$1 from=$2 dir=$results/$1-$3 project=$work/$1-$3/project at="" launcher role story files stops cost
     rc=6
     if awk -v s="$spent" -v d="$(value dearest "$case")" -v c="$cap" 'BEGIN { exit !(s + d > c) }'; then
         printf 'role-eval: stopped before %s %s: $%s spent and $%s more passes the $%s cap\n' "$case" "$3" "$spent" "$(value dearest "$case")" "$cap"
@@ -135,9 +135,11 @@ run_one() {
         fresh_shots "$project"
         git -C "$project" add -A && git -C "$project" commit -qm "The kit and the $case fixture"
         if [[ -f $case_dir/$case/setup.sh ]]; then (cd "$project" && closed_env "$work" bash "$case_dir/$case/setup.sh"); fi
-        at=$project
+        at=$project launcher=$project
         if [[ -n $(value branch "$case") ]]; then at=$work/$case-$3/branch; git -C "$project" worktree add -q "$at" "$(value branch "$case")"; fi
-        (cd "$at" && closed_env "$work" "$project/run-role" "$role" "$story" --base main --provider "$provider") >"$dir/stdout" 2>"$dir/stderr" || :
+        # A story role launches from main; batch-review only from the batch worktree it reviews.
+        if [[ $(value branch "$case") == batch/* ]]; then launcher=$at; fi
+        (cd "$at" && closed_env "$work" "$launcher/run-role" "$role" "$story" --base main --provider "$provider") >"$dir/stdout" 2>"$dir/stderr" || :
     fi
     rc=0
     grade run "$case_dir/$case" "$dir" "$at" || rc=$?

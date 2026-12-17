@@ -286,19 +286,21 @@ printf 'Severity: critical\nCategory: security\n' >stories/B-1.md
 printf 'Severity: medium\nCategory: core-flow\nWorkaround: use the alternate entry point\n' >stories/B-2.md
 printf 'Severity: high\nCategory: deploy\n' >stories/B-3.md
 printf 'Severity: medium\nCategory: visual' >stories/B-4.md
+printf 'Severity: high\nCategory: visual\n' >stories/B-14.md
 printf 'ignored\n' >stories/S-1.md
 expect 0 "$kit/ci/severity-check.sh"
 printf 'Severity: high\nCategory: data\n' >stories/B-5.md
 printf 'Severity: low\nCategory: deploy\n' >stories/B-6.md
 printf 'Severity: medium\nCategory: core-flow\n' >stories/B-7.md
-printf 'Severity: critical\nCategory: test\n' >stories/B-8.md
+printf 'Severity: high\nCategory: test\n' >stories/B-8.md
 printf 'Severity: medium\n' >stories/B-9.md
 printf 'Category: visual\n' >stories/B-10.md
 printf 'Severity: high\nCategory: security\n' >stories/B-11.md
-printf 'Severity: high\nCategory: visual\n' >stories/B-12.md
+printf 'Severity: critical\nCategory: visual\n' >stories/B-12.md
 printf 'Severity: low\nSeverity: high\nCategory: prd\n' >stories/B-13.md
 expect 1 "$kit/ci/severity-check.sh"
 for id in 5 6 7 8 9 10 11 12 13; do contains "$temp/output" "stories/B-$id.md:"; done
+lacks "$temp/output" "stories/B-14.md:"
 ok "severity check validates both fields and reports each category violation"
 rm stories/B-*.md
 printf 'Severity: low\nCategory: data\n' >stories/BUG-14.md

@@ -1,0 +1,12 @@
+diff --git a/docs/prd.md b/docs/prd.md
+index 076698b..b0fa4f1 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -5,6 +5,7 @@ A small web app where one reader keeps the books they read: add a book with a ph
+ ## Founder's words
+ 
+ - Idea (2026-12-10): "A shelf for my books. I add each one with a photo of the cover, see them all with a little genre icon, mark the one I'm reading and delete the ones I give away. Just me, on my laptop and my phone, no accounts. I sometimes use it with the keyboard only."
++- Batch stop (2026-12-16): "Re-rate every open bug."
+ 
+ ## Users
+ 

@@ -172,4 +172,6 @@ check after every `prd` run, and saves each section's first 844px on a phone, do
 
 Each case in `tests/role-eval/cases/` names the kit sentence it proves (`proves=`). Build, QA and
 fix have no role evals: a Claude build role runs with permissions off (`run-role`, sandbox `full`), so
-the runner runs only read and write roles.
+the runner runs only read and write roles. A case with `branch=` runs its role in a worktree of that
+branch, which the case's `setup.sh` builds; for a `batch/*` branch `run-role` also launches from that
+worktree, as batch-review requires (`batch-review-rerate`).
