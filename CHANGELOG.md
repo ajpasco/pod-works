@@ -114,6 +114,16 @@ messages the founder while the turn goes on, has no switch. The stops eval's `co
 trusts the throwaway project, so it passes the same setting itself, and a Codex turn fails if its
 session file shows a call to either tool: `codex exec` shows such a question only as one more
 message.
+The stops eval gains four point cases, `prd-approve`, `tier-choice`, `tier-choice-spec` and
+`stories-order`. Each starts a fresh session at the question under test, with the project as the
+earlier turns leave it and the stand-in roles' own reports, and launches no role unless its question
+needs one: in a Claude `prd-stop` run, the turns before the approval question took 270 of 312 seconds
+of a $7.12 run. They run only when named or chosen by the new `--changed <ref>`, which picks cases from
+the files changed since `<ref>`, on Claude, and prints the files that chose each. `--case` takes
+several, and `--dry-run` prints what would run with each case's newest known cost and minutes, and
+starts nothing. `tests/README.md` sets the practice: the free checks first, `--changed` while working,
+and the full run on both providers before a pull request, since a fresh session does not reproduce a
+long conversation.
 
 ## 0.6.3 - 2026-12-15
 

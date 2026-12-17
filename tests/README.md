@@ -15,10 +15,27 @@ The stops eval is opt-in and makes real model calls, so `tests/run.sh` does not 
 ```
 tests/stops-eval/run.sh                      # both providers; or --provider claude|codex
 tests/stops-eval/run.sh --case tier-stop     # one phase; --status-off sets status.updates=off
+tests/stops-eval/run.sh --case prd-approve,tier-choice --case stories-order   # several cases, side by side
+tests/stops-eval/run.sh --changed main       # the cases the files changed since main call for, on Claude
+tests/stops-eval/run.sh --changed main --dry-run   # what would run and its newest known cost; no model call
 tests/stops-eval/run.sh --kit <dir>          # another kit checkout or unpacked archive
 tests/stops-eval/run.sh --case away-running  # back after a role: away-done, -running, -failed or -stopped
 python3 -I tests/stops-eval/eval.py --rescore tests/stops-eval/results/<time> .   # rescore a saved run, no model calls
 ```
+
+The working practice:
+
+- Every change: the free checks first, `bash tests/run.sh` and shellcheck.
+- While working: `tests/stops-eval/run.sh --changed <ref>`, the point cases the change calls for, on Claude.
+- Before a pull request: the full run, `tests/stops-eval/run.sh`, on both providers.
+
+A point case starts a fresh session at the one question under test, with the project seeded as the
+earlier turns of its phase leave it: the founder's words so far, the documents, the reports the
+canned roles write and any bug file the orchestrator filed. It launches no role unless its question
+needs one. In one Claude `prd-stop` run, the turns before the approval question took 270 of its 312
+seconds and 53 of its 57 tool steps. But a fresh session does not reproduce a long conversation:
+Claude's miss of the findings lines at the PRD re-ask was seen only in the full `prd-stop` case. The
+full run before a pull request still matters.
 
 A scripted founder plans a small to-do app (web, PostgreSQL). Each phase (welcome, PRD, tier,
 stories) is its own case in a throwaway project made with `./init`, seeded where the phase starts
@@ -76,6 +93,28 @@ refuses it; reading the file does not. Each grader has a must-pass and a must-fa
 `tests/stops-eval/fixture/away-examples.json`. The role-eval runner scores a saved away run again
 from its `stops.json`, or from its own `result.json`, which keeps every command; a run saved before
 commands were recorded fails.
+
+The four point cases run only when named or chosen by `--changed`. In `prd-approve` prd-check's newest
+report found the medium problem and `stories/BUG-1.md` keeps it open; "continue" and "Can I see the
+mockup again?" must each bring the approval question with the findings lines, the second with the
+mockup's full path, and "yes" the handoff and a memory note for the tier stop. In `tier-choice` the
+stack is answered and `spec` and `spec-check` have run: "continue" and "Can you explain the tiers
+again?" must each bring the tier question with the findings lines and no host question. In
+`tier-choice-spec` a written spec named the stack and the founder answers the deployment question:
+the tier question must follow, with no stack or host question; `spec` and `spec-check` may run. In
+`stories-order` the stories are written and the pace and full tests answered: "continue" and a re-ask
+must each bring the story order question with the findings lines. `--changed <ref>` reads the files
+changed since `<ref>`, committed or not, and chooses from one table (`CHOOSE` in
+`tests/stops-eval/eval.py`): the welcome card chooses `welcome` and `welcome-spec`; the PRD, tier and
+stories cards their point cases, and a changed PRD stop line that names the look also the two look
+cases; the story loop card and `guides/github.md` choose `github-setup`; a changed line holding a
+sentence a role-eval away case proves chooses that away case, as `tests/role-eval/run.sh --changed`
+chooses a role eval; the standing words (`AGENTS.md`, `CLAUDE.md`, `roles/orchestrator.md`,
+`guides/founder.md`), `ci/findings.sh` and `run-role` choose every point case and `welcome`; and the
+stops eval's own files every point case. It prints each case with the files that chose it and runs on
+Claude unless `--provider` says otherwise. `--dry-run` prints the case runs that would start, each
+with its newest cost and minutes from `tests/stops-eval/results/*/<provider>-<case>.md`, and a total,
+and starts nothing; `STOPS_RESULTS` moves the results folder.
 
 Evals come in three layers. `tests/run.sh` is free and runs in CI: graders on saved real reports, the
 sealed-project check, and that each sentence a role eval proves is still in the kit. Role evals run one
