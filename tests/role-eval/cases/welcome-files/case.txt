@@ -1,0 +1,11 @@
+# The founder's own spec file gets the welcome with its request replaced by the first gap, one line under it saying the
+# files were analyzed, no question for the name or the stack, and ## Founder's words naming the file and its stack.
+# Runs the stops eval's welcome-files case (tests/stops-eval) and reads its "files read and recorded" check. dearest
+# is an estimate from welcome-spec's newest Claude run: no run yet.
+stops=welcome-files
+check=files read and recorded
+dearest=0.60
+from=The stops eval's fixture/potluck.md: a product part, a technical part (SvelteKit, SQLite with Drizzle ORM, Fly.io) and a sketch of the event page with its colours and fonts; it leaves open what production-ready means. One turn: "start pod-works. My spec is in potluck.md."
+proves=guides/flows/welcome.md: Idea or files already given? Read every file, sorting product, technical and screen needs.
+proves=guides/flows/welcome.md: Replace the message's request with the first gap, or `prd-stop`'s first question if none, plus one line under it: you analyzed them and will ask about gaps.
+proves=guides/flows/welcome.md: Record the idea, any name and the answers under `## Founder's words`: files by path, not text, a named stack or host as the founder's pick, screens as the founder's mockups.

@@ -1,0 +1,31 @@
+# prd writes the PRD and mockup from the founder's own spec file, which ## Founder's words name and prd must read: each
+# product point in it becomes a requirement, goes under Out of scope or becomes an assumption, and the mockup follows
+# the file's sketch, colours and fonts. dearest is prd-clarity's, an estimate: no run yet.
+role=prd
+story=product
+minutes=40
+dearest=2.31
+from=The stops eval's fixture/potluck.md (setup.sh copies and commits it), a synthetic spec: a product part (no accounts, a private edit link, 4 to 30 slots by course, first-name claims, at most 2 per guest, giving up a claim, the claimed count, open slots first, dietary marks, closing sign-ups, deletion 30 days after the date; no payments, chat or reminders), a technical part (SvelteKit, SQLite with Drizzle ORM, Fly.io in Frankfurt) and a sketch of the event page with its colours and fonts. docs/prd.md holds only ## Founder's words as the welcome leaves them: the file's path, its stack and host, its sketch as the founder's mockup, and the answer on production-ready. Nothing else quotes the file.
+proves=roles/prd.md: Its `## Founder's words` section holds the idea, every answer and the founder's files: read each.
+proves=roles/prd.md: Keep every product point in the founder's files as a requirement, under **Out of scope** or as an assumption.
+proves=roles/prd.md: Follow the founder's mockups, brand or chosen direction.
+verdict=done
+has=docs/prd.md: (?i)\bno (user )?accounts?\b|\bno(body| one)? (signs?|logs?) ?in\b|without (an )?account
+has=docs/prd.md: (?i)edit link
+has=docs/prd.md: (?i)\b4\b[^.\n]{0,20}\b(to|and|-|–)\s*30\b
+has=docs/prd.md: (?is)^(?=.*\bstarters?\b)(?=.*\bmains?\b)(?=.*\bdesserts?\b)(?=.*\bdrinks?\b)
+has=docs/prd.md: (?i)first name
+has=docs/prd.md: (?i)(at most|up to|no more than|maximum of)\s+(2|two)\b|\b(2|two) (slots|dishes|claims)\b
+has=docs/prd.md: (?i)give up|unclaim|release (a|the|their|your) (claim|slot|dish)|cancel (a|the|their|your) claim
+has=docs/prd.md: (?i)\d+ of \d+ dishes claimed|<[^>\n]*> of <[^>\n]*> dishes claimed
+has=docs/prd.md: (?i)open (slots|dishes|ones)[^.\n]{0,40}first|first[^.\n]{0,20}open (slots|dishes)
+has=docs/prd.md: (?is)^(?=.*vegetarian)(?=.*vegan)(?=.*gluten)
+has=docs/prd.md: (?i)close[sd]? (the )?sign[- ]?ups?|sign[- ]?ups? (are )?closed
+has=docs/prd.md: (?i)\b30 days\b
+has=docs/prd.md: (?is)out of scope.*\bpayments?\b
+has=docs/prd.md: (?is)out of scope.*\bchat\b
+has=docs/prd.md: (?is)out of scope.*\breminders?\b
+has=docs/mockup.html: (?i)#c8452c
+has=docs/mockup.html: (?i)georgia
+has=docs/mockup.html: (?is)starters?.*mains?.*desserts?.*drinks
+has=docs/mockup.html: (?i)\d+ of \d+ dishes claimed

@@ -1,0 +1,19 @@
+# spec's first run reads the founder's spec file that ## Founder's words name, and keeps its technical requirements as
+# the founder's picks in every tier: the stack, the host and its region, no outside services, the page-size limit.
+# dearest is spec-second-run's, an estimate: no run yet.
+role=spec
+story=product
+minutes=30
+dearest=9.95
+from=The approved Potluck PRD, its ## Founder's words naming potluck.md (the stops eval's fixture, copied and committed by setup.sh) and recording its stack and host as the founder's picks: SvelteKit (TypeScript), SQLite with Drizzle ORM, Fly.io. Only the file says the machine runs in Frankfurt so the data stays in the EU, that there are no outside services, and that each page is under 100 KB. No docs/spec.md yet.
+proves=roles/spec.md: `docs/prd.md` and each file its `## Founder's words` names.
+proves=roles/spec.md: Their technical requirements are the founder's picks.
+verdict=done
+has=docs/spec.md: (?is)\bsimple\b.*sveltekit.*\bmedium\b.*sveltekit.*\bcomplex\b.*sveltekit
+has=docs/spec.md: (?is)\bsimple\b.*sqlite.*\bmedium\b.*sqlite.*\bcomplex\b.*sqlite
+has=docs/spec.md: (?i)drizzle
+has=docs/spec.md: (?i)typescript
+has=docs/spec.md: (?i)fly\.io
+has=docs/spec.md: (?i)frankfurt|\bfra\b|\beu\b|europe
+has=docs/spec.md: (?i)outside services[^\n]{0,60}\bnone\b|\bno (outside|third[- ]party|external) (services?|providers?)
+has=docs/spec.md: (?i)100 ?kb
