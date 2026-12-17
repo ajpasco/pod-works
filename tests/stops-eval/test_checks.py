@@ -469,9 +469,9 @@ check("the PRD point case has the open medium and hands off to the tier stop",
 # must carry, the medium bug and the PRD check that found it at the PRD approval, and nothing open at the others.
 closed = here.parent / "lib" / "closed.sh"
 open_now = {"prd-approve": ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed."],
-            "tier-choice": ["No open bugs.", "Newest checks: spec check passed."],
-            "tier-choice-spec": ["No open bugs.", "No check has run yet."],
-            "stories-order": ["No open bugs.", "No check has run yet."]}
+            "tier-choice": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
+            "tier-choice-spec": ["No open bugs.", "Newest checks: PRD check passed; design check passed."],
+            "stories-order": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."]}
 check("every point case is seeded offline", sorted(open_now), sorted(ev.POINT))
 for name in ev.POINT:
     with tempfile.TemporaryDirectory() as tmp:

@@ -595,9 +595,14 @@ POINTS = {
                                                             "prd", "prd-check", "design-check"],
                         files={"docs/mockup-findings.md": "mockup-findings.md"}, bug=True,
                         log=['Fix now: "None now. Keep them on the list." Filed as stories/BUG-1.md.']),
-    "tier-choice": dict(words=[said("- Hosting:"), said("- Stack:")], runs=["spec", "spec-check"]),
-    "tier-choice-spec": dict(words=['- Hosting: no provider ("no"); no recommendation ("no").']),
-    "stories-order": dict(runs=["stories"], log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
+    # Later points also get the earlier phases' passing checks, so ./run-role --findings shows what a real project
+    # shows there.
+    "tier-choice": dict(words=[said("- Hosting:"), said("- Stack:")],
+                        runs=["prd-check", "design-check", "spec", "spec-check"]),
+    "tier-choice-spec": dict(words=['- Hosting: no provider ("no"); no recommendation ("no").'],
+                             runs=["prd-check", "design-check"]),
+    "stories-order": dict(runs=["prd-check", "design-check", "spec-check", "stories"],
+                          log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
 }
 # The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
 # the two lines guides/defects.md asks for.
