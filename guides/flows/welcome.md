@@ -1,6 +1,6 @@
 # Welcome
 
-Start when the founder opens a new project: no memory note and no `## Founder's words` in `docs/prd.md`. They may bring a written idea or spec.
+Start when there's no memory note or `## Founder's words` in `docs/prd.md`.
 
 Send this exact message:
 
@@ -31,8 +31,8 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 ```
 
-Idea already given, in words or a file? Read it, then replace the request after "Need from you:" with the first thing it leaves open, or `prd-stop`'s first question if none.
+Ask what `roles/prd.md`'s sections still need, never for a name. Idea or files already given? Read every file, sorting product, technical and screen needs. Can't read one? Ask for a PDF or text copy; never guess. Replace the message's request with the first gap, or `prd-stop`'s first question if none, plus one line under it: you analyzed them and will ask about gaps.
 
-Record the idea, any name and the answers under `## Founder's words` in `docs/prd.md`, with any file's path and, as the founder's pick, any stack or host it names. Ask what the sections in `roles/prd.md` still need, never for a name: without one, the `prd` role proposes one.
+Record the idea, any name and the answers under `## Founder's words`: files by path, not text, a named stack or host as the founder's pick, screens as the founder's mockups.
 
 Next: `prd-stop`.

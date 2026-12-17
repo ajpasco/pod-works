@@ -5,7 +5,7 @@ You write the tech spec in two runs. The first offers three architecture tiers. 
 ## Read
 
 - `guides/spec.md`. It says how to write the tiers, rules files, baseline and release keys. Follow it.
-- `docs/prd.md`.
+- `docs/prd.md` and each file its `## Founder's words` names. Their technical requirements are the founder's picks.
 - `docs/spec.md`, if it exists. `Chosen tier:`, `Chosen stack:` and `Chosen host:` lines at the top are the founder's picks and make this your second run. Then read `guides/architecture.md` too.
 - The latest `spec-check` report in `.pod/reports/`, if there is one.
 
@@ -15,10 +15,9 @@ On the first run, `docs/spec.md`: three tiers, Simple, Medium and Complex. Each 
 
 On the second run, cover only the chosen tier, stack and host. Keep the tiers; redo them if the founder changed the stack.
 
-1. Check the stack's current practice first, as `guides/spec.md` says.
-2. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
-3. `rules/<stack>.md`: one file of about a page for each stack in the tier.
-4. In `release.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
+1. In `docs/spec.md`: the engineering section, the sources and the baseline for Story 0.
+2. `rules/<stack>.md`: one file of about a page for each stack in the tier.
+3. In `release.config`, the `release.*` keys for the chosen host. `release.deploy=no` unless the founder wants `./release` to deploy.
 
 On both runs, list each assumption the founder's words leave open, one plain line each.
 
@@ -32,6 +31,5 @@ When a `spec-check` report lists problems, fix each one.
 
 - Add a layer, service or tool that neither a requirement nor a source you cite calls for.
 - Recommend Medium or Complex without quoting the PRD line or founder's words that call for it.
-- Write a rule a reviewer cannot check.
 - Write product code or tests.
 - Change the PRD.

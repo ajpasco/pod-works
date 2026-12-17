@@ -3466,7 +3466,8 @@ ok "the welcome is exactly the founder-approved message: v1.3's, asking for a na
 
 # No name from the founder is no question: the PRD proposes one among its assumptions, seen at the PRD stop.
 contains "$kit/guides/flows/welcome.md" 'Record the idea, any name and the answers under `## Founder'"'"'s words`'
-contains "$kit/guides/flows/welcome.md" 'never for a name: without one, the `prd` role proposes one.'
+contains "$kit/guides/flows/welcome.md" 'Ask what `roles/prd.md`'"'"'s sections still need, never for a name.'
+contains "$kit/roles/prd.md" 'Without an app name, propose one.'
 contains "$kit/roles/prd.md" "**Assumptions**: each choice the founder's words did not settle, one line each. Without an app name, propose one."
 contains "$kit/GUIDE.md" "asks what you'd like to build, who it's for and what you'd like to call it."
 ok "the welcome asks for the app's name, and without one the PRD proposes it instead of a second question"
@@ -3602,7 +3603,7 @@ contains "$kit/guides/flows/prd-stop.md" "Do you approve the PRD?"
 contains "$kit/guides/flows/prd-stop.md" 'Before each "Do you approve the PRD and the mockup?" (without screens: "Do you approve the PRD?"), paste `./run-role --findings` output unchanged.'
 contains "$kit/guides/flows/prd-stop.md" '`mockup-check` on a full mockup, then `prd-check` likewise.'
 contains "$kit/guides/flows/prd-stop.md" "Record the requested changes under \`## Founder's words\`"
-contains "$kit/guides/flows/prd-stop.md" "Never start \`spec\` before that approval."
+contains "$kit/guides/flows/tier-stop.md" "Start after PRD approval in words."
 contains "$kit/roles/orchestrator.md" "prd-stop"
 lacks "$kit/roles/orchestrator.md" '`prd` once'
 lacks "$kit/roles/prd-check.md" "You do not run again"
@@ -3780,10 +3781,8 @@ ok "tiers come in fixed shapes with a named architecture style, keep the founder
 
 # A founder who arrives with a written idea or spec gets the welcome too, and is asked only what it leaves open:
 # its stack and host are recorded as the founder's pick, and the tier stop skips a question they answer.
-contains "$kit/guides/flows/welcome.md" 'Start when the founder opens a new project: no memory note and no `## Founder'"'"'s words` in `docs/prd.md`. They may bring a written idea or spec.'
+contains "$kit/guides/flows/welcome.md" 'Start when there'"'"'s no memory note or `## Founder'"'"'s words` in `docs/prd.md`.'
 lacks "$kit/guides/flows/welcome.md" 'without a memory note or written idea'
-contains "$kit/guides/flows/welcome.md" 'Idea already given, in words or a file? Read it, then replace the request after "Need from you:" with the first thing it leaves open, or `prd-stop`'"'"'s first question if none.'
-contains "$kit/guides/flows/welcome.md" 'with any file'"'"'s path and, as the founder'"'"'s pick, any stack or host it names. Ask what the sections in `roles/prd.md` still need'
 contains "$kit/guides/flows/tier-stop.md" '1. Ask each question below word for word, skipping only those `## Founder'"'"'s words` fully answer. Ask "Do you already have a hosting provider for this app?"'
 contains "$kit/guides/flows/tier-stop.md" 'adding any recommended host. Paste `./run-role --findings` output unchanged before each tier question.'
 contains "$kit/guides/flows/stories-stop.md" 'Say build when you'"'"'re ready." Paste `./run-role --findings` output unchanged before each order question.'
@@ -3791,7 +3790,26 @@ contains "$kit/GUIDE.md" 'It skips any of these questions your idea or written s
 contains "$kit/GUIDE.md" '`start pod-works. My spec is in idea.md.`'
 ok "a founder's written spec gets the welcome, its stack and host count as the founder's pick, and the tier stop skips what it answers"
 
-contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high. Lows go to the backlog.'
+# A founder's own files: the welcome reads every file, asks the first gap with one line saying it analyzed them, asks
+# for a copy of one it cannot read, and records each by path, not its text. The writers read the files themselves, the
+# checkers flag a point dropped or changed, and the founder's mockups replace the design search.
+contains "$kit/guides/flows/welcome.md" 'Idea or files already given? Read every file, sorting product, technical and screen needs. Can'"'"'t read one? Ask for a PDF or text copy; never guess.'
+contains "$kit/guides/flows/welcome.md" 'Replace the message'"'"'s request with the first gap, or `prd-stop`'"'"'s first question if none, plus one line under it: you analyzed them and will ask about gaps.'
+contains "$kit/guides/flows/welcome.md" 'files by path, not text, a named stack or host as the founder'"'"'s pick, screens as the founder'"'"'s mockups.'
+lacks "$kit/guides/flows/welcome.md" 'Read it, then replace the request'
+contains "$kit/guides/flows/prd-stop.md" 'Founder'"'"'s mockups? Keep them in the project and let `prd` draw from them: no design search, and no look question if they set colours and fonts.'
+contains "$kit/roles/prd.md" 'holds the idea, every answer and the founder'"'"'s files: read each.'
+contains "$kit/roles/prd.md" 'Keep every product point in the founder'"'"'s files as a requirement, under **Out of scope** or as an assumption.'
+contains "$kit/roles/prd.md" 'Follow the founder'"'"'s mockups, brand or chosen direction.'
+contains "$kit/roles/spec.md" '`docs/prd.md` and each file its `## Founder'"'"'s words` names. Their technical requirements are the founder'"'"'s picks.'
+contains "$kit/roles/prd-check.md" '4. Every point of the founder'"'"'s is a requirement, out of scope or an assumption, unchanged.'
+contains "$kit/roles/spec-check.md" 'Flag any stack piece or limit from the founder'"'"'s files dropped or swapped without a reason.'
+contains "$kit/GUIDE.md" 'tells you in one line that it analyzed them, and asks only what they leave open'
+contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
+ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"
+
+contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
+contains "$kit/roles/orchestrator.md" 'File medium and low defects in the backlog.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'

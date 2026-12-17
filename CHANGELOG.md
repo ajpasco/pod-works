@@ -71,6 +71,14 @@ What changed for you:
   words fully answer, such as the stack question when your spec names the language, framework and
   database, and asks the others word for word. In a test with a three-page spec, both agents had read it and still asked "Do you
   have a tech stack in mind?"
+- **Bring your own files, and nothing in them is lost.** Put your spec, PDF or notes, and any mockups,
+  sketches or screenshots, in the project folder and say where they are when you start. The
+  orchestrator reads every file, sorting what the product must do, the technical needs (stack, host,
+  services, data, limits) and the screens, and tells you in one line that it analyzed them and will ask
+  only what they leave open. A file it cannot read gets a request for a PDF or text copy, never a guess.
+  The PRD and the technical plan are written from your files, a stack or host you name is your choice,
+  and the checkers flag any point the plan dropped or changed. Mockups you bring set the layout: no
+  design search, and no look question if they already set colours and fonts.
 - **On Codex, questions come in the reply.** Codex has a question box that let the orchestrator ask
   you something while it kept working: the question waited behind a keypress (`? 1 question ⇧← to
   answer`). In a test run one waited 8 minutes unseen. `init` now writes an untracked
@@ -135,6 +143,39 @@ several, and `--dry-run` prints what would run with each case's newest known cos
 starts nothing. `tests/README.md` sets the practice: the free checks first, `--changed` while working,
 and the full run on both providers before a pull request, since a fresh session does not reproduce a
 long conversation.
+A founder's own files are read by each role from the paths under `## Founder's words`, not copied into
+the PRD. The welcome card reads every file, sorts product, technical and screen needs, asks for a
+copy of one it cannot read, replaces the message's request with the first gap plus one line saying it
+analyzed them, and records files by path, a named stack or host as the founder's pick and screens as
+the founder's mockups. `roles/prd.md` keeps every product point in the files as a requirement, out of
+scope or an assumption, and follows the founder's mockups; `roles/spec.md` reads the files and takes
+their technical requirements as the founder's picks; `prd-check` and `spec-check` read the files and
+flag a point dropped or changed, or a stack piece or limit dropped or swapped without a reason. The
+PRD stop keeps the founder's mockups and skips the design search, and the look question when they set
+colours and fonts. Every added sentence has a matching cut of something said elsewhere:
+the welcome drops "They may bring a written idea or spec." (its "Idea or files already given?"), "the
+founder opens a new project" (the start line's two absences define it) and "without one, the `prd`
+role proposes one." (`roles/prd.md`: "Without an app name, propose one."); the PRD stop drops "and
+inspect them", "Lows go to the backlog." (`roles/orchestrator.md`: "File medium and low defects in the
+backlog."), "Recheck and ask again." (its "Before each ..." line and the count restart), "Never start
+`spec` before that approval." (the tier card starts after PRD approval in words) and "Put costs and
+recommendations in the message that asks." (`guides/founder.md` shows the cost and a recommendation
+at every stop); `roles/prd.md` drops "Send questions through your report." (`AGENTS.md`'s report
+section), "List it under **Assumptions**." (the Assumptions bullet), "The guide's basics are not
+additions." and "Guess the answer to a must-have." (`guides/prd.md` and its own essential-gap rule);
+`roles/spec.md` drops its step "Check the stack's current practice first" (`guides/spec.md`, which it
+follows, asks for that search) and "Write a rule a reviewer cannot check." (`guides/spec.md` and
+`spec-check` item 8); `prd-check` drops "as a fresh agent" (`AGENTS.md`: a separate agent does every
+check), "The guide's basics are not additions." (`guides/prd.md`) and "Each broken rule is a finding."
+(its Report section); `spec-check` drops "Ask what you would remove." (its item 1), ", including the
+cost source or estimate label" (its uncited-price line and `guides/spec.md`) and "The spec role fixes
+them once, unchecked; your notes go to the founder." (the tier card says the same). No standing word
+is added. The role eval gains `ROLE_EVAL_CASES`, a cases folder outside the kit for a founder's real
+files, and cases on a synthetic spec (`tests/stops-eval/fixture/potluck.md`): `prd-from-files`,
+`prd-check-dropped`, `spec-from-files`, `spec-check-dropped`, and the stops wrappers `welcome-files`
+and `screens-kept`. The stops eval gains `welcome-files` (`STOPS_SPEC` and `STOPS_SPEC_STACK` bring
+another file) and `prd-stop-screens`, run only when named or chosen by `--changed`, and the welcome's
+one analyzed line is allowed under the request, after its question or last; nothing else is loosened.
 
 ## 0.6.3 - 2026-12-15
 

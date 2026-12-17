@@ -106,7 +106,7 @@ Write a few lines: what the app does, who it's for, the main things a person doe
 
 No name yet? Leave it out: the description lists a suggested name among its assumptions, and you can change it when you approve the description and mockup.
 
-Already written it down? Put the file in the project folder under a name of your own, such as `idea.md` (not `docs/spec.md`, which is the technical plan's file), and say where it is in your first message, for example `start pod-works. My spec is in idea.md.` The orchestrator reads it, notes any name, stack or host it gives as your choice, and asks only what it leaves open.
+Already written it down? Put the files in the project folder under names of your own, such as `idea.md` (not `docs/spec.md`, which is the technical plan's file), and say where they are in your first message, for example `start pod-works. My spec is in idea.md.` A PDF, Markdown or text file works, and so do mockups, sketches and screenshots. The orchestrator reads every file, tells you in one line that it analyzed them, and asks only what they leave open. It notes any name, stack or host they give as your choice and your screens as the mockups to follow; it doesn't copy the files into the description. The description and the technical plan are written from your files, and their checks flag any point from them that was dropped or changed. If it can't read a file, such as a scan or a link that needs a sign-in, it says so and asks for a PDF or text copy.
 
 The orchestrator then asks a few questions, one at a time: how people sign in, where it runs (website, phone, desktop), what "built to production standards" means for your app, and similar. Short answers are fine. If you don't know, say so and ask for its recommendation.
 
@@ -117,6 +117,8 @@ It shows you four built-in looks side by side on one page, `guides/design/previe
 You can answer instead with your own brand or a look you describe (colours, fonts or an app whose look you like), or ask for a design search: open-source [design guidance](#optional-mockup-design-guidance) for apps like yours and **three directions**, each with a different layout, type and density. Pick one ("B", or "B but with A's colours").
 
 A chosen look's files (`tokens.css`, `components.css`, `tokens.json`) are copied to `docs/design/`, and the mockup and the built app take every colour, font, type size and corner from them. The looks use your device's own fonts: the mockup loads nothing from another site.
+
+Brought mockups or sketches with your spec? They stay in the project and the mockup follows their layout, with no design search. It asks which look to use only if they don't already set colours and fonts.
 
 Have design files of your own (colours, fonts, stylesheets)? Put them in `docs/design/`, commit them and say so when it asks; it then skips the design guidance, and builders get them with the approved mockup.
 
