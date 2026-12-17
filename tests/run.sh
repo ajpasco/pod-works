@@ -3443,7 +3443,7 @@ You're in charge. There are five decisions along the way, and every one
 is yours:
 
 1. What the app does and how it looks (the PRD and mockup)
-2. How it's built: the architecture, stack and hosting
+2. How it's built (the architecture, stack and hosting)
 3. The list of features to build, in your order, and when to start
 4. When the finished work joins your main code
 5. Whether and when it goes live, in an optional second phase
@@ -3465,8 +3465,8 @@ cmp "$temp/approved-welcome" "$temp/actual-welcome" || fail "welcome differs fro
 ok "the welcome is exactly the founder-approved message: v1.3's, asking for a name since 0.6.4"
 
 # No name from the founder is no question: the PRD proposes one among its assumptions, seen at the PRD stop.
-contains "$kit/guides/flows/welcome.md" 'Record the idea, any name and the answers under `## Founder'"'"'s words`'
-contains "$kit/guides/flows/welcome.md" 'Ask what `roles/prd.md`'"'"'s sections still need, never for a name.'
+contains "$kit/guides/flows/welcome.md" 'Record the idea, name and answers under `## Founder'"'"'s words`'
+contains "$kit/guides/flows/welcome.md" 'Ask what `roles/prd.md` still needs, never a name.'
 contains "$kit/roles/prd.md" 'Without an app name, propose one.'
 contains "$kit/roles/prd.md" "**Assumptions**: each choice the founder's words did not settle, one line each. Without an app name, propose one."
 contains "$kit/GUIDE.md" "asks what you'd like to build, who it's for and what you'd like to call it."
@@ -3781,7 +3781,7 @@ ok "tiers come in fixed shapes with a named architecture style, keep the founder
 
 # A founder who arrives with a written idea or spec gets the welcome too, and is asked only what it leaves open:
 # its stack and host are recorded as the founder's pick, and the tier stop skips a question they answer.
-contains "$kit/guides/flows/welcome.md" 'Start when there'"'"'s no memory note or `## Founder'"'"'s words` in `docs/prd.md`.'
+contains "$kit/guides/flows/welcome.md" 'Start without a memory note or `## Founder'"'"'s words` in `docs/prd.md`.'
 lacks "$kit/guides/flows/welcome.md" 'without a memory note or written idea'
 contains "$kit/guides/flows/tier-stop.md" '1. Ask each question below word for word, skipping only those `## Founder'"'"'s words` fully answer. Ask "Do you already have a hosting provider for this app?"'
 contains "$kit/guides/flows/tier-stop.md" 'adding any recommended host. Paste `./run-role --findings` output unchanged before each tier question.'
@@ -3793,9 +3793,9 @@ ok "a founder's written spec gets the welcome, its stack and host count as the f
 # A founder's own files: the welcome reads every file, asks the first gap with one line saying it analyzed them, asks
 # for a copy of one it cannot read, and records each by path, not its text. The writers read the files themselves, the
 # checkers flag a point dropped or changed, and the founder's mockups replace the design search.
-contains "$kit/guides/flows/welcome.md" 'Idea or files given? Read every file, sorting product, technical and screen needs. Can'"'"'t read one? Ask for a PDF or text copy.'
-contains "$kit/guides/flows/welcome.md" 'Send this exact message, nothing after it:'
-contains "$kit/guides/flows/welcome.md" 'Replace the message'"'"'s request with the first gap, or `prd-stop`'"'"'s first question if none, plus one line under it: you analyzed them and will ask about gaps.'
+contains "$kit/guides/flows/welcome.md" 'Idea or files given? Read every file, sorting product, technical and screen needs. Unreadable? Ask for a PDF or text copy.'
+contains "$kit/guides/flows/welcome.md" 'Send exactly this, nothing after it:'
+contains "$kit/guides/flows/welcome.md" 'Replace the message'"'"'s request with the first gap and your recommendation, else "Anything to add before I write the PRD?", never the look question, then one line: you analyzed them and will ask about gaps.'
 contains "$kit/guides/flows/welcome.md" 'files by path, not text, a named stack or host as the founder'"'"'s pick, screens as the founder'"'"'s mockups.'
 lacks "$kit/guides/flows/welcome.md" 'Read it, then replace the request'
 contains "$kit/guides/flows/prd-stop.md" 'Founder'"'"'s mockups? Keep them in the project and let `prd` draw from them: no design search, and no look question if they set colours and fonts.'

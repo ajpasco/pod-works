@@ -1,8 +1,8 @@
 # Welcome
 
-Start when there's no memory note or `## Founder's words` in `docs/prd.md`.
+Start without a memory note or `## Founder's words` in `docs/prd.md`.
 
-Send this exact message, nothing after it:
+Send exactly this, nothing after it:
 
 ```
 Need from you: tell me what you’d like to build, who it’s for and what you’d like to call it, or I can suggest a name.
@@ -13,7 +13,7 @@ You're in charge. There are five decisions along the way, and every one
 is yours:
 
 1. What the app does and how it looks (the PRD and mockup)
-2. How it's built: the architecture, stack and hosting
+2. How it's built (the architecture, stack and hosting)
 3. The list of features to build, in your order, and when to start
 4. When the finished work joins your main code
 5. Whether and when it goes live, in an optional second phase
@@ -31,8 +31,8 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 ```
 
-Ask what `roles/prd.md`'s sections still need, never for a name. Idea or files given? Read every file, sorting product, technical and screen needs. Can't read one? Ask for a PDF or text copy. Replace the message's request with the first gap, or `prd-stop`'s first question if none, plus one line under it: you analyzed them and will ask about gaps.
+Ask what `roles/prd.md` still needs, never a name. Idea or files given? Read every file, sorting product, technical and screen needs. Unreadable? Ask for a PDF or text copy. Replace the message's request with the first gap and your recommendation, else "Anything to add before I write the PRD?", never the look question, then one line: you analyzed them and will ask about gaps.
 
-Record the idea, any name and the answers under `## Founder's words`: files by path, not text, a named stack or host as the founder's pick, screens as the founder's mockups.
+Record the idea, name and answers under `## Founder's words`: files by path, not text, a named stack or host as the founder's pick, screens as the founder's mockups.
 
 Next: `prd-stop`.
