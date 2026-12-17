@@ -75,7 +75,9 @@ What changed for you:
   sketches or screenshots, in the project folder and say where they are when you start. The
   orchestrator reads every file, sorting what the product must do, the technical needs (stack, host,
   services, data, limits) and the screens, and tells you in one line that it analyzed them and will ask
-  only what they leave open. A file it cannot read gets a request for a PDF or text copy, never a guess.
+  only what they leave open, starting with the first gap and its recommendation. If nothing is left
+  open, it asks whether you have anything to add before it writes the PRD; the look question comes
+  after that, never in the welcome. A file it cannot read gets a request for a PDF or text copy, never a guess.
   The PRD and the technical plan are written from your files, a stack or host you name is your choice,
   and the checkers flag any point the plan dropped or changed. Mockups you bring set the layout: no
   design search, and no look question if they already set colours and fonts.
