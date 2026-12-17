@@ -67,9 +67,9 @@ What changed for you:
 - **Bring a written spec, and you're asked only what it leaves open.** Put it in the project folder
   and say where it is when you start, for example `start pod-works. My spec is in idea.md.` The
   welcome then asks the first thing the spec leaves open instead of what you'd like to build, and
-  notes the name, stack and host it gives as your choices. The tier stop skips any question your
-  words already answer, including the stack question when your spec names the language, framework
-  and database. In a test with a three-page spec, both agents had read it and still asked "Do you
+  notes the name, stack and host it gives as your choices. The tier stop skips only a question your
+  words fully answer, such as the stack question when your spec names the language, framework and
+  database, and asks the others word for word. In a test with a three-page spec, both agents had read it and still asked "Do you
   have a tech stack in mind?"
 - **On Codex, questions come in the reply.** Codex has a question box that let the orchestrator ask
   you something while it kept working: the question waited behind a keypress (`? 1 question ⇧← to
@@ -104,6 +104,17 @@ time."), "Wait for the answer." (its handoff acts only after a yes) and "recomme
 assumptions" after "Show the choices" (`guides/founder.md` lists the assumptions at the tier stop and
 recommends one choice at every stop). The stops eval gains `welcome-spec` and `tier-stop-spec`, run
 only when named.
+The tier and stories stop cards repeat the paste rule at the tier and story-order questions, as the PRD
+stop card does: in test runs Claude asked the tier question without the lines twice out of two, and
+Codex pasted them both times. The tier card's skip rule became "Ask each question below word for word,
+skipping only those `## Founder's words` fully answer": with "Skip any question ... already answer",
+Claude cut the stack question down to what the idea left open ("such as a programming language or
+framework?"). To stay within 330 words the tier card's opening became "Start after PRD approval in
+words." and the stories card's "After the tier stop, run" became "Run" (each card opens from its
+`Flow:` line). The `welcome-spec` fixture no longer says where the app runs, a must-have of
+`roles/prd.md`, and its answer gives only that: with "where it runs" written down, both agents found
+nothing open and asked the look question, and the old answer's "go with your recommendation for
+anything else" picked the look for them.
 `init`'s `register_hook` becomes `register_file`, with the same messages for both hooks, and writes
 `[tools.experimental_request_user_input]` `enabled = false` to `.codex/config.toml`. Checked on Codex
 0.177.4 against a local stand-in model, through the TUI's trust screen with and without

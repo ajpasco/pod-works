@@ -1,6 +1,6 @@
 # Stories stop
 
-After the tier stop, run `<main checkout>/run-role stories product --base main` and show the order. Show what changed on revisions.
+Run `<main checkout>/run-role stories product --base main` and show the order. Show what changed on revisions.
 
 Then give ranges for cost and time in AI hours from merged stories' build-to-merge times and role costs. With no history, use 30 minutes to 2 AI hours per story, as the spec does, and estimate cost from expected tokens and `pod.config` prices. Say when a price is missing.
 
@@ -15,7 +15,7 @@ Then ask "Where should the full test suite run?"
 - **On GitHub, for every pull request.** Recommended unless tests start a phone emulator. Free for a public repository.
 - **On this computer, before each merge.** GitHub runs only the quick checks. Recommended when tests start a phone emulator: a private repository's free GitHub minutes are limited.
 
-Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save both in memory. The founder can change either any time. Then ask "Do you approve this story order? Say build when you're ready."
+Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save both in memory. The founder can change either any time. Then ask "Do you approve this story order? Say build when you're ready." Paste `./run-role --findings` output unchanged before each order question.
 
 Story 0 fills `checks/test`, `checks/lint` and `checks/types`, including database or toolchain setup. With a chosen host, deliver deploy settings in Story 0.
 

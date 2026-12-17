@@ -3784,7 +3784,9 @@ contains "$kit/guides/flows/welcome.md" 'Start when the founder opens a new proj
 lacks "$kit/guides/flows/welcome.md" 'without a memory note or written idea'
 contains "$kit/guides/flows/welcome.md" 'Idea already given, in words or a file? Read it, then replace the request after "Need from you:" with the first thing it leaves open, or `prd-stop`'"'"'s first question if none.'
 contains "$kit/guides/flows/welcome.md" 'with any file'"'"'s path and, as the founder'"'"'s pick, any stack or host it names. Ask what the sections in `roles/prd.md` still need'
-contains "$kit/guides/flows/tier-stop.md" '1. Skip any question `## Founder'"'"'s words` already answer, such as a stack naming its language, framework and database. Ask "Do you already have a hosting provider for this app?"'
+contains "$kit/guides/flows/tier-stop.md" '1. Ask each question below word for word, skipping only those `## Founder'"'"'s words` fully answer. Ask "Do you already have a hosting provider for this app?"'
+contains "$kit/guides/flows/tier-stop.md" 'adding any recommended host. Paste `./run-role --findings` output unchanged before each tier question.'
+contains "$kit/guides/flows/stories-stop.md" 'Say build when you'"'"'re ready." Paste `./run-role --findings` output unchanged before each order question.'
 contains "$kit/GUIDE.md" 'It skips any of these questions your idea or written spec already answers'
 contains "$kit/GUIDE.md" '`start pod-works. My spec is in idea.md.`'
 ok "a founder's written spec gets the welcome, its stack and host count as the founder's pick, and the tier stop skips what it answers"
