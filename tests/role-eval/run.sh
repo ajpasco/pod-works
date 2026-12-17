@@ -9,15 +9,18 @@
 #   --once (one run per case; a fail is not repeated).
 #   For the free self-test in tests/run.sh: ROLE_EVAL_BIN names a stand-in provider CLI (bin.<provider>),
 #   ROLE_EVAL_RESULTS and ROLE_EVAL_LEDGER move the results and the ledger out of the kit.
+#   ROLE_EVAL_CASES names a folder of cases to use in place of cases/, such as local ones kept out of the kit.
 set -eu
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 kit=$(cd -P -- "$here/../.." && pwd)
+case_dir=$(cd -P -- "${ROLE_EVAL_CASES:-$here/cases}" 2>/dev/null && pwd) ||
+    { printf 'role-eval: no cases folder %s\n' "${ROLE_EVAL_CASES:-$here/cases}" >&2; exit 2; }
 # shellcheck source-path=SCRIPTDIR source=../lib/closed.sh
 . "$here/../lib/closed.sh"
 provider=claude cap=10 before="" prove="" regrade="" dry="" once="" cases=()
 usage() { printf 'usage: %s <case>... | --all | --changed <ref> | --prove <case> --before <ref> | --regrade <dir> [--provider claude|codex] [--cap <usd>] [--dry-run] [--once]\n' "$0" >&2; exit 2; }
 grade() { python3 -I "$here/grade.py" "$@"; }
-value() { sed -n "s/^$1=//p" "$here/cases/$2/case.txt" | head -n 1; }
+value() { sed -n "s/^$1=//p" "$case_dir/$2/case.txt" | head -n 1; }
 add() { awk -v a="$1" -v b="$2" 'BEGIN { print a + b }'; }
 # limited <kit dir> <case>: only read and write roles run here. A role with full access runs Claude with
 # permissions off and connectors on (run-role, sandbox full).
@@ -35,9 +38,9 @@ while [[ $# -gt 0 ]]; do
         --before) [[ -n ${2:-} ]] || usage; before=$2; shift 2 ;;
         --prove) [[ -n ${2:-} ]] || usage; prove=$2; cases+=("$2"); shift 2 ;;
         --regrade) [[ -d ${2:-} ]] || usage; regrade=$2; shift 2 ;;
-        --all) for dir in "$here"/cases/*/; do dir=${dir%/}; cases+=("${dir##*/}"); done; shift ;;
+        --all) for dir in "$case_dir"/*/; do dir=${dir%/}; cases+=("${dir##*/}"); done; shift ;;
         --changed) git -C "$kit" rev-parse -q --verify "${2:-}^{commit}" >/dev/null || usage
-            while IFS= read -r name; do [[ -z $name ]] || cases+=("$name"); done < <(grade changed "$kit" "$2" "$here/cases")
+            while IFS= read -r name; do [[ -z $name ]] || cases+=("$name"); done < <(grade changed "$kit" "$2" "$case_dir")
             [[ ${#cases[@]} -gt 0 ]] || { printf 'role-eval: no case proves a sentence changed since %s\n' "$2"; exit 0; }; shift 2 ;;
         --dry-run) dry=1; shift ;;
         --once) once=1; shift ;;
@@ -50,7 +53,7 @@ if [[ -n $regrade ]]; then
     for dir in "$regrade"/*/; do
         dir=${dir%/} rc=0
         [[ -f $dir/case ]] || continue
-        grade run "$here/cases/$(cat "$dir/case")" "$dir" || rc=$?
+        grade run "$case_dir/$(cat "$dir/case")" "$dir" || rc=$?
         if [[ $rc == 1 || $rc == 5 ]]; then status=1; fi
     done
     exit "$status"
@@ -58,7 +61,7 @@ fi
 [[ ${#cases[@]} -gt 0 && ( -z $prove || ( -n $before && ${#cases[@]} == 1 && -z $once ) ) ]] || usage
 estimate=0
 for case in "${cases[@]}"; do
-    [[ $case =~ ^[a-z0-9-]+$ && -f $here/cases/$case/case.txt ]] || { printf 'role-eval: no case %s\n' "$case" >&2; exit 2; }
+    [[ $case =~ ^[a-z0-9-]+$ && -f $case_dir/$case/case.txt ]] || { printf 'role-eval: no case %s\n' "$case" >&2; exit 2; }
     limited "$kit" "$case"
     # The stops eval drives the real orchestrator; a stand-in CLI cannot stand in for it.
     if [[ -n ${ROLE_EVAL_BIN:-} && -n $(value stops "$case") ]]; then
@@ -80,7 +83,7 @@ if [[ -n $before ]]; then
     mkdir "$work/old-kit" && git -C "$kit" archive "$old" | tar -x -C "$work/old-kit"
     [[ -z $prove ]] || limited "$work/old-kit" "$prove"
     # A stand-in is exempt: CI's shallow clone has only HEAD to compare with.
-    if [[ -n $prove && -z ${ROLE_EVAL_BIN:-} ]] && ! grade proves "$work/old-kit" "$here/cases" | grep -q "^$prove: "; then
+    if [[ -n $prove && -z ${ROLE_EVAL_BIN:-} ]] && ! grade proves "$work/old-kit" "$case_dir" | grep -q "^$prove: "; then
         printf 'role-eval: %s already says every sentence %s proves; pick a --before from before the wording change\n' "$before" "$prove" >&2; exit 2
     fi
 fi
@@ -128,16 +131,16 @@ run_one() {
         sed -i.bak -E "s/^(role\.$role=[a-z]+ [a-z]+ [a-z]+) [0-9]+/\1 $(value minutes "$case")/" "$project/pod.config"
         rm "$project/pod.config.bak"
         [[ -z $role_bin ]] || printf 'bin.%s=%s\n' "$provider" "$role_bin" >>"$project/pod.config"
-        cp -R "$here/cases/${files:-$case}/files/." "$project/"
+        cp -R "$case_dir/${files:-$case}/files/." "$project/"
         fresh_shots "$project"
         git -C "$project" add -A && git -C "$project" commit -qm "The kit and the $case fixture"
-        if [[ -f $here/cases/$case/setup.sh ]]; then (cd "$project" && closed_env "$work" bash "$here/cases/$case/setup.sh"); fi
+        if [[ -f $case_dir/$case/setup.sh ]]; then (cd "$project" && closed_env "$work" bash "$case_dir/$case/setup.sh"); fi
         at=$project
         if [[ -n $(value branch "$case") ]]; then at=$work/$case-$3/branch; git -C "$project" worktree add -q "$at" "$(value branch "$case")"; fi
         (cd "$at" && closed_env "$work" "$project/run-role" "$role" "$story" --base main --provider "$provider") >"$dir/stdout" 2>"$dir/stderr" || :
     fi
     rc=0
-    grade run "$here/cases/$case" "$dir" "$at" || rc=$?
+    grade run "$case_dir/$case" "$dir" "$at" || rc=$?
     cost=$(sed -n 's/^ "cost_usd": \([0-9.]*\).*/\1/p' "$dir/result.json")
     # A run whose cost is unknown counts as the dearest one.
     awk -v c="${cost:-0}" 'BEGIN { exit !(c > 0) }' || cost=$(value dearest "$case")
