@@ -2,7 +2,7 @@
 
 Start when there's no memory note or `## Founder's words` in `docs/prd.md`.
 
-Send this exact message:
+Send this exact message, nothing after it:
 
 ```
 Need from you: tell me what you’d like to build, who it’s for and what you’d like to call it, or I can suggest a name.
@@ -31,7 +31,7 @@ Smaller issues go on a bug list you can check any time.
 Every stop shows what the work has cost so far.
 ```
 
-Ask what `roles/prd.md`'s sections still need, never for a name. Idea or files already given? Read every file, sorting product, technical and screen needs. Can't read one? Ask for a PDF or text copy; never guess. Replace the message's request with the first gap, or `prd-stop`'s first question if none, plus one line under it: you analyzed them and will ask about gaps.
+Ask what `roles/prd.md`'s sections still need, never for a name. Idea or files given? Read every file, sorting product, technical and screen needs. Can't read one? Ask for a PDF or text copy. Replace the message's request with the first gap, or `prd-stop`'s first question if none, plus one line under it: you analyzed them and will ask about gaps.
 
 Record the idea, any name and the answers under `## Founder's words`: files by path, not text, a named stack or host as the founder's pick, screens as the founder's mockups.
 

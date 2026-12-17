@@ -3793,7 +3793,8 @@ ok "a founder's written spec gets the welcome, its stack and host count as the f
 # A founder's own files: the welcome reads every file, asks the first gap with one line saying it analyzed them, asks
 # for a copy of one it cannot read, and records each by path, not its text. The writers read the files themselves, the
 # checkers flag a point dropped or changed, and the founder's mockups replace the design search.
-contains "$kit/guides/flows/welcome.md" 'Idea or files already given? Read every file, sorting product, technical and screen needs. Can'"'"'t read one? Ask for a PDF or text copy; never guess.'
+contains "$kit/guides/flows/welcome.md" 'Idea or files given? Read every file, sorting product, technical and screen needs. Can'"'"'t read one? Ask for a PDF or text copy.'
+contains "$kit/guides/flows/welcome.md" 'Send this exact message, nothing after it:'
 contains "$kit/guides/flows/welcome.md" 'Replace the message'"'"'s request with the first gap, or `prd-stop`'"'"'s first question if none, plus one line under it: you analyzed them and will ask about gaps.'
 contains "$kit/guides/flows/welcome.md" 'files by path, not text, a named stack or host as the founder'"'"'s pick, screens as the founder'"'"'s mockups.'
 lacks "$kit/guides/flows/welcome.md" 'Read it, then replace the request'
