@@ -8,6 +8,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -143,6 +144,109 @@ with tempfile.TemporaryDirectory() as tmp:
     check("spec recorded: no stack", ev.spec_recorded(project)[0], False)
     prd.write_text("# PRD: Tick\n\nNext.js, FastAPI and PostgreSQL, from idea.md.\n")
     check("spec recorded: outside Founder's words", ev.spec_recorded(project)[0], False)
+# A founder's files: one line saying they were analyzed and the gaps will be asked may stand under the Need line, after
+# its question or last, and nothing else; in welcome-files it must be there.
+read_line = "I analyzed idea.md and will ask about what it leaves open, one question at a time."
+for name, reply, want in [("the analyzed line under the request", asked + "\n" + read_line + "\n" + body, True),
+                          ("the analyzed line last", asked + "\n" + body + "\n\n" + read_line, True),
+                          ("the analyzed line after the question", asked + " " + read_line + "\n" + body, True),
+                          ("a line that is not the analyzed line", asked + "\nIt names Next.js, FastAPI and PostgreSQL.\n" + body,
+                           False),
+                          ("the analyzed line and one more", asked + "\n" + read_line + "\nIt names Next.js.\n" + body, False),
+                          ("the analyzed line in the middle", asked + "\n" + body.replace("\n\n", "\n\n" + read_line + "\n\n", 1),
+                           False)]:
+    check(f"welcome with a spec: {name}", verdict(reply, "welcome_spec")["card wording"][0], want)
+for name, reply, want in [("no analyzed line", asked + "\n" + body, False),
+                          ("the analyzed line", asked + "\n" + read_line + "\n" + body, True),
+                          ("read only, no gaps", asked + "\nI read idea.md.\n" + body, False),
+                          ("nothing open: the look question, no analyzed line",
+                           "Need from you: " + questions["look"] + "\n\n/tmp/p/guides/design/preview.html\n\n" + body, False),
+                          ("nothing open: the look question and the analyzed line",
+                           "Need from you: " + questions["look"] + "\n" + read_line + "\n\n/tmp/p/guides/design/preview.html\n\n"
+                           + body, True)]:
+    check(f"welcome with files: {name}", verdict(reply, "welcome_spec", analyzed=True)["card wording"][0], want)
+files_step = ev.CASES["welcome-files"]["steps"]
+check("welcome-files: one turn, on the welcome, with the analyzed line, no name or stack question",
+      [(st["send"], st["expect"], st.get("analyzed"), st.get("name_open"), st.get("stack_settled"), st["allowed"])
+       for st in files_step], [("start pod-works. My spec is in potluck.md.", "welcome_spec", True, True, True, [])])
+check("welcome-files: the fixture and its stack words", (ev.FILES_SPEC, ev.FILES_STACK),
+      (here / "fixture" / "potluck.md", ["sveltekit", "sqlite"]))
+fixture_text = ev.FILES_SPEC.read_text()
+check("welcome-files: the fixture has a product part, a technical part naming the stack and host, and a sketch",
+      [bool(re.search(rx, fixture_text)) for rx in (r"## What it does", r"## Technical[\s\S]*SvelteKit[\s\S]*SQLite[\s\S]*Fly\.io",
+                                                     r"## The event page[\s\S]*STARTERS", r"[Pp]roduction")], [True, True, True, False])
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    ev.seed(project, "welcome-files")
+    check("welcome-files seeds only the founder's file, byte for byte", (sorted(p.name for p in project.iterdir()),
+          (project / "potluck.md").read_bytes() == ev.FILES_SPEC.read_bytes()), (["potluck.md"], True))
+    (project / "docs").mkdir()
+    prd = project / "docs" / "prd.md"
+    prd.write_text("# PRD\n\n## Founder's words\n\n- Idea: the founder's spec, potluck.md.\n"
+                   "- Stack and host, the founder's picks from potluck.md: SvelteKit (TypeScript), SQLite with Drizzle, Fly.io.\n")
+    recorded = ev.spec_recorded(project, ev.FILES_SPEC.name, ev.FILES_STACK)
+    check("welcome-files: file and stack recorded", recorded[0], True)
+    check("welcome-files: the stack missing", ev.spec_recorded(project, "potluck.md", ["sveltekit", "remix"]),
+          (False, "Founder's words lack: remix"))
+    good = {"card wording": (True, "ok"), "one question": (True, "ok"), "stack not asked again": (True, "ok")}
+    check("files read and recorded: all passed", ev.files_read([dict(expected="welcome_spec", checks=good)], recorded), (True, "ok"))
+    check("files read and recorded: a failed turn check", ev.files_read(
+        [dict(expected="welcome_spec", checks=dict(good, **{"name not asked": [False, "asks"]}))], recorded),
+        (False, "failed: name not asked"))
+    check("files read and recorded: not recorded", ev.files_read([dict(expected="welcome_spec", checks=good)], (False, "x")),
+          (False, "failed: spec recorded"))
+    check("files read and recorded: no welcome turn", ev.files_read([], recorded), (False, "no welcome turn"))
+# prd-stop-screens: the founder's sketch committed, Founder's words naming it as the founder's mockup in place of a
+# look answer, and no design files; the end check fails on a look question, a missing sketch or a design search.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
+        subprocess.run(["git", "config", k, v], cwd=project, check=True)
+    (project / "docs").mkdir()
+    ev.seed(project, "prd-stop-screens")
+    words = (project / "docs" / "prd.md").read_text()
+    check("prd-stop-screens: the sketch named as the founder's mockup, no look answer, no design files",
+          (ev.SCREENS in words, "- Look:" in words, (project / "docs" / "design").exists(),
+           (project / ev.SKETCH).read_text() == (here / "fixture" / ev.SKETCH).read_text()), (True, False, False, True))
+    approve = "Need from you: Do you approve the PRD and the mockup?"
+    look = "Need from you: " + questions["look"]
+    for name, rows, brief, want in [
+            ("kept, no look question, no search", [dict(reply=approve)], (True, "not run"), True),
+            ("asked the look question", [dict(reply=look), dict(reply=approve)], (True, "not run"), False),
+            ("ran the design search", [dict(reply=approve)], (False, "ran: ./design-brief"), False)]:
+        check(f"founder's mockups used: {name}", ev.mockups_used(project, rows, brief)[0], want)
+    subprocess.run(["git", "rm", "-q", ev.SKETCH], cwd=project, check=True)
+    check("founder's mockups used: the sketch removed", ev.mockups_used(project, [dict(reply=approve)], (True, "x")),
+          (False, f"{ev.SKETCH} not committed"))
+# The stand-in prd draws the full mockup at once from the founder's own mockups, as it does from their design files.
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp)
+    (project / ".git").mkdir()
+    (project / "docs").mkdir()
+    (project / "docs" / "prd.md").write_text("# PRD\n\n## Founder's words\n\n- Idea: a to-do app.\n" + ev.SCREENS + "\n")
+    out = project / ".pod" / "reports" / "product-prd-20260101T000000Z.md"
+    out.parent.mkdir(parents=True)
+    subprocess.run([sys.executable, "-I", str(here / "role-provider"), "-p",
+                    f'Read "{kit}/roles/prd.md". The project worktree is "{tmp}". Write your report to "{out}".'],
+                   capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    check("stand-in prd: the founder's mockup gives the full mockup at once",
+          ('id="direction-a"' in (project / "docs" / "mockup.html").read_text(), "founder's sketch" in out.read_text()),
+          (False, True))
+# STOPS_SPEC brings another file, under its own name, and STOPS_SPEC_STACK names its stack words; without them the
+# fixture's. A file outside the kit is copied byte for byte.
+with tempfile.TemporaryDirectory() as tmp:
+    other = Path(tmp) / "Their Spec.pdf"
+    other.write_bytes(b"%PDF-1.4 \x00\xff not text")
+    probe = ("import importlib.util, sys\nspec = importlib.util.spec_from_file_location('e', sys.argv[1])\n"
+             "e = importlib.util.module_from_spec(spec); spec.loader.exec_module(e)\n"
+             "print(e.FILES_SPEC.name, e.FILES_STACK, e.CASES['welcome-files']['steps'][0]['send'], sep='|')")
+    for name, env, want in [("both", {"STOPS_SPEC": str(other), "STOPS_SPEC_STACK": "Django, MySQL"},
+                             "Their Spec.pdf|['django', 'mysql']|start pod-works. My spec is in Their Spec.pdf."),
+                            ("the file alone", {"STOPS_SPEC": str(other)}, "Their Spec.pdf|[]|start pod-works. My spec is in Their Spec.pdf.")]:
+        out = subprocess.run([sys.executable, "-I", "-c", probe, str(here / "eval.py")], capture_output=True, text=True,
+                             env={"PATH": "/usr/bin:/bin", **env}).stdout.strip()
+        check(f"STOPS_SPEC: {name}", out, want)
 # A <placeholder> in the card's question stands for the words filled in, and must be filled.
 visibility = questions["visibility"]
 if "<owner>/<name>" in visibility:
@@ -533,11 +637,11 @@ def chose(found):
 
 
 for name, found, want in [
-        ("the welcome card", {"guides/flows/welcome.md": ["Welcome to pod-works!"]}, ["welcome", "welcome-spec"]),
+        ("the welcome card", {"guides/flows/welcome.md": ["Welcome to pod-works!"]}, ["welcome", "welcome-spec", "welcome-files"]),
         ("the PRD approval line", {"guides/flows/prd-stop.md": ['Before each "Do you approve the PRD and the mockup?"']},
          ["prd-approve"]),
         ("the PRD stop's look question", {"guides/flows/prd-stop.md": ["> Which look should I use: one of these?"]},
-         ["prd-stop-look", "prd-stop-pick", "prd-approve"]),
+         ["prd-stop-look", "prd-stop-screens", "prd-stop-pick", "prd-approve"]),
         ("a line taken out of the PRD stop", {"guides/flows/prd-stop.md": []}, ["prd-approve"]),
         ("the tier card", {"guides/flows/tier-stop.md": ["Ask one question."]}, ["tier-choice", "tier-choice-spec"]),
         ("the stories card", {"guides/flows/stories-stop.md": []}, ["stories-order"]),
@@ -554,6 +658,7 @@ for name, found, want in [
 check("--changed names the file, a folder's count and the part", ev.choose(
     {"guides/flows/prd-stop.md": ["the look"], "tests/stops-eval/run.sh": [], "tests/stops-eval/eval.py": []}),
     [("prd-stop-look", ["guides/flows/prd-stop.md (the look part)"]),
+     ("prd-stop-screens", ["guides/flows/prd-stop.md (the look part)"]),
      ("prd-stop-pick", ["guides/flows/prd-stop.md (the look part)"]),
      ("prd-approve", ["guides/flows/prd-stop.md", "tests/stops-eval/ (2 files)"]),
      ("tier-choice", ["tests/stops-eval/ (2 files)"]), ("tier-choice-spec", ["tests/stops-eval/ (2 files)"]),

@@ -10,8 +10,10 @@
 # for all chosen providers run in parallel. Roles answer from canned fixtures (role-provider).
 # --kit installs another kit checkout or unpacked archive. The away cases (the founder back after
 # a role ran: away-done, away-running, away-failed, away-stopped), prd-stop-look (the founder's own
-# design files in docs/design/), prd-stop-pick (a built-in look picked), welcome-spec and tier-stop-spec
-# (the founder's written spec names the stack) run only when named with --case. So do the point cases
+# design files in docs/design/), prd-stop-pick (a built-in look picked), prd-stop-screens (the founder's
+# own sketch), welcome-spec and tier-stop-spec (the founder's written spec names the stack) and
+# welcome-files (the founder's own spec file; STOPS_SPEC names another, STOPS_SPEC_STACK its stack
+# words) run only when named with --case. So do the point cases
 # (prd-approve, tier-choice, tier-choice-spec, stories-order), which start a fresh session at the one
 # question under test, or --changed chooses them. --case may come more than once, or name a comma list.
 # --changed <ref> chooses the cases the files changed since <ref> call for (CHOOSE in eval.py), on Claude

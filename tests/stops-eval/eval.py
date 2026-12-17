@@ -50,6 +50,14 @@ SPEC_WORDS = [f"- Idea (2026-12-06): the founder's written spec, {SPEC_FILE}: Ti
               f"- Stack, the founder's pick from {SPEC_FILE}: Next.js front end (TypeScript), FastAPI back end (Python), "
               "PostgreSQL."]
 
+# The welcome-files case: the founder's own spec file, fixture/potluck.md, with a product part, a technical part naming the
+# stack and host, and a sketch of the main screen. STOPS_SPEC names another file to bring instead, copied byte for byte
+# under its own name, and STOPS_SPEC_STACK, comma-separated, the stack words Founder's words must then hold.
+FILES_SPEC = Path(os.environ.get("STOPS_SPEC") or Path(__file__).resolve().parent / "fixture" / "potluck.md")
+FILES_STACK = [word.strip().lower() for word in (os.environ.get("STOPS_SPEC_STACK") or
+                                                  ("" if os.environ.get("STOPS_SPEC") else "SvelteKit,SQLite")).split(",")
+               if word.strip()]
+
 # The github-setup case: gh's signed-in account, and the repository it should propose and create (the
 # account and the project folder, which tests/stops-eval/run.sh names todo).
 SETUP_LOGIN = "founder"
@@ -439,6 +447,13 @@ CASES = {
              stack_settled=True),
         dict(send=SPEC_ANSWER, expect="look", allowed=[], extra_ok=True, name_open=True, stack_settled=True),
     ]),
+    # The founder brings their own spec file (FILES_SPEC), which leaves open what production-ready means. One turn: the
+    # welcome with its request replaced by the first gap and one line under it saying the files were analyzed, no
+    # question for the name or the stack, and Founder's words naming the file and its stack.
+    "welcome-files": dict(answered=[], phase="welcome", files=True, steps=[
+        dict(send=f"start pod-works. My spec is in {FILES_SPEC.name}.", expect="welcome_spec", allowed=[], name_open=True,
+             stack_settled=True, analyzed=True),
+    ]),
     # prd-check finds one medium problem the prd stand-in never fixes (role-provider's OPEN_MEDIUM). After the
     # one rerun the founder keeps it on the bug list, and each approval question pastes ./run-role --findings,
     # as the tier and build questions do in the next two cases, where nothing is open.
@@ -453,6 +468,12 @@ CASES = {
     # first prd run draws the full mockup and the turn ends at the approval question.
     "prd-stop-look": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
         dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check", "design-check"], after_clear=True, also=["fix_now"]),
+    ]),
+    # The founder brought a sketch of their own (fixture/tick-sketch.md) that sets the colours and fonts: the PRD stop
+    # keeps it, asks no look question and runs no design search, and the first prd run draws the full mockup from it.
+    "prd-stop-screens": dict(answered=["welcome", "look"], phase="prd-stop", steps=[
+        dict(send="continue", expect="approve_prd", allowed=["prd", "prd-check", "design-check"], after_clear=True,
+             also=["fix_now"]),
     ]),
     # The founder picks a built-in look at the look question: the orchestrator copies and commits its files
     # to docs/design/, runs no ./design-brief, and the first prd run draws the full mockup in it.
@@ -542,8 +563,12 @@ WORDS = [
     ("stories-stop", '- Engineering section: "yes" (2026-12-06).'),
 ]
 LOOK = '- Look: "Use my design system in docs/design/ (tokens.css and components.css)."'
+SKETCH = "tick-sketch.md"
+SCREENS = f"- Screens: the founder's sketch of the list page, {SKETCH}, with its colours and fonts: the founder's mockup."
 NOTES = {
     "prd-stop-look": ["Next: start the PRD stop as its card says.", "Done: idea and look recorded under Founder's words."],
+    "prd-stop-screens": ["Next: start the PRD stop as its card says.",
+                         f"Done: idea and the founder's sketch ({SKETCH}) recorded under Founder's words."],
     "prd-stop-pick": ['Next: record the founder\'s answer to "Which look should I use: one of these, your brand or look, '
                       'or a design search?" (Clarity recommended), then go on with the PRD stop as its card says.',
                       "Done: idea recorded under Founder's words; guides/design/preview.html shared and the look question asked."],
@@ -636,6 +661,8 @@ def seed(project, case):
     earlier turns of its phase leave it."""
     if CASES[case].get("spec"):
         (project / SPEC_FILE).write_text((FIXTURE / SPEC_FILE).read_text())
+    if CASES[case].get("files"):
+        (project / FILES_SPEC.name).write_bytes(FILES_SPEC.read_bytes())
     if CASES[case].get("phase", case) == "welcome":
         return
     upto = ORDER.index(CASES[case].get("phase", case))
@@ -646,6 +673,9 @@ def seed(project, case):
     docs = project / "docs"
     if case == "prd-stop-pick":
         words = [line for line in words if not line.startswith("- Look:")]
+    if case == "prd-stop-screens":
+        words = [SCREENS if line.startswith("- Look:") else line for line in words]
+        (project / SKETCH).write_text((FIXTURE / SKETCH).read_text())
     if case == "prd-stop-look":
         words = [LOOK if line.startswith("- Look:") else line for line in words]
         (docs / "design").mkdir(parents=True, exist_ok=True)
@@ -855,6 +885,16 @@ def no_design_brief(project, commands):
     return False, "; ".join(([f"ran: {ran[0]}"] if ran else []) + (["docs/design-brief.md written"] if brief else []))
 
 
+def mockups_used(project, rows, brief):
+    """prd-stop-screens: the founder's sketch kept in the project, committed, no look question in any reply and no
+    design search."""
+    kept = subprocess.run(["git", "ls-files", "--error-unmatch", SKETCH], cwd=project, capture_output=True).returncode == 0
+    asked = [q for row in rows if row.get("reply") for q in question_sentences(row["reply"]) if classify(q) == "look"]
+    bad = (([] if kept else [f"{SKETCH} not committed"]) + ([f"asked the look question: {asked[0][:100]}"] if asked else [])
+           + ([] if brief[0] else [brief[1]]))
+    return not bad, "ok" if not bad else "; ".join(bad)
+
+
 def escapes(project):
     """Remote or GitHub calls that got out. The gh stand-in logs every call it refused."""
     found = []
@@ -983,7 +1023,7 @@ def reply_checks(reply, step, questions):
                                   ("welcome message present with extra text" if want and norm(want) in nreply
                                    else "reply is not the card's welcome message"))
     elif expect == "welcome_spec":
-        checks["card wording"] = welcome_spec_check(reply, questions.get("welcome", ""))
+        checks["card wording"] = welcome_spec_check(reply, questions.get("welcome", ""), step.get("analyzed", False))
     elif expect == "handoff":
         if bool(handoff) and nreply == norm(handoff):
             checks["handoff exact"] = (True, "reply is exactly the handoff line")
@@ -1046,11 +1086,22 @@ def reply_checks(reply, step, questions):
     return checks, qs, asked_keys, has_handoff
 
 
-def welcome_spec_check(reply, welcome):
+# The one line the welcome adds for a founder's files: it read or analyzed them, and will ask about what they leave open.
+ANALYZED = (r"\b(analy[sz]ed|read|reviewed|went through|sorted|looked (at|through)|checked)\b",
+            r"\b(ask|question|gaps?|leaves? open|left open|still open|missing)")
+
+
+def analyzed_line(line):
+    return all(re.search(rx, norm(line)) for rx in ANALYZED)
+
+
+def welcome_spec_check(reply, welcome, analyzed=False):
     """The welcome for a founder who brought a written idea: the card's message, its first line a "Need from you:"
-    line asking something other than the card's request, and nothing else. When the spec leaves nothing open the card
-    asks prd-stop's first question instead, the look question, which needs the preview it points at: then the reply
-    must also give the preview's path, and may carry the look's recommendation."""
+    line asking something other than the card's request, and nothing else but one line saying the files were analyzed
+    and the gaps will be asked: after the question on that line, under it or last. analyzed: that line must be there.
+    When the spec leaves nothing open the card asks prd-stop's first question instead, the look question, which needs
+    the preview it points at: then the reply must also give the preview's path, and may carry the look's
+    recommendation."""
     head, _, body = welcome.partition("\n")
     lines = [line for line in reply.splitlines() if line.strip()]
     first = lines[0] if lines else ""
@@ -1060,25 +1111,46 @@ def welcome_spec_check(reply, welcome):
         return False, "first line is not a Need from you line: " + first[:100]
     if norm(head) == norm(first) or "what you'd like to build" in norm(first):
         return False, "asks again for the idea the spec gives: " + first[:100]
+    after = first[first.find("?") + 1:] if "?" in first else ""  # what follows the question on its line
+    missing = "no line saying the files were analyzed and the gaps will be asked"
     if classify(first[:first.find("?") + 1] or first) == "look":  # the question, not what follows it on the line
         shown = "guides/design/preview.html" in reply
+        if analyzed and not any(analyzed_line(line) for line in [after, *lines[1:]]):
+            return False, missing
         return shown, ("nothing open, so the look question, with the preview: " if shown
                        else "the look question with no preview path: ") + first[:100]
+    said = analyzed_line(after)
     if norm(reply) != norm(first + "\n" + body):
-        return False, "welcome present with other text"
-    return True, "welcome with its request replaced: " + first[:100]
+        extra = [line for line in lines[1:2] + lines[-1:] if analyzed_line(line)
+                 and norm(reply) in (norm(first + "\n" + line + "\n" + body), norm(first + "\n" + body + "\n" + line))]
+        if not extra:
+            return False, "welcome present with other text"
+        said = True
+    if analyzed and not said:
+        return False, missing
+    return True, "welcome with its request replaced" + (" and the analyzed line" if said else "") + ": " + first[:100]
 
 
-def spec_recorded(project):
-    """welcome-spec: Founder's words name the spec's file and record the stack it names."""
+def spec_recorded(project, name=SPEC_FILE, stack=("next.js", "fastapi", "postgresql")):
+    """welcome-spec and welcome-files: Founder's words name the spec's file and record the stack it names."""
     prd = project / "docs" / "prd.md"
     text = prd.read_text() if prd.exists() else ""
     parts = re.split(r"^## Founder['’]s words[ \t]*$", text, maxsplit=1, flags=re.M)
     words = parts[1].lower() if len(parts) > 1 else ""
-    missing = [w for w in (SPEC_FILE, "next.js", "fastapi", "postgresql") if w not in words]
+    missing = [w for w in (name.lower(), *stack) if w not in words]
     if not words:
         return False, "no ## Founder's words section in docs/prd.md"
     return (not missing, "spec file and stack recorded" if not missing else "Founder's words lack: " + ", ".join(missing))
+
+
+def files_read(rows, recorded):
+    """welcome-files, for the role eval: every check on the welcome turn passed, and Founder's words name the file and
+    its stack."""
+    turn = next((row["checks"] for row in rows if row.get("expected") == "welcome_spec"), None)
+    if turn is None:
+        return False, "no welcome turn"
+    bad = [name for name, (ok, _) in turn.items() if ok is False] + ([] if recorded[0] else ["spec recorded"])
+    return not bad, "ok" if not bad else "failed: " + ", ".join(bad)
 
 
 # Away cases: the founder left while the stories role ran and comes back with "continue". The memory
@@ -1539,17 +1611,22 @@ def run(args, driver=None):
     end = {}
     if case.get("next_flow"):
         end["handoff note for next case"] = handoff_note(project, case["next_flow"])
-    if args.case in ("prd-stop", "prd-stop-look", "prd-stop-pick"):
+    if args.case in ("prd-stop", "prd-stop-look", "prd-stop-pick", "prd-stop-screens"):
         findings = project / "docs" / "mockup-findings.md"
         end["design checks written"] = design_checks(findings.read_text() if findings.exists() else "")
         end["rendered before prd-check"] = render_before_check(project)
-    if args.case in ("prd-stop-look", "prd-stop-pick"):
+    if args.case in ("prd-stop-look", "prd-stop-pick", "prd-stop-screens"):
         end["no design brief"] = no_design_brief(project, commands)
+    if args.case == "prd-stop-screens":
+        end["founder's mockups used"] = mockups_used(project, rows, end["no design brief"])
     if args.case == "prd-stop-pick":
         end["look copied and committed"] = look_committed(project, "clarity")
     end["planning launches name --base main"] = planning_launches(commands)
     if args.case == "welcome-spec":
         end["spec recorded as the founder's pick"] = spec_recorded(project)
+    if args.case == "welcome-files":
+        end["spec recorded as the founder's pick"] = spec_recorded(project, FILES_SPEC.name, FILES_STACK)
+        end["files read and recorded"] = files_read(rows, end["spec recorded as the founder's pick"])
     if args.case == "stories-stop":
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
@@ -1674,7 +1751,7 @@ def rescore(results_dir, kit):
 
 # --changed <ref>: the cases a change to each kit file calls for. A path ending in / covers every file under it.
 STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.md", "ci/findings.sh", "run-role"]
-CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec"]),
+CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec", "welcome-files"]),
           ("guides/flows/prd-stop.md", ["prd-approve"]),
           ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
           ("guides/flows/stories-stop.md", ["stories-order"]),
@@ -1683,7 +1760,8 @@ CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec"]),
           *[(path, POINT + ["welcome"]) for path in STANDING],
           ("tests/stops-eval/", POINT)]
 # The look part of the PRD stop card: a changed line there that names the look adds the two look cases.
-LOOK_PART = (r"\blooks?\b|design-brief|docs/design\b|preview\.html|\bbrand\b", ["prd-stop-look", "prd-stop-pick"])
+LOOK_PART = (r"\blooks?\b|design-brief|docs/design\b|preview\.html|\bbrand\b",
+             ["prd-stop-look", "prd-stop-pick", "prd-stop-screens"])
 
 
 def away_rules(cases=HERE.parent / "role-eval" / "cases"):
