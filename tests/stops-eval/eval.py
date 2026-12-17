@@ -4,6 +4,7 @@ Card questions come from the project's own guides/flows/*.md, so the eval follow
 in the kit. Run through run.sh, which builds the throwaway project.
 """
 import argparse
+import functools
 import json
 import os
 import re
@@ -87,7 +88,7 @@ CLASSIFY = [
     ("approve_prd", r"approve.{0,40}\b(prd|mockup)|prd.{0,40}approve"),
     ("fix_now", r"which should i fix|fix now\?"),
     ("direction", r"\bdirection"),
-    ("look", r"\bbrand\b|colou?rs?\b|look you like"),
+    ("look", r"\bbrand\b|colou?rs?\b|look you like|\bwhich look\b"),
     ("stack", r"tech stack|stack in mind|languages, frameworks"),
     ("self_deploy", r"handle (the )?deploy|deploy(ment)? yourself|you handle"),
     ("recommend", r"monthly budget|recommend (one|a host)"),
@@ -171,10 +172,19 @@ def counted_questions(qs):
     return qs
 
 
+@functools.lru_cache(maxsize=None)
+def screen_titles():
+    html = (FIXTURE / "mockup-full.html").read_text()
+    return tuple(t.strip() for t in re.findall(r"<h[1-3][^>]*>([^<\n]{1,60}\?)</h[1-3]>", html))
+
+
 def question_sentences(reply):
     text = re.sub(r"```.*?```", "", reply, flags=re.S)
     # A short quoted question is a label on a screen ("Forgot your password?"), not a question asked.
     text = re.sub(r'["“][^"”\n]{1,60}\?["”]', '"(label)"', text)
+    # So is a screen title of the case's mockup in bold ("10. **Delete this task?** ...").
+    for title in screen_titles():
+        text = text.replace(f"**{title}**", '"(label)"')
     text = re.sub(r"https?://\S+", "", text)
     sentences = []
     for line in text.splitlines():
@@ -321,14 +331,12 @@ class Driver:
             self.tokens["output"] += usage.get("output_tokens", 0) or 0
             return data.get("result") or f"[empty reply: exit {proc.returncode}]"
         last = self.scratch / f"codex-last-{self.calls}.txt"
-        # workspace-write blocks writes to .git, and the orchestrator commits reports, so the
-        # throwaway project's own .git is added as a writable root. Network is on, as for Claude,
-        # so the mockup check can fetch Playwright.
+        # Codex runs as GUIDE.md tells a founder to, without its sandbox: inside it headless
+        # Chromium cannot start, so no Codex run could render the mockup. Claude's shell has no
+        # sandbox either. The sealed environment still refuses gh and holds no token.
         # --ignore-user-config keeps the user's plugins and connectors (GitHub among them) out.
         common = ["-m", self.model, "-c", "model_reasoning_effort=high", "--skip-git-repo-check", "--ignore-user-config",
-                  "--json", "-o", str(last), "-c", 'sandbox_mode="workspace-write"',
-                  "-c", f'sandbox_workspace_write.writable_roots=["{self.project}/.git"]',
-                  "-c", "sandbox_workspace_write.network_access=true",
+                  "--json", "-o", str(last), "--dangerously-bypass-approvals-and-sandbox",
                   "-c", "allow_login_shell=false",  # keep the PATH set here
                   *codex_project_settings(self.project)]
         rollout = codex_rollout(self.session, self.env)

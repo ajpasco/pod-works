@@ -179,6 +179,12 @@ and `screens-kept`. The stops eval gains `welcome-files` (`STOPS_SPEC` and `STOP
 another file) and `prd-stop-screens`, run only when named or chosen by `--changed`, and the welcome's
 one analyzed line is allowed under the request, after its question or last; nothing else is loosened.
 
+The stops eval runs Codex without its sandbox, as `GUIDE.md` tells a founder to. Inside it headless
+Chromium could not start, so no Codex run had rendered the mockup; the sealed environment still refuses
+`gh` and holds no token. Two grader false fails are fixed: a bold screen title of the case's mockup is a
+label, not a question to the founder, and `prd-from-files` finds "12 of 20 dishes claimed" across an
+HTML tag. The look question also matches "which look".
+
 ## 0.6.3 - 2026-12-15
 
 What changed for you:

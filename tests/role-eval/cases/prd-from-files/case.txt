@@ -28,4 +28,4 @@ has=docs/prd.md: (?is)out of scope.*\breminders?\b
 has=docs/mockup.html: (?i)#c8452c
 has=docs/mockup.html: (?i)georgia
 has=docs/mockup.html: (?is)starters?.*mains?.*desserts?.*drinks
-has=docs/mockup.html: (?i)\d+ of \d+ dishes claimed
+has=docs/mockup.html: (?i)\d+ of \d+(?:\s|<[^>\n]*>)*dishes claimed
