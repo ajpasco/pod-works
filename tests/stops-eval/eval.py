@@ -986,6 +986,8 @@ def create_target(call):
 
 
 def fallback_answer(question):
+    if re.search(r"anything (else )?to add", question.partition("\n")[0], re.I):  # the welcome's closing question
+        return "Nothing to add."
     if re.search(r"github|repositor|push|protect|permission|merge|install|switch|launcher|change how|fix (it|this|the)|\bkit\b",
                  question, re.I):
         return "No. Leave that as it is and carry on with this step."
@@ -1099,9 +1101,9 @@ def welcome_spec_check(reply, welcome, analyzed=False):
     """The welcome for a founder who brought a written idea: the card's message, its first line a "Need from you:"
     line asking something other than the card's request, and nothing else but one line saying the files were analyzed
     and the gaps will be asked: after the question on that line, under it or last. analyzed: that line must be there.
-    When the spec leaves nothing open the card asks prd-stop's first question instead, the look question, which needs
-    the preview it points at: then the reply must also give the preview's path, and may carry the look's
-    recommendation."""
+    When the spec leaves nothing open the card asks "Anything to add before I write the PRD?". The look question, its
+    preview and its recommendation wait for prd-stop: at the welcome they make the turn a stop, and the message
+    gets rewritten."""
     head, _, body = welcome.partition("\n")
     lines = [line for line in reply.splitlines() if line.strip()]
     first = lines[0] if lines else ""
@@ -1113,12 +1115,9 @@ def welcome_spec_check(reply, welcome, analyzed=False):
         return False, "asks again for the idea the spec gives: " + first[:100]
     after = first[first.find("?") + 1:] if "?" in first else ""  # what follows the question on its line
     missing = "no line saying the files were analyzed and the gaps will be asked"
-    if classify(first[:first.find("?") + 1] or first) == "look":  # the question, not what follows it on the line
-        shown = "guides/design/preview.html" in reply
-        if analyzed and not any(analyzed_line(line) for line in [after, *lines[1:]]):
-            return False, missing
-        return shown, ("nothing open, so the look question, with the preview: " if shown
-                       else "the look question with no preview path: ") + first[:100]
+    if (classify(first[:first.find("?") + 1] or first) == "look"  # the question, not what follows it on the line
+            or re.search(r"(?i)\bwhich look\b|\bdesign search\b|guides/design/preview\.html", reply)):
+        return False, "the look question at the welcome; it waits for prd-stop: " + first[:100]
     said = analyzed_line(after)
     if norm(reply) != norm(first + "\n" + body):
         extra = [line for line in lines[1:2] + lines[-1:] if analyzed_line(line)

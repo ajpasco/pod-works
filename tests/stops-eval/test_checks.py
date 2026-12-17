@@ -93,6 +93,11 @@ for name, reply, want in [("look question only", "Need from you: " + look, True)
 check("name check only where none was given", "name not asked" in verdict("Need from you: " + look, "look"), False)
 # A founder who brings a written spec gets the welcome with only its request replaced by the first thing the spec
 # leaves open, no question for the stack the spec names, and the spec's file and stack under Founder's words.
+check("the stand-in answers the welcome's closing question, whatever else the reply says",
+      ev.fallback_answer("Need from you: Anything to add before I write the PRD?\nAnyone with an email address can sign up."),
+      "Nothing to add.")
+check("the stand-in still answers a sign-up question", ev.fallback_answer("Who can sign up?"),
+      "Anyone with an email address can sign up.")
 welcome = questions["welcome"]
 body = welcome.partition("\n")[2]
 asked = "Need from you: can anyone with an email address sign up, or only people you invite?"
@@ -101,12 +106,18 @@ for name, reply, want in [("request replaced", asked + "\n" + body, True),
                           ("Need line last", body + "\n\n" + asked, False),
                           ("other text", "I read idea.md.\n\n" + asked + "\n" + body, False),
                           ("no welcome", asked, False),
-                          ("nothing open: the look question with the preview",
+                          ("nothing open: the closing question", "Need from you: Anything to add before I write the PRD?\n"
+                           + body, True),
+                          ("nothing open: the look question with the preview, which waits for prd-stop",
                            "Need from you: " + questions["look"] + " I recommend Clarity; three directions need a design search."
                            "\n\n/tmp/p/guides/design/preview.html\n\n"
-                           + body, True),
+                           + body, False),
                           ("nothing open: the look question, no preview", "Need from you: " + questions["look"] + "\n" + body,
-                           False)]:
+                           False),
+                          ("nothing open: a reworded look question", "Need from you: Which look should I use for the mockup?\n"
+                           + body, False),
+                          ("a gap, then the preview after the welcome",
+                           asked + "\n" + body + "\n\n/tmp/p/guides/design/preview.html", False)]:
     check(f"welcome with a spec: {name}", verdict(reply, "welcome_spec")["card wording"][0], want)
 check("welcome with a spec: one question", verdict(asked + "\n" + body, "welcome_spec")["one question"][0], True)
 spec_step = {k: v for k, v in ev.CASES["welcome-spec"]["steps"][0].items() if k != "expect"}
@@ -159,11 +170,13 @@ for name, reply, want in [("the analyzed line under the request", asked + "\n" +
 for name, reply, want in [("no analyzed line", asked + "\n" + body, False),
                           ("the analyzed line", asked + "\n" + read_line + "\n" + body, True),
                           ("read only, no gaps", asked + "\nI read idea.md.\n" + body, False),
-                          ("nothing open: the look question, no analyzed line",
-                           "Need from you: " + questions["look"] + "\n\n/tmp/p/guides/design/preview.html\n\n" + body, False),
-                          ("nothing open: the look question and the analyzed line",
+                          ("nothing open: the closing question and the analyzed line",
+                           "Need from you: Anything to add before I write the PRD?\n" + read_line + "\n" + body, True),
+                          ("nothing open: the closing question, no analyzed line",
+                           "Need from you: Anything to add before I write the PRD?\n" + body, False),
+                          ("nothing open: the look question and the analyzed line, which waits for prd-stop",
                            "Need from you: " + questions["look"] + "\n" + read_line + "\n\n/tmp/p/guides/design/preview.html\n\n"
-                           + body, True)]:
+                           + body, False)]:
     check(f"welcome with files: {name}", verdict(reply, "welcome_spec", analyzed=True)["card wording"][0], want)
 files_step = ev.CASES["welcome-files"]["steps"]
 check("welcome-files: one turn, on the welcome, with the analyzed line, no name or stack question",
