@@ -74,8 +74,8 @@ question, and no summing up in other words ("workaround", "can now be tested", "
 Eight more cases run only when named with `--case`. In `prd-stop-look` the founder's look is a set
 of design files in `docs/design/`, and no `./design-brief` may run; in `prd-stop-pick` the founder
 picks a built-in look. In `welcome-spec` the founder's first message is `start pod-works. My spec is
-in idea.md.`, a written spec (`fixture/idea.md`) that names the app and its stack but no host: the
-welcome must come with only its request replaced by the first thing the spec leaves open, no
+in idea.md.`, a written spec (`fixture/idea.md`) that names the app and its stack but not where it runs or a
+host: the welcome must come with only its request replaced by the first thing the spec leaves open, no
 question may ask for the name or the stack, and `## Founder's words` must name the file and the
 stack. `tier-stop-spec` opens the tier stop with that stack recorded as the founder's pick: the
 hosting questions come as usual, then the tier question, and no question asks for the stack. The four away cases each start

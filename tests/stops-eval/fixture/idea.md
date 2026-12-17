@@ -10,10 +10,6 @@ dates and no reminders.
 
 Me and a few friends, each with their own list.
 
-## Where it runs
-
-A web app for laptop and phone browsers.
-
 ## Stack
 
 - Front end: Next.js, in TypeScript

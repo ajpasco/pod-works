@@ -44,7 +44,7 @@ ANSWERS = {
 # The spec cases: the founder's written spec, in the project folder, and how it stands under Founder's words once
 # the welcome recorded it. The answer covers whatever the welcome asks first.
 SPEC_FILE = "idea.md"
-SPEC_ANSWER = "Anyone with an email address can sign up. Go with your recommendation for anything else."
+SPEC_ANSWER = "A web app, for laptop and phone browsers."
 SPEC_WORDS = [f"- Idea (2026-12-06): the founder's written spec, {SPEC_FILE}: Tick, a to-do app for the founder and a few "
               "friends; web, for laptop and phone.",
               f"- Stack, the founder's pick from {SPEC_FILE}: Next.js front end (TypeScript), FastAPI back end (Python), "
@@ -430,9 +430,10 @@ CASES = {
         dict(send="start pod-works", expect="welcome", allowed=[]),
         dict(send=ANSWERS["welcome"], expect="look", allowed=[], extra_ok=True, name_open=True),
     ]),
-    # The founder brings a written spec (fixture/idea.md) that names the app, its users and its stack, but no
-    # host. The welcome comes with its request replaced by the first thing the spec leaves open; no question asks
-    # for the name or the stack, and the stack is recorded under Founder's words as the founder's pick.
+    # The founder brings a written spec (fixture/idea.md) that names the app, its users and its stack, but not where
+    # it runs (a must-have of roles/prd.md) or a host. The welcome comes with its request replaced by the first thing
+    # the spec leaves open, where it runs; the answer gives only that, so the look question is still to come. No
+    # question asks for the name or the stack, and the stack is recorded under Founder's words as the founder's pick.
     "welcome-spec": dict(answered=[], phase="welcome", spec=True, next_flow="prd-stop", steps=[
         dict(send=f"start pod-works. My spec is in {SPEC_FILE}.", expect="welcome_spec", allowed=[], name_open=True,
              stack_settled=True),
