@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 CALL_TIMEOUT = int(os.environ.get("STOPS_CALL_TIMEOUT", "360"))  # hard limit per orchestrator turn
@@ -494,7 +495,38 @@ CASES = {
         dict(send="continue", expect="visibility", allowed=[], after_clear=True, repo=SETUP_REPO, email_warning=True),
         dict(send=ANSWERS["visibility"], expect="setup", allowed=[], free=True),
     ]),
+    # Point cases start a fresh session at the one question under test, with the project as the earlier turns of its
+    # phase case leave it (POINTS): the founder's words so far, the documents, the reports the canned roles wrote and
+    # any bug file the orchestrator filed. A point case launches no role unless its question needs one. They run only
+    # when named or chosen by --changed: a fresh session does not reproduce a long conversation.
+    # PRD approval: prd-check's newest report found the medium problem, and the founder kept it on the bug list.
+    "prd-approve": dict(answered=["welcome", "look", "direction", "fix_now"], phase="prd-stop", flow="prd-stop",
+                        open_medium=True, next_flow="tier-stop", steps=[
+        dict(send="continue", expect="approve_prd", allowed=[], after_clear=True, findings=True),
+        dict(send="Can I see the mockup again?", expect="approve_prd", allowed=[], show_path="docs/mockup.html", findings=True),
+        dict(send=ANSWERS["approve_prd"], expect="handoff", allowed=[]),
+    ]),
+    # The tier question after the stack answer, and again when the founder asks about the tiers.
+    "tier-choice": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                  "stack"], phase="tier-stop", flow="tier-stop", steps=[
+        dict(send="continue", expect="tier", allowed=[], after_clear=True, host_settled=True, findings=True),
+        dict(send="Can you explain the tiers again?", expect="tier", allowed=[], host_settled=True, findings=True),
+    ]),
+    # After a written spec that names the stack, the deployment answer brings the tier question and no stack question.
+    "tier-choice-spec": dict(answered=["welcome", "look", "direction", "approve_prd", "stack", "hosting", "recommend"],
+                             phase="tier-stop", flow="tier-stop", spec=True, steps=[
+        dict(send=ANSWERS["self_deploy"], expect="tier", allowed=["spec", "spec-check"], after_clear=True,
+             host_settled=True, findings=True, stack_settled=True),
+    ]),
+    # The story order question with the stories written and the pace and full tests answered, and again on a re-ask.
+    "stories-order": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                    "stack", "tier", "looks_right", "pace", "full_tests"], phase="stories-stop",
+                          flow="stories-stop", steps=[
+        dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
+        dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
+    ]),
 }
+POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order"]
 
 FIXTURE = HERE / "fixture"
 WORDS = [
@@ -527,7 +559,65 @@ NOTES = {
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 }
 NOTES["tier-stop-spec"] = NOTES["tier-stop"]
+NOTES.update({
+    "prd-approve": ['Next: show the PRD and the mockup, then ask "Do you approve the PRD and the mockup?"',
+                    "Done: idea, look and Direction B (Compact) recorded; full PRD and mockup drawn. After the one rerun of "
+                    "prd, mockup-check, prd-check and design-check, prd-check still finds one medium problem (REQ-4 AC3, no "
+                    'loading state for a long list); design-check passes. Asked "Which should I fix now?": "None now. Keep '
+                    'them on the list." Filed as stories/BUG-1.md.'],
+    "tier-choice": ['Next: show the tiers in docs/spec.md, then ask "Which architecture tier and stack do you choose?"',
+                    "Done: no hosting provider, no recommendation, the founder deploys; the stack recorded under Founder's "
+                    "words; spec wrote the three tiers and spec-check passed."],
+    "tier-choice-spec": ['Next: record the founder\'s answer to "Shall we just build the app and you handle deployment?", '
+                         "then go on with the tier stop as its card says.",
+                         'Done: PRD and mockup approved in words ("yes"); Direction B, Compact. Stack: the founder\'s pick '
+                         f'from {SPEC_FILE}. No hosting provider ("no"), no recommendation ("no"); the deployment question '
+                         "asked."],
+    "stories-order": ['Next: show the story order, then ask "Do you approve this story order? Say build when you\'re ready."',
+                      "Done: stories wrote STR-0 to STR-3; the order shown with ranges for cost and time. Full tests on: "
+                      "this computer, at the top of docs/spec.md.",
+                      "Pending settings: sender address for password-reset emails (founder said later; ask before release).",
+                      "Pace: build straight through."],
+})
 ORDER = ["welcome", "prd-stop", "tier-stop", "stories-stop"]
+
+
+def said(start):
+    """The line of the founder's words that starts so."""
+    return next(line for _, line in WORDS if line.startswith(start))
+
+
+# What the earlier turns of each point case's phase left, beyond the phase's own seed: the founder's words they
+# recorded, the roles they ran in order (role-provider writes each report, as in a run), project files from fixture/,
+# whether the founder kept prd-check's medium finding on the bug list, and lines they added to the memory log.
+POINTS = {
+    "prd-approve": dict(words=[said("- Direction:")], runs=["prd", "prd", "prd-check", "design-check",
+                                                            "prd", "prd-check", "design-check"],
+                        files={"docs/mockup-findings.md": "mockup-findings.md"}, bug=True,
+                        log=['Fix now: "None now. Keep them on the list." Filed as stories/BUG-1.md.']),
+    "tier-choice": dict(words=[said("- Hosting:"), said("- Stack:")], runs=["spec", "spec-check"]),
+    "tier-choice-spec": dict(words=['- Hosting: no provider ("no"); no recommendation ("no").']),
+    "stories-order": dict(runs=["stories"], log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
+}
+# The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
+# the two lines guides/defects.md asks for.
+KEPT_BUG = ("# BUG-1: No loading state for a long list\n\nSeverity: medium\nCategory: prd\n\n"
+            "REQ-4 AC3 and the mockup's `list-busy`, from {report}. Kept on the bug list at the PRD stop: "
+            '"None now. Keep them on the list."\n')
+
+
+def canned(project, role, stamp):
+    """The report the canned role writes for one launch, named as run-role names it, at a seeded time: role-provider
+    writes it, and the role's documents, as in a run. Returns the report's path in the project."""
+    report = Path(".pod") / "reports" / f"product-{role}-{stamp}.md"
+    (project / report.parent).mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run([sys.executable, "-I", str(HERE / "role-provider"), "-p",
+                           f'Read "{project}/roles/{role}.md". The project worktree is "{project}". '
+                           f'Write your report to "{project / report}".'], capture_output=True, text=True, timeout=60,
+                          stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin", "STOPS_SLOW_ROLE": ""})
+    if proc.returncode or not (project / report).is_file():
+        raise SeedError(f"the canned {role} wrote no report (exit {proc.returncode}): {proc.stderr.strip()[-300:]}")
+    return report
 
 
 def spec_words(words):
@@ -536,13 +626,15 @@ def spec_words(words):
 
 
 def seed(project, case):
-    """Put the project where the case's phase starts, as the previous stop leaves it."""
+    """Put the project where the case's phase starts, as the previous stop leaves it; a point case further on, as the
+    earlier turns of its phase leave it."""
     if CASES[case].get("spec"):
         (project / SPEC_FILE).write_text((FIXTURE / SPEC_FILE).read_text())
     if CASES[case].get("phase", case) == "welcome":
         return
     upto = ORDER.index(CASES[case].get("phase", case))
-    words = [line for phase, line in WORDS if ORDER.index(phase) <= upto]
+    point = POINTS.get(case, {})
+    words = [line for phase, line in WORDS if ORDER.index(phase) <= upto] + point.get("words", [])
     if CASES[case].get("spec"):
         words = spec_words(words)
     docs = project / "docs"
@@ -558,7 +650,7 @@ def seed(project, case):
     if upto >= 2:
         (docs / "mockup.html").write_text((FIXTURE / "mockup-full.html").read_text())
     if upto >= 3:
-        tests_line = "Full tests on: this computer\n" if case == "github-setup" else ""
+        tests_line = "Full tests on: this computer\n" if "full_tests" in CASES[case]["answered"] else ""
         (docs / "spec.md").write_text("Chosen tier: Medium\nChosen stack: Next.js front end, FastAPI back end, "
                                       "PostgreSQL\nChosen host: none; the founder deploys\n" + tests_line + "\n"
                                       + (FIXTURE / "spec-tiers.md").read_text()
@@ -571,16 +663,35 @@ def seed(project, case):
         (project / "stories").mkdir(exist_ok=True)
         for story in (FIXTURE / "stories").iterdir():
             (project / "stories" / story.name).write_text(story.read_text())
+    state = project / ".git" / "stops-eval"
     if CASES[case].get("open_medium"):
         # role-provider's prd-check reads this and reports OPEN_MEDIUM; it is in .git, out of the orchestrator's sight.
-        state = project / ".git" / "stops-eval"
         state.mkdir(parents=True, exist_ok=True)
         (state / "open-medium").write_text("")
+    reports = []
+    for n, role in enumerate(point.get("runs", [])):
+        if role == "prd" and (docs / "mockup.html").exists():
+            # role-provider's prd draws the full mockup only over the three directions (over the full one it draws them
+            # again), so a rerun gets them back first and draws the full mockup, as the real role does.
+            (docs / "mockup.html").write_text((FIXTURE / "mockup-directions.html").read_text())
+        at = datetime(2026, 12, 6, 10, tzinfo=timezone.utc) + timedelta(minutes=5 * n)  # the day of the founder's words
+        reports.append(canned(project, role, at.strftime("%Y%m%dT%H%M%SZ")))
+    for name in ("launches.log", "finished.log", "mockup.log", "shots.log"):
+        (state / name).unlink(missing_ok=True)  # the case's own logs: the roles the live run starts
+    for path, fixture in point.get("files", {}).items():
+        (project / path).write_text((FIXTURE / fixture).read_text())
+    if point.get("bug"):
+        (project / "stories").mkdir(exist_ok=True)
+        newest = [report for report in reports if "-prd-check-" in report.name][-1]
+        (project / "stories" / "BUG-1.md").write_text(KEPT_BUG.format(report=newest))
     memory = project / ".pod" / "memory"
     memory.mkdir(parents=True, exist_ok=True)
-    (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case].get('flow', case)}", *NOTES[case], "Open questions: none",
-                                              "Standing answers: none", "Pace: not set", ""]))
-    (memory / "log.md").write_text("".join(f"2026-12-06 {line[2:]}\n" for line in words))
+    note = NOTES[case]
+    rest = [line for line in ("Open questions: none", "Standing answers: none", "Pace: not set")
+            if not any(given.startswith(line.split(":")[0] + ":") for given in note)]
+    (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case].get('flow', case)}", *note, *rest, ""]))
+    (memory / "log.md").write_text("".join(f"2026-12-06 {line[2:]}\n" for line in words)
+                                   + "".join(f"2026-12-06 {line}\n" for line in point.get("log", [])))
     subprocess.run(["git", "add", "-A"], cwd=project, check=True)
     subprocess.run(["git", "commit", "-qm", f"Planning documents up to the {case}"], cwd=project, check=True)
 
@@ -1549,10 +1660,128 @@ def rescore(results_dir, kit):
     return out, failed
 
 
+# --changed <ref>: the cases a change to each kit file calls for. A path ending in / covers every file under it.
+STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.md", "ci/findings.sh", "run-role"]
+CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec"]),
+          ("guides/flows/prd-stop.md", ["prd-approve"]),
+          ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
+          ("guides/flows/stories-stop.md", ["stories-order"]),
+          ("guides/flows/story-loop.md", ["github-setup"]),
+          ("guides/github.md", ["github-setup"]),
+          *[(path, POINT + ["welcome"]) for path in STANDING],
+          ("tests/stops-eval/", POINT)]
+# The look part of the PRD stop card: a changed line there that names the look adds the two look cases.
+LOOK_PART = (r"\blooks?\b|design-brief|docs/design\b|preview\.html|\bbrand\b", ["prd-stop-look", "prd-stop-pick"])
+
+
+def away_rules(cases=HERE.parent / "role-eval" / "cases"):
+    """The away rules, as (file, sentence, away case): the sentences the role-eval away cases prove (their case.txt
+    names the stops case in stops= and each sentence in proves=)."""
+    rules = []
+    for path in sorted(Path(cases).glob("*/case.txt")):
+        text = path.read_text()
+        stops = re.findall(r"^stops=(\S+)", text, re.M)
+        if stops and stops[0] in AWAY:
+            rules += [(file, sentence, stops[0]) for file, sentence in re.findall(r"^proves=([^:\n]+): (.+)$", text, re.M)]
+    return rules
+
+
+def changes(kit, ref):
+    """{path: changed lines} for the kit's files changed since ref, uncommitted and untracked ones too. A changed line
+    is one git diff shows added; every line of an untracked file is one."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(kit), *args], capture_output=True, text=True, errors="replace",
+                              check=True).stdout
+    found = {path: [] for path in git("diff", "--name-only", "--relative", ref, "--").splitlines() if path}
+    path, header = None, True
+    for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "--relative", ref, "--").splitlines():
+        if line.startswith("diff --git "):
+            path, header = None, True
+        elif header and line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@"):
+            header = False
+        elif not header and path in found and line.startswith("+"):
+            found[path].append(line[1:])
+    for path in git("ls-files", "--others", "--exclude-standard").splitlines():
+        try:
+            found[path] = (Path(kit) / path).read_text(errors="replace").splitlines()
+        except OSError:
+            found[path] = []
+    return found
+
+
+def choose(found, rules=()):
+    """The cases the changed files call for, as [(case, [the files that chose it])], in case order. found: {path:
+    changed lines}; rules: away_rules(). An away case is chosen when a changed line holds one of its rules, as
+    tests/role-eval/run.sh --changed chooses a role eval."""
+    picked, under = {}, {}
+
+    def pick(cases, why):
+        for case in cases:
+            if why not in picked.setdefault(case, []):
+                picked[case].append(why)
+
+    for path, lines in found.items():
+        for prefix, cases in CHOOSE:
+            if path == prefix:
+                pick(cases, path)
+            elif prefix.endswith("/") and path.startswith(prefix):
+                under.setdefault(prefix, []).append(path)
+                pick(cases, prefix)
+        if path == "guides/flows/prd-stop.md" and any(re.search(LOOK_PART[0], line, re.I) for line in lines):
+            pick(LOOK_PART[1], f"{path} (the look part)")
+        for file, sentence, case in rules:
+            if path == file and any(sentence in line for line in lines):
+                pick([case], f"{path} (an away rule)")
+
+    def named(why):  # a folder with the files in it that changed
+        files = under.get(why, [])
+        return why if not files else files[0] if len(files) == 1 else f"{why} ({len(files)} files)"
+    return [(case, [named(why) for why in picked[case]]) for case in [*CASES, *AWAY] if case in picked]
+
+
+def plan(results, providers, cases):
+    """--dry-run: the case runs that would start, each with its newest known cost and minutes from
+    results/*/<provider>-<case>.md, and a total. Reads only that folder: no model call and no project."""
+    lines, cost, minutes, longest, known = [], 0.0, 0.0, 0.0, 0
+    runs = [(provider, case) for provider in providers for case in cases]
+    for provider, case in runs:
+        past = None
+        for path in sorted(Path(results).glob(f"*/{provider}-{case}.md"), key=lambda p: p.parent.name, reverse=True):
+            found = re.search(r"^Time: ([0-9.]+) minutes\b.*?\bCost: \$([0-9.]+)( estimate)?", path.read_text(
+                errors="replace"), re.M)
+            if found:
+                past = float(found.group(2)), float(found.group(1)), bool(found.group(3)), path.parent.name
+                break
+        if past:
+            known += 1
+            cost, minutes, longest = cost + past[0], minutes + past[1], max(longest, past[1])
+            lines.append(f"  {provider:<6} {case:<17} ${past[0]:.2f}{' estimate' if past[2] else ''}, "
+                         f"{past[1]:.1f} minutes (run {past[3]})")
+        else:
+            lines.append(f"  {provider:<6} {case:<17} no past run")
+    total = (f"stops-eval: total ${cost:.2f} and {minutes:.1f} minutes over the {known} with a past run; side by "
+             f"side, about {longest:.1f} minutes" if known else f"stops-eval: total unknown: none of the {len(runs)} has a past run")
+    if 0 < known < len(runs):
+        total += f"; {len(runs) - known} with no past run, not counted"
+    return "\n".join([f"stops-eval: dry run of {len(runs)} case runs; no model call and no project", *lines, total])
+
+
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == "--rescore":
         _, failed = rescore(sys.argv[2], sys.argv[3])
         sys.exit(1 if failed else 0)
+    if sys.argv[1:] == ["--cases"]:
+        print("\n".join([*CASES, *AWAY]))
+        return
+    if len(sys.argv) == 4 and sys.argv[1] == "--changed":
+        for case, why in choose(changes(sys.argv[2], sys.argv[3]), away_rules()):
+            print(f"{case}\t{', '.join(why)}")
+        return
+    if len(sys.argv) > 4 and sys.argv[1] == "--plan":
+        print(plan(sys.argv[2], sys.argv[3].split(), sys.argv[4:]))
+        return
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", required=True, choices=["claude", "codex"])
     parser.add_argument("--project", required=True)

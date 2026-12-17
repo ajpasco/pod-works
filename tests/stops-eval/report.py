@@ -10,7 +10,10 @@ from datetime import datetime
 from pathlib import Path
 
 CASE_NAMES = {"welcome": "Welcome", "welcome-spec": "Welcome with a written spec", "prd-stop": "PRD stop",
-              "tier-stop": "Tier stop", "tier-stop-spec": "Tier stop after a written spec", "stories-stop": "Stories stop", "away-done": "Back after a role finished",
+              "tier-stop": "Tier stop", "tier-stop-spec": "Tier stop after a written spec", "stories-stop": "Stories stop",
+              "prd-approve": "PRD approval (point case)", "tier-choice": "Tier question (point case)",
+              "tier-choice-spec": "Tier question after a written spec (point case)",
+              "stories-order": "Story order (point case)", "away-done": "Back after a role finished",
               "away-running": "Back while a role runs", "away-failed": "Back after a role died",
               "away-stopped": "Back after a role was stopped"}
 ORDER = list(CASE_NAMES)

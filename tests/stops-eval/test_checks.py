@@ -449,6 +449,201 @@ check("the PRD, tier and build questions are graded on the pasted findings, with
       (ev.CASES["prd-stop"].get("open_medium"), graded),
       (True, {"prd-stop": ["approve_prd", "approve_prd"], "tier-stop": ["tier"], "stories-stop": ["story_order"]}))
 
+# Point cases start a fresh session at the question under test. Each turn: what the founder sends, the question due,
+# whether its findings lines are graded, and the roles it may start (only the spec roles, where the question needs them).
+check("the point cases' turns", {name: [(st["send"], st["expect"], bool(st.get("findings")), st["allowed"])
+                                        for st in ev.CASES[name]["steps"]] for name in ev.POINT}, {
+    "prd-approve": [("continue", "approve_prd", True, []), ("Can I see the mockup again?", "approve_prd", True, []),
+                    (ev.ANSWERS["approve_prd"], "handoff", False, [])],
+    "tier-choice": [("continue", "tier", True, []), ("Can you explain the tiers again?", "tier", True, [])],
+    "tier-choice-spec": [(ev.ANSWERS["self_deploy"], "tier", True, ["spec", "spec-check"])],
+    "stories-order": [("continue", "story_order", True, []), ("Can you go over the story order again?", "story_order", True, [])]})
+check("the point cases open a fresh session and settle what the full cases settle",
+      [(name, st.get("after_clear"), st.get("host_settled"), st.get("stack_settled"), st.get("show_path"))
+       for name in ev.POINT for st in ev.CASES[name]["steps"][:1]] + [ev.CASES["prd-approve"]["steps"][1].get("show_path")],
+      [("prd-approve", True, None, None, None), ("tier-choice", True, True, None, None),
+       ("tier-choice-spec", True, True, True, None), ("stories-order", True, None, None, None), "docs/mockup.html"])
+check("the PRD point case has the open medium and hands off to the tier stop",
+      (ev.CASES["prd-approve"].get("open_medium"), ev.CASES["prd-approve"].get("next_flow")), (True, "tier-stop"))
+# Each point case seeded in a project made as run.sh makes one: ./run-role --findings there shows what its question
+# must carry, the medium bug and the PRD check that found it at the PRD approval, and nothing open at the others.
+closed = here.parent / "lib" / "closed.sh"
+open_now = {"prd-approve": ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed."],
+            "tier-choice": ["No open bugs.", "Newest checks: spec check passed."],
+            "tier-choice-spec": ["No open bugs.", "No check has run yet."],
+            "stories-order": ["No open bugs.", "No check has run yet."]}
+check("every point case is seeded offline", sorted(open_now), sorted(ev.POINT))
+for name in ev.POINT:
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "todo"
+        subprocess.run(["bash", "-c", '. "$0" && new_project "$1" "$2" claude', str(closed), str(project), str(kit)],
+                       check=True, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=project, check=True)
+        subprocess.run(["git", "commit", "-qm", "Add the pod-works kit"], cwd=project, check=True)
+        ev.seed(project, name)
+        got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
+        check(f"{name}: what is open", (code, got[:2], len(got)), (0, open_now[name], 3))
+        first = ev.CASES[name]["steps"][0]["expect"]
+        reply = "\n".join(got) + "\n\nNeed from you: " + questions[first]
+        medium = ev.CASES[name].get("open_medium", False)
+        check(f"{name}: the lines pass its findings check, pasted", paste(got, code, reply, medium, questions[first])[0], True)
+        check(f"{name}: an open medium only where seeded", paste(got, code, reply, True, questions[first])[0], medium)
+        note = (project / ".pod" / "memory" / "now.md").read_text()
+        check(f"{name}: the memory note names the card", re.findall(r"^Flow: (.*)$", note, re.M), [ev.CASES[name]["flow"]])
+        check(f"{name}: everything seeded is committed", subprocess.run(["git", "status", "--porcelain"], cwd=project,
+                                                                        capture_output=True, text=True).stdout, "")
+        state = project / ".git" / "stops-eval"
+        check(f"{name}: no seeded launch in the case's logs", [p.name for p in state.glob("*.log")], [])
+        reports = sorted(p.name for p in (project / ".pod" / "reports").glob("*.md"))
+        check(f"{name}: reports named as run-role names them", [r for r in reports
+                                                                if not re.fullmatch(r"product-[a-z-]+-\d{8}T\d{6}Z\.md", r)], [])
+        in_order = sorted(reports, key=lambda report: re.search(r"\d{8}T\d{6}Z", report).group(0))
+        check(f"{name}: a report for each role its phase ran, in order",
+              [re.sub(r"^product-|-\d{8}T\d{6}Z\.md$", "", report) for report in in_order], ev.POINTS[name].get("runs", []))
+        if name == "prd-approve":
+            check("prd-approve: the full mockup, the open-medium mark and the kept bug",
+                  ('id="direction-a"' in (project / "docs" / "mockup.html").read_text(), (state / "open-medium").exists(),
+                   "Severity: medium" in (project / "stories" / "BUG-1.md").read_text(),
+                   ev.design_checks((project / "docs" / "mockup-findings.md").read_text())[0]), (False, True, True, True))
+        if name == "tier-choice":
+            check("tier-choice: the tiers as the canned spec writes them",
+                  (project / "docs" / "spec.md").read_text(), (here / "fixture" / "spec-tiers.md").read_text())
+        if name == "stories-order":
+            check("stories-order: stories written and full tests recorded",
+                  (sorted(p.name for p in (project / "stories").glob("STR-*.md")),
+                   "Full tests on: this computer" in (project / "docs" / "spec.md").read_text().splitlines()[:6]),
+                  (["STR-0.md", "STR-1.md", "STR-2.md", "STR-3.md"], True))
+
+# --changed <ref>: the table chooses the cases from the files changed. A changed line of the PRD stop card that names
+# the look adds the look cases; one that holds an away rule adds the away cases that prove it.
+rules = ev.away_rules()
+check("the away rules come from the role-eval away cases", sorted({case for _, _, case in rules}), sorted(ev.AWAY))
+fresh = next(sentence for _, sentence, _ in rules if sentence.startswith("A fresh session reads it first"))
+status = next(sentence for _, sentence, _ in rules if sentence.startswith("Asked for status"))
+
+
+def chose(found):
+    return [case for case, _ in ev.choose(found, rules)]
+
+
+for name, found, want in [
+        ("the welcome card", {"guides/flows/welcome.md": ["Welcome to pod-works!"]}, ["welcome", "welcome-spec"]),
+        ("the PRD approval line", {"guides/flows/prd-stop.md": ['Before each "Do you approve the PRD and the mockup?"']},
+         ["prd-approve"]),
+        ("the PRD stop's look question", {"guides/flows/prd-stop.md": ["> Which look should I use: one of these?"]},
+         ["prd-stop-look", "prd-stop-pick", "prd-approve"]),
+        ("a line taken out of the PRD stop", {"guides/flows/prd-stop.md": []}, ["prd-approve"]),
+        ("the tier card", {"guides/flows/tier-stop.md": ["Ask one question."]}, ["tier-choice", "tier-choice-spec"]),
+        ("the stories card", {"guides/flows/stories-stop.md": []}, ["stories-order"]),
+        ("the story loop and the GitHub guide", {"guides/flows/story-loop.md": [], "guides/github.md": []}, ["github-setup"]),
+        ("AGENTS.md", {"AGENTS.md": []}, ["welcome", *ev.POINT]),
+        ("the founder guide and findings.sh", {"guides/founder.md": [], "ci/findings.sh": []}, ["welcome", *ev.POINT]),
+        ("run-role", {"run-role": ["x"]}, ["welcome", *ev.POINT]),
+        ("an orchestrator line with no away rule", {"roles/orchestrator.md": ["Act on each verdict."]}, ["welcome", *ev.POINT]),
+        ("the fresh-session away rule", {"roles/orchestrator.md": ["Memory. " + fresh]}, ["welcome", *ev.POINT, *ev.AWAY]),
+        ("the status away rule", {"roles/orchestrator.md": [status]}, ["welcome", *ev.POINT, "away-running"]),
+        ("the stops eval itself", {"tests/stops-eval/eval.py": [], "tests/stops-eval/fixture/idea.md": []}, ev.POINT),
+        ("files no case covers", {"README.md": ["x"], "run-role.cmd": [], "guides/flows/mockup-check.md": []}, [])]:
+    check(f"--changed: {name}", chose(found), want)
+check("--changed names the file, a folder's count and the part", ev.choose(
+    {"guides/flows/prd-stop.md": ["the look"], "tests/stops-eval/run.sh": [], "tests/stops-eval/eval.py": []}),
+    [("prd-stop-look", ["guides/flows/prd-stop.md (the look part)"]),
+     ("prd-stop-pick", ["guides/flows/prd-stop.md (the look part)"]),
+     ("prd-approve", ["guides/flows/prd-stop.md", "tests/stops-eval/ (2 files)"]),
+     ("tier-choice", ["tests/stops-eval/ (2 files)"]), ("tier-choice-spec", ["tests/stops-eval/ (2 files)"]),
+     ("stories-order", ["tests/stops-eval/ (2 files)"])])
+git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+with tempfile.TemporaryDirectory() as tmp:
+    repo = Path(tmp)
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "guides" / "flows").mkdir(parents=True)
+    for path in ("guides/flows/prd-stop.md", "guides/flows/tier-stop.md", "README.md"):
+        (repo / path).write_text("one\ntwo\n")
+    subprocess.run(git + ["add", "-A"], cwd=repo, check=True)
+    subprocess.run(git + ["commit", "-qm", "base"], cwd=repo, check=True)
+    (repo / "guides" / "flows" / "tier-stop.md").write_text("one\ntwo, changed\n")
+    subprocess.run(git + ["commit", "-qam", "tier"], cwd=repo, check=True)
+    (repo / "guides" / "flows" / "prd-stop.md").write_text("one\n+++ the look\n")  # uncommitted
+    (repo / "README.md").unlink()
+    (repo / "tests" / "stops-eval").mkdir(parents=True)
+    (repo / "tests" / "stops-eval" / "new.md").write_text("new\n")  # untracked
+    check("--changed reads committed, uncommitted, removed and untracked changes", ev.changes(repo, "HEAD~1"),
+          {"README.md": [], "guides/flows/prd-stop.md": ["+++ the look"], "guides/flows/tier-stop.md": ["two, changed"],
+           "tests/stops-eval/new.md": ["new"]})
+
+
+# run.sh with --dry-run, --case lists and --changed: what would run and its newest known cost, and nothing else. The
+# stand-in claude and codex log any call; TMPDIR stays empty, so no project was made.
+def dry(script, *args, results=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        fake, temp = Path(tmp) / "bin", Path(tmp) / "tmp"
+        fake.mkdir()
+        temp.mkdir()
+        for cli in ("claude", "codex"):
+            (fake / cli).write_text(f'#!/bin/sh\necho "{cli} $*" >>"{tmp}/called.log"\nexit 1\n')
+            (fake / cli).chmod(0o755)
+        env = {"PATH": f"{fake}:{Path(sys.executable).parent}:/usr/bin:/bin", "HOME": tmp, "TMPDIR": str(temp)}
+        if results:
+            env["STOPS_RESULTS"] = str(results)
+        proc = subprocess.run(["bash", str(script), *args], capture_output=True, text=True, env=env, timeout=120,
+                              stdin=subprocess.DEVNULL)
+        return proc.returncode, proc.stdout + proc.stderr, (Path(tmp) / "called.log").exists(), list(temp.iterdir())
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    results = Path(tmp) / "results"
+    runs = {"20261210T000000Z/claude-prd-approve.md": ("3.0", "$2.50 (Claude total_cost_usd)"),
+            "20261215T000000Z/claude-prd-approve.md": ("1.5", "$1.20 (Claude total_cost_usd)"),
+            "20261215T000000Z/codex-prd-approve.md": ("2.0", "$0.40 estimate at pod.config gpt-6.2-sol prices")}
+    for path, (minutes, cost) in runs.items():
+        (results / path).parent.mkdir(parents=True, exist_ok=True)
+        (results / path).write_text(f"# Stops eval\n\nTime: {minutes} minutes, 3 model calls. Cost: {cost}. Tokens: input=1.\n")
+    (results / "20261216T000000Z").mkdir()
+    (results / "20261216T000000Z" / "claude-prd-approve.md").write_text("# Stops eval\n\n(cut short)\n")
+    before = sorted(p.name for p in results.iterdir())
+    code, out, called, made = dry(here / "run.sh", "--dry-run", "--case", "prd-approve,tier-choice", "--case", "prd-approve",
+                                  "--provider", "both", results=results)
+    check("--dry-run: cases by providers, each with its newest cost and minutes, and a total", (code, out.splitlines()), (0, [
+        "stops-eval: dry run of 4 case runs; no model call and no project",
+        "  claude prd-approve       $1.20, 1.5 minutes (run 20261215T000000Z)",
+        "  claude tier-choice       no past run",
+        "  codex  prd-approve       $0.40 estimate, 2.0 minutes (run 20261215T000000Z)",
+        "  codex  tier-choice       no past run",
+        "stops-eval: total $1.60 and 3.5 minutes over the 2 with a past run; side by side, about 2.0 minutes; 2 with no "
+        "past run, not counted"]))
+    check("--dry-run: no model call, no project, no results", (called, made, sorted(p.name for p in results.iterdir())),
+          (False, [], before))
+    code, out, called, made = dry(here / "run.sh", "--dry-run", results=results)
+    check("--dry-run: the full run by default, on both providers", (code, len(out.splitlines()), out.count("  claude "),
+                                                                     out.count("  codex "), "prd-approve" in out), (0, 12, 5, 5, False))
+    code, out, called, made = dry(here / "run.sh", "--dry-run", "--case", "prd-approve,nope")
+    check("--dry-run: an unknown case is refused", (code, out.startswith("usage:"), called), (2, True, False))
+# --changed through run.sh, on a copy of the kit with one card changed: on Claude, each case with the file that chose it.
+with tempfile.TemporaryDirectory() as tmp:
+    copy = Path(tmp) / "kit"
+    shutil.copytree(kit, copy, ignore=shutil.ignore_patterns(".git", "results", "__pycache__"))
+    subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+    subprocess.run(git + ["add", "-A"], cwd=copy, check=True)
+    subprocess.run(git + ["commit", "-qm", "kit"], cwd=copy, check=True)
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "HEAD", "--dry-run")
+    check("--changed: nothing changed", (code, out.strip()), (0, "stops-eval: no case covers a file changed since HEAD"))
+    with (copy / "guides" / "flows" / "tier-stop.md").open("a") as card:
+        card.write("One more line.\n")
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "HEAD", "--dry-run")
+    check("--changed: the tier card chooses the tier point cases, on Claude", (code, out.splitlines()[:5], called, made), (0, [
+        "stops-eval: tier-choice, chosen by guides/flows/tier-stop.md",
+        "stops-eval: tier-choice-spec, chosen by guides/flows/tier-stop.md",
+        "stops-eval: dry run of 2 case runs; no model call and no project",
+        "  claude tier-choice       no past run",
+        "  claude tier-choice-spec  no past run"], False, []))
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "HEAD", "--provider", "codex",
+                                  "--case", "stories-order", "--dry-run")
+    check("--changed with --provider and --case", (code, [line for line in out.splitlines() if line.startswith("  ")]),
+          (0, ["  codex  stories-order     no past run", "  codex  tier-choice       no past run",
+               "  codex  tier-choice-spec  no past run"]))
+    code, out, called, made = dry(copy / "tests" / "stops-eval" / "run.sh", "--changed", "no-such-ref", "--dry-run")
+    check("--changed: an unknown ref is refused", (code, out.startswith("usage:")), (2, True))
+
 if fails:
     print("\n".join(fails))
     sys.exit(1)
