@@ -377,11 +377,16 @@ case $launcher_ref in
     *) die "launch from $main_branch or a batch checkout" ;;
 esac
 launcher_commit=$(git show-ref --verify --hash -- "$launcher_ref") || die "cannot resolve launcher ref"
+# The default branch as last fetched from GitHub, else the local branch: a missing or stale local copy
+# cannot set the comparison.
+default_ref=refs/heads/$main_branch
+if git show-ref --verify -q "refs/remotes/origin/$main_branch"; then default_ref=refs/remotes/origin/$main_branch; fi
 case $base in
     "")
         [[ $launcher_ref == refs/heads/batch/* ]] || die "start from a batch checkout or pass --base"
-        if [[ $role == batch-review ]]; then policy_ref=refs/heads/$main_branch; else policy_ref=$launcher_ref; fi
+        if [[ $role == batch-review ]]; then policy_ref=$default_ref; else policy_ref=$launcher_ref; fi
         ;;
+    "$main_branch") policy_ref=$default_ref ;;
     refs/heads/*|refs/remotes/origin/*) policy_ref=$base ;;
     refs/*) die "invalid base ref: $base" ;;
     *) policy_ref=refs/heads/$base ;;

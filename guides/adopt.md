@@ -36,7 +36,7 @@ Show `docs/prd.md` and `docs/spec.md`, the check results and gaps, the test plan
 
 ## Before Story 0
 
-Explain the deployment triggers in `.pod/adopt/map.md` before pushing. Then, as `guides/github.md` says for an existing repository, with the founder's yes, prove a failing ordinary check blocks a throwaway pull request into `batch/adopt`. Without CI, the kit's `pod.yml` supplies it. Close it unmerged. If blocking cannot be shown, stop before the build.
+Explain the deployment triggers in `.pod/adopt/map.md` before pushing. Then, as `guides/github.md` says for an existing repository, with the founder's yes, prove a failing ordinary check blocks a throwaway pull request into `batch/adopt`. Without CI, the kit's `pod.yml` supplies it. Close it unmerged. If blocking cannot be shown, stop before the build. Give each story worktree the batch worktree's `core.hooksPath` and `pod.hooks.chain` with `git config --worktree`.
 
 ## The adoption merge
 

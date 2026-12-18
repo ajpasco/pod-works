@@ -4330,6 +4330,14 @@ if [[ -n $terminal_tests ]]; then
             contains "$CALL_LOG.diff" 'Add pod-works'
             closed_args "$provider" read
         done
+        # With no local develop, review compares with develop as fetched.
+        develop_head=$(git rev-parse develop)
+        git -C "$closed_original" checkout -q --detach
+        git update-ref -d refs/heads/develop
+        expect 0 ./run-role batch-review adopt --base develop
+        contains "$CALL_LOG.diff" 'Add pod-works'
+        git update-ref refs/heads/develop "$develop_head"
+        git -C "$closed_original" checkout -q develop
         # The adoption pull request into develop, a project starting without CI: the lock holds Story 0's tests.
         printf 'test("journey")\n' >tests/journey.test.js
         git add tests/journey.test.js
@@ -4353,7 +4361,7 @@ if [[ -n $terminal_tests ]]; then
         contains "$temp/output" 'private files stay closed to stories'
         git reset -q --hard HEAD^
         git -C "$closed_original" reset -q --hard HEAD^
-        ok "the first batch review uses the batch's kit against develop, and the adoption pull request keeps Story 0's tests locked and private files closed"
+        ok "the first batch review uses the batch's kit against develop as fetched, and the adoption pull request keeps Story 0's tests locked and private files closed"
 
         # At the adoption stop, on an unpushed batch/adopt with Story 0, --findings compares the worktree, committed
         # and uncommitted changes alike, with origin/develop: rules/, the team's listed rule files and the root files
@@ -4423,7 +4431,7 @@ if [[ -n $terminal_tests ]]; then
         git checkout -q develop
         printf 'private=../escape\n' >>pod.config
         git commit -qam "A private path outside the project"
-        expect 2 ./run-role stories product --base develop
+        expect 2 ./run-role stories product --base refs/heads/develop
         contains "$temp/output" 'invalid private path in pod.config: ../escape'
         git reset -q --hard HEAD^
         contains "$kit/templates/pod-lock.yml" "main=\$(sed -n 's/^branch\\.main=//p' pod.config 2>/dev/null | tail -n 1)"
@@ -4575,7 +4583,10 @@ contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is r
 exact "$kit/pod.config" 'role.survey=top high write 120'
 exact "$kit/pod.config" 'role.survey-check=strong high read 60'
 contains "$kit/init" 'Adoption follows `guides/flows/adopt.md`; its detail is in `guides/adopt.md`.'
-contains "$kit/guides/flows/story-loop.md" 'Before an adoption merge, copy the batch worktree'"'"'s `core.hooksPath` and `pod.hooks.chain` to it with `git config --worktree`.'
+contains "$kit/guides/adopt.md" 'Give each story worktree the batch worktree'"'"'s `core.hooksPath` and `pod.hooks.chain` with `git config --worktree`.'
+contains "$kit/guides/flows/story-loop.md" 'run `git fetch origin +refs/heads/<main>:refs/remotes/origin/<main>`, where `<main>` is `branch.main` in `pod.config`, else `main`.'
+contains "$kit/guides/flows/batch-stop.md" 'Run `batch-review`, then batch `qa`'
+contains "$kit/guides/flows/batch-stop.md" 'Open the batch pull request to the default branch'
 grep -Fq '("harness", "adopt", r"use yours or build ours")' "$kit/tests/stops-eval/eval.py" || fail "the stops eval does not know the adopt card"
 ok "the adopt card asks each adoption question once in its exact words, the guide holds the detail and both roles are registered"
 
