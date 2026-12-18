@@ -3694,6 +3694,8 @@ if [[ -n $terminal_tests ]]; then
     printf 'notes\n' >Hooks/notes.md
     printf 'old PRD\n' >docs/prd.md
     ln -s docs/prd.md AGENTS.md
+    printf 'a file where the kit needs a folder\n' >Rules
+    ln -s src checks
     git add -A
     git commit -qm "Tests: STR-1 token $(printf '%s%s' sk_live_ 0123456789abcdefWXYZ)"
     git update-ref refs/remotes/origin/develop HEAD
@@ -3707,6 +3709,8 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" '  path collision: hooks (the project has Hooks/notes.md)'
     exact "$temp/output" '  path collision: docs/prd.md (the project has docs/prd.md)'
     exact "$temp/output" '  AGENTS.md is not a plain file'
+    exact "$temp/output" '  Rules is not a folder'
+    exact "$temp/output" '  checks is not a folder'
     exact "$temp/output" "  commit $(git rev-parse --short HEAD) carries a test lock line"
     lacks "$temp/output" 0123456789abcdefWXYZ
     exact "$temp/output" '  a batch/adopt branch already exists'
@@ -3837,6 +3841,21 @@ if [[ -n $terminal_tests ]]; then
     repo_state | cmp -s - "$temp/team before" || fail "removal did not restore the repository"
     cmp -s AGENTS.md "$temp/team agents" || fail "the team's AGENTS.md text did not survive removal"
     ok "adoption warns once, asks Continue?, keeps a private list and the team's hook, installs on batch/adopt from the default branch, and removes cleanly"
+
+    # A failure after the worktree exists names the command that undoes it; here mkdir fails.
+    team_repo "$temp/stopped app"
+    git config extensions.worktreeConfig false
+    repo_state >"$temp/stopped before"
+    mkdir "$temp/failing"
+    printf '#!/bin/sh\ncase "$*" in *.pod/adopt*) exit 1 ;; esac\nexec /bin/mkdir "$@"\n' >"$temp/failing/mkdir"
+    chmod +x "$temp/failing/mkdir"
+    expect 1 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$temp/failing:$mac" "$kit/init" "$PWD" --adopt
+    undo=$(sed -n 's/^init: adoption stopped part way. To undo it, run this in [^:]*: //p' "$temp/output")
+    [[ -n $undo ]] || fail "a failed adoption printed no way to undo it"
+    [[ -d "$temp/stopped app-adopt" ]] || fail "the failure came before the worktree"
+    eval "$undo" >/dev/null
+    repo_state | cmp -s - "$temp/stopped before" || fail "the printed undo did not restore the repository"
+    ok "adoption checks folders and plain files first, and a later failure prints the command that undoes it"
 
     # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
     # with neither, the kit supplies both.

@@ -301,6 +301,14 @@ adopt() {
         while read -r path; do
             [[ -z $path ]] || conflicts+=("$path is not a plain file")
         done < <(git -C "$target" ls-tree "refs/remotes/origin/$default" -- AGENTS.md CLAUDE.md | awk -F '\t' '$1 !~ /^100/ { print $2 }')
+        # The folders the install writes into must be folders, and the files it adds to, plain files.
+        found=$(git -C "$target" -c core.quotePath=true ls-tree -r -t --full-tree "refs/remotes/origin/$default" |
+            LC_ALL=C awk -F '\t' '
+            BEGIN { split("docs rules checks .github .github/workflows", list, " "); for (i in list) folder[list[i]] = 1 }
+            { split($1, meta, " "); lower = tolower($2) }
+            lower in folder && meta[1] != "040000" { print $2 " is not a folder" }
+            (lower == ".gitignore" || lower == ".gitattributes") && meta[1] !~ /^100/ { print $2 " is not a plain file" }')
+        while IFS= read -r path; do [[ -z $path ]] || conflicts+=("$path"); done <<<"$found"
         while IFS= read -r path; do
             [[ -z $path ]] || conflicts+=("commit $path carries a test lock line")
         done < <(git -C "$target" log --format=%h -E --grep='^(Tests|Test-change|Kit-change|Restores):' "refs/remotes/origin/$default")
@@ -353,7 +361,11 @@ adopt() {
         fi
     fi
 
-    trap - INT
+    # From here on, a failure or an interrupt prints how to undo what was done so far.
+    original=$target
+    trap 'exit 130' INT
+    trap 'if (($? != 0)); then printf "init: adoption stopped part way. To undo it, run this in %s: %s\n" "$original" "$undo" >&2; fi' EXIT
+    undo="git worktree remove --force $(printf '%q' "$dest") && git branch -D batch/adopt"
     git -C "$target" -c core.hooksPath=/dev/null worktree add -q --no-track -b batch/adopt "$dest" "refs/remotes/origin/$default"
     if [[ $(git -C "$target" config --local --type=bool --get extensions.worktreeConfig || :) != true ]]; then
         git -C "$target" config extensions.worktreeConfig true
@@ -362,17 +374,18 @@ adopt() {
         if [[ -n $prior_extension ]]; then
             restore_extension="git config extensions.worktreeConfig $(printf '%q' "$prior_extension")"
         fi
+        undo="$undo && $restore_extension"
     fi
     git -C "$dest" config --worktree core.hooksPath hooks
     [[ -z $chain_hooks ]] || git -C "$dest" config --worktree pod.hooks.chain "$chain_hooks"
     mkdir -p "$dest/.pod/adopt" "$dest/.pod/memory"
     write_map "$dest" "$default" >"$dest/.pod/adopt/map.md"
     printf 'Flow: adopt\nNext: ask the founder what this app does and who it is for.\n' >"$dest/.pod/memory/now.md"
-    original=$target target=$dest default_branch=$default
+    target=$dest default_branch=$default
     private=(${listed[@]+"${listed[@]}"})
 }
 
-adopting="" original="" default_branch="" restore_extension="" show_warning="" private=()
+adopting="" original="" default_branch="" restore_extension="" undo="" show_warning="" private=()
 if [[ ${2:-} == --adopt ]]; then
     adopting=yes
 elif [[ -e $target/pod.config || -L $target/pod.config ]]; then
@@ -391,8 +404,7 @@ else
         show_warning=yes
     fi
 fi
-[[ -z $adopting ]] || adopt
-trap - INT
+if [[ -n $adopting ]]; then adopt; else trap - INT; fi
 
 shopt -s dotglob nullglob
 for entry in docs rules stories .pod .pod/reports .github .github/workflows; do ensure_dir "$target/$entry"; done
@@ -539,8 +551,6 @@ register_file "Codex questions in the reply" .codex config.toml setting \
     "$(printf '%s\n' '# pod-works: no question box, so Codex asks you in its reply.' \
         '[tools.experimental_request_user_input]' 'enabled = false')"
 if [[ -n $adopting ]]; then
-    undo="git worktree remove --force $(printf '%q' "$target") && git branch -D batch/adopt"
-    [[ -z $restore_extension ]] || undo="$undo && $restore_extension"
     printf '%s\n' "pod-works is installed in $target, on batch/adopt from $default_branch. The original checkout is unchanged." \
         'For pod-works tasks, read guides/kit-rules.md first.' \
         'Using Codex? Set provider.default=codex in pod.config before git add.' \
