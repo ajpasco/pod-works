@@ -4254,10 +4254,11 @@ if [[ -n $terminal_tests ]]; then
 
         # A planning role names an entry just added to the working spec; review takes the committed spec only.
         printf 'New rule: name every route.\n' >NEW.md
-        printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n- `NEW.md`: routes\n' >docs/spec.md
+        printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n- `NEW.md`: routes\n- `config`: a folder\n- `rules/stack.md`: private\n' >docs/spec.md
         FAKE_MODE=final FAKE_VERDICT=pass
         expect 0 ./run-role survey-check product
         contains "$CALL_LOG" "\"$closed_root/CONTRIBUTING.md\", \"$closed_root/NEW.md\". Report"
+        contains "$CALL_LOG" 'Tell the founder these rule files docs/spec.md lists cannot be read: "docs/missing.md", "config", "rules/stack.md".'
         expect 0 ./run-role batch-review adopt
         contains "$CALL_LOG" "\"$closed_root/CONTRIBUTING.md\". Report"
         lacks "$CALL_LOG" NEW.md
@@ -4281,7 +4282,7 @@ if [[ -n $terminal_tests ]]; then
         expect 0 ./run-role survey product
         exact "$CALL_LOG.team" 'Last team rule: keep long files whole.'
         git checkout -q -- AGENTS.md
-        ok "planning roles name the working spec's rule entries and review the committed ones, unreadable ones go to the founder, and both team rule files, either alone or neither, and a long one are read in place, whole"
+        ok "planning roles name the working spec's rule entries and review the committed ones, missing, folder and private ones go to the founder by name, and both team rule files, either alone or neither, and a long one are read in place, whole"
 
         # A story worktree made before the adoption merge takes the batch worktree's hook settings, so the kit's
         # pre-commit runs there; the story path reads a rule found only in the team's file.
@@ -4331,7 +4332,7 @@ if [[ -n $terminal_tests ]]; then
         git switch -q side
         git commit -q --allow-empty -m "Side"
         git switch -q story/STR-0
-        git merge -q --no-ff --no-commit side >/dev/null
+        git merge -q --no-ff --no-commit side >/dev/null 2>&1
         printf 'MERGEPRIVATE\n' >config/master.key
         git add config/master.key
         git commit -qm "Merge side"

@@ -628,17 +628,17 @@ if ((${#content_paths[@]})); then snapshot_policy "$content_commit" "${content_p
 # An adopted project (init --adopt) keeps the kit's rules in guides/kit-rules.md: its root AGENTS.md and
 # CLAUDE.md are the team's, read in place as conventions, with each path docs/spec.md lists under
 # "## Rules in place" (a line "- `<path>`: <scope>"): the working spec for planning roles, which may have
-# just added one, the trusted spec for the rest. A listed path that cannot be read is named for the
-# founder. The clients' own instruction files stay off.
+# just added one, the trusted spec for the rest. A listed path that is not a readable regular file, or is
+# private to this role, is named for the founder. The clients' own instruction files stay off.
 kit_rules=AGENTS.md team_rules=() unreadable=()
 if [[ -f $policy/guides/kit-rules.md ]]; then
     kit_rules=guides/kit-rules.md
     while IFS=$'\t' read -r source path; do
-        if [[ -z $path || $path == /* || /$path/ == */../* || $path == *\"* || ! -e $project/$path || -L $project/$path ]]; then
+        if [[ -z $path || $path == /* || /$path/ == */../* || $path == *\"* || -L $project/$path ||
+            ! -f $project/$path || ! -r $project/$path ]] || { ((closing)) && closed "$path"; }; then
             [[ $source == spec && -n $path && $path != *\"* ]] && unreadable+=("$path")
             continue
         fi
-        if ((closing)) && closed "$path"; then continue; fi
         listed=0
         for named in ${team_rules[@]+"${team_rules[@]}"}; do [[ $named != "$path" ]] || listed=1; done
         ((listed)) || team_rules+=("$path")
