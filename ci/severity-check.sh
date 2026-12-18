@@ -3,7 +3,8 @@ set -eu
 
 # Run from the batch root before batch review, and after the founder changes the bug rules
 # (guides/defects.md). Each `severity.<category>=<lowest>-<highest>` line in pod.config replaces that
-# category's limits below; data and security always stay critical. The kit's words in
+# category's limits below. The limits hold for open bugs; a bug with `Status: fixed` keeps the rating it
+# was fixed with. Data and security always stay critical, whatever the status. The kit's words in
 # rules/project.md, the founder's bug rules included, stay within 150. A rules/project.md the project
 # already had when the kit's pod.config was first committed is the team's own and is not counted.
 shopt -s nullglob
@@ -90,6 +91,7 @@ for story in stories/BUG-*.md stories/B-*.md; do
         /^Severity:/ { severity = $0; sub(/^Severity: /, "", severity); severities++ }
         /^Category:/ { category = $0; sub(/^Category: /, "", category); categories++ }
         /^Workaround: [^[:space:]]/ { workaround = 1 }
+        /^Status: fixed[ \t\r]*$/ { fixed = 1 }
         END {
             if (severities != 1 || severity !~ /^(critical|high|medium|low)$/)
                 problem("expected one Severity: critical|high|medium|low line")
@@ -99,6 +101,7 @@ for story in stories/BUG-*.md stories/B-*.md; do
                 # Without an override, a core flow with a workaround may be rated lower.
                 low = lowest[category]; high = highest[category]
                 if (category == "core-flow" && workaround && !(category in from)) low = 1
+                if (fixed && category !~ /^(data|security)$/) { low = 1; high = 4 }
                 if (low == high && rank[severity] != low) problem(category " must be " name[low] from[category])
                 else if (rank[severity] < low) problem(category " must be at least " name[low] from[category])
                 else if (rank[severity] > high) problem(category " must be at most " name[high] from[category])

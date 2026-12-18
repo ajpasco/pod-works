@@ -326,6 +326,17 @@ printf 'Severity: low\nCategory: core-flow\nWorkaround: reload the page\n' >stor
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "stories/BUG-4.md: visual must be high under pod.config"
 exact "$temp/output" "stories/BUG-5.md: core-flow must be at least medium under pod.config"
+# The limits hold for open bugs only, so a changed limit never rejects a fixed bug; data and security stay critical.
+rm stories/*.md
+printf 'Severity: medium\nCategory: visual\nStatus: fixed\n' >stories/BUG-4.md
+printf 'Severity: critical\nCategory: test\nStatus: fixed\n' >stories/BUG-5.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: low\nCategory: data\nStatus: fixed\n' >stories/BUG-6.md
+printf 'Severity: medium\nCategory: security\nStatus: fixed\n' >stories/BUG-7.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-6.md: data must be critical"
+exact "$temp/output" "stories/BUG-7.md: security must be critical"
+lacks "$temp/output" "BUG-4"
 rm stories/*.md
 for line in severity.data=high-critical severity.security=low-low severity.visual=high-low severity.speed=low-high \
     severity.visual=urgent 'severity.visual = low-high'; do
