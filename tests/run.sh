@@ -592,6 +592,15 @@ lacks .pod/screenshots/findings/index.html 'TOPSECRET'
 equal "$(grep -c 'This file is a link, so it was not read or shown.' .pod/screenshots/findings/index.html)" 4
 contains .pod/screenshots/findings/index.html '1. A real finding. Severity: medium.'
 contains .pod/screenshots/findings/index.html '<h3>PRD check: is a link, not read</h3>'
+# A linked stories folder is not even listed, so neither a title nor a body from its target shows.
+mkdir "$temp/findings-stories-target"
+printf '# BUG-1: TOPSECRET title\nSeverity: critical\nCategory: data\nTOPSECRET body\n' >"$temp/findings-stories-target/BUG-1.md"
+rm -rf stories
+ln -s "$temp/findings-stories-target" stories
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Open bugs: unknown. The stories folder is a link, not read."
+lacks "$temp/output" TOPSECRET
+lacks .pod/screenshots/findings/index.html TOPSECRET
 ok "findings never reads a link, counts a linked bug as unrated, reads the first verdict, and leaves a screens page with a script alone"
 
 # Titles: every critical, high and unrated bug is named with its one-line title, however many there are. The title

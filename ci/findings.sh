@@ -10,6 +10,7 @@ set -eu
 #   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated. Each critical,
 #   high and unrated bug is named with its title: the text of a first line `# <id>: <title>` (or with
 #   one dash), unless it holds a control character. A file that cannot be read or is a link has none.
+#   A linked stories folder is never read: the bugs are then unknown.
 # - Checks: per checker role, the newest report whose `verdict:` is pass or changes, and any newer one
 #   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
 #   filed as bugs, so the bug files cover them. A passing check may still list findings.
@@ -47,9 +48,12 @@ title() {
 }
 
 # Open bugs, most serious first: rank, number, severity, file, title. A file that cannot be read is
-# unrated and untitled, and so is a link, which is never read: its target could be anywhere.
+# unrated and untitled, and so is a link, which is never read: its target could be anywhere. A linked
+# stories folder is not even listed.
 : >"$work/bugs"
-for bug in stories/BUG-*.md stories/B-*.md; do
+bugs=()
+[[ -L stories ]] || bugs=(stories/BUG-*.md stories/B-*.md)
+for bug in ${bugs[@]+"${bugs[@]}"}; do
     [[ -L $bug || -f $bug ]] || continue
     number=${bug##*/}
     number=${number#*-}
@@ -104,7 +108,13 @@ counts=""
 for pair in "critical $critical" "high $high" "medium $medium" "low $low" "unrated $unrated"; do
     [[ ${pair#* } == 0 ]] || counts="${counts:+$counts, }${pair#* } ${pair%% *}"
 done
-if [[ -n $counts ]]; then printf "Open bugs: %s.\n" "$counts" >"$work/lines"; else printf "No open bugs.\n" >"$work/lines"; fi
+if [[ -L stories ]]; then
+    printf "Open bugs: unknown. The stories folder is a link, not read.\n" >"$work/lines"
+elif [[ -n $counts ]]; then
+    printf "Open bugs: %s.\n" "$counts" >"$work/lines"
+else
+    printf "No open bugs.\n" >"$work/lines"
+fi
 # Critical, high and unrated bugs by name and title, one a line, however many there are.
 while IFS=$'\t' read -r rank _ severity bug heading; do
     ((rank <= 3)) || continue
