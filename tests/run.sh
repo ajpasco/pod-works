@@ -387,6 +387,33 @@ expect 0 "$kit/ci/severity-check.sh"
 printf 'over\n' >>rules/project.md
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+# A file git takes for binary, or cannot read, fails rather than counting nothing.
+printf '\000\n' >>rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: not read as text"
+git checkout -q -- rules/project.md
+if [[ $(id -u) != 0 ]]; then
+    chmod 000 rules/project.md
+    expect 1 "$kit/ci/severity-check.sh"
+    exact "$temp/output" "rules/project.md: not read as text"
+    chmod 644 rules/project.md
+fi
+# Words added within a team line count one by one, never the team's words around them.
+new_repo "$temp/severity-line"
+mkdir rules
+for ((i = 1; i <= 160; i++)); do printf 'team '; done >rules/project.md
+printf '\n' >>rules/project.md
+git add rules
+git commit -qm "The team's own rules, on one line"
+printf 'provider.default=claude\n' >pod.config
+git add pod.config
+git commit -qm "Add the kit"
+sed 's/^team /team kit /' rules/project.md >"$temp/line" && cp "$temp/line" rules/project.md
+expect 0 "$kit/ci/severity-check.sh"
+sed 's/^team kit /team kit '"$(for ((i = 1; i <= 150; i++)); do printf 'more '; done)"'/' rules/project.md >"$temp/line"
+cp "$temp/line" rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
 new_repo "$temp/severity-along"
 mkdir rules
 cp "$temp/severity/rules/project.md" rules/project.md

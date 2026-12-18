@@ -6,8 +6,8 @@ set -eu
 # category's limits below. The limits hold for open bugs; a bug with `Status: fixed` keeps the rating it
 # was fixed with, and a bug file with more than one Status line fails. Data and security always stay
 # critical, whatever the status. The kit's words in rules/project.md, the founder's bug rules included,
-# stay within 150: every word on a line added since the commit that first added pod.config. Only the
-# team's text from before that commit is not counted.
+# stay within 150: every word added since the commit that first added pod.config, within the team's
+# lines too. Only the team's text from before that commit is not counted.
 shopt -s nullglob
 status=0
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
@@ -55,10 +55,21 @@ if linked rules/project.md; then
     printf "rules/project.md: a link, not read\n" >&2
     status=1
 elif [[ -f rules/project.md ]]; then
+    # Git's word diff against the file before pod.config (or none) gives each word added, within a team
+    # line too. A file it takes for binary, or cannot read, fails rather than counting nothing.
     installed=$(git log --diff-filter=A --format=%H -- pod.config 2>/dev/null | tail -n 1)
-    words=$(diff -- <(if [[ -n $installed ]]; then git cat-file blob "$installed^:rules/project.md" 2>/dev/null; fi) \
-        rules/project.md | sed -n 's/^> //p' | wc -w | tr -d ' ')
-    if ((words > 150)); then
+    before=$(mktemp)
+    added=$(mktemp)
+    trap 'rm -f -- "$before" "$added"' EXIT
+    if [[ -n $installed ]]; then git cat-file blob "$installed^:rules/project.md" >"$before" 2>/dev/null || :; fi
+    code=0
+    git diff --no-index --no-color --no-ext-diff --no-textconv --word-diff=porcelain -- "$before" rules/project.md \
+        >"$added" 2>/dev/null || code=$?
+    words=$(sed -n '/^@@/,$s/^+//p' "$added" | wc -w | tr -d ' ')
+    if ((code > 1)) || grep -q '^Binary files ' "$added"; then
+        printf "rules/project.md: not read as text\n" >&2
+        status=1
+    elif ((words > 150)); then
         printf "rules/project.md: %s words of kit text, over 150\n" "$words" >&2
         status=1
     fi
