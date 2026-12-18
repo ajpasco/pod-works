@@ -1143,10 +1143,33 @@ git update-ref refs/remotes/origin/main HEAD
 git switch -qC story/STR-1 "$rules_base"
 git merge -q --no-ff --no-edit batch/planned
 check_kit 0 batch/rules story/STR-1 "$rules_base"
+# Matching main is not enough: a story cannot put main's older copy back over the batch's newer rules, or remove
+# rules main never had. A merge of main into the batch passes when both changed the file apart.
+git update-ref refs/remotes/origin/main "$rules_base"
+git switch -qC story/STR-1 batch/planned
+git show "$rules_base:rules/project.md" >rules/project.md
+git commit -qam "Put main's older rules back"
+check_kit 1 batch/planned story/STR-1 batch/planned
+contains "$temp/output" rules/project.md
+git update-ref refs/remotes/origin/main "$rules_base~1"
+git switch -qC story/STR-1 "$rules_base"
+git rm -q rules/project.md
+git commit -qm "Remove rules main never had"
+check_kit 1 batch/rules story/STR-1 "$rules_base"
+contains "$temp/output" rules/project.md
+git switch -qc main-heading "$rules_base"
+printf '## Bug severity, agreed with the founder
+Checkout bugs are at least high.
+' >rules/project.md
+git commit -qam "Main renames the heading"
+git update-ref refs/remotes/origin/main HEAD
+git switch -qC story/STR-1 batch/planned
+git merge -q --no-ff --no-edit main-heading >/dev/null
+check_kit 0 batch/planned story/STR-1 batch/planned
 contains "$kit/AGENTS.md" 'Batch pull requests also protect `.github/workflows/`, `rules/project.md` and agent configuration'
 contains "$kit/roles/review.md" 'So are changes to rule files, other kit files,'
 contains "$kit/roles/batch-review.md" 'Changes to kit files, rule files, agent configuration'
-ok "stories cannot edit, delete, rename or link rules/project.md, may change other rule files, which review flags for the founder, and may sync it from main"
+ok "stories cannot edit, delete, rename, link or roll back rules/project.md, may change other rule files, which review flags for the founder, and may sync it from main"
 
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)

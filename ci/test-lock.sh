@@ -95,7 +95,7 @@ protected_diff() {
 }
 
 check_kit() {
-    local target_tree main_head shared_main common path
+    local target_tree main_head shared_main common path rules synced
     local -a kit_paths project_paths batch_paths
     case $base_ref in
         "$main_branch"|batch/*|release) ;;
@@ -135,7 +135,20 @@ check_kit() {
         die "private files stay closed to stories"
     fi
 
-    batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows' ':(top,literal)rules/project.md'
+    # rules/project.md, the founder's bug rules, also changes in the batch's planning. The merge result keeps
+    # the batch's copy, or the one a clean merge of main into the batch gives: matching main alone could put
+    # main's older rules back over the batch's newer ones, or remove rules main never had.
+    rules=':(top,literal)rules/project.md'
+    if ! protected_diff --quiet "$base" "$target_tree" -- "$rules"; then
+        synced=""
+        if [[ -n $main_head ]]; then
+            synced=$(git merge-tree --write-tree --no-messages "$base" "$main_head") || synced=""
+        fi
+        if [[ -z $synced ]] || ! protected_diff --quiet "${synced%%$'\n'*}" "$target_tree" -- "$rules"; then
+            die "pull request would change rules/project.md in $base_ref: keep the batch's copy, or sync main into the batch"
+        fi
+    fi
+    batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows'
         ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/AGENTS.override.md'
         ':(glob)**/CLAUDE.local.md' ':(glob)**/.mcp.json'
         ':(glob)**/.agents' ':(glob)**/.agents/**' ':(glob)**/.codex' ':(glob)**/.codex/**'
