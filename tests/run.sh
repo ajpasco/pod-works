@@ -337,6 +337,12 @@ expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "stories/BUG-6.md: data must be critical"
 exact "$temp/output" "stories/BUG-7.md: security must be critical"
 lacks "$temp/output" "BUG-4"
+# Two Status lines may contradict each other, so the bug is not taken as fixed.
+rm stories/BUG-6.md stories/BUG-7.md
+printf 'Severity: medium\nCategory: visual\nStatus: fixed\nStatus: open\n' >stories/BUG-8.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-8.md: expected at most one Status: line"
+lacks "$temp/output" "BUG-4"
 rm stories/*.md
 for line in severity.data=high-critical severity.security=low-low severity.visual=high-low severity.speed=low-high \
     severity.visual=urgent 'severity.visual = low-high'; do

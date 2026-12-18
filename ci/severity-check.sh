@@ -4,9 +4,10 @@ set -eu
 # Run from the batch root before batch review, and after the founder changes the bug rules
 # (guides/defects.md). Each `severity.<category>=<lowest>-<highest>` line in pod.config replaces that
 # category's limits below. The limits hold for open bugs; a bug with `Status: fixed` keeps the rating it
-# was fixed with. Data and security always stay critical, whatever the status. The kit's words in
-# rules/project.md, the founder's bug rules included, stay within 150: every word on a line added since
-# the commit that first added pod.config. Only the team's text from before that commit is not counted.
+# was fixed with, and a bug file with more than one Status line fails. Data and security always stay
+# critical, whatever the status. The kit's words in rules/project.md, the founder's bug rules included,
+# stay within 150: every word on a line added since the commit that first added pod.config. Only the
+# team's text from before that commit is not counted.
 shopt -s nullglob
 status=0
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
@@ -90,12 +91,15 @@ for story in stories/BUG-*.md stories/B-*.md; do
         /^Severity:/ { severity = $0; sub(/^Severity: /, "", severity); severities++ }
         /^Category:/ { category = $0; sub(/^Category: /, "", category); categories++ }
         /^Workaround: [^[:space:]]/ { workaround = 1 }
+        /^Status:/ { statuses++ }
         /^Status: fixed[ \t\r]*$/ { fixed = 1 }
         END {
             if (severities != 1 || severity !~ /^(critical|high|medium|low)$/)
                 problem("expected one Severity: critical|high|medium|low line")
             if (categories != 1 || category !~ /^(data|security|core-flow|deploy|prd|visual|test)$/)
                 problem("expected one Category: data|security|core-flow|deploy|prd|visual|test line")
+            # Two Status lines may contradict each other, so neither is taken: a fixed bug is not assumed.
+            if (statuses > 1) problem("expected at most one Status: line")
             if (!failed) {
                 # Without an override, a core flow with a workaround may be rated lower.
                 low = lowest[category]; high = highest[category]
