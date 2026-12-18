@@ -4193,12 +4193,15 @@ if [[ -n $terminal_tests ]]; then
         git add -A
         git commit -qm "Team files"
         git update-ref refs/remotes/origin/develop HEAD
-        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        git clone -q --bare --single-branch --branch develop . "$temp/closed origin.git"
+        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/Équipe.toml\n' 'keep this list:' $'\n' -- \
+            env PATH="$mac" "$kit/init" "$PWD" --adopt
+        # GitHub stands in as a local copy from here, so --findings can fetch.
+        git remote set-url origin "$temp/closed origin.git"
         cd "$temp/closed app-adopt"
         closed_kit=$PWD
         closed_root=$(git rev-parse --show-toplevel)
-        # The fixed capture keeps a path's case and Unicode; this stands in for it.
-        printf 'private=config/Équipe.toml\n' >>pod.config
+        exact pod.config 'private=config/Équipe.toml'
         printf 'bin.claude=%s\nbin.codex=%s\n' "$temp/roles/bin/claude" "$temp/roles/bin/codex" >>pod.config
         printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n\n## Tests\n' >docs/spec.md
         git add -A
@@ -4349,12 +4352,26 @@ if [[ -n $terminal_tests ]]; then
         exact "$temp/output" 'After: severity.visual=medium-high'
         lacks "$temp/output" 'missing.md'
         git checkout -q -- CONTRIBUTING.md pod.config
-        rm stories/STR-0.md rules/team.md
+        rm rules/team.md
+        # Once batch/adopt is on GitHub, its merge shows the branch as pushed, not this worktree; when GitHub cannot
+        # answer, no rule file shows and the approval waits.
+        git add stories/STR-0.md
+        git commit -qm "STR-0: the story"
+        git remote set-url origin "$temp/closed missing.git"
+        expect 0 ./run-role --findings
+        exact "$temp/output" 'Rule files are not shown: batch/adopt could not be confirmed against GitHub, so wait to approve the merge.'
+        git remote set-url origin "$temp/closed origin.git"
+        git push -q origin batch/adopt
+        printf 'Unpushed rule.\n' >>CONTRIBUTING.md
+        expect 0 ./run-role --findings
+        exact "$temp/output" 'After: <!-- pod-works:start -->'
+        lacks "$temp/output" 'Unpushed rule.'
+        git checkout -q -- CONTRIBUTING.md
         here=$(git rev-parse HEAD)
         expect 1 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/develop %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
         contains "$temp/output" 'direct pushes to develop are forbidden'
         expect 0 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/batch/adopt %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
-        ok "findings shows rule and severity changes against origin/develop, and pre-push protects develop"
+        ok "findings shows rule and severity changes against origin/develop, the worktree before batch/adopt is pushed and the pushed branch after, and pre-push protects develop"
 
         # After the adoption merge develop is main: roles launch from it, not from a branch named main, a kit pull
         # request into it must be kit-only, and the hosted lock fetches it.

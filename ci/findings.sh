@@ -19,8 +19,9 @@ set -eu
 #   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
 #   Before and its added lines under After, with no Git IDs. On a batch branch stories and rule files are
 #   read from the branch on GitHub, fetched first, which its pull request merges; if it cannot be fetched
-#   no rule file shows and the merge approval waits. Elsewhere, as in planning, the working files. They are
-#   shown, never interpreted. A link is named and never read.
+#   no rule file shows and the merge approval waits. Elsewhere, as in planning, the working files, and so on
+#   batch/adopt before GitHub has it. Main is branch.main in pod.config when set. They are shown, never
+#   interpreted. A link is named and never read.
 #
 # It prints the counts and verdicts and the path of a page, written on every run, holding them and
 # every open bug, the mockup findings and those check reports in full, escaped, with no script and
@@ -327,6 +328,13 @@ case $(git symbolic-ref -q HEAD || :) in
         if GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags origin "+refs/heads/$merging:refs/remotes/origin/$merging" \
             </dev/null >/dev/null 2>&1; then
             pushed=$(git rev-parse -q --verify "refs/remotes/origin/$merging^{commit}") || pushed=""
+        elif [[ $merging == batch/adopt ]]; then
+            # Before the adoption pull request GitHub has no batch/adopt (ls-remote exits 2): the founder's
+            # "adopt" approves this worktree, so its working files show, against the default branch.
+            absent=0
+            GIT_TERMINAL_PROMPT=0 git ls-remote -q --exit-code origin refs/heads/batch/adopt </dev/null >/dev/null 2>&1 ||
+                absent=$?
+            [[ $absent != 2 ]] || merging=""
         fi
         ;;
 esac
@@ -393,13 +401,15 @@ elif ((!planning)); then
     main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
     rules_base=$(git rev-parse -q --verify "refs/remotes/origin/${main_branch:-main}^{commit}") || rules_base=""
     rules_head=$pushed
+    # A file as it merges: from the pushed batch, else the working copy, never through a link.
+    merged() { if [[ -n $rules_head ]]; then git cat-file blob "$rules_head:$1" 2>/dev/null; elif ! linked "$1"; then cat -- "$1" 2>/dev/null; fi; }
     sources=(':(top,literal)rules')
     if [[ -f guides/kit-rules.md ]]; then
         sources+=(':(top,literal)AGENTS.md' ':(top,literal)CLAUDE.md')
         while IFS= read -r path; do
             [[ -z $path ]] || sources+=(":(top,literal)$path")
         done < <(awk '{ sub(/\r$/, "") } /^## / { on = ($0 == "## Rules in place"); next }
-            on && match($0, /^- `[^`]+`/) { print substr($0, 4, RLENGTH - 4) }' docs/spec.md 2>/dev/null)
+            on && match($0, /^- `[^`]+`/) { print substr($0, 4, RLENGTH - 4) }' < <(merged docs/spec.md || :))
     fi
     while IFS= read -r -d '' path; do
         rule_change "$path" >>"$work/lines"
@@ -414,7 +424,7 @@ elif ((!planning)); then
     # The founder's severity.<category> lines in pod.config, only those that changed.
     if [[ -n $rules_base ]]; then git show "$rules_base:pod.config" 2>/dev/null | grep '^severity\.' >"$work/rule-before" || :; fi
     [[ -n $rules_base ]] || : >"$work/rule-before"
-    grep '^severity\.' pod.config >"$work/rule-after" 2>/dev/null || :
+    { merged pod.config || :; } | grep '^severity\.' >"$work/rule-after" || :
     if ! cmp -s "$work/rule-before" "$work/rule-after"; then
         printf "Bug severity rules in pod.config, before and after:\n" >>"$work/lines"
         diff -- "$work/rule-before" "$work/rule-after" | awk '/^< / { print "Before: " substr($0, 3) } /^> / { print "After: " substr($0, 3) }' >>"$work/lines"
