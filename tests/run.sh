@@ -3764,7 +3764,9 @@ if [[ -n $terminal_tests ]]; then
     original=$PWD
     printf '# Team rules\nUse tabs.' >AGENTS.md
     cp AGENTS.md "$temp/team agents"
-    git add AGENTS.md
+    printf 'k\n' >"config/équipe.KEY"
+    printf 'k\n' >"config/odd"$'\n'"name.key"
+    git add AGENTS.md config
     git commit -qm "Team rules"
     git update-ref refs/remotes/origin/develop HEAD
     git checkout -q -b feature
@@ -3778,14 +3780,17 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" "$warning_text"
     exact "$temp/output" 'init: nothing was changed.'
     repo_state | cmp -s - "$temp/team before" || fail "a declined adoption changed the project"
-    expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/settings.yml\n' 'keep this list:' $'../outside\n' \
-        'keep this list:' $'\n' "kit's in the adoption worktree?" $'yes\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    expect 0 on_terminal 'Continue?' $' Yes\n' 'keep this list:' $'Config/Billing.TOML\n' 'keep this list:' $'../outside\n' \
+        'keep this list:' $'notes.txt \n' 'keep this list:' $'\n' "kit's in the adoption worktree?" $'YES\n' -- \
+        env PATH="$mac" "$kit/init" "$PWD" --adopt
     cp "$temp/output" "$temp/adopted output"
     equal "$(grep -Fc 'Builders run as you' "$temp/output")" 1
     exact "$temp/output" "$warning_text"
     exact "$temp/output" '  config/master.key'
-    exact "$temp/output" '  added config/settings.yml'
-    exact "$temp/output" 'Give a path inside the project, such as config/secrets.yml.'
+    exact "$temp/output" '  config/équipe.KEY'
+    exact "$temp/output" "  left out, as pod.config cannot hold its name: \$'config/odd\\nname.key'"
+    exact "$temp/output" '  added Config/Billing.TOML'
+    equal "$(grep -c '^Give a path inside the project, such as config/secrets.yml, with no space' "$temp/output")" 2
     exact "$temp/output" 'Your Git hooks stay as they are: pre-commit.'
     exact "$temp/output" 'For pod-works tasks, read guides/kit-rules.md first.'
     contains "$temp/output" 'on batch/adopt from develop. The original checkout is unchanged.'
@@ -3797,8 +3802,11 @@ if [[ -n $terminal_tests ]]; then
     [[ ! -e src/wip.js ]] || fail "the adoption worktree took the checked-out branch, not the default branch"
     exact pod.config 'branch.main=develop'
     exact pod.config 'private=config/master.key'
-    exact pod.config 'private=config/settings.yml'
+    exact pod.config 'private=config/équipe.KEY'
+    exact pod.config 'private=Config/Billing.TOML'
     lacks pod.config outside
+    lacks pod.config notes.txt
+    lacks pod.config odd
     exact .pod/memory/now.md 'Flow: adopt'
     for section in '## Areas' '## Rules' '## Tests' '## Build tools' '## Deployment triggers' '## Documents'; do
         exact .pod/adopt/map.md "$section"
@@ -3840,7 +3848,7 @@ if [[ -n $terminal_tests ]]; then
     eval "$undo" >/dev/null
     repo_state | cmp -s - "$temp/team before" || fail "removal did not restore the repository"
     cmp -s AGENTS.md "$temp/team agents" || fail "the team's AGENTS.md text did not survive removal"
-    ok "adoption warns once, asks Continue?, keeps a private list and the team's hook, installs on batch/adopt from the default branch, and removes cleanly"
+    ok "adoption warns once, asks Continue?, keeps a private list exactly as named and the team's hook, installs on batch/adopt from the default branch, and removes cleanly"
 
     # A failure after the worktree exists names the command that undoes it; here mkdir fails.
     team_repo "$temp/stopped app"

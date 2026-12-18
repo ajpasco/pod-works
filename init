@@ -132,15 +132,24 @@ pointer=('<!-- pod-works:start -->'
     '<!-- pod-works:end -->')
 # Before anything is written, an interrupt or the end of input leaves everything as it was.
 trap 'printf "\ninit: nothing was changed.\n"; exit 130' INT
-# Reads one answer from the terminal into answer, trimmed and in lower case.
+# Reads one answer from the terminal into answer, exactly as typed.
 answer_line() {
     if ! IFS= read -r answer; then printf "\ninit: nothing was changed.\n"; exit 1; fi
-    answer=$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
 }
+# A yes or no question: only here do letter case and surrounding spaces not count.
 ask() {
+    local reply
     printf '%s ' "$1"
     answer_line
-    [[ $answer == yes || $answer == y ]]
+    reply=$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    [[ $reply == yes || $reply == y ]]
+}
+# A path a private= line holds as it is: inside the project, on one line, with no space at either
+# end, no leading # and no " #", which pod.config reads as a note.
+listable() {
+    case $1 in
+        "" | /* | .. | ../* | */../* | */.. | *[[:cntrl:]]* | [[:space:]]* | *[[:space:]] | *[[:space:]]#* | \#*) return 1 ;;
+    esac
 }
 # Paths that show existing code: source files, build manifests and framework scaffolds, tracked or
 # untracked, nested too, outside generated caches. Specs, mockups and documents alone are no app.
@@ -244,7 +253,7 @@ write_map() {
 # then makes the adoption worktree on batch/adopt and points the install at it.
 adopt() {
     local origin github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
-    local proposed listed=() common prior_extension
+    local listed=() unlisted=() common prior_extension
     if [[ $(uname -s) != Darwin ]]; then
         printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
         exit 1
@@ -326,20 +335,28 @@ adopt() {
     printf '%s\n' "$warning"
     ask "Continue?" || { printf 'init: nothing was changed.\n'; exit 1; }
 
-    proposed=$(git -C "$target" -c core.quotePath=true ls-tree -r --name-only --full-tree "refs/remotes/origin/$default" |
-        LC_ALL=C awk '{ name = tolower($0); sub(/.*\//, "", name) }
-            name ~ /\.(pem|key|p12|pfx|jks|keystore)$/ || name ~ /^id_(rsa|dsa|ecdsa|ed25519)/ || name ~ /secret|credential/ ||
-            (name ~ /^\.env/ && name != ".env.example") { print }')
-    while IFS= read -r path; do [[ -z $path ]] || listed+=("$path"); done <<<"$proposed"
+    # Tracked names that look private, in any letter case, read exactly as Git stores them.
+    shopt -s nocasematch
+    while IFS= read -r -d "" path; do
+        case ${path##*/} in
+            .env.example) ;;
+            *.pem | *.key | *.p12 | *.pfx | *.jks | *.keystore | id_rsa* | id_dsa* | id_ecdsa* | id_ed25519* | *secret* | \
+                *credential* | .env*)
+                if listable "$path"; then listed+=("$path"); else unlisted+=("$path"); fi
+                ;;
+        esac
+    done < <(git -C "$target" ls-tree -r -z --name-only --full-tree "refs/remotes/origin/$default")
+    shopt -u nocasematch
     printf 'Private files: roles that read and plan never open these.\n'
     if ((${#listed[@]})); then printf '  %s\n' "${listed[@]}"; else printf '  (none yet)\n'; fi
+    for path in ${unlisted[@]+"${unlisted[@]}"}; do printf '  left out, as pod.config cannot hold its name: %q\n' "$path"; done
     while :; do
         printf 'Add a path, or press Enter to keep this list: '
         answer_line
-        path=$(printf '%s' "$answer" | sed 's#^\./##')
+        path=${answer#./}
         [[ -n $path ]] || break
-        if [[ $path == /* || $path == ..* || $path == */../* || $path == */.. || $path == *[[:space:]]#* ]]; then
-            printf 'Give a path inside the project, such as config/secrets.yml.\n'
+        if ! listable "$path"; then
+            printf 'Give a path inside the project, such as config/secrets.yml, with no space at either end, no leading # and no space before a #.\n'
             continue
         fi
         listed+=("$path")
