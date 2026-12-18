@@ -290,7 +290,7 @@ adopt() {
         done < <(git -C "$target" ls-tree "refs/remotes/origin/$default" -- AGENTS.md CLAUDE.md | awk -F '\t' '$1 !~ /^100/ { print $2 }')
         while IFS= read -r path; do
             [[ -z $path ]] || conflicts+=("commit $path carries a test lock line")
-        done < <(git -C "$target" log --format='%h (%s)' -E --grep='^(Tests|Test-change|Kit-change|Restores):' "refs/remotes/origin/$default")
+        done < <(git -C "$target" log --format=%h -E --grep='^(Tests|Test-change|Kit-change|Restores):' "refs/remotes/origin/$default")
     fi
     if ((${#conflicts[@]})); then
         printf 'init: adoption cannot start:\n' >&2

@@ -1281,7 +1281,9 @@ exact "$temp/output" "secret-scan: possible secret at $(git rev-parse --short HE
 lacks "$temp/output" 0123456789ABCDEF
 expect 0 "$kit/ci/secret-scan.sh" --commits "$scan_base..$scan_base"
 expect 2 "$kit/ci/secret-scan.sh" --commits "no-such-branch..HEAD"
-contains "$temp/output" "the scan could not read everything, so it cannot pass"
+exact "$temp/output" "secret-scan: could not read the commits asked for."
+exact "$temp/output" "secret-scan: an incomplete scan cannot pass."
+lacks "$temp/output" no-such-branch
 contains "$kit/templates/pod.yml" 'run: bash ci/secret-scan.sh --commits "origin/$BASE_REF..HEAD"'
 ok "the pull request scan finds a removed secret and a merge's own, by commit, file and line, with values hidden"
 printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
@@ -3666,7 +3668,7 @@ if [[ -n $terminal_tests ]]; then
     printf 'old PRD\n' >docs/prd.md
     ln -s docs/prd.md AGENTS.md
     git add -A
-    git commit -qm "Collide" -m "Tests: STR-1"
+    git commit -qm "Tests: STR-1 token $(printf '%s%s' sk_live_ 0123456789abcdefWXYZ)"
     git update-ref refs/remotes/origin/develop HEAD
     git branch batch/adopt
     repo_state >"$temp/colliding before"
@@ -3675,7 +3677,8 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" '  path collision: hooks (the project has Hooks/notes.md)'
     exact "$temp/output" '  path collision: docs/prd.md (the project has docs/prd.md)'
     exact "$temp/output" '  AGENTS.md is not a plain file'
-    exact "$temp/output" "  commit $(git rev-parse --short HEAD) (Collide) carries a test lock line"
+    exact "$temp/output" "  commit $(git rev-parse --short HEAD) carries a test lock line"
+    lacks "$temp/output" 0123456789abcdefWXYZ
     exact "$temp/output" '  a batch/adopt branch already exists'
     exact "$temp/output" 'init: nothing was changed.'
     lacks "$temp/output" "$warning_text"
@@ -3713,7 +3716,8 @@ if [[ -n $terminal_tests ]]; then
         printf 'unreadable\n' >unreadable.txt
         chmod 000 unreadable.txt
         expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
-        contains "$temp/output" 'the scan could not read everything, so it cannot pass'
+        exact "$temp/output" 'secret-scan: could not read the working tree.'
+        lacks "$temp/output" 'Permission denied'
         exact "$temp/output" 'The secret scan did not finish, so adoption cannot go on.'
         rm -f unreadable.txt
     fi

@@ -82,49 +82,62 @@ errors=$(mktemp)
 findings=$(mktemp)
 listed=$(mktemp)
 trap 'rm -f "$errors" "$findings" "$listed"' EXIT
-incomplete=""
+# The reads that failed, by name. Git's own messages are not shown: they can quote the text read.
+incomplete=()
+# read_ok <name> <ok>: a read counts only when its exit statuses were fine and it wrote no error.
+read_ok() {
+    if [[ $2 != yes || -s $errors ]]; then incomplete+=("$1"); fi
+    : >"$errors"
+}
 case ${1:-} in
     --staged)
         [[ $# == 1 ]] || usage
-        git diff --cached --no-renames --diff-filter=ACMT --name-only -z >"$listed"
+        ok=yes
+        git diff --cached --no-renames --diff-filter=ACMT --name-only -z >"$listed" 2>"$errors" || ok=""
+        read_ok "the list of staged files" "$ok"
         paths=()
         while IFS= read -r -d "" path; do paths+=("$path"); done <"$listed"
         if ((${#paths[@]})); then
-            git "${grep_args[@]}" --cached -- "${paths[@]}" 2>>"$errors" | from_grep | check >>"$findings"
-            [[ ${PIPESTATUS[0]} -le 1 ]] || incomplete=yes
+            git "${grep_args[@]}" --cached -- "${paths[@]}" 2>"$errors" | from_grep | check >>"$findings"
+            if [[ ${PIPESTATUS[0]} -le 1 ]]; then ok=yes; else ok=""; fi
+            read_ok "the staged files" "$ok"
         fi
         ;;
     --commits)
         [[ $# == 2 ]] || usage
-        patches "$2" 2>>"$errors" | added_lines | grep -E -e "$secret" -e "$url" | check >>"$findings"
-        [[ ${PIPESTATUS[0]} == 0 && ${PIPESTATUS[1]} == 0 && ${PIPESTATUS[2]} -le 1 ]] || incomplete=yes
+        patches "$2" 2>"$errors" | added_lines | grep -E -e "$secret" -e "$url" | check >>"$findings"
+        if [[ ${PIPESTATUS[0]} == 0 && ${PIPESTATUS[1]} == 0 && ${PIPESTATUS[2]} -le 1 ]]; then ok=yes; else ok=""; fi
+        read_ok "the commits asked for" "$ok"
         ;;
     --project)
         [[ $# == 1 ]] || usage
-        for files in --untracked --cached; do
-            git "${grep_args[@]}" "$files" 2>>"$errors" | from_grep | check >>"$findings"
-            [[ ${PIPESTATUS[0]} -le 1 ]] || incomplete=yes
-        done
+        git "${grep_args[@]}" --untracked 2>"$errors" | from_grep | check >>"$findings"
+        if [[ ${PIPESTATUS[0]} -le 1 ]]; then ok=yes; else ok=""; fi
+        read_ok "the working tree" "$ok"
+        git "${grep_args[@]}" --cached 2>"$errors" | from_grep | check >>"$findings"
+        if [[ ${PIPESTATUS[0]} -le 1 ]]; then ok=yes; else ok=""; fi
+        read_ok "the staged files" "$ok"
         if [[ -n $(git for-each-ref --count=1) ]]; then
-            patches --all 2>>"$errors" | added_lines | grep -E -e "$secret" -e "$url" | check >>"$findings"
-            [[ ${PIPESTATUS[0]} == 0 && ${PIPESTATUS[1]} == 0 && ${PIPESTATUS[2]} -le 1 ]] || incomplete=yes
+            patches --all 2>"$errors" | added_lines | grep -E -e "$secret" -e "$url" | check >>"$findings"
+            if [[ ${PIPESTATUS[0]} == 0 && ${PIPESTATUS[1]} == 0 && ${PIPESTATUS[2]} -le 1 ]]; then ok=yes; else ok=""; fi
+            read_ok "Git history" "$ok"
         fi
         # Ignored files and folders, and untracked nested repositories (Git lists one as a folder and
         # never looks inside), by name only.
-        git -c core.quotePath=true ls-files --others --ignored --exclude-standard --directory >"$listed" 2>>"$errors" ||
-            incomplete=yes
+        ok=yes
+        git -c core.quotePath=true ls-files --others --ignored --exclude-standard --directory >"$listed" 2>"$errors" || ok=""
         git -c core.quotePath=true ls-files --others --exclude-standard 2>>"$errors" | grep '/$' >>"$listed" || :
+        read_ok "the list of ignored files" "$ok"
         if [[ -s $listed ]]; then
             printf "secret-scan: not opened (ignored or a nested repository): %s\n" "$(sort -u "$listed" | paste -sd , - | sed 's/,/, /g')"
         fi
         ;;
     *) usage ;;
 esac
-[[ ! -s $errors ]] || incomplete=yes
 if [[ -s $findings ]]; then sort -u "$findings"; fi
-if [[ -n $incomplete ]]; then
-    printf "secret-scan: the scan could not read everything, so it cannot pass:\n" >&2
-    sed 's/^/  /' "$errors" >&2
+if ((${#incomplete[@]})); then
+    printf "secret-scan: could not read %s.\n" "${incomplete[@]}" >&2
+    printf "secret-scan: an incomplete scan cannot pass.\n" >&2
     exit 2
 fi
 [[ ! -s $findings ]] || exit 1
