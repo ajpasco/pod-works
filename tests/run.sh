@@ -4246,11 +4246,23 @@ if [[ -n $terminal_tests ]]; then
                 contains "$CALL_LOG" "/guides/kit-rules.md\", then \""
                 contains "$CALL_LOG.team" 'Use tabs only in src/.'
                 contains "$CALL_LOG.agents" '# pod-works rules'
-                lacks "$CALL_LOG" docs/missing.md
+                contains "$CALL_LOG" 'Tell the founder these rule files docs/spec.md lists cannot be read: "docs/missing.md".'
             done
         done
         ok "read and planning roles on both providers cannot open the private files or copies of them, case and Unicode kept, and may open their neighbor"
 
+        # A planning role names an entry just added to the working spec; review takes the committed spec only.
+        printf 'New rule: name every route.\n' >NEW.md
+        printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n- `NEW.md`: routes\n' >docs/spec.md
+        FAKE_MODE=final FAKE_VERDICT=pass
+        expect 0 ./run-role survey-check product
+        contains "$CALL_LOG" "\"$closed_root/CONTRIBUTING.md\", \"$closed_root/NEW.md\". Report"
+        expect 0 ./run-role batch-review adopt
+        contains "$CALL_LOG" "\"$closed_root/CONTRIBUTING.md\". Report"
+        lacks "$CALL_LOG" NEW.md
+        contains "$CALL_LOG" 'cannot be read: "docs/missing.md".'
+        git checkout -q -- docs/spec.md
+        rm NEW.md
         # Both root rule files, each alone, neither, and a long one read whole.
         FAKE_MODE=file FAKE_VERDICT="done"
         mv CLAUDE.md "$temp/claude away"
@@ -4268,7 +4280,7 @@ if [[ -n $terminal_tests ]]; then
         expect 0 ./run-role survey product
         exact "$CALL_LOG.team" 'Last team rule: keep long files whole.'
         git checkout -q -- AGENTS.md
-        ok "roles name both team rule files, either alone or neither, and a long one is read in place, whole"
+        ok "planning roles name the working spec's rule entries and review the committed ones, unreadable ones go to the founder, and both team rule files, either alone or neither, and a long one are read in place, whole"
 
         # A story worktree made before the adoption merge takes the batch worktree's hook settings, so the kit's
         # pre-commit runs there; the story path reads a rule found only in the team's file.

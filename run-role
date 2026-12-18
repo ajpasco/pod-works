@@ -624,22 +624,30 @@ fi
 if ((${#content_paths[@]})); then snapshot_policy "$content_commit" "${content_paths[@]}"; fi
 # An adopted project (init --adopt) keeps the kit's rules in guides/kit-rules.md: its root AGENTS.md and
 # CLAUDE.md are the team's, read in place as conventions, with each path docs/spec.md lists under
-# "## Rules in place" (a line "- `<path>`: <scope>"). The clients' own instruction files stay off.
-kit_rules=AGENTS.md team_rules=()
+# "## Rules in place" (a line "- `<path>`: <scope>"): the working spec for planning roles, which may have
+# just added one, the trusted spec for the rest. A listed path that cannot be read is named for the
+# founder. The clients' own instruction files stay off.
+kit_rules=AGENTS.md team_rules=() unreadable=()
 if [[ -f $policy/guides/kit-rules.md ]]; then
     kit_rules=guides/kit-rules.md
-    while IFS= read -r path; do
-        [[ -n $path && $path != /* && /$path/ != */../* && $path != *\"* && -e $project/$path && ! -L $project/$path ]] ||
+    while IFS=$'\t' read -r source path; do
+        if [[ -z $path || $path == /* || /$path/ == */../* || $path == *\"* || ! -e $project/$path || -L $project/$path ]]; then
+            [[ $source == spec && -n $path && $path != *\"* ]] && unreadable+=("$path")
             continue
+        fi
         if ((closing)) && closed "$path"; then continue; fi
         listed=0
         for named in ${team_rules[@]+"${team_rules[@]}"}; do [[ $named != "$path" ]] || listed=1; done
         ((listed)) || team_rules+=("$path")
     done < <({
-        printf '%s\n' AGENTS.md CLAUDE.md
-        git cat-file blob "$content_commit:docs/spec.md" 2>/dev/null | awk '
+        printf 'root\t%s\n' AGENTS.md CLAUDE.md
+        if ((trusted_docs)); then
+            git cat-file blob "$content_commit:docs/spec.md" 2>/dev/null || :
+        elif [[ -f $project/docs/spec.md && ! -L $project/docs/spec.md && ! -L $project/docs ]]; then
+            cat -- "$project/docs/spec.md" 2>/dev/null || :
+        fi | awk '
             { sub(/\r$/, "") } /^## / { on = ($0 == "## Rules in place"); next }
-            on && match($0, /^- `[^`]+`/) { print substr($0, 4, RLENGTH - 4) }'
+            on && match($0, /^- `[^`]+`/) { print "spec\t" substr($0, 4, RLENGTH - 4) }'
     })
 fi
 for file in "$kit_rules" "roles/$role.md" pod.config; do
@@ -865,6 +873,11 @@ if ((${#team_rules[@]})); then
     named=""
     for path in "${team_rules[@]}"; do named+="${named:+, }\"$prompt_project/$path\""; done
     prompt="$prompt Read the project's own rules too and follow them within the kit's: $named. Report any conflict between the two."
+fi
+if ((${#unreadable[@]})); then
+    named=""
+    for path in "${unreadable[@]}"; do named+="${named:+, }\"$path\""; done
+    prompt="$prompt Tell the founder these rule files docs/spec.md lists cannot be read: $named."
 fi
 if [[ $sandbox != full ]] && ((${#private[@]})); then
     named=""
