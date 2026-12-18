@@ -4072,6 +4072,7 @@ if [[ -n $terminal_tests ]]; then
         fail "guides/kit-rules.md does not carry the kit's rules"
     contains guides/kit-rules.md 'For pod-works work, the kit governs approvals, safety, tests and review. Follow the project'"'"'s engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict.'
     contains guides/kit-rules.md 'and at a bare "continue" after a clear'
+    contains guides/kit-rules.md 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code'
     contains guides/kit-rules.md '`git branch -D batch/adopt`, then `git config extensions.worktreeConfig false`, from the original checkout.'
     equal "$(git config core.hooksPath)" hooks
     git add -A
@@ -4593,7 +4594,9 @@ contains "$kit/roles/survey-check.md" '2. At least 20 other claims, or all if fe
 contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is rejected.'
 exact "$kit/pod.config" 'role.survey=top high write 120'
 exact "$kit/pod.config" 'role.survey-check=strong high read 60'
-contains "$kit/init" 'Adoption follows `guides/flows/adopt.md`; its detail is in `guides/adopt.md`.'
+contains "$kit/init" 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code, even where a journey already works; only ordinary checks guard `batch/adopt`; the adoption pull request may mix kit and project changes; deployment stays the project'"'"'"'"'"'"'"'"'s.'
+contains "$kit/guides/adopt.md" 'require the ordinary checks on `batch/adopt`, not yet the test lock, and prove one blocks a throwaway pull request into it, a hosted app included: a named temporary break that fails a check and triggers no deployment.'
+contains "$kit/guides/adopt.md" 'Start only once both proofs after the merge pass.'
 contains "$kit/guides/adopt.md" 'Give each story worktree the batch worktree'"'"'s `core.hooksPath` and `pod.hooks.chain` with `git config --worktree`.'
 contains "$kit/guides/flows/story-loop.md" 'run `git fetch origin +refs/heads/<main>:refs/remotes/origin/<main>`, where `<main>` is `branch.main` in `pod.config`, else `main`.'
 contains "$kit/guides/flows/batch-stop.md" 'Run `batch-review`, then batch `qa`'

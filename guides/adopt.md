@@ -36,7 +36,7 @@ Show `docs/prd.md` and `docs/spec.md`, the check results and gaps, the test plan
 
 ## Before Story 0
 
-Explain the deployment triggers in `.pod/adopt/map.md` before pushing. Then, as `guides/github.md` says for an existing repository, with the founder's yes, prove a failing ordinary check blocks a throwaway pull request into `batch/adopt`. Without CI, the kit's `pod.yml` supplies it. Close it unmerged. If blocking cannot be shown, stop before the build. Give each story worktree the batch worktree's `core.hooksPath` and `pod.hooks.chain` with `git config --worktree`.
+Explain the deployment triggers in `.pod/adopt/map.md` before pushing. With the founder's yes, require the ordinary checks on `batch/adopt`, not yet the test lock, and prove one blocks a throwaway pull request into it, a hosted app included: a named temporary break that fails a check and triggers no deployment. Without CI, the kit's `pod.yml` supplies it. Close it unmerged. If blocking cannot be shown, stop before the build. Give each story worktree the batch worktree's `core.hooksPath` and `pod.hooks.chain` with `git config --worktree`.
 
 ## The adoption merge
 
@@ -46,4 +46,4 @@ Right after the merge, with the founder's yes, require the checks and test lock 
 
 ## Story 1
 
-Return to the usual feature flow. Learn any newly affected area, update the PRD and spec for the change and plan only the new work. Keep Story 0. Built requirements need no stories. Draw only new or changed screens. Deployment stays the project's own. Never run a deployment, paid script or migration against live data.
+Start only once both proofs after the merge pass. Return to the usual feature flow. Learn any newly affected area, update the PRD and spec for the change and plan only the new work. Keep Story 0. Built requirements need no stories. Draw only new or changed screens. Deployment stays the project's own. Never run a deployment, paid script or migration against live data.
