@@ -118,7 +118,7 @@ check_kit() {
         return 0
     fi
 
-    batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows'
+    batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows' ':(top,literal)rules/project.md'
         ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/AGENTS.override.md'
         ':(glob)**/CLAUDE.local.md' ':(glob)**/.mcp.json'
         ':(glob)**/.agents' ':(glob)**/.agents/**' ':(glob)**/.codex' ':(glob)**/.codex/**'

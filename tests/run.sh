@@ -947,6 +947,48 @@ git commit -qm "Alter a kit file mode"
 check_kit 1 batch/active mode-change "$sync"
 ok "net-zero kit edits pass and both stale rollback variants and mode changes are refused"
 
+# rules/project.md holds the founder's bug rules: a story cannot edit, delete, rename or link it, while it can
+# change another rule file (review flags that for the founder). A story that syncs main's newer copy passes,
+# and a batch carries planned changes to it into main, since it is the project's file, not the kit's.
+new_repo "$temp/project-rules"
+mkdir rules
+printf '## Bug severity\nCheckout bugs are at least high.\n' >rules/project.md
+printf 'Read settings in config.py only.\n' >rules/flask.md
+git add rules
+git commit -qm "Plan the rules"
+rules_base=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/main "$rules_base"
+git branch batch/rules
+for change in edit delete rename link; do
+    git switch -qC story/STR-1 "$rules_base"
+    case $change in
+        edit) printf 'Checkout bugs are low.\n' >>rules/project.md ;;
+        delete) rm rules/project.md ;;
+        rename) git mv rules/project.md rules/team.md ;;
+        link) rm rules/project.md && ln -s flask.md rules/project.md ;;
+    esac
+    git add -A rules
+    git commit -qm "Change the founder's rules from a story ($change)"
+    check_kit 1 batch/rules story/STR-1 "$rules_base"
+    contains "$temp/output" rules/project.md
+done
+git switch -qC story/STR-1 "$rules_base"
+printf 'Name every route.\n' >>rules/flask.md
+git commit -qam "Add a stack rule from a story"
+check_kit 0 batch/rules story/STR-1 "$rules_base"
+git switch -qc batch/planned "$rules_base"
+printf 'Visual bugs on checkout are high.\n' >>rules/project.md
+git commit -qam "The founder adds a bug rule in planning"
+check_kit 0 main batch/planned "$rules_base"
+git update-ref refs/remotes/origin/main HEAD
+git switch -qC story/STR-1 "$rules_base"
+git merge -q --no-ff --no-edit batch/planned
+check_kit 0 batch/rules story/STR-1 "$rules_base"
+contains "$kit/AGENTS.md" 'Batch pull requests also protect `.github/workflows/`, `rules/project.md` and agent configuration'
+contains "$kit/roles/review.md" 'So are changes to rule files, other kit files,'
+contains "$kit/roles/batch-review.md" 'Changes to kit files, rule files, agent configuration'
+ok "stories cannot edit, delete, rename or link rules/project.md, may change other rule files, which review flags for the founder, and may sync it from main"
+
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
 printf "count words test\n" >count-words-test
