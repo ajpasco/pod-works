@@ -431,12 +431,18 @@ adopt() {
         fi
     fi
 
-    # From here on, a failure or an interrupt prints how to undo what was done so far.
     original=$target
     trap 'exit 130' INT
-    trap 'if (($? != 0)); then printf "init: adoption stopped part way. To undo it, run this in %s: %s\n" "$original" "$undo" >&2; fi' EXIT
+    if ! git -C "$target" -c core.hooksPath=/dev/null worktree add -q --no-track -b batch/adopt "$dest" "refs/remotes/origin/$default"; then
+        # Git may make the branch and then fail on the folder; the checks above found no such branch.
+        if git -C "$target" rev-parse -q --verify refs/heads/batch/adopt >/dev/null; then
+            die "Git could not make the adoption worktree. To remove the branch it made, run this in $original: git branch -D batch/adopt"
+        fi
+        die "Git could not make the adoption worktree. Nothing was changed."
+    fi
+    # From here on, a failure or an interrupt prints how to undo what this run made.
     undo="git worktree remove --force $(printf '%q' "$dest") && git branch -D batch/adopt"
-    git -C "$target" -c core.hooksPath=/dev/null worktree add -q --no-track -b batch/adopt "$dest" "refs/remotes/origin/$default"
+    trap 'if (($? != 0)); then printf "init: adoption stopped part way. To undo it, run this in %s: %s\n" "$original" "$undo" >&2; fi' EXIT
     if [[ $(git -C "$target" config --local --type=bool --get extensions.worktreeConfig || :) != true ]]; then
         git -C "$target" config extensions.worktreeConfig true
         # Removal puts the setting back as it was: unset, or its exact earlier value.

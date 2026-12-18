@@ -3946,6 +3946,31 @@ if [[ -n $terminal_tests ]]; then
     repo_state | cmp -s - "$temp/stopped before" || fail "the printed undo did not restore the repository"
     ok "adoption checks folders and plain files first, and a later failure prints the command that undoes it"
 
+    # When Git cannot make the worktree, init names a removal only for what this run made: nothing
+    # when a branch named batch blocks batch/adopt, the branch alone when the folder cannot be made.
+    team_repo "$temp/batch app"
+    git branch batch
+    repo_state >"$temp/batch before"
+    expect 1 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" 'init: Git could not make the adoption worktree. Nothing was changed.'
+    lacks "$temp/output" 'git worktree remove'
+    lacks "$temp/output" 'git branch -D'
+    repo_state | cmp -s - "$temp/batch before" || fail "a blocked adoption changed the project"
+    if [[ $(id -u) != 0 ]]; then
+        mkdir "$temp/locked"
+        team_repo "$temp/locked/app"
+        repo_state >"$temp/locked before"
+        chmod 555 "$temp/locked"
+        expect 1 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        chmod 755 "$temp/locked"
+        lacks "$temp/output" 'git worktree remove'
+        undo=$(sed -n 's/^init: Git could not make the adoption worktree. To remove the branch it made, run this in [^:]*: //p' "$temp/output")
+        equal "$undo" 'git branch -D batch/adopt'
+        eval "$undo" >/dev/null
+        repo_state | cmp -s - "$temp/locked before" || fail "removing the branch adoption made did not restore the project"
+    fi
+    ok "when Git cannot make the worktree, adoption names a removal only for what it made"
+
     # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
     # with neither, the kit supplies both.
     mkdir "$temp/inherited"
