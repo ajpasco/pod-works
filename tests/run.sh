@@ -553,6 +553,69 @@ contains .pod/screenshots/findings/index.html 'Reset links never expire &lt;b&gt
 lacks .pod/screenshots/findings/index.html '<b>'
 ok "findings names every critical, high and unrated bug with its readable one-line title, with no limit, and never opens a link"
 
+# Rule files: once stories exist (at "build" and before each merge), each file in rules/ that differs from main on
+# GitHub is shown with its removed lines under Before and its added lines under After, new and uncommitted ones
+# included, with no Git IDs. Before the project is on GitHub every rule file is new. Unchanged and ignored files are
+# left out, and a link is named, never read.
+new_repo "$temp/findings-rules"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir rules stories
+printf 'Read settings in config.py only.\n' >rules/flask.md
+printf 'One rule.\n' >rules/old.md
+expect 0 "$kit/run-role" --findings
+lacks "$temp/output" 'Rule file'
+printf '# STR-1: Sign in\n' >stories/STR-1.md
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+No check has run yet.
+Rule file rules/flask.md, before and after:
+Before: (no file)
+After: Read settings in config.py only.
+Rule file rules/old.md, before and after:
+Before: (no file)
+After: One rule.
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: new rule files"; }
+printf '## Bug severity\nCheckout bugs are at least high.\n\nVisual bugs are medium.\n' >rules/project.md
+printf 'rules/*.bak\n' >.gitignore
+git add -A
+git commit -qm "Plan the rules"
+git update-ref refs/remotes/origin/main HEAD
+expect 0 "$kit/run-role" --findings
+lacks "$temp/output" 'Rule file'
+printf '## Bug severity\nCheckout bugs are critical.\n\nVisual bugs are medium.\nTest bugs are low.\n' >rules/project.md
+git rm -q rules/old.md
+printf 'Name every route.\n' >rules/web.md
+printf 'A scratch copy.\n' >rules/project.md.bak
+printf 'TOPSECRET rule target\n' >"$temp/findings-rule-target.md"
+ln -s "$temp/findings-rule-target.md" rules/linked.md
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+No check has run yet.
+Rule file rules/linked.md is a link, not read.
+Rule file rules/old.md, before and after:
+Before: One rule.
+After: (no file)
+Rule file rules/project.md, before and after:
+Before: Checkout bugs are at least high.
+After: Checkout bugs are critical.
+After: Test bugs are low.
+Rule file rules/web.md, before and after:
+Before: (no file)
+After: Name every route.
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: changed rule files"; }
+for id in "$(git rev-parse HEAD)" "$(git rev-parse --short HEAD)" "$(git rev-parse HEAD:rules/project.md | cut -c1-7)"; do
+    lacks "$temp/output" "$id"
+done
+lacks .pod/screenshots/findings/index.html 'TOPSECRET'
+contains .pod/screenshots/findings/index.html '<p>After: Checkout bugs are critical.</p>'
+ok "findings shows each rule file that differs from main as its removed and added lines, with no Git IDs, once stories exist"
+
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
 # else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,
 # and with CR LF markers replaced, not added to.

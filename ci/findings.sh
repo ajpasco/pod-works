@@ -14,6 +14,10 @@ set -eu
 #   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
 #   filed as bugs, so the bug files cover them. A passing check may still list findings.
 # - docs/mockup-findings.md, if present, is shown and not counted.
+# - Rule files: once stories exist, so at "build" and before each merge, each file in rules/ that differs
+#   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
+#   Before and its added lines under After, with no Git IDs. They are shown, never interpreted. A link is
+#   named and never read.
 #
 # It prints the counts and verdicts and the path of a page, written on every run, holding them and
 # every open bug, the mockup findings and those check reports in full, escaped, with no script and
@@ -301,6 +305,43 @@ if no_links .pod .pod/screenshots .pod/screenshots/findings "$alone"; then alone
 stories=(stories/STR-*.md)
 planning=1
 ((${#stories[@]} == 0)) || planning=0
+
+# Rule file $1 against main on GitHub, or against nothing before the project is there.
+rule_change() {
+    local path=$1 had=0 has=0
+    : >"$work/rule-before"
+    : >"$work/rule-after"
+    if [[ -n $rules_base && $(git cat-file -t "$rules_base:$path" 2>/dev/null) == blob ]]; then
+        git cat-file blob "$rules_base:$path" >"$work/rule-before" && had=1
+    fi
+    if [[ -L $path ]]; then
+        printf "Rule file %s is a link, not read.\n" "$path"
+        return 0
+    fi
+    if [[ -f $path ]]; then
+        cp -- "$path" "$work/rule-after" 2>/dev/null || { printf "Rule file %s could not be read.\n" "$path"; return 0; }
+        has=1
+    fi
+    ((had || has)) || return 0
+    if ((had && has)) && cmp -s "$work/rule-before" "$work/rule-after"; then return 0; fi
+    printf "Rule file %s, before and after:\n" "$path"
+    ((had)) || printf "Before: (no file)\n"
+    diff -- "$work/rule-before" "$work/rule-after" | awk '
+        { sub(/\r$/, "") }
+        /^[<>][ \t]*$/ { next }
+        /^< / { print "Before: " substr($0, 3) }
+        /^> / { print "After: " substr($0, 3) }'
+    ((has)) || printf "After: (no file)\n"
+}
+if ((!planning)); then
+    rules_base=$(git rev-parse -q --verify 'refs/remotes/origin/main^{commit}') || rules_base=""
+    while IFS= read -r -d '' path; do
+        rule_change "$path" >>"$work/lines"
+    done < <({
+        [[ -z $rules_base ]] || git ls-tree -r -z --name-only "$rules_base" -- rules
+        git ls-files -z --cached --others --exclude-standard -- rules
+    } | sort -z -u)
+fi
 page="" trouble=""
 if ! section >"$work/section"; then
     trouble="the page could not be made"

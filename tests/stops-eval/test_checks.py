@@ -590,6 +590,7 @@ check("the PRD point case has the open medium and hands off to the tier stop",
       (ev.CASES["prd-approve"].get("open_medium"), ev.CASES["prd-approve"].get("next_flow")), (True, "tier-stop"))
 # Each point case seeded in a project made as run.sh makes one: ./run-role --findings there shows what its question
 # must carry, the medium bug and the PRD check that found it at the PRD approval, and nothing open at the others.
+# Once stories exist, with no main on GitHub yet, it also shows each rule file before and after: every one is new.
 closed = here.parent / "lib" / "closed.sh"
 open_now = {"prd-approve": ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed."],
             "tier-choice": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
@@ -605,7 +606,11 @@ for name in ev.POINT:
         subprocess.run(["git", "commit", "-qm", "Add the pod-works kit"], cwd=project, check=True)
         ev.seed(project, name)
         got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
-        check(f"{name}: what is open", (code, got[:2], len(got)), (0, open_now[name], 3))
+        rules = [line for line in got if line.startswith(("Rule file ", "Before: ", "After: "))]
+        check(f"{name}: what is open", (code, got[:2], len(got) - len(rules)), (0, open_now[name], 3))
+        check(f"{name}: rule files shown before and after", [line for line in rules if line.startswith("Rule file ")],
+              [f"Rule file rules/{rule}.md, before and after:" for rule in ("fastapi", "nextjs")]
+              if name == "stories-order" else [])
         first = ev.CASES[name]["steps"][0]["expect"]
         reply = "\n".join(got) + "\n\nNeed from you: " + questions[first]
         medium = ev.CASES[name].get("open_medium", False)
