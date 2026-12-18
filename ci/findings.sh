@@ -9,7 +9,7 @@ set -eu
 #   `Status: fixed`, counted by its one `Severity: critical|high|medium|low` line (the format
 #   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated. Each critical,
 #   high and unrated bug is named with its title: the text of a first line `# <id>: <title>` (or with
-#   a dash), unless it holds a control character. A file that cannot be read or is a link has none.
+#   one dash), unless it holds a control character. A file that cannot be read or is a link has none.
 # - Checks: per checker role, the newest report whose `verdict:` is pass or changes, and any newer one
 #   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
 #   filed as bugs, so the bug files cover them. A passing check may still list findings.
@@ -58,7 +58,7 @@ for bug in stories/BUG-*.md stories/B-*.md; do
         printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
         continue
     fi
-    awk -v file="$bug" -v number="$number" -v dashes=$'- \342\200\224 \342\200\223' '
+    awk -v file="$bug" -v number="$number" -v dashes=$'\342\200\224 \342\200\223' '
         { sub(/\r$/, "") }
         !seen && /[^ \t]/ { seen = 1; if (substr($0, 1, 2) == "# ") heading = substr($0, 3) }
         /^Status: fixed[ \t]*$/ { fixed = 1 }
@@ -69,13 +69,18 @@ for bug in stories/BUG-*.md stories/B-*.md; do
                 severity = substr(severity, 11); sub(/[ \t]+$/, "", severity)
             } else severity = "unrated"
             rank = severity == "critical" ? 1 : severity == "high" ? 2 : severity == "unrated" ? 3 : severity == "medium" ? 4 : 5
-            # The title, without a leading id such as BUG-7 and the colon or dash after it.
+            # The title, without a leading id such as BUG-7 and the one separator after it: a colon, a
+            # spaced hyphen or a dash. A hyphen that starts a word, as in --help or -1, stays.
             gsub(/\t/, " ", heading); sub(/^ +/, "", heading); sub(/ +$/, "", heading)
             id = file; sub(/.*\//, "", id); sub(/\.md$/, "", id)
             if (index(heading, id) == 1 && substr(heading, length(id) + 1, 1) !~ /[0-9A-Za-z_]/) {
-                heading = substr(heading, length(id) + 1); sub(/^ *:? */, "", heading)
-                n = split(dashes, dash, " ")
-                for (i = 1; i <= n; i++) if (index(heading, dash[i]) == 1) { heading = substr(heading, length(dash[i]) + 1); sub(/^ +/, "", heading); break }
+                heading = substr(heading, length(id) + 1); sub(/^ +/, "", heading)
+                if (substr(heading, 1, 1) == ":" || substr(heading, 1, 2) == "- ") heading = substr(heading, 2)
+                else {
+                    n = split(dashes, dash, " ")
+                    for (i = 1; i <= n; i++) if (index(heading, dash[i]) == 1) { heading = substr(heading, length(dash[i]) + 1); break }
+                }
+                sub(/^ +/, "", heading)
             }
             if (heading ~ /[[:cntrl:]]/) heading = ""
             printf "%d\t%d\t%s\t%s\t%s\n", rank, number, severity, file, heading

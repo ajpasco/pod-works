@@ -562,7 +562,7 @@ contains .pod/screenshots/findings/index.html '<h3>PRD check: is a link, not rea
 ok "findings never reads a link, counts a linked bug as unrated, reads the first verdict, and leaves a screens page with a script alone"
 
 # Titles: every critical, high and unrated bug is named with its one-line title, however many there are. The title
-# is a first line `# <id>: <title>`, or with a dash or no id, shown without the id. A first line that is not a
+# is a first line `# <id>: <title>`, or with one dash or no id, shown without the id and that one separator. A first line that is not a
 # heading, a heading that is only the id or holds a control character, and a link (never read) give none.
 new_repo "$temp/findings-titles"
 mkdir stories
@@ -575,8 +575,14 @@ printf '# BUG-35: A bell \a and an escape \033[31m\nSeverity: critical\nCategory
 printf '# BUG-360: Another bug\nCategory: data\n' >stories/BUG-36.md
 printf '# A linked title\nSeverity: high\n' >"$temp/findings-title-target.md"
 ln -s "$temp/findings-title-target.md" stories/BUG-37.md
+printf '# BUG-38: --help exits 1\nCategory: prd\n' >stories/BUG-38.md
+printf '# BUG-39: -1 shown as the balance\nCategory: prd\n' >stories/BUG-39.md
+printf '# BUG-40 -2 items in the cart\nCategory: prd\n' >stories/BUG-40.md
 expect 0 "$kit/run-role" --findings
-exact "$temp/output" "Open bugs: 5 critical, 30 high, 2 unrated."
+exact "$temp/output" "Open bugs: 5 critical, 30 high, 5 unrated."
+exact "$temp/output" "Unrated: BUG-38 — --help exits 1 (stories/BUG-38.md)"
+exact "$temp/output" "Unrated: BUG-39 — -1 shown as the balance (stories/BUG-39.md)"
+exact "$temp/output" "Unrated: BUG-40 — -2 items in the cart (stories/BUG-40.md)"
 for ((n = 1; n <= 30; n++)); do exact "$temp/output" "High: BUG-$n — High bug number $n (stories/BUG-$n.md)"; done
 exact "$temp/output" "Critical: BUG-31 — Reset links never expire <b> (stories/BUG-31.md)"
 exact "$temp/output" "Critical: BUG-32 (stories/BUG-32.md)"
