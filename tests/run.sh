@@ -4480,7 +4480,28 @@ if [[ -n $terminal_tests ]]; then
         git commit -qam "Touch a closed file later"
         expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
         contains "$temp/output" 'private files stay closed to stories'
+        # Nor may one into develop put back an older private value that a stale origin/develop still holds.
         git checkout -q develop
+        printf 'billing = "newer"\n' >'config/Équipe.toml'
+        git commit -qam "The team updates billing on develop"
+        git checkout -q -b batch/rollback
+        git show 'HEAD^:config/Équipe.toml' >'config/Équipe.toml'
+        git commit -qam "Put the old billing back"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
+        contains "$temp/output" 'private files stay closed to stories'
+        git checkout -q develop
+        git reset -q --hard HEAD^
+        # A batch may still sync a private file the team changed on develop: the clean merge decides.
+        git branch -q batch/sync develop
+        printf 'billing = "team"\n' >'config/Équipe.toml'
+        git commit -qam "The team changes billing"
+        git update-ref refs/remotes/origin/develop develop
+        git checkout -q -b sync-develop batch/sync
+        git merge -q --no-ff --no-edit develop >/dev/null
+        expect 0 env BASE_REF=batch/sync bash ci/test-lock.sh batch/sync HEAD
+        git checkout -q develop
+        git reset -q --hard HEAD^
+        git update-ref refs/remotes/origin/develop develop
         printf 'private=../escape\n' >>pod.config
         git commit -qam "A private path outside the project"
         expect 2 ./run-role stories product --base refs/heads/develop
@@ -4488,7 +4509,7 @@ if [[ -n $terminal_tests ]]; then
         git reset -q --hard HEAD^
         contains "$kit/templates/pod-lock.yml" "main=\$(sed -n 's/^branch\\.main=//p' pod.config 2>/dev/null | tail -n 1)"
         contains "$kit/templates/pod-lock.yml" '"+refs/heads/$main:refs/remotes/origin/$main"'
-        ok "after the adoption merge develop is main for run-role, the lock and the hosted lock, a pull request into it cannot change a private file, and a private path must stay inside"
+        ok "after the adoption merge develop is main for run-role, the lock and the hosted lock, a pull request into it cannot change a private file or roll one back to a stale copy while a batch may sync one, and a private path must stay inside"
     )
 else
     skip_python "adoption on a terminal"

@@ -116,13 +116,19 @@ check_kit() {
         die "pull request does not merge cleanly into $base_ref"
     target_tree=${target_tree%%$'\n'*}
 
-    # No pull request changes a private file, the adoption's included, unless a batch syncs the default
-    # branch's copy. The merge result decides, so a private file changed only on the base still passes.
-    if ((${#private_paths[@]})) && ! protected_diff --quiet "$base" "$target_tree" -- "${private_paths[@]}" &&
-        ! { [[ -n $main_head ]] && protected_diff --quiet "$main_head" "$target_tree" -- "${private_paths[@]}"; }; then
-        printf "test-lock: pull request changes private files:\n" >&2
-        protected_diff --name-only "$base" "$target_tree" -- "${private_paths[@]}" >&2
-        die "private files stay closed to stories"
+    # No pull request changes a private file, the adoption's included. The merge result decides, so a
+    # private file changed only on the base still passes. Into a batch only, a sync may bring the copy a
+    # clean merge of main into the batch gives; matching a stale main alone is no sync.
+    if ((${#private_paths[@]})) && ! protected_diff --quiet "$base" "$target_tree" -- "${private_paths[@]}"; then
+        synced=""
+        if [[ $base_ref == batch/* && -n $main_head ]]; then
+            synced=$(git merge-tree --write-tree --no-messages "$base" "$main_head") || synced=""
+        fi
+        if [[ -z $synced ]] || ! protected_diff --quiet "${synced%%$'\n'*}" "$target_tree" -- "${private_paths[@]}"; then
+            printf "test-lock: pull request changes private files:\n" >&2
+            protected_diff --name-only "$base" "$target_tree" -- "${private_paths[@]}" >&2
+            die "private files stay closed to stories"
+        fi
     fi
 
     kit_paths=() project_paths=()
