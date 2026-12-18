@@ -310,6 +310,72 @@ printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
 expect 0 "$kit/ci/severity-check.sh"
 ok "severity check reads BUG-<n> files as well as B-<n> files"
 
+# The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
+# category's limits, and a commented one changes nothing. Data and security stay critical: a line lowering them
+# fails, even with no bug filed, and their bugs are still held to critical.
+rm stories/*.md
+printf '%s\n' '# Founder bug rules' 'severity.visual=high-high # every visual bug blocks' 'severity.test=low-high' \
+    '# severity.prd=critical-critical' 'severity.core-flow=medium-critical' >pod.config
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: high\nCategory: test\n' >stories/BUG-1.md
+printf 'Severity: medium\nCategory: core-flow\n' >stories/BUG-2.md
+printf 'Severity: low\nCategory: prd\n' >stories/BUG-3.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: medium\nCategory: visual\n' >stories/BUG-4.md
+printf 'Severity: low\nCategory: core-flow\nWorkaround: reload the page\n' >stories/BUG-5.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-4.md: visual must be high under pod.config"
+exact "$temp/output" "stories/BUG-5.md: core-flow must be at least medium under pod.config"
+rm stories/*.md
+for line in severity.data=high-critical severity.security=low-low severity.visual=high-low severity.speed=low-high \
+    severity.visual=urgent 'severity.visual = low-high'; do
+    printf '%s\n' "$line" >pod.config
+    expect 1 "$kit/ci/severity-check.sh"
+    contains "$temp/output" "pod.config: ${line%%=*}: "
+done
+exact "$temp/output" "pod.config: severity.visual : expected severity.data|security|core-flow|deploy|prd|visual|test"
+printf 'severity.data=low-low\n' >pod.config
+printf 'Severity: low\nCategory: data\n' >stories/BUG-6.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "pod.config: severity.data: data stays critical"
+exact "$temp/output" "stories/BUG-6.md: data must be critical"
+printf 'severity.data=critical-critical\nseverity.security=critical-critical\n' >pod.config
+printf 'Severity: critical\nCategory: data\n' >stories/BUG-6.md
+expect 0 "$kit/ci/severity-check.sh"
+rm pod.config stories/BUG-6.md
+ok "severity check applies the founder's pod.config overrides and never lets data or security go below critical"
+
+# The kit's words in rules/project.md, headings and the founder's bug rules included, stay within 150. A
+# rules/project.md the project had when the kit's pod.config was first committed is the team's, never counted.
+mkdir rules
+{ printf '## Bug severity\n'; for ((i = 1; i <= 147; i++)); do printf 'word '; done; printf '\n'; } >rules/project.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'over\n' >>rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+new_repo "$temp/severity-team"
+mkdir rules
+cp "$temp/severity/rules/project.md" rules/project.md
+cat rules/project.md rules/project.md >rules/team.md
+mv rules/team.md rules/project.md
+git add rules
+git commit -qm "The team's own rules"
+printf 'provider.default=claude\n' >pod.config
+git add pod.config
+git commit -qm "Add the kit"
+expect 0 "$kit/ci/severity-check.sh"
+new_repo "$temp/severity-kit"
+printf 'provider.default=claude\n' >pod.config
+git add pod.config
+git commit -qm "Add the kit"
+mkdir rules
+cp "$temp/severity/rules/project.md" rules/project.md
+git add rules
+git commit -qm "Write the founder's bug rules"
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+ok "severity check holds the kit's text in rules/project.md to 150 words and never counts the team's own file"
+
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
 # page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
@@ -4369,6 +4435,14 @@ contains "$kit/AGENTS.md" 'Push to `main` or `release` only to create them.'
 contains "$kit/guides/mobile.md" 'With `Full tests on: this computer` in `docs/spec.md`, skip the'
 contains "$kit/GUIDE.md" 'Then it asks where the full test suite should run'
 ok "the founder chooses where the full test suite runs"
+
+# The stories stop offers custom bug severity rules word for word, after the full-test question and before the order
+# question, and waits. The defect guide says where the founder's rules go and what follows a change.
+contains "$kit/guides/flows/stories-stop.md" 'The founder can change either any time. Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`. Then ask "Do you approve this story order?'
+contains "$kit/guides/defects.md" 'The founder'"'"'s `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category'"'"'s limits, and `## Bug severity` in `rules/project.md` adds rules in plain words. Data and security stay critical.'
+contains "$kit/guides/defects.md" 'plain rules in `rules/project.md`, its kit text within 150 words, runs `./ci/severity-check.sh`, shows the lines removed and added, and offers to re-rate open bugs.'
+contains "$kit/pod.config" '# severity.visual=medium-high'
+ok "the stories stop offers custom bug severity rules and the defect guide applies them"
 
 # Claude Code's trust prompt opens on "No, exit" because of the kit's hook; the docs say so.
 contains "$kit/README.md" 'select **Yes, I trust this folder**, then press Enter; it may open on **No, exit**'

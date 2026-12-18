@@ -1,16 +1,74 @@
 #!/usr/bin/env bash
 set -eu
 
-# Run from the batch root before batch review.
+# Run from the batch root before batch review, and after the founder changes the bug rules
+# (guides/defects.md). Each `severity.<category>=<lowest>-<highest>` line in pod.config replaces that
+# category's limits below; data and security always stay critical. The kit's words in
+# rules/project.md, the founder's bug rules included, stay within 150. A rules/project.md the project
+# already had when the kit's pod.config was first committed is the team's own and is not counted.
 shopt -s nullglob
-stories=(stories/BUG-*.md stories/B-*.md)
-[[ -n ${stories[0]:-} ]] || exit 0
 status=0
-for story in "${stories[@]}"; do
-    awk '
+overrides=""
+if [[ -f pod.config ]]; then
+    overrides=$(awk '
+        function problem(message) {
+            print "pod.config: " key ": " message | "cat 1>&2"
+            failed = 1
+        }
+        BEGIN { rank["low"] = 1; rank["medium"] = 2; rank["high"] = 3; rank["critical"] = 4 }
+        { sub(/\r$/, "") }
+        /^severity\./ {
+            key = $0; sub(/=.*/, "", key)
+            value = substr($0, length(key) + 2); sub(/[ \t]+#.*/, "", value)
+            sub(/^[ \t]+/, "", value); sub(/[ \t]+$/, "", value)
+            category = substr(key, 10)
+            if (category !~ /^(data|security|core-flow|deploy|prd|visual|test)$/)
+                problem("expected severity.data|security|core-flow|deploy|prd|visual|test")
+            else if (value !~ /^(critical|high|medium|low)-(critical|high|medium|low)$/)
+                problem("expected <lowest>-<highest>, each critical|high|medium|low")
+            else {
+                split(value, bound, "-")
+                if (rank[bound[1]] > rank[bound[2]]) problem(bound[1] " is above " bound[2])
+                else if (category ~ /^(data|security)$/ && value != "critical-critical") problem(category " stays critical")
+                else limit[category] = category "=" rank[bound[1]] "-" rank[bound[2]]
+            }
+        }
+        END {
+            for (category in limit) printf "%s ", limit[category]
+            exit failed
+        }
+    ' pod.config) || status=1
+fi
+
+if [[ -f rules/project.md && ! -L rules/project.md ]]; then
+    installed=$(git log --diff-filter=A --format=%H -- pod.config 2>/dev/null | tail -n 1)
+    if [[ -z $installed ]] || ! git cat-file -e "$installed:rules/project.md" 2>/dev/null; then
+        words=$(wc -w <rules/project.md | tr -d ' ')
+        if ((words > 150)); then
+            printf "rules/project.md: %s words of kit text, over 150\n" "$words" >&2
+            status=1
+        fi
+    fi
+fi
+
+for story in stories/BUG-*.md stories/B-*.md; do
+    awk -v overrides="$overrides" '
         function problem(message) {
             print FILENAME ": " message
             failed = 1
+        }
+        BEGIN {
+            split("low medium high critical", name, " ")
+            rank["low"] = 1; rank["medium"] = 2; rank["high"] = 3; rank["critical"] = 4
+            lowest["data"] = 4; lowest["security"] = 4; lowest["deploy"] = 3; lowest["core-flow"] = 3
+            lowest["prd"] = 1; lowest["visual"] = 1; lowest["test"] = 1
+            highest["data"] = 4; highest["security"] = 4; highest["deploy"] = 4; highest["core-flow"] = 4
+            highest["prd"] = 4; highest["visual"] = 3; highest["test"] = 2
+            n = split(overrides, item, " ")
+            for (i = 1; i <= n; i++) {
+                split(item[i], pair, "="); split(pair[2], bound, "-")
+                lowest[pair[1]] = bound[1]; highest[pair[1]] = bound[2]; from[pair[1]] = " under pod.config"
+            }
         }
         /^Severity:/ { severity = $0; sub(/^Severity: /, "", severity); severities++ }
         /^Category:/ { category = $0; sub(/^Category: /, "", category); categories++ }
@@ -21,15 +79,12 @@ for story in "${stories[@]}"; do
             if (categories != 1 || category !~ /^(data|security|core-flow|deploy|prd|visual|test)$/)
                 problem("expected one Category: data|security|core-flow|deploy|prd|visual|test line")
             if (!failed) {
-                if (category ~ /^(data|security)$/ && severity != "critical")
-                    problem(category " must be critical")
-                if ((category == "deploy" || (category == "core-flow" && !workaround)) &&
-                    severity !~ /^(critical|high)$/)
-                    problem(category " must be at least high")
-                if (category == "test" && severity !~ /^(medium|low)$/)
-                    problem(category " must be at most medium")
-                if (category == "visual" && severity == "critical")
-                    problem(category " must be at most high")
+                # Without an override, a core flow with a workaround may be rated lower.
+                low = lowest[category]; high = highest[category]
+                if (category == "core-flow" && workaround && !(category in from)) low = 1
+                if (low == high && rank[severity] != low) problem(category " must be " name[low] from[category])
+                else if (rank[severity] < low) problem(category " must be at least " name[low] from[category])
+                else if (rank[severity] > high) problem(category " must be at most " name[high] from[category])
             }
             exit failed
         }

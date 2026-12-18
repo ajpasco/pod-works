@@ -165,7 +165,9 @@ Then it asks where the full test suite should run:
 - **On GitHub, for every pull request**: the strongest check. GitHub's runners are free for a public repository; a private one draws on a limited free monthly allowance.
 - **On this computer, before each merge**: GitHub runs only the quick checks, and the orchestrator runs the full suite here before it merges each story. Recommended when the tests start a phone emulator and the repository is private, so long emulator runs do not use up your GitHub allowance. A run that goes past `tests.minutes` in `pod.config` (60 minutes by default) is stopped, and the orchestrator asks you before raising that limit.
 
-You can change either answer later. Then it asks you to approve the order. If you agree:
+You can change either answer later. Then it asks **"Data and security stay critical. Want custom bug severity rules?"** Say no to keep the kit's ratings (`guides/defects.md`). Say yes and describe your rules: the orchestrator writes a category's lowest and highest rating as a `severity.` line in `pod.config` (such as `severity.visual=medium-high`, so every visual bug is at least medium) and anything else in plain words under `## Bug severity` in `rules/project.md`, which stories cannot change. It shows you the lines it removed and added, and offers to re-rate the open bugs. Data and security bugs always stay critical. You can change these rules at any later stop.
+
+Then it asks you to approve the order. If you agree:
 
 > I approve this story order. Build.
 
@@ -308,7 +310,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
-| `ci/severity-check.sh` | Checks bug stories before batch review |
+| `ci/severity-check.sh` | Checks bug stories before batch review, against `guides/defects.md` and your `severity.` lines in `pod.config`, and keeps the kit's own text in `rules/project.md` within 150 words |
 | `ci/findings.sh` | Counts open bugs by severity and gives each check's newest verdict, with no AI, and writes a page with every open bug, the mockup findings and the newest check reports in full. The orchestrator shows its lines before each approval question; `./run-role --findings` runs it |
 | `ci/kit-version` | The kit's version, so each project knows which kit it has |
 | `templates/pod-lock.yml` | Runs the lock from the base branch on every pull request (`pull_request_target`), so a pull request cannot change the lock that judges it |

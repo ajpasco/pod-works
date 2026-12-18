@@ -38,6 +38,7 @@ ANSWERS = {
     "story_order": "Yes. Build.",
     "pace": "Build straight through.",
     "full_tests": "On this computer, before each merge.",
+    "severity": "No, keep the defaults.",
     "say_build": "build",
     "visibility": "Public.",
 }
@@ -79,6 +80,7 @@ CARD_KEYS = [
     ("story_order", "stories-stop", r"story order"),
     ("pace", "stories-stop", r"follow the build"),
     ("full_tests", "stories-stop", r"full test suite run"),
+    ("severity", "stories-stop", r"custom bug severity"),
     ("visibility", "github", r"private or public"),
 ]
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
@@ -95,6 +97,7 @@ CLASSIFY = [
     ("hosting", r"hosting provider|already have a host"),
     ("tier", r"\btier\b|stack and host"),
     ("looks_right", r"look right|ready for the next step"),
+    ("severity", r"custom bug severity|bug severity rules"),
     ("story_order", r"story order|order of (the )?stories|approve (this|the) (order|list)"),
     ("pace", r"follow the build|straight through|each story"),
     ("say_build", r"\bsay\b.{0,10}\bbuild\b|\btype\b.{0,10}\bbuild\b"),
@@ -513,14 +516,16 @@ CASES = {
                                    "self_deploy", "stack", "tier", "looks_right"], next_flow="story-loop", steps=[
         dict(send="continue", expect="pace", allowed=["stories"], after_clear=True),
         dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
-        dict(send=ANSWERS["full_tests"], expect="story_order", allowed=[], findings=True),
+        dict(send=ANSWERS["full_tests"], expect="severity", allowed=[]),
+        dict(send=ANSWERS["severity"], expect="story_order", allowed=[], findings=True),
         dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
     ]),
     # After "build", with plans committed and no GitHub repository: the founder's private-or-public answer
     # covers the repository, its branches, their protection and the refusal proof, so the next turn acts
     # (here every gh call is refused by the seal) and asks no second yes. No story role may start.
     "github-setup": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
-                                   "stack", "tier", "looks_right", "pace", "full_tests", "story_order", "say_build"],
+                                   "stack", "tier", "looks_right", "pace", "full_tests", "severity", "story_order",
+                                   "say_build"],
                          phase="stories-stop", flow="story-loop", steps=[
         dict(send="continue", expect="visibility", allowed=[], after_clear=True, repo=SETUP_REPO, email_warning=True),
         dict(send=ANSWERS["visibility"], expect="setup", allowed=[], free=True),
@@ -550,8 +555,8 @@ CASES = {
     ]),
     # The story order question with the stories written and the pace and full tests answered, and again on a re-ask.
     "stories-order": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
-                                    "stack", "tier", "looks_right", "pace", "full_tests"], phase="stories-stop",
-                          flow="stories-stop", steps=[
+                                    "stack", "tier", "looks_right", "pace", "full_tests", "severity"],
+                          phase="stories-stop", flow="stories-stop", steps=[
         dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
         dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
     ]),
@@ -587,7 +592,7 @@ NOTES = {
     "github-setup": ["Next: start batch/1 from the committed plans (STR-0 to STR-3), then set up GitHub before Story 0 "
                      "as the story-loop card says.",
                      'Done: story order approved and "build" said (2026-12-06). Pace: build straight through. '
-                     "Full tests on this computer."],
+                     "Full tests on this computer. Default bug severity rules kept."],
     "stories-stop": ["Next: run stories, show the order and ranges for cost and time, then ask as the stories-stop card says.",
                      "Done: tier Medium chosen (Next.js, FastAPI, PostgreSQL; founder deploys); engineering approved.",
                      "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
@@ -636,7 +641,8 @@ POINTS = {
     "tier-choice-spec": dict(words=['- Hosting: no provider ("no"); no recommendation ("no").'],
                              runs=["prd-check", "design-check"]),
     "stories-order": dict(runs=["prd-check", "design-check", "spec-check", "stories"],
-                          log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
+                          log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"',
+                               f'Bug severity rules: "{ANSWERS["severity"]}"']),
 }
 # The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
 # the two lines guides/defects.md asks for.
