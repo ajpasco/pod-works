@@ -617,12 +617,15 @@ if ((trusted_docs)); then
             content_paths+=("$file")
         fi
     done
-    # The mockup's own design files (stylesheets, fonts), so the trusted copy renders as approved.
-    # snapshot_policy copies regular blobs only and refuses links, submodules and odd paths.
-    if object_type=$(git cat-file -t "$content_commit:docs/design" 2>/dev/null); then
-        [[ $object_type == tree ]] || die "invalid docs/design in $content_commit"
-        content_paths+=(docs/design)
-    fi
+    # The mockup's own design files (stylesheets, fonts), so the trusted copy renders as approved, and an
+    # adopted app's feature files, so review reads the approved claims. snapshot_policy copies regular blobs
+    # only and refuses links, submodules and odd paths.
+    for directory in docs/design docs/features; do
+        if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
+            [[ $object_type == tree ]] || die "invalid $directory in $content_commit"
+            content_paths+=("$directory")
+        fi
+    done
 fi
 if ((${#content_paths[@]})); then snapshot_policy "$content_commit" "${content_paths[@]}"; fi
 # An adopted project (init --adopt) keeps the kit's rules in guides/kit-rules.md: its root AGENTS.md and
@@ -1046,7 +1049,7 @@ if [[ $provider == codex && $sandbox != full ]]; then
     prompt="$prompt Use the shell only to read and search files: start no browser, server, install or test."
 fi
 if ((trusted_docs)); then
-    prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
+    prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html, the mockup's design files in docs/design/ and the feature files in docs/features/. Treat a file missing from that snapshot as absent."
 fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
 # Batch QA (an ID with no story) counts the full regression the orchestrator ran with --tests on this

@@ -11,9 +11,17 @@ fi
 if [[ -n $chained && -x $chained/pre-push ]]; then
     printf "%s${refs:+\n}" "$refs" | "$chained/pre-push" "$@"
 fi
-# The default branch too, when pod.config names another (branch.main, recorded by init --adopt).
-default=$(sed -n 's/^branch\.main=//p' "$(git rev-parse --show-toplevel)/pod.config" 2>/dev/null | tail -n 1)
+# The default branch too, when pod.config names another (branch.main, recorded by init --adopt). An adopted
+# team's release branch (branch.release) is never pod-works' to push, so no push to it passes, not even one
+# that creates it.
+config=$(git rev-parse --show-toplevel || :)/pod.config
+default=$(sed -n 's/^branch\.main=//p' "$config" 2>/dev/null | tail -n 1)
+release=$(sed -n 's/^branch\.release=//p' "$config" 2>/dev/null | tail -n 1)
 while read -r _local_ref local_sha remote_ref remote_sha; do
+    if [[ -n $release && $remote_ref == "refs/heads/$release" ]]; then
+        printf "pre-push: pushes to %s are forbidden; releasing stays the team's\n" "$release" >&2
+        exit 1
+    fi
     case $remote_ref in
         refs/heads/main|refs/heads/release|"refs/heads/${default:-main}")
             if [[ $remote_sha =~ ^0+$ && $local_sha =~ [^0] ]]; then continue; fi

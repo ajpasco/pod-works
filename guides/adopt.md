@@ -1,18 +1,30 @@
 # Adopting an existing app
 
-Adoption learns what the app does, shows where the code does it, then makes the first change safely. It changes no product behavior. The orchestrator asks and reads reports; `survey` and `survey-check` read the code. Save the founder's answer under `## Founder's words` with paths to any specifications offered, as the welcome does. The default branch is `branch.main` in `pod.config`: `run-role`, the test lock, `--findings`, `pre-push` and `pod-lock.yml` use it.
+Adoption learns what the app does, shows where the code does it, then makes the first change safely. It changes no product behavior. The orchestrator asks and reads reports; `survey` and `survey-check` read the code, `stories` writes Story 0. Save the founder's answer under `## Founder's words` with paths to any specifications offered, as the welcome does.
 
 ## Rules in place
 
-The team's rule files stay where they are. `docs/spec.md` lists them under `## Rules in place`, one line each: `` - `<path>`: <scope> ``. `run-role` names the root `AGENTS.md` and `CLAUDE.md` and each listed file in every role's start instructions, review included, and roles read them there. Nobody copies, renames or rewrites them. Put links or founder bug rules in `rules/project.md` (kit text within 150 words) and stack guidance in `rules/<stack>.md` only if needed. With no conventions, show the survey's short draft for approval. Show the founder any conflict with the kit, and any needed file that could not be read.
+The team's rule files stay where they are. `docs/spec.md` lists them under `## Rules in place`, one line each: `` - `<path>`: <scope> ``. `run-role` names the root `AGENTS.md` and `CLAUDE.md` and each listed file to every role, review included. Nobody copies, renames or rewrites them. Put links or founder bug rules in `rules/project.md` (kit text within 150 words) and stack guidance in `rules/<stack>.md` only if needed. With no conventions, show the survey's short draft for approval. Show the founder any conflict with the kit, and any needed file that could not be read.
+
+## Feature files
+
+`docs/prd.md`'s `## Features` indexes one `docs/features/<feature>.md` per feature a user would name, about a page:
+
+```
+# <Feature>
+Roles: <user roles that use it>
+Shares with: `docs/features/<other>.md` (<shared code or data>)
+## What it does
+REQ-<n> claims with `As built:` and `Tested:`
+## Gotchas
+Limits, assumptions, undelivered promises, parts not read
+```
+
+No story edits them yet.
 
 ## Private files
 
 `private=<path>` lines in `pod.config` list them, exact. `run-role` closes them to read and planning roles; the test lock refuses a story pull request that changes one. Build, QA and fix keep access. Adding a path is a kit change to `pod.config`.
-
-## Large apps
-
-`survey` learns the structure and core area first. Between areas show `./cost` and ask "Shall I learn [area] next, or stop here?" Save the answer under `## Founder's words` and the return point in memory, then hand off with `/clear`. Learn another area later when a feature touches it.
 
 ## Baseline (option C)
 
@@ -30,9 +42,13 @@ Record `Harness: theirs` or `Harness: ours` in `docs/spec.md` and `stories/STR-0
 
 `stories/STR-0.md` asks for tests of the core flow and each main journey at the highest level that runs. Each test is shown passing, then failing under a named temporary break that is never committed. Commit only the new tests with `Tests: STR-0`, then wire the checks. No product code changes; review rejects one and flags any edit to an older test for the founder. QA captures real screens, or a command-line tool's or API's actual output, and lists what could not run under "Not checked".
 
-## The adoption stop
+## Confirm, then fit
 
-Show `docs/prd.md` and `docs/spec.md`, the check results and gaps, the test plan, baseline, bugs, rule conflicts, the rule changes `--findings` shows (this worktree, uncommitted and unpushed changes included, against the default branch), what the merge changes and the cost. On a correction, update the documents, recheck the changed evidence and show the latest findings.
+Nothing is rated or filed before the founder confirms the documents. On a correction, update the documents, recheck the changed evidence and show the latest findings. Then file the survey's notes as bugs; `stories` writes Story 0 and reports rule conflicts. The adoption stop shows Story 0's test plan, baseline, bugs, rule conflicts, any rule draft, the branches, the rule changes `--findings` shows (this worktree, uncommitted and unpushed changes included, against the default branch), what the merge changes and the cost.
+
+## Branches
+
+The default branch is `branch.main` in `pod.config`: `run-role`, the test lock, `--findings`, `pre-push` and `pod-lock.yml` use it. Nothing targets the team's release branch; with `branch.release=<name>` in `pod.config`, `pre-push` refuses every push to it. Say which CI judges which pull requests. Show any conflict with the team's branch rules before the first push: the founder adopts with the kit's branches or stops.
 
 ## Before Story 0
 

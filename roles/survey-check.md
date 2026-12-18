@@ -5,7 +5,7 @@ As a fresh agent, check the survey's claims against the code before the founder 
 ## Read
 
 - `guides/adopt.md`.
-- `docs/prd.md`'s `## As built` section and `docs/spec.md`.
+- `docs/prd.md`, its feature files and `docs/spec.md`.
 - The latest `survey` report, and your earlier report if there is one.
 
 ## Check
@@ -18,6 +18,7 @@ Open the cited code yourself; never take the survey's word or a document's.
 4. A claim backed only by a document is rejected.
 5. `## Tests` lists the suites and commands the project has, and `## Rules in place` each team rule file the map or code shows.
 6. Promises the code does not deliver are listed as such, not as working.
+7. Each feature file's `Roles:` and `Shares with:` lines match the code.
 
 On a recheck, check each corrected claim once and say what remains uncertain.
 

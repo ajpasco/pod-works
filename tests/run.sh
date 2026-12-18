@@ -1522,6 +1522,26 @@ for branch in main release; do
     contains "$temp/output" "direct pushes to $branch"
 done
 ok "pre-push allows branch creation and tags, but rejects main and release updates and deletions"
+# An adopted team's release branch (branch.release in pod.config): every push to it is refused, one that creates it
+# too, while a branch whose name only starts the same passes and the default branch keeps its own rules.
+printf 'branch.main=develop\nbranch.release=release-prod\n' >pod.config
+for remote_sha in "$zero" "$tip"; do
+    printf "refs/heads/topic %s refs/heads/release-prod %s\n" "$tip" "$remote_sha" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+    exact "$temp/output" "pre-push: pushes to release-prod are forbidden; releasing stays the team's"
+done
+printf "(delete) %s refs/heads/release-prod %s\n" "$zero" "$tip" >push-input
+expect 1 "$kit/hooks/pre-push" <push-input
+contains "$temp/output" "pushes to release-prod are forbidden"
+printf "refs/heads/topic %s refs/heads/release-prod-notes %s\n" "$tip" "$tip" >push-input
+expect 0 "$kit/hooks/pre-push" <push-input
+printf "refs/heads/topic %s refs/heads/develop %s\n" "$tip" "$zero" >push-input
+expect 0 "$kit/hooks/pre-push" <push-input
+printf "refs/heads/topic %s refs/heads/develop %s\n" "$tip" "$tip" >push-input
+expect 1 "$kit/hooks/pre-push" <push-input
+contains "$temp/output" "direct pushes to develop are forbidden"
+rm pod.config
+ok "pre-push refuses every push to branch.release, one that creates it too, and keeps the default branch's rules"
 
 new_repo "$temp/roles"
 mkdir -p bin stories roles guides rules ci docs
@@ -2084,8 +2104,10 @@ printf 'founder story answer\n' >stories/S-900.md
 mkdir -p docs/design/fonts
 printf 'founder tokens\n' >docs/design/tokens.css
 printf 'founder font\n' >docs/design/fonts/face.css
-printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\n' >.gitattributes
-git add .gitattributes docs/design
+mkdir -p docs/features
+printf 'founder feature\n' >docs/features/orders.md
+printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\ndocs/features/** export-ignore\n' >.gitattributes
+git add .gitattributes docs/design docs/features
 git commit -qam "Record founder answers on a planning branch"
 printf "only on base\n" >base-note
 git add base-note
@@ -2096,7 +2118,9 @@ printf 'candidate mockup\n' >docs/mockup.html
 printf 'candidate story\n' >stories/S-900.md
 mkdir -p docs/design
 printf 'candidate tokens\n' >docs/design/tokens.css
-git add docs/design
+mkdir -p docs/features
+printf 'candidate feature\n' >docs/features/orders.md
+git add docs/design docs/features
 git commit -qam "Change candidate docs and story"
 for snapshot_role in build fix review qa; do
     case $snapshot_role in
@@ -2109,6 +2133,8 @@ for snapshot_role in build fix review qa; do
     exact "$CALL_LOG.tokens" "founder tokens"
     exact "$CALL_LOG.face" "founder font"
     contains "$CALL_LOG" "the mockup's design files in docs/design/"
+    exact "$CALL_LOG.orders" "founder feature"
+    contains "$CALL_LOG" "the feature files in docs/features/"
     exact "$CALL_LOG.story" "founder story answer"
 done
 FAKE_MODE=file FAKE_VERDICT=auto
@@ -2117,9 +2143,9 @@ for qa_id in STR-900 BUG-900; do
     expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
 done
-rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens"
+rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens" "$CALL_LOG.orders"
 expect 0 "$launcher" qa all --base review-base --provider claude
-[[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens ]] || fail "qa all received snapshotted docs"
+[[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens && ! -e $CALL_LOG.orders ]] || fail "qa all received snapshotted docs"
 # Batch QA counts the orchestrator's --tests report for this very commit as its regression run.
 mkdir -p .pod/reports
 printf 'role: ci\ncommit: %s\nverdict: pass\n' "$(git rev-parse HEAD)" >.pod/reports/all-ci-20000101T000000Z.md
@@ -2145,6 +2171,7 @@ printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
 printf 'batch story\n' >"$temp/trusted roles/stories/S-900.md"
 printf 'batch tokens\n' >"$temp/trusted roles/docs/design/tokens.css"
+printf 'batch feature\n' >"$temp/trusted roles/docs/features/orders.md"
 git -C "$temp/trusted roles" commit -qam "Commit the batch docs and stories"
 FAKE_MODE=final FAKE_VERDICT=pass
 expect 2 "$launcher" batch-review S-900 --base review-base --provider claude
@@ -2153,6 +2180,7 @@ expect 0 invoke_role "$batch_root" batch-review S-900 --base review-base --provi
 exact "$CALL_LOG.prd" "batch PRD"
 exact "$CALL_LOG.mockup" "batch mockup"
 exact "$CALL_LOG.tokens" "batch tokens"
+exact "$CALL_LOG.orders" "batch feature"
 exact "$CALL_LOG.story" "batch story"
 lacks "$CALL_LOG.diff" 'candidate PRD'
 contains "$CALL_LOG.diff" '+batch PRD'
@@ -2161,9 +2189,10 @@ for planning_role in prd prd-check spec spec-check stories; do
         *-check) FAKE_MODE=final FAKE_VERDICT=pass ;;
         *) FAKE_MODE=file FAKE_VERDICT="done" ;;
     esac
-    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup" "$CALL_LOG.tokens"
+    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup" "$CALL_LOG.tokens" "$CALL_LOG.orders"
     expect 0 "$launcher" "$planning_role" product --base review-base --provider claude
-    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens ]] || fail "$planning_role received snapshotted docs"
+    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens && ! -e $CALL_LOG.orders ]] ||
+        fail "$planning_role received snapshotted docs"
     contains "$CALL_LOG" "The project worktree is"
     # Claude's planning roles have file tools only, so none is asked to save screenshots. With no
     # render yet, prd-check is told it has none; spec is pointed at the chosen look.
@@ -2182,7 +2211,7 @@ for planning_role in prd prd-check spec spec-check stories; do
     fi
 done
 FAKE_MODE=final FAKE_VERDICT=pass
-ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
+ok "story roles use trusted planning docs and feature files, batch-review uses batch docs and stories, and planning roles use the worktree"
 # prd-check judges the orchestrator's render only with a PNG of every section of the mockup at 390
 # wide, and at 1280 unless no capture is 1280 wide (a phone-only product), each newer than the mockup
 # and each design file. It is told to check every screen when the look changed after its last report,
@@ -3926,6 +3955,8 @@ if [[ -n $terminal_tests ]]; then
     printf 'make\n' >ci/build.sh
     printf 'notes\n' >Hooks/notes.md
     printf 'old PRD\n' >docs/prd.md
+    mkdir docs/Features
+    printf 'their feature\n' >docs/Features/orders.md
     ln -s docs/prd.md AGENTS.md
     printf 'a file where the kit needs a folder\n' >Rules
     printf 'k\n' >'config #billing.key'
@@ -3948,6 +3979,7 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" '  path collision: ci (the project has ci/build.sh)'
     exact "$temp/output" '  path collision: hooks (the project has Hooks/notes.md)'
     exact "$temp/output" '  path collision: docs/prd.md (the project has docs/prd.md)'
+    exact "$temp/output" '  path collision: docs/features (the project has docs/Features/orders.md)'
     exact "$temp/output" '  AGENTS.md is not a plain file'
     exact "$temp/output" '  Rules is not a folder'
     exact "$temp/output" '  checks is not a folder'
@@ -4643,19 +4675,32 @@ kit_words=$((kit_words - adoption_words))
 (( adoption_words <= 2000 )) || printf 'warning: adoption has %s words, over the 2000 guide\n' "$adoption_words" >&2
 ok "flow cards and standing instructions stay within their word budgets"
 
-# Adoption: one card with the product question, the baseline question from matching CI only, inherited failures, the
-# harness question only when tests exist, the stories stop's severity offer, the adoption ask and its handoff; the
-# detail in guides/adopt.md; both roles registered with the narrowest permissions that fit.
+# Adoption: one card with the product question, the confirmation before anything is filed, the baseline question from
+# matching CI only, the harness question only when tests exist, the stories stop's severity offer, then the fit (bugs
+# filed, the release branch recorded, stories writing Story 0) and the adoption ask and its handoff; the detail in
+# guides/adopt.md, inherited failures and the blocking proof included; feature files in the survey, survey-check and
+# init's rules; stories writes an adopted app's Story 0; complete offers no release; both roles registered with the
+# narrowest permissions that fit.
 adopt_card=$kit/guides/flows/adopt.md
 contains "$adopt_card" 'Ask "What does this app do, and who is it for?"'
 contains "$adopt_card" 'With CI results for this exact commit, ask "Without a baseline, an old test failure found later counts as a new bug and can'"'"'t be skipped. Should I establish a baseline using [matching CI results]?" and wait; else explain the gap.'
-contains "$adopt_card" 'Only a failure the baseline proves identical skips its one test, with a bug.'
-contains "$adopt_card" '5. Only with existing tests, ask "I recommend using your tests. We'"'"'ll add journey tests in your framework and lock the new tests so stories can change them only through the approved test-first process. A separate pod harness leaves yours running alongside it, with two suites and two CI jobs to keep green. Use yours or build ours?" and wait; without, build ours.'
+contains "$adopt_card" '4. Show the documents, gaps and `./cost`. Ask "Does this describe your app as it is today?" Recheck any correction; on any other reply, ask again. File nothing before yes.'
+lacks "$adopt_card" 'baseline proves identical'
+contains "$kit/guides/adopt.md" 'A serious failure may stay only if the approved baseline proves the identical failure on the original commit.'
+contains "$adopt_card" '6. Only with existing tests, ask "I recommend using your tests. We'"'"'ll add journey tests in your framework and lock the new tests so stories can change them only through the approved test-first process. A separate pod harness leaves yours running alongside it, with two suites and two CI jobs to keep green. Use yours or build ours?" and wait; without, build ours.'
 contains "$adopt_card" 'Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.'
 contains "$kit/guides/flows/stories-stop.md" 'Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.'
-contains "$adopt_card" 'Ask "Does this describe your app as it is today? Say adopt when it does, and I'"'"'ll add the checks and the tests that pin it. No product code changes."'
+contains "$adopt_card" '8. File the survey'"'"'s notes as bugs. Save any release branch as `branch.release=<name>` in `pod.config`. Run `./run-role stories product`. Paste `./run-role --findings` output unchanged. Show what the guide lists and `./cost`. Ask "Say adopt, and I'"'"'ll add the checks and the tests that pin it. No product code changes." Otherwise ask again.'
+contains "$kit/guides/adopt.md" 'Nothing is rated or filed before the founder confirms the documents.'
+contains "$kit/guides/adopt.md" 'Then file the survey'"'"'s notes as bugs; `stories` writes Story 0 and reports rule conflicts.'
+contains "$kit/guides/adopt.md" 'any rule draft, the branches, the rule changes `--findings` shows'
+contains "$kit/guides/adopt.md" 'Nothing targets the team'"'"'s release branch; with `branch.release=<name>` in `pod.config`, `pre-push` refuses every push to it.'
+contains "$kit/guides/adopt.md" 'Show any conflict with the team'"'"'s branch rules before the first push: the founder adopts with the kit'"'"'s branches or stops.'
+contains "$kit/guides/adopt.md" 'Shares with: `docs/features/<other>.md` (<shared code or data>)'
+contains "$kit/guides/adopt.md" 'REQ-<n> claims with `As built:` and `Tested:`'
+contains "$kit/roles/stories.md" 'In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story.'
+contains "$kit/guides/flows/complete.md" 'In an adopted project there is no phase 2: releasing stays the team'"'"'s.'
 contains "$adopt_card" 'Handoff: on "adopt", record it under `## Founder'"'"'s words`, save `Flow: story-loop`, `Next: STR-0` and `Adoption: guides/adopt.md`, and reply only "Saved. Type /clear, then: continue."'
-contains "$adopt_card" 'Before Story 0, prove a failing check blocks a pull request into `batch/adopt`.'
 contains "$adopt_card" 'on the other provider when both are set up'
 contains "$kit/guides/adopt.md" '- **Theirs**: `checks/*` call the project'"'"'s commands; journey tests go in new files in its framework.'
 contains "$kit/guides/adopt.md" '- **Ours**: a pod harness beside the team'"'"'s suite; their commands and CI run unchanged.'
@@ -4664,11 +4709,17 @@ contains "$kit/guides/adopt.md" 'The only source is CI results for the exact com
 contains "$kit/guides/adopt.md" 'Only on yes record `Baseline: CI <run> on <commit>` in `docs/spec.md`; otherwise `Baseline: not run`, why and the command if known.'
 contains "$kit/guides/adopt.md" 'Each test is shown passing, then failing under a named temporary break that is never committed.'
 contains "$kit/roles/survey.md" '"Shall I learn [area] next, or stop here?"'
-contains "$kit/roles/survey.md" '- Edit anything but `docs/prd.md`, `docs/spec.md`, `stories/STR-0.md` and approved rule drafts.'
+contains "$kit/roles/survey.md" '- Edit anything but `docs/prd.md`, `docs/features/`, `docs/spec.md` and approved rule drafts.'
+contains "$kit/roles/survey.md" 'End with `## Features`, a line per file.'
+contains "$kit/roles/survey.md" 'Note what looks broken, with its lines, unrated.'
+lacks "$kit/roles/survey.md" 'STR-0'
+lacks "$kit/roles/survey.md" 'defects.md'
+contains "$kit/roles/survey-check.md" '7. Each feature file'"'"'s `Roles:` and `Shares with:` lines match the code.'
 contains "$kit/roles/survey-check.md" '2. At least 20 other claims, or all if fewer, spread across the areas read.'
 contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is rejected.'
 exact "$kit/pod.config" 'role.survey=top high write 120'
 exact "$kit/pod.config" 'role.survey-check=strong high read 60'
+contains "$kit/init" 'Read `## Features` in `docs/prd.md` and each feature file it lists that names your requirements or code paths (`prd-check`, `stories` and `batch-review` read them all), and in `review` check the change against each feature under `Shares with:`.'
 contains "$kit/init" 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code, even where a journey already works; only ordinary checks guard `batch/adopt`; the adoption pull request may mix kit and project changes; deployment stays the project'"'"'"'"'"'"'"'"'s.'
 contains "$kit/guides/adopt.md" 'require the ordinary checks on `batch/adopt`, not yet the test lock, and prove one blocks a throwaway pull request into it, a hosted app included: a named temporary break that fails a check and triggers no deployment.'
 contains "$kit/guides/adopt.md" 'Start only once both proofs after the merge pass.'
@@ -4677,7 +4728,7 @@ contains "$kit/guides/flows/story-loop.md" 'run `git fetch origin +refs/heads/<m
 contains "$kit/guides/flows/batch-stop.md" 'Run `batch-review`, then batch `qa`'
 contains "$kit/guides/flows/batch-stop.md" 'Open the batch pull request to the default branch'
 grep -Fq '("harness", "adopt", r"use yours or build ours")' "$kit/tests/stops-eval/eval.py" || fail "the stops eval does not know the adopt card"
-ok "the adopt card asks each adoption question once in its exact words, the guide holds the detail and both roles are registered"
+ok "the adopt card confirms before the fit and asks each adoption question once in its exact words, the guide holds the detail and both roles are registered"
 
 # Story 0's journey tests, as a scripted example: a new test passes, fails under a named temporary break, passes again
 # once the break is undone, and the break is never committed.

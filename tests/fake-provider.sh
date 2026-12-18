@@ -60,7 +60,7 @@ fi
 docs_pattern='Use trusted docs from "([^"]+)"'
 if [[ $prompt =~ $docs_pattern ]]; then
     docs=${BASH_REMATCH[1]}
-    for doc in prd.md mockup.html design/tokens.css design/fonts/face.css; do
+    for doc in prd.md mockup.html design/tokens.css design/fonts/face.css features/orders.md; do
         name=${doc##*/}
         if [[ -f $docs/$doc ]]; then cp "$docs/$doc" "$CALL_LOG.${name%.*}"; fi
     done
