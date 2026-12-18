@@ -3765,6 +3765,8 @@ if [[ -n $terminal_tests ]]; then
     printf 'old PRD\n' >docs/prd.md
     ln -s docs/prd.md AGENTS.md
     printf 'a file where the kit needs a folder\n' >Rules
+    printf 'k\n' >'config #billing.key'
+    printf 'k\n' >"odd"$'\n'"name.key"
     ln -s src checks
     printf '*.dat filter=demo\n*.bin filter=absent\n' >.gitattributes
     printf '%s\n' 'Ask @alice.' 'See @docs/prd.md and @missing.md first' '`@in-code.md` is text.' '```' '@fenced.md' '```' \
@@ -3793,11 +3795,13 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" '  checkout would run Git filters set up here (demo), so a clean offline copy cannot be assured'
     exact "$temp/output" '  CLAUDE.md line 2 imports a file that is not in the project'
     exact "$temp/output" '  CLAUDE.md line 7 imports a file that is not in the project'
+    exact "$temp/output" '  config\ #billing.key looks private, but a private= line cannot hold its name: rename it'
+    exact "$temp/output" "  \$'odd\\nname.key' looks private, but a private= line cannot hold its name: rename it"
     equal "$(grep -c 'imports a file' "$temp/output")" 2
     exact "$temp/output" 'init: nothing was changed.'
     lacks "$temp/output" "$warning_text"
     repo_state | cmp -s - "$temp/colliding before" || fail "adoption with conflicts changed the project"
-    ok "adoption lists every collision, lock line, link, branch, dormant setting, checkout filter and missing import together and stops unchanged"
+    ok "adoption lists every collision, lock line, link, branch, dormant setting, checkout filter, missing import and unlistable private name together and stops unchanged"
 
     # A secret deleted from the tree is still found in history. Staged and untracked ones are found
     # too, by file and line; values never show and the ignored .env is named, never opened.
@@ -3844,7 +3848,6 @@ if [[ -n $terminal_tests ]]; then
     printf '# Team rules\nUse tabs.' >AGENTS.md
     cp AGENTS.md "$temp/team agents"
     printf 'k\n' >"config/équipe.KEY"
-    printf 'k\n' >"config/odd"$'\n'"name.key"
     printf '# yarn lockfile v1\n' >yarn.lock
     git add AGENTS.md config yarn.lock
     git commit -qm "Team rules"
@@ -3868,7 +3871,6 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" "$warning_text"
     exact "$temp/output" '  config/master.key'
     exact "$temp/output" '  config/équipe.KEY'
-    exact "$temp/output" "  left out, as pod.config cannot hold its name: \$'config/odd\\nname.key'"
     exact "$temp/output" '  added Config/Billing.TOML'
     equal "$(grep -c '^Give a path inside the project, such as config/secrets.yml, with no space' "$temp/output")" 2
     exact "$temp/output" 'Your Git hooks stay as they are: pre-commit.'
@@ -3886,7 +3888,6 @@ if [[ -n $terminal_tests ]]; then
     exact pod.config 'private=Config/Billing.TOML'
     lacks pod.config outside
     lacks pod.config notes.txt
-    lacks pod.config odd
     exact .pod/memory/now.md 'Flow: adopt'
     for section in '## Areas' '## Rules' '## Tests' '## Build tools' '## Deployment triggers' '## Documents'; do
         exact .pod/adopt/map.md "$section"

@@ -270,7 +270,7 @@ checkout_filters() (
 # then makes the adoption worktree on batch/adopt and points the install at it.
 adopt() {
     local origin fetch push url github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
-    local listed=() unlisted=() common prior_extension filters
+    local listed=() common prior_extension filters
     if [[ $(uname -s) != Darwin ]]; then
         printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
         exit 1
@@ -371,6 +371,23 @@ adopt() {
         elif [[ -n $filters ]]; then
             conflicts+=("checkout would run Git filters set up here ($(printf '%s' "$filters" | paste -sd , - | sed 's/,/, /g')), so a clean offline copy cannot be assured")
         fi
+        # Tracked names that look private, in any letter case, read exactly as Git stores them. One a
+        # private= line cannot hold must be renamed first, so the list never leaves it out.
+        shopt -s nocasematch
+        while IFS= read -r -d "" path; do
+            case ${path##*/} in
+                .env.example) ;;
+                *.pem | *.key | *.p12 | *.pfx | *.jks | *.keystore | id_rsa* | id_dsa* | id_ecdsa* | id_ed25519* | \
+                    *secret* | *credential* | .env*)
+                    if listable "$path"; then
+                        listed+=("$path")
+                    else
+                        conflicts+=("$(printf '%q' "$path") looks private, but a private= line cannot hold its name: rename it")
+                    fi
+                    ;;
+            esac
+        done < <(git -C "$target" ls-tree -r -z --name-only --full-tree "refs/remotes/origin/$default")
+        shopt -u nocasematch
         while IFS= read -r path; do
             [[ -z $path ]] || conflicts+=("commit $path carries a test lock line")
         done < <(git -C "$target" log --format=%h -E --grep='^(Tests|Test-change|Kit-change|Restores):' "refs/remotes/origin/$default")
@@ -388,21 +405,8 @@ adopt() {
     printf '%s\n' "$warning"
     ask "Continue?" || { printf 'init: nothing was changed.\n'; exit 1; }
 
-    # Tracked names that look private, in any letter case, read exactly as Git stores them.
-    shopt -s nocasematch
-    while IFS= read -r -d "" path; do
-        case ${path##*/} in
-            .env.example) ;;
-            *.pem | *.key | *.p12 | *.pfx | *.jks | *.keystore | id_rsa* | id_dsa* | id_ecdsa* | id_ed25519* | *secret* | \
-                *credential* | .env*)
-                if listable "$path"; then listed+=("$path"); else unlisted+=("$path"); fi
-                ;;
-        esac
-    done < <(git -C "$target" ls-tree -r -z --name-only --full-tree "refs/remotes/origin/$default")
-    shopt -u nocasematch
     printf 'Private files: roles that read and plan never open these.\n'
     if ((${#listed[@]})); then printf '  %s\n' "${listed[@]}"; else printf '  (none yet)\n'; fi
-    for path in ${unlisted[@]+"${unlisted[@]}"}; do printf '  left out, as pod.config cannot hold its name: %q\n' "$path"; done
     while :; do
         printf 'Add a path, or press Enter to keep this list: '
         answer_line
