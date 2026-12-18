@@ -51,10 +51,15 @@ title() {
 # Private files (private= lines in pod.config, here and on the default branch): a private bug or rule
 # file is named only, never shown.
 main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
+# During adoption the default branch has no kit yet, so the installation's committed list counts too:
+# removing a line here closes nothing less.
 private=()
 while IFS= read -r line; do private+=("${line%/}"); done < <({
     cat pod.config 2>/dev/null || :
-    git show "refs/remotes/origin/${main_branch:-main}:pod.config" 2>/dev/null || :
+    if ! git show "refs/remotes/origin/${main_branch:-main}:pod.config" 2>/dev/null; then
+        installed=$(git rev-list --reverse --first-parent HEAD -- pod.config 2>/dev/null | sed -n 1p) || installed=""
+        [[ -z $installed ]] || git show "$installed:pod.config" 2>/dev/null || :
+    fi
 } | awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }')
 closed() {
     local entry
@@ -162,7 +167,7 @@ for role in prd-check design-check spec-check batch-review qa; do
     esac
     finished="" newer=()
     while IFS=$'\t' read -r _ report; do
-        if [[ -L $report ]]; then
+        if [[ -L $report ]] || closed "$report"; then
             newer+=("$report")
             continue
         fi
@@ -186,6 +191,7 @@ for role in prd-check design-check spec-check batch-review qa; do
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
         state="did not finish"
         [[ ! -L ${newer[i]} ]] || state="is a link, not read"
+        ! closed "${newer[i]}" || state="is private, not read"
         printf '%s\t%s\t%s\n' "$label" "$state" "${newer[i]}" >>"$work/checks"
         printf "%s %s report %s: %s/%s\n" "$a" "$label" "$state" "$root" "${newer[i]}" >>"$work/notes"
     done
@@ -251,6 +257,8 @@ section() {
         done <"$work/open"
         if [[ -L docs/mockup-findings.md ]]; then
             printf 'notes\tMockup findings\tlink\tdocs/mockup-findings.md\n'
+        elif closed docs/mockup-findings.md; then
+            printf 'notes\tMockup findings\tprivate\tdocs/mockup-findings.md\n'
         elif [[ -f docs/mockup-findings.md ]]; then
             printf 'notes\tMockup findings\t\tdocs/mockup-findings.md\n'
         fi
@@ -308,7 +316,7 @@ section() {
         $1 == "check" {
             print "<h3>" esc(cap($2)) ": " ($3 == "pass" ? "passed" : $3 == "changes" ? "found problems" : esc($3)) "</h3>"
             print "<p class=\"meta\">" esc($4 when($4)) "</p>"
-            whole($4, $3 == "is a link, not read" ? "link" : "")
+            whole($4, $3 == "is a link, not read" ? "link" : $3 == "is private, not read" ? "private" : "")
         }
         END {
             if (!bugs) print "<h3>Open bugs</h3>\n<p>None.</p>"

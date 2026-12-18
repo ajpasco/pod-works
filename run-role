@@ -1092,11 +1092,15 @@ restored_by() {
 if ((reviewing)); then
     comparison="$base_commit...$head_commit"
     # A change to a private file is refused before any diff is written: its content would reach the role.
+    # Each commit in the range, and the exact comparison written below, a merge's own edits included.
     if ((closing)); then
         specs=()
         for path in "${private[@]}"; do specs+=(":(top,literal)$path"); done
-        touched=$(git -c core.quotePath=false log --no-renames --format= --name-only "$base_commit..$head_commit" -- "${specs[@]}" |
-            LC_ALL=C sort -u | paste -sd , - | sed 's/,/, /g') || die "cannot check private files since $policy_ref"
+        touched=$(git -c core.quotePath=false log --no-renames --format= --name-only "$base_commit..$head_commit" -- "${specs[@]}") ||
+            die "cannot check private files since $policy_ref"
+        net=$(git -c core.quotePath=false diff --no-renames --no-ext-diff --ignore-submodules=none --name-only "$comparison" -- "${specs[@]}") ||
+            die "cannot check private files since $policy_ref"
+        touched=$(printf '%s\n%s\n' "$touched" "$net" | sed '/^$/d' | LC_ALL=C sort -u | paste -sd , - | sed 's/,/, /g')
         [[ -z $touched ]] || die "the change touches private files, so $role cannot see it: $touched"
     fi
     check_changes=$(git diff --no-renames --name-status "$comparison" -- ':(top,literal)checks') ||

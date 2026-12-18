@@ -4326,6 +4326,20 @@ if [[ -n $terminal_tests ]]; then
         exact "$temp/output" 'config/master.key'
         contains "$temp/output" 'private files stay closed to stories'
         git reset -q --hard HEAD^
+        # So is an edit made only in a merge commit, which no single commit's file list shows.
+        git branch -q side
+        git switch -q side
+        git commit -q --allow-empty -m "Side"
+        git switch -q story/STR-0
+        git merge -q --no-ff --no-commit side >/dev/null
+        printf 'MERGEPRIVATE\n' >config/master.key
+        git add config/master.key
+        git commit -qm "Merge side"
+        expect 2 "$closed_kit/run-role" review STR-0
+        exact "$temp/output" 'run-role: the change touches private files, so review cannot see it: config/master.key'
+        ! grep -rqs MERGEPRIVATE .pod/reports || fail "a diff with the merge's private change was written"
+        git reset -q --hard HEAD^
+        git branch -q -D side
         printf 'billing = "changed"\n' >'config/Équipe.toml'
         git commit -qam "Touch the other closed file"
         expect 1 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
@@ -4397,7 +4411,20 @@ if [[ -n $terminal_tests ]]; then
         printf 'severity.visual=medium-high\n' >>pod.config
         printf 'STACKCHANGE\n' >>rules/stack.md
         printf 'Name every route.\n' >rules/team.md
+        # Taking a line out of the working list closes nothing less while develop has no kit, and a private
+        # note or report is named, never shown.
+        grep -v '^private=rules/stack.md$' pod.config >"$temp/pod.config"
+        cat "$temp/pod.config" >pod.config
+        printf 'private=docs/mockup-findings.md\nprivate=.pod/reports/STR-0-qa-20261218T000000Z.md\n' >>pod.config
+        printf 'MOCKUPPRIVATE\n' >docs/mockup-findings.md
+        mkdir -p .pod/reports
+        printf 'verdict: pass\nREPORTPRIVATE\n' >.pod/reports/STR-0-qa-20261218T000000Z.md
         expect 0 ./run-role --findings
+        contains "$temp/output" 'QA report is private, not read'
+        contains .pod/screenshots/findings/index.html 'This file is private, so it was not read or shown.'
+        lacks .pod/screenshots/findings/index.html MOCKUPPRIVATE
+        lacks .pod/screenshots/findings/index.html REPORTPRIVATE
+        rm docs/mockup-findings.md .pod/reports/STR-0-qa-20261218T000000Z.md
         exact "$temp/output" 'Rule file rules/team.md, before and after:'
         exact "$temp/output" 'After: Name every route.'
         exact "$temp/output" 'Rule file CONTRIBUTING.md, before and after:'
