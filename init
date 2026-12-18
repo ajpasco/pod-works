@@ -249,11 +249,26 @@ write_map() {
             }
         }'
 }
+# The filters set up in Git here (Git LFS is one) that a checkout of origin/<branch> would run, read
+# with a scratch index so nothing in the project changes.
+# Fails when it cannot tell (Bash does not apply set -e here, so each step is checked).
+checkout_filters() (
+    set -o pipefail
+    index=$(mktemp -d) || exit 1
+    trap 'rm -rf "$index"' EXIT
+    export GIT_INDEX_FILE=$index/index
+    git -C "$target" read-tree "refs/remotes/origin/$1" || exit 1
+    used=$(git -C "$target" ls-files | git -C "$target" check-attr --cached --stdin filter | sed -n 's/.*: filter: //p' |
+        LC_ALL=C sort -u) || exit 1
+    set_up=$(git -C "$target" config --name-only --get-regexp '^filter[.]' | sed 's/^filter[.]//; s/[.][^.]*$//' |
+        LC_ALL=C sort -u) || [[ $? == 1 ]] || exit 1
+    LC_ALL=C comm -12 <(printf '%s\n' "$used") <(printf '%s\n' "$set_up") | grep -v -e '^$' || [[ $? == 1 ]]
+)
 # Adoption, macOS only for now. It checks and scans the project and asks before writing anything,
 # then makes the adoption worktree on batch/adopt and points the install at it.
 adopt() {
     local origin github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
-    local listed=() unlisted=() common prior_extension
+    local listed=() unlisted=() common prior_extension filters
     if [[ $(uname -s) != Darwin ]]; then
         printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
         exit 1
@@ -318,6 +333,11 @@ adopt() {
             lower in folder && meta[1] != "040000" { print $2 " is not a folder" }
             (lower == ".gitignore" || lower == ".gitattributes") && meta[1] !~ /^100/ { print $2 " is not a plain file" }')
         while IFS= read -r path; do [[ -z $path ]] || conflicts+=("$path"); done <<<"$found"
+        if ! filters=$(checkout_filters "$default"); then
+            conflicts+=("the default branch could not be checked for Git filters")
+        elif [[ -n $filters ]]; then
+            conflicts+=("checkout would run Git filters set up here ($(printf '%s' "$filters" | paste -sd , - | sed 's/,/, /g')), so a clean offline copy cannot be assured")
+        fi
         while IFS= read -r path; do
             [[ -z $path ]] || conflicts+=("commit $path carries a test lock line")
         done < <(git -C "$target" log --format=%h -E --grep='^(Tests|Test-change|Kit-change|Restores):' "refs/remotes/origin/$default")
@@ -394,7 +414,8 @@ adopt() {
         undo="$undo && $restore_extension"
     fi
     git -C "$dest" config --worktree core.hooksPath hooks
-    [[ -z $chain_hooks ]] || git -C "$dest" config --worktree pod.hooks.chain "$chain_hooks"
+    # Set even when empty, so no other setting can stand in for the founder's answer.
+    git -C "$dest" config --worktree pod.hooks.chain "$chain_hooks"
     mkdir -p "$dest/.pod/adopt" "$dest/.pod/memory"
     write_map "$dest" "$default" >"$dest/.pod/adopt/map.md"
     printf 'Flow: adopt\nNext: ask the founder what this app does and who it is for.\n' >"$dest/.pod/memory/now.md"

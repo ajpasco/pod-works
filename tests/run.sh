@@ -1313,6 +1313,26 @@ expect 2 "$kit/ci/secret-scan.sh" --commits HEAD
 exact "$temp/output" "secret-scan: could not read the commits asked for: the clone is shallow."
 cd "$temp/hooks"
 ok "the scans read text marked binary and a binary file's text, and never pass a shallow clone"
+# A chained hook runs only from an adoption worktree's own settings, never from shared ones.
+mkdir "$temp/shared chain"
+printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/shared chain.log" >"$temp/shared chain/pre-commit"
+cp "$temp/shared chain/pre-commit" "$temp/shared chain/pre-push"
+chmod +x "$temp/shared chain/pre-commit" "$temp/shared chain/pre-push"
+git config pod.hooks.chain "$temp/shared chain"
+expect 0 "$kit/hooks/pre-commit"
+expect 0 "$kit/hooks/pre-push" </dev/null
+git config extensions.worktreeConfig true
+expect 0 "$kit/hooks/pre-commit"
+expect 0 "$kit/hooks/pre-push" </dev/null
+[[ ! -e $temp/shared\ chain.log ]] || fail "a hook chain from shared settings ran"
+git config --worktree pod.hooks.chain "$temp/shared chain"
+expect 0 "$kit/hooks/pre-commit"
+expect 0 "$kit/hooks/pre-push" </dev/null
+equal "$(wc -l <"$temp/shared chain.log" | tr -d ' ')" 2
+git config --unset extensions.worktreeConfig
+git config --unset-all pod.hooks.chain
+rm .git/config.worktree
+ok "the hooks chain a project's hook only from the worktree's own setting"
 printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
 zero=0000000000000000000000000000000000000000
@@ -3706,6 +3726,8 @@ if [[ -n $terminal_tests ]]; then
     ln -s docs/prd.md AGENTS.md
     printf 'a file where the kit needs a folder\n' >Rules
     ln -s src checks
+    printf '*.dat filter=demo\n*.bin filter=absent\n' >.gitattributes
+    printf 'data\n' >src/table.dat
     git add -A
     git commit -qm "Tests: STR-1 token $(printf '%s%s' sk_live_ 0123456789abcdefWXYZ)"
     git update-ref refs/remotes/origin/develop HEAD
@@ -3713,6 +3735,7 @@ if [[ -n $terminal_tests ]]; then
     # A dormant per-worktree settings file: turning on extensions.worktreeConfig would apply it.
     git config core.hooksPath .team
     printf '[core]\n\thooksPath = dormant\n' >.git/config.worktree
+    git config filter.demo.smudge cat
     repo_state >"$temp/colliding before"
     expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
     exact "$temp/output" '  path collision: ci (the project has ci/build.sh)'
@@ -3725,10 +3748,11 @@ if [[ -n $terminal_tests ]]; then
     lacks "$temp/output" 0123456789abcdefWXYZ
     exact "$temp/output" '  a batch/adopt branch already exists'
     exact "$temp/output" '  config.worktree would start to apply once adoption turns on extensions.worktreeConfig'
+    exact "$temp/output" '  checkout would run Git filters set up here (demo), so a clean offline copy cannot be assured'
     exact "$temp/output" 'init: nothing was changed.'
     lacks "$temp/output" "$warning_text"
     repo_state | cmp -s - "$temp/colliding before" || fail "adoption with conflicts changed the project"
-    ok "adoption lists every collision, lock line, link, branch and dormant setting conflict together and stops unchanged"
+    ok "adoption lists every collision, lock line, link, branch, dormant setting and checkout filter together and stops unchanged"
 
     # A secret deleted from the tree is still found in history. Staged and untracked ones are found
     # too, by file and line; values never show and the ignored .env is named, never opened.
@@ -3877,8 +3901,13 @@ if [[ -n $terminal_tests ]]; then
 
     # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
     # with neither, the kit supplies both.
+    mkdir "$temp/inherited"
+    printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/inherited.log" >"$temp/inherited/pre-commit"
+    chmod +x "$temp/inherited/pre-commit"
     for layout in both claude neither; do
         team_repo "$temp/layout $layout"
+        # A hook chain in shared settings, which the founder never approved, must not run.
+        git config pod.hooks.chain "$temp/inherited"
         case $layout in
             both) printf 'team agents\n' >AGENTS.md; printf 'team claude' >CLAUDE.md ;;
             claude) printf 'team claude\n' >CLAUDE.md ;;
@@ -3906,6 +3935,9 @@ if [[ -n $terminal_tests ]]; then
                 cmp -s AGENTS.md "$temp/pointer" || fail "neither: AGENTS.md is not the pointer"
                 equal "$(cat CLAUDE.md)" '@AGENTS.md'
                 contains guides/kit-rules.md '`git branch -D batch/adopt`, then `git config --unset extensions.worktreeConfig`, from'
+                git add -A
+                git commit -qm "Add pod-works"
+                [[ ! -e $temp/inherited.log ]] || fail "an inherited hook chain ran in the adoption worktree"
                 ;;
         esac
     done
