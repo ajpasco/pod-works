@@ -4599,6 +4599,7 @@ contains "$kit/guides/adopt.md" '- **Theirs**: `checks/*` call the project'"'"'s
 contains "$kit/guides/adopt.md" '- **Ours**: a pod harness beside the team'"'"'s suite; their commands and CI run unchanged.'
 contains "$kit/guides/adopt.md" '- **No tests**: the pod harness, without asking; it is the project'"'"'s first suite.'
 contains "$kit/guides/adopt.md" 'The only source is CI results for the exact commit surveyed; 0.6.5 runs no local baseline.'
+contains "$kit/guides/adopt.md" 'Only on yes record `Baseline: CI <run> on <commit>` in `docs/spec.md`; otherwise `Baseline: not run`, why and the command if known.'
 contains "$kit/guides/adopt.md" 'Each test is shown passing, then failing under a named temporary break that is never committed.'
 contains "$kit/roles/survey.md" '"Shall I learn [area] next, or stop here?"'
 contains "$kit/roles/survey.md" '- Edit anything but `docs/prd.md`, `docs/spec.md`, `stories/STR-0.md` and approved rule drafts.'
