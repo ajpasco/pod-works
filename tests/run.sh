@@ -376,6 +376,19 @@ expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
 ok "severity check holds the kit's text in rules/project.md to 150 words and never counts the team's own file"
 
+# Links are never read: a linked bug file, or a linked rules folder, is refused and its target never shows.
+mkdir -p "$temp/severity-links/stories" "$temp/severity-target/rules"
+cd "$temp/severity-links"
+printf 'Severity: low\nCategory: TOPSECRET\n' >"$temp/severity-target/bug.md"
+ln -s "$temp/severity-target/bug.md" stories/BUG-1.md
+for ((i = 1; i <= 200; i++)); do printf 'TOPSECRET '; done >"$temp/severity-target/rules/project.md"
+ln -s "$temp/severity-target/rules" rules
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: a link, not read"
+exact "$temp/output" "rules/project.md: a link, not read"
+lacks "$temp/output" TOPSECRET
+ok "severity check refuses a linked bug file or rules folder without reading it"
+
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
 # page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
@@ -614,6 +627,14 @@ for id in "$(git rev-parse HEAD)" "$(git rev-parse --short HEAD)" "$(git rev-par
 done
 lacks .pod/screenshots/findings/index.html 'TOPSECRET'
 contains .pod/screenshots/findings/index.html '<p>After: Checkout bugs are critical.</p>'
+mkdir "$temp/findings-rules-target"
+printf 'TOPSECRET linked rules\n' >"$temp/findings-rules-target/project.md"
+rm -rf rules
+ln -s "$temp/findings-rules-target" rules
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Rule file rules/project.md is a link, not read."
+lacks "$temp/output" TOPSECRET
+lacks .pod/screenshots/findings/index.html TOPSECRET
 ok "findings shows each rule file that differs from main as its removed and added lines, with no Git IDs, once stories exist"
 
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),

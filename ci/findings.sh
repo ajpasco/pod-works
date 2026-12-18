@@ -306,6 +306,15 @@ stories=(stories/STR-*.md)
 planning=1
 ((${#stories[@]} == 0)) || planning=0
 
+# True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
+linked() {
+    local part=$1
+    while :; do
+        [[ ! -L $part ]] || return 0
+        [[ $part == */* ]] || return 1
+        part=${part%/*}
+    done
+}
 # Rule file $1 against main on GitHub, or against nothing before the project is there.
 rule_change() {
     local path=$1 had=0 has=0
@@ -314,7 +323,7 @@ rule_change() {
     if [[ -n $rules_base && $(git cat-file -t "$rules_base:$path" 2>/dev/null) == blob ]]; then
         git cat-file blob "$rules_base:$path" >"$work/rule-before" && had=1
     fi
-    if [[ -L $path ]]; then
+    if linked "$path"; then
         printf "Rule file %s is a link, not read.\n" "$path"
         return 0
     fi

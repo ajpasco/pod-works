@@ -8,6 +8,15 @@ set -eu
 # already had when the kit's pod.config was first committed is the team's own and is not counted.
 shopt -s nullglob
 status=0
+# True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
+linked() {
+    local part=$1
+    while :; do
+        [[ ! -L $part ]] || return 0
+        [[ $part == */* ]] || return 1
+        part=${part%/*}
+    done
+}
 overrides=""
 if [[ -f pod.config ]]; then
     overrides=$(awk '
@@ -40,7 +49,10 @@ if [[ -f pod.config ]]; then
     ' pod.config) || status=1
 fi
 
-if [[ -f rules/project.md && ! -L rules/project.md ]]; then
+if linked rules/project.md; then
+    printf "rules/project.md: a link, not read\n" >&2
+    status=1
+elif [[ -f rules/project.md ]]; then
     installed=$(git log --diff-filter=A --format=%H -- pod.config 2>/dev/null | tail -n 1)
     if [[ -z $installed ]] || ! git cat-file -e "$installed:rules/project.md" 2>/dev/null; then
         words=$(wc -w <rules/project.md | tr -d ' ')
@@ -52,6 +64,11 @@ if [[ -f rules/project.md && ! -L rules/project.md ]]; then
 fi
 
 for story in stories/BUG-*.md stories/B-*.md; do
+    if linked "$story"; then
+        printf "%s: a link, not read\n" "$story" >&2
+        status=1
+        continue
+    fi
     awk -v overrides="$overrides" '
         function problem(message) {
             print FILENAME ": " message
