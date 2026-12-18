@@ -5,8 +5,8 @@ set -eu
 # (guides/defects.md). Each `severity.<category>=<lowest>-<highest>` line in pod.config replaces that
 # category's limits below. The limits hold for open bugs; a bug with `Status: fixed` keeps the rating it
 # was fixed with. Data and security always stay critical, whatever the status. The kit's words in
-# rules/project.md, the founder's bug rules included, stay within 150. A rules/project.md the project
-# already had when the kit's pod.config was first committed is the team's own and is not counted.
+# rules/project.md, the founder's bug rules included, stay within 150: every word on a line added since
+# the commit that first added pod.config. Only the team's text from before that commit is not counted.
 shopt -s nullglob
 status=0
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
@@ -55,12 +55,11 @@ if linked rules/project.md; then
     status=1
 elif [[ -f rules/project.md ]]; then
     installed=$(git log --diff-filter=A --format=%H -- pod.config 2>/dev/null | tail -n 1)
-    if [[ -z $installed ]] || ! git cat-file -e "$installed:rules/project.md" 2>/dev/null; then
-        words=$(wc -w <rules/project.md | tr -d ' ')
-        if ((words > 150)); then
-            printf "rules/project.md: %s words of kit text, over 150\n" "$words" >&2
-            status=1
-        fi
+    words=$(diff -- <(if [[ -n $installed ]]; then git cat-file blob "$installed^:rules/project.md" 2>/dev/null; fi) \
+        rules/project.md | sed -n 's/^> //p' | wc -w | tr -d ' ')
+    if ((words > 150)); then
+        printf "rules/project.md: %s words of kit text, over 150\n" "$words" >&2
+        status=1
     fi
 fi
 

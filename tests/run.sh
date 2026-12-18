@@ -356,8 +356,9 @@ expect 0 "$kit/ci/severity-check.sh"
 rm pod.config stories/BUG-6.md
 ok "severity check applies the founder's pod.config overrides and never lets data or security go below critical"
 
-# The kit's words in rules/project.md, headings and the founder's bug rules included, stay within 150. A
-# rules/project.md the project had when the kit's pod.config was first committed is the team's, never counted.
+# The kit's words in rules/project.md, headings and the founder's bug rules included, stay within 150. Only the
+# team's text from before the commit that first added pod.config is not counted: words added to a team file count,
+# and a file first added with pod.config is all kit text.
 mkdir rules
 { printf '## Bug severity\n'; for ((i = 1; i <= 147; i++)); do printf 'word '; done; printf '\n'; } >rules/project.md
 expect 0 "$kit/ci/severity-check.sh"
@@ -375,6 +376,19 @@ printf 'provider.default=claude\n' >pod.config
 git add pod.config
 git commit -qm "Add the kit"
 expect 0 "$kit/ci/severity-check.sh"
+{ printf '## Bug severity\n'; for ((i = 1; i <= 147; i++)); do printf 'rule '; done; printf '\n'; } >>rules/project.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'over\n' >>rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+new_repo "$temp/severity-along"
+mkdir rules
+cp "$temp/severity/rules/project.md" rules/project.md
+printf 'provider.default=claude\n' >pod.config
+git add rules pod.config
+git commit -qm "Add the kit and the founder's bug rules together"
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
 new_repo "$temp/severity-kit"
 printf 'provider.default=claude\n' >pod.config
 git add pod.config
@@ -385,7 +399,7 @@ git add rules
 git commit -qm "Write the founder's bug rules"
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
-ok "severity check holds the kit's text in rules/project.md to 150 words and never counts the team's own file"
+ok "severity check holds the kit's text in rules/project.md to 150 words, additions to a team file included, and never counts the team's text from before the kit"
 
 # Links are never read: a linked bug file, or a linked rules folder, is refused and its target never shows.
 mkdir -p "$temp/severity-links/stories" "$temp/severity-target/rules"
