@@ -3698,6 +3698,9 @@ if [[ -n $terminal_tests ]]; then
     git commit -qm "Tests: STR-1 token $(printf '%s%s' sk_live_ 0123456789abcdefWXYZ)"
     git update-ref refs/remotes/origin/develop HEAD
     git branch batch/adopt
+    # A dormant per-worktree settings file: turning on extensions.worktreeConfig would apply it.
+    git config core.hooksPath .team
+    printf '[core]\n\thooksPath = dormant\n' >.git/config.worktree
     repo_state >"$temp/colliding before"
     expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
     exact "$temp/output" '  path collision: ci (the project has ci/build.sh)'
@@ -3707,10 +3710,11 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" "  commit $(git rev-parse --short HEAD) carries a test lock line"
     lacks "$temp/output" 0123456789abcdefWXYZ
     exact "$temp/output" '  a batch/adopt branch already exists'
+    exact "$temp/output" '  config.worktree would start to apply once adoption turns on extensions.worktreeConfig'
     exact "$temp/output" 'init: nothing was changed.'
     lacks "$temp/output" "$warning_text"
     repo_state | cmp -s - "$temp/colliding before" || fail "adoption with conflicts changed the project"
-    ok "adoption lists every collision, lock line, link and branch conflict together and stops unchanged"
+    ok "adoption lists every collision, lock line, link, branch and dormant setting conflict together and stops unchanged"
 
     # A secret deleted from the tree is still found in history. Staged and untracked ones are found
     # too, by file and line; values never show and the ignored .env is named, never opened.
@@ -3763,6 +3767,7 @@ if [[ -n $terminal_tests ]]; then
     printf 'work in progress\n' >src/wip.js
     printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/their hook.log" >.git/hooks/pre-commit
     chmod +x .git/hooks/pre-commit
+    git config extensions.worktreeConfig false
     repo_state >"$temp/team before"
     checkout_state >"$temp/team checkout"
     expect 1 on_terminal 'Continue?' $'no\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
@@ -3810,6 +3815,7 @@ if [[ -n $terminal_tests ]]; then
         fail "guides/kit-rules.md does not carry the kit's rules"
     contains guides/kit-rules.md 'For pod-works work, the kit governs approvals, safety, tests and review. Follow the project'"'"'s engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict.'
     contains guides/kit-rules.md 'and at a bare "continue" after a clear'
+    contains guides/kit-rules.md '`git branch -D batch/adopt`, then `git config extensions.worktreeConfig false`, from the original checkout.'
     equal "$(git config core.hooksPath)" hooks
     git add -A
     git commit -qm "Add pod-works"
@@ -3862,6 +3868,7 @@ if [[ -n $terminal_tests ]]; then
             neither)
                 cmp -s AGENTS.md "$temp/pointer" || fail "neither: AGENTS.md is not the pointer"
                 equal "$(cat CLAUDE.md)" '@AGENTS.md'
+                contains guides/kit-rules.md '`git branch -D batch/adopt`, then `git config --unset extensions.worktreeConfig`, from'
                 ;;
         esac
     done

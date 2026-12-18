@@ -244,7 +244,7 @@ write_map() {
 # then makes the adoption worktree on batch/adopt and points the install at it.
 adopt() {
     local origin github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
-    local proposed listed=()
+    local proposed listed=() common prior_extension
     if [[ $(uname -s) != Darwin ]]; then
         printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
         exit 1
@@ -269,6 +269,19 @@ adopt() {
     fi
     dest=$(dirname -- "$target")/$(basename -- "$target")-adopt
     if [[ -e $dest || -L $dest ]]; then conflicts+=("$dest already exists"); fi
+    # The adoption worktree keeps its hooks setting in its own settings file, which needs Git's
+    # extensions.worktreeConfig. Turning that on would also apply any such file already here.
+    common=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir)
+    prior_extension=$(git -C "$target" config --local --get-all extensions.worktreeConfig) || prior_extension=""
+    if [[ $prior_extension == *$'\n'* ]]; then
+        conflicts+=("extensions.worktreeConfig is set more than once in .git/config")
+    elif [[ $(git -C "$target" config --local --type=bool --get extensions.worktreeConfig || :) != true ]]; then
+        for path in "$common/config.worktree" "$common"/worktrees/*/config.worktree; do
+            if [[ -e $path || -L $path ]]; then
+                conflicts+=("${path#"$common"/} would start to apply once adoption turns on extensions.worktreeConfig")
+            fi
+        done
+    fi
     if [[ -n $default ]]; then
         # Kit paths, matched in any letter case: a Mac folder does not tell Ci from ci.
         kit_paths=$(bash "$source_dir/ci/test-lock.sh" --kit-paths | grep -vx -e AGENTS.md -e CLAUDE.md)
@@ -342,9 +355,13 @@ adopt() {
 
     trap - INT
     git -C "$target" -c core.hooksPath=/dev/null worktree add -q --no-track -b batch/adopt "$dest" "refs/remotes/origin/$default"
-    if [[ $(git -C "$target" config --type=bool --get extensions.worktreeConfig || :) != true ]]; then
+    if [[ $(git -C "$target" config --local --type=bool --get extensions.worktreeConfig || :) != true ]]; then
         git -C "$target" config extensions.worktreeConfig true
-        set_extension=yes
+        # Removal puts the setting back as it was: unset, or its exact earlier value.
+        restore_extension="git config --unset extensions.worktreeConfig"
+        if [[ -n $prior_extension ]]; then
+            restore_extension="git config extensions.worktreeConfig $(printf '%q' "$prior_extension")"
+        fi
     fi
     git -C "$dest" config --worktree core.hooksPath hooks
     [[ -z $chain_hooks ]] || git -C "$dest" config --worktree pod.hooks.chain "$chain_hooks"
@@ -355,7 +372,7 @@ adopt() {
     private=(${listed[@]+"${listed[@]}"})
 }
 
-adopting="" original="" default_branch="" set_extension="" show_warning="" private=()
+adopting="" original="" default_branch="" restore_extension="" show_warning="" private=()
 if [[ ${2:-} == --adopt ]]; then
     adopting=yes
 elif [[ -e $target/pod.config || -L $target/pod.config ]]; then
@@ -426,7 +443,7 @@ if [[ -n $adopting ]]; then
         printf '%s\n\n' '# pod-works rules' \
             "For pod-works work, the kit governs approvals, safety, tests and review. Follow the project's engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict." \
             'Read this file, then your role in `roles/`. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop, whenever a conversation opens with a summary and at a bare "continue" after a clear, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`. A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.' \
-            'The project'"'"'s conventions stay where the team keeps them: its root `AGENTS.md` and `CLAUDE.md` below the pod-works block, and the files they name. To remove pod-works before the adoption merge, run `git worktree remove --force <adoption worktree>` and `git branch -D batch/adopt` from the original checkout.' \
+            'The project'"'"'s conventions stay where the team keeps them: its root `AGENTS.md` and `CLAUDE.md` below the pod-works block, and the files they name. To remove pod-works before the adoption merge, run `git worktree remove --force <adoption worktree>` and `git branch -D batch/adopt`'"${restore_extension:+, then \`$restore_extension\`,}"' from the original checkout.' \
             'Where the kit'"'"'s roles and guides cite `AGENTS.md` for a rule, they mean this file; `main` means the default branch `branch.main` names in `pod.config`. The lock still treats the root `AGENTS.md` and `CLAUDE.md` as kit paths. Adoption follows `guides/flows/adopt.md`; its detail is in `guides/adopt.md`.'
         sed -n '/^## /,$p' "$source_dir/AGENTS.md"
     } >"$target/guides/kit-rules.md"
@@ -523,7 +540,7 @@ register_file "Codex questions in the reply" .codex config.toml setting \
         '[tools.experimental_request_user_input]' 'enabled = false')"
 if [[ -n $adopting ]]; then
     undo="git worktree remove --force $(printf '%q' "$target") && git branch -D batch/adopt"
-    [[ -z $set_extension ]] || undo="$undo && git config --unset extensions.worktreeConfig"
+    [[ -z $restore_extension ]] || undo="$undo && $restore_extension"
     printf '%s\n' "pod-works is installed in $target, on batch/adopt from $default_branch. The original checkout is unchanged." \
         'For pod-works tasks, read guides/kit-rules.md first.' \
         'Using Codex? Set provider.default=codex in pod.config before git add.' \
