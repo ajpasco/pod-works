@@ -18,6 +18,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
           GITLEAKS_ENABLE_COMMENTS: "false"
+      # The kit's own patterns, as pre-commit and adoption use them, on every line the pull request's
+      # commits add; it prints each place and line, never the value.
+      - name: Scan the pull request's commits with the kit's patterns
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash ci/secret-scan.sh --commits "origin/$BASE_REF..HEAD"
 
   project-checks:
     name: ${{ matrix.check }}

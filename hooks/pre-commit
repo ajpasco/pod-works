@@ -4,7 +4,6 @@ set -eu
 staged=$(mktemp)
 trap 'rm -f "$staged"' EXIT
 git diff --cached --no-renames --diff-filter=ACMT --name-only -z >"$staged"
-paths=()
 while IFS= read -r -d "" path; do
     case $path in
         .pod/screenshots/*) printf "pre-commit: screenshots must not be committed: %q\n" "$path" >&2; exit 1 ;;
@@ -16,28 +15,13 @@ while IFS= read -r -d "" path; do
         .env.example) ;;
         .env*) printf "pre-commit: env file must not be committed: %q\n" "$path" >&2; exit 1 ;;
     esac
-    paths+=("$path")
 done <"$staged"
 [[ -s $staged ]] || exit 0
-secret="-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----|(^|[^[:alnum:]_])((AKIA|ASIA)[A-Z0-9]{16}|(sk-|[sr]k_live_|ghp_|github_pat_)[A-Za-z0-9_-]{16,})([^[:alnum:]_]|$)"
-secret="$secret|[Aa]uthorization\"?[[:space:]]*[:=][[:space:]]*\"?[Bb]asic[[:space:]]+[A-Za-z0-9+/]{8,}"
-if git --literal-pathspecs grep --cached -I -E -q -e "$secret" -- "${paths[@]}"; then
-    printf "pre-commit: possible secret in staged text; remove it before committing\n" >&2
-    exit 1
-else
-    status=$?
-    [[ $status == 1 ]] || exit "$status"
-fi
-# A password in a URL, unless it is a placeholder or the host is local or an example: a dev database
-# at postgres://app:app@localhost or @db (a compose service) is not a secret.
-url="[a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@\"'<>]*:[^/[:space:]@\"'<>]+@[a-zA-Z0-9.-]+"
-if git --literal-pathspecs grep --cached -I -h -o -E -e "$url" -- "${paths[@]}" | awk '{
-    s = $0; sub(/^[^:]*:\/\/[^:]*:/, "", s); at = index(s, "@")
-    pass = substr(s, 1, at - 1); host = tolower(substr(s, at + 1))
-    if (pass ~ /^[$%{*]/ || host !~ /[.]/ || host ~ /^(127[.]|0[.]0[.]0[.]0$)/) next
-    if (host ~ /(^|[.])(example[.](com|org|net)|example|test|invalid|localhost|local)$/) next
-    found = 1; exit
-} END { exit !found }'; then
-    printf "pre-commit: possible secret, a password in a staged URL; remove it before committing\n" >&2
-    exit 1
-fi
+# The kit's scan prints each place and line, never the value.
+status=0
+bash "$(dirname -- "$0")/../ci/secret-scan.sh" --staged >&2 || status=$?
+case $status in
+    0) ;;
+    1) printf "pre-commit: possible secret in staged text; remove it before committing\n" >&2; exit 1 ;;
+    *) printf "pre-commit: the secret scan did not finish; nothing was committed\n" >&2; exit 1 ;;
+esac

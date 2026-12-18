@@ -1028,6 +1028,8 @@ for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_
     printf "working copy scrubbed after staging\n" >safe
     expect 1 "$kit/hooks/pre-commit"
     contains "$temp/output" "possible secret"
+    exact "$temp/output" "secret-scan: possible secret at safe:1, value hidden"
+    lacks "$temp/output" "$prefix$suffix"
 done
 # Basic credentials in an Authorization header and a password in a URL are secrets too; a local test
 # database's URL, an example host and a placeholder are not.
@@ -1037,6 +1039,8 @@ for leak in '{"Authorization": "Basic a2l0OmtpdC1wYXNzd29yZA=="}' 'Authorization
     git add safe
     expect 1 "$kit/hooks/pre-commit"
     contains "$temp/output" "possible secret"
+    lacks "$temp/output" a2l0OmtpdC1wYXNzd29yZA
+    lacks "$temp/output" kit-secret-pw
 done
 for clean in 'postgres://postgres:postgres@localhost:5432/test' 'https://user:${PASSWORD}@db.internal' \
     'https://user:pass@example.com/page' 'basic auth is off' 'Authorization: Bearer <token>'; do
@@ -1048,6 +1052,37 @@ printf "working copy scrubbed after staging\n" >safe
 git add safe
 expect 0 "$kit/hooks/pre-commit"
 ok "pre-commit rejects common staged secret types, Basic credentials and URL passwords, and allows clean content"
+# The pull request scan reads every line the commits add, so a secret a later commit removes is still
+# found, by commit, file and line; its value never shows. A merge is read for what it adds itself.
+git commit -qm "Clean file"
+scan_base=$(git rev-parse HEAD)
+printf "one\ntoken %s%s\n" ghp_ 0123456789ABCDefghij >leaked
+git add leaked
+git commit -qm "Add a token"
+leak_commit=$(git rev-parse --short HEAD)
+git rm -q leaked
+git commit -qm "Remove the token"
+expect 1 "$kit/ci/secret-scan.sh" --commits "$scan_base..HEAD"
+exact "$temp/output" "secret-scan: possible secret at $leak_commit leaked:2, value hidden"
+equal "$(grep -c 'possible secret' "$temp/output")" 1
+lacks "$temp/output" 0123456789ABCDefghij
+git checkout -q -b scan-side "$scan_base"
+printf "side\n" >side
+git add side
+git commit -qm side
+git checkout -q -
+git merge -q --no-commit scan-side >/dev/null
+printf "merged %s%s\n" AKIA 0123456789ABCDEF >side
+git add side
+git commit -qm "Merge with an added key"
+expect 1 "$kit/ci/secret-scan.sh" --commits "HEAD^..HEAD"
+exact "$temp/output" "secret-scan: possible secret at $(git rev-parse --short HEAD) side:1, value hidden"
+lacks "$temp/output" 0123456789ABCDEF
+expect 0 "$kit/ci/secret-scan.sh" --commits "$scan_base..$scan_base"
+expect 2 "$kit/ci/secret-scan.sh" --commits "no-such-branch..HEAD"
+contains "$temp/output" "the scan could not read everything, so it cannot pass"
+contains "$kit/templates/pod.yml" 'run: bash ci/secret-scan.sh --commits "origin/$BASE_REF..HEAD"'
+ok "the pull request scan finds a removed secret and a merge's own, by commit, file and line, with values hidden"
 printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
 zero=0000000000000000000000000000000000000000
