@@ -3441,9 +3441,10 @@ equal "$(grep -c '^init: kept yours:' "$temp/output")" 3
 printf 'provider.default=codex\n' >"$temp/linked config"
 rm pod.config
 ln -s "$temp/linked config" pod.config
-expect 0 "$kit/init" "$PWD" --force
-[[ ! -L pod.config ]] || fail "--force kept a symlinked pod.config"
-cmp "$kit/pod.config" pod.config || fail "--force did not replace a symlinked pod.config with the kit's"
+# A linked pod.config does not show who owns the files, so init stops and leaves both alone.
+expect 1 "$kit/init" "$PWD" --force
+contains "$temp/output" 'it is unclear who owns these files. Nothing was changed.'
+[[ -L pod.config ]] || fail "--force replaced a symlinked pod.config"
 exact "$temp/linked config" 'provider.default=codex'
 equal "$(wc -l <"$temp/linked config" | tr -d ' ')" 1
 ok "init --force keeps pod.config settings and switched-off keys in the kit's layout, names added and differing keys, and carries the rest to the end"
@@ -3716,11 +3717,18 @@ new_repo "$temp/foreign config"
 printf 'setting=1\n' >pod.config
 printf 'print(1)\n' >app.py
 printf '# Team agents\n' >AGENTS.md
-# No run-role, an unrelated run-role, then the kit's run-role as a link: none shows the kit's install.
-for owner in none text link; do
+# No run-role, an unrelated run-role, the kit's run-role as a link, then the kit's run-role with a
+# linked pod.config of kit settings: none shows the kit's install.
+for owner in none text link "linked config"; do
     case $owner in
         text) printf '#!/bin/sh\necho team script\n' >run-role ;;
         link) rm run-role; ln -s "$kit/run-role" run-role; printf 'provider.default=claude\n' >pod.config ;;
+        "linked config")
+            rm run-role pod.config
+            cp "$kit/run-role" run-role
+            printf 'provider.default=claude\n' >"$temp/team config"
+            ln -s "$temp/team config" pod.config
+            ;;
     esac
     checkout_state >"$temp/foreign before"
     expect 1 "$kit/init" "$PWD" --force </dev/null
