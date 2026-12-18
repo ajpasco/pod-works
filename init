@@ -426,7 +426,8 @@ if [[ -n $adopting ]]; then
         printf '%s\n\n' '# pod-works rules' \
             "For pod-works work, the kit governs approvals, safety, tests and review. Follow the project's engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict." \
             'Read this file, then your role in `roles/`. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop, whenever a conversation opens with a summary and at a bare "continue" after a clear, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`. A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.' \
-            'The project'"'"'s conventions stay where the team keeps them: its root `AGENTS.md` and `CLAUDE.md` below the pod-works block, and the files they name. To remove pod-works before the adoption merge, run `git worktree remove --force <adoption worktree>` and `git branch -D batch/adopt` from the original checkout.'
+            'The project'"'"'s conventions stay where the team keeps them: its root `AGENTS.md` and `CLAUDE.md` below the pod-works block, and the files they name. To remove pod-works before the adoption merge, run `git worktree remove --force <adoption worktree>` and `git branch -D batch/adopt` from the original checkout.' \
+            'Where the kit'"'"'s roles and guides cite `AGENTS.md` for a rule, they mean this file; `main` means the default branch `branch.main` names in `pod.config`. The lock still treats the root `AGENTS.md` and `CLAUDE.md` as kit paths. Adoption follows `guides/flows/adopt.md`; its detail is in `guides/adopt.md`.'
         sed -n '/^## /,$p' "$source_dir/AGENTS.md"
     } >"$target/guides/kit-rules.md"
     {

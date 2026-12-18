@@ -7,9 +7,11 @@ chained=$(git config --get pod.hooks.chain || :)
 if [[ -n $chained && -x $chained/pre-push ]]; then
     printf "%s${refs:+\n}" "$refs" | "$chained/pre-push" "$@"
 fi
+# The default branch too, when pod.config names another (branch.main, recorded by init --adopt).
+default=$(sed -n 's/^branch\.main=//p' "$(git rev-parse --show-toplevel)/pod.config" 2>/dev/null | tail -n 1)
 while read -r _local_ref local_sha remote_ref remote_sha; do
     case $remote_ref in
-        refs/heads/main|refs/heads/release)
+        refs/heads/main|refs/heads/release|"refs/heads/${default:-main}")
             if [[ $remote_sha =~ ^0+$ && $local_sha =~ [^0] ]]; then continue; fi
             printf "pre-push: direct pushes to %s are forbidden; use a pull request\n" "${remote_ref##*/}" >&2
             exit 1

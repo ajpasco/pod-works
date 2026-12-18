@@ -60,11 +60,18 @@ blob() {
     printf "%s" "${entry:-none}"
 }
 
-# Read declarations as data from the base, never from the proposed change.
-registries=()
+# Read declarations as data from the base, never from the proposed change: registries, the default
+# branch (branch.main, else main) and the private files, exact paths.
+registries=() main_branch=main private_paths=() kit_at_base=""
 if [[ $(git cat-file -t "$base:pod.config" 2>/dev/null) == blob ]]; then
+    kit_at_base=yes
     while IFS= read -r line || [[ -n $line ]]; do
-        case $line in registry=?*) registries+=("${line#registry=}") ;; esac
+        line=${line%$'\r'}
+        case $line in
+            registry=?*) registries+=("${line#registry=}") ;;
+            branch.main=?*) main_branch=${line#branch.main=} ;;
+            private=?*) private_paths+=(":(top,literal)${line#private=}") ;;
+        esac
     done < <(git cat-file blob "$base:pod.config")
 fi
 
@@ -91,10 +98,10 @@ check_kit() {
     local target_tree main_head shared_main common path
     local -a kit_paths project_paths batch_paths
     case $base_ref in
-        main|batch/*|release) ;;
+        "$main_branch"|batch/*|release) ;;
         *) return 0 ;;
     esac
-    main_head=$(git show-ref --verify --hash -- refs/remotes/origin/main 2>/dev/null) || main_head=""
+    main_head=$(git show-ref --verify --hash -- "refs/remotes/origin/$main_branch" 2>/dev/null) || main_head=""
     if [[ $base_ref == release ]]; then
         [[ $head == "$main_head" ]] || die "release takes main's head only"
         return 0
@@ -109,13 +116,23 @@ check_kit() {
         project_paths+=(":(exclude,top,literal)$path")
     done
 
-    if [[ $base_ref == main ]]; then
+    if [[ $base_ref == "$main_branch" ]]; then
+        # The adoption pull request brings the kit to a default branch that has none to protect yet.
+        [[ -n $kit_at_base ]] || return 0
         if protected_diff --quiet "$base" "$target_tree" -- "${kit_paths[@]}"; then return 0; fi
         protected_diff --quiet "$base" "$target_tree" -- "${project_paths[@]}" ||
             die "a kit pull request into main must contain only kit changes"
         [[ -n $(git log -1 --format=%H -E --grep="$kit_pattern" "$base..$head") ]] ||
             die "a kit pull request into main needs Kit-change: <reason> in a commit body"
         return 0
+    fi
+
+    # A story cannot change a private file, unless the batch syncs the default branch's copy.
+    if ((${#private_paths[@]})) && ! protected_diff --quiet "$base" "$target_tree" -- "${private_paths[@]}" &&
+        ! { [[ -n $main_head ]] && protected_diff --quiet "$main_head" "$target_tree" -- "${private_paths[@]}"; }; then
+        printf "test-lock: pull request changes private files:\n" >&2
+        protected_diff --name-only "$base" "$target_tree" -- "${private_paths[@]}" >&2
+        die "private files stay closed to stories"
     fi
 
     batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows' ':(top,literal)rules/project.md'

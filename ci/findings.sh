@@ -334,13 +334,33 @@ rule_change() {
     ((has)) || printf "After: (no file)\n"
 }
 if ((!planning)); then
-    rules_base=$(git rev-parse -q --verify 'refs/remotes/origin/main^{commit}') || rules_base=""
+    # The default branch is pod.config's branch.main (init --adopt records it), else main. An adopted
+    # project's own rule files count too: its root AGENTS.md and CLAUDE.md and each path docs/spec.md
+    # lists under "## Rules in place".
+    main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
+    rules_base=$(git rev-parse -q --verify "refs/remotes/origin/${main_branch:-main}^{commit}") || rules_base=""
+    sources=(':(top,literal)rules')
+    if [[ -f guides/kit-rules.md ]]; then
+        sources+=(':(top,literal)AGENTS.md' ':(top,literal)CLAUDE.md')
+        while IFS= read -r path; do
+            [[ -z $path ]] || sources+=(":(top,literal)$path")
+        done < <(awk '{ sub(/\r$/, "") } /^## / { on = ($0 == "## Rules in place"); next }
+            on && match($0, /^- `[^`]+`/) { print substr($0, 4, RLENGTH - 4) }' docs/spec.md 2>/dev/null)
+    fi
     while IFS= read -r -d '' path; do
         rule_change "$path" >>"$work/lines"
     done < <({
-        [[ -z $rules_base ]] || git ls-tree -r -z --name-only "$rules_base" -- rules
-        git ls-files -z --cached --others --exclude-standard -- rules
+        [[ -z $rules_base ]] || git ls-tree -r -z --name-only "$rules_base" -- "${sources[@]}"
+        git ls-files -z --cached --others --exclude-standard -- "${sources[@]}"
     } | sort -z -u)
+    # The founder's severity.<category> lines in pod.config, only those that changed.
+    if [[ -n $rules_base ]]; then git show "$rules_base:pod.config" 2>/dev/null | grep '^severity\.' >"$work/rule-before" || :; fi
+    [[ -n $rules_base ]] || : >"$work/rule-before"
+    grep '^severity\.' pod.config >"$work/rule-after" 2>/dev/null || :
+    if ! cmp -s "$work/rule-before" "$work/rule-after"; then
+        printf "Bug severity rules in pod.config, before and after:\n" >>"$work/lines"
+        diff -- "$work/rule-before" "$work/rule-after" | awk '/^< / { print "Before: " substr($0, 3) } /^> / { print "After: " substr($0, 3) }' >>"$work/lines"
+    fi
 fi
 page="" trouble=""
 if ! section >"$work/section"; then

@@ -3798,6 +3798,7 @@ if [[ -n $terminal_tests ]]; then
     [[ -n $undo ]] || fail "adoption printed no removal command"
     eval "$undo" >/dev/null
     repo_state | cmp -s - "$temp/team before" || fail "removal did not restore the repository"
+    cmp -s AGENTS.md "$temp/team agents" || fail "the team's AGENTS.md text did not survive removal"
     ok "adoption warns once, asks Continue?, keeps a private list and the team's hook, installs on batch/adopt from the default branch, and removes cleanly"
 
     # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
@@ -3834,6 +3835,204 @@ if [[ -n $terminal_tests ]]; then
         esac
     done
     ok "the rules pointer marks both root files, points a missing one at the other, and supplies both when neither exists"
+
+    # Stage 2 on a team project whose default branch is develop, in a subshell so its settings stay here: the kit's
+    # rules and the team's read in place, private files closed to read and planning roles and to stories, story
+    # worktrees with the kit's hooks, and develop used as main by run-role, the lock, --findings and pre-push.
+    (
+        unset FAKE_LEAD FAKE_EXTRA FAKE_METERING FAKE_DELAY FAKE_UNTIL FAKE_HANG FAKE_SETSID FAKE_DETACH FAKE_DELETE_LOCKS
+        export FAKE_EXIT=0
+        team_repo "$temp/closed app"
+        closed_original=$PWD
+        printf 'Use tabs only in src/.\n' >CONTRIBUTING.md
+        printf 'retries: 3\n' >config/app.yml
+        printf 'billing = "dummy"\n' >'config/Équipe.toml'
+        git add -A
+        git commit -qm "Team files"
+        git update-ref refs/remotes/origin/develop HEAD
+        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        cd "$temp/closed app-adopt"
+        closed_kit=$PWD
+        closed_root=$(git rev-parse --show-toplevel)
+        # The fixed capture keeps a path's case and Unicode; this stands in for it.
+        printf 'private=config/Équipe.toml\n' >>pod.config
+        printf 'bin.claude=%s\nbin.codex=%s\n' "$temp/roles/bin/claude" "$temp/roles/bin/codex" >>pod.config
+        printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n\n## Tests\n' >docs/spec.md
+        git add -A
+        git commit -qm "Add pod-works"
+        exact pod.config 'private=config/master.key'
+
+        # Each read and planning role, on both providers: the closed files denied, the neighbor not; the kit's rules
+        # in kit-rules.md and the team's named in place.
+        closed_args() {
+            if [[ $1 == claude ]]; then
+                contains "$CALL_LOG" '"Read(./config/master.key)"'
+                contains "$CALL_LOG" '"Read(./config/master.key/**)"'
+                contains "$CALL_LOG" "\"Read(/$closed_root/config/Équipe.toml)\""
+                if [[ $2 == write ]]; then contains "$CALL_LOG" '"Edit(./config/Équipe.toml)"'; else lacks "$CALL_LOG" '"Edit('; fi
+            else
+                exact "$CALL_LOG" 'default_permissions="kit"'
+                contains "$CALL_LOG" "\"$closed_root/config/master.key\"=\"deny\""
+                contains "$CALL_LOG" "\"$closed_root/config/Équipe.toml\"=\"deny\""
+                contains "$CALL_LOG" 'network={enabled=false}'
+                lacks "$CALL_LOG" --sandbox
+                if [[ $2 == write ]]; then contains "$CALL_LOG" 'extends=":workspace"'; else contains "$CALL_LOG" 'extends=":read-only"'; fi
+            fi
+            contains "$CALL_LOG" 'These private files are closed to you; never try to open them: "config/master.key", "config/Équipe.toml".'
+            lacks "$CALL_LOG" config/app.yml
+            lacks "$CALL_LOG" 'config/équipe.toml'
+        }
+        team_named="Read the project's own rules too and follow them within the kit's:"
+        for provider in claude codex; do
+            for role in prd prd-check design-check spec spec-check stories survey survey-check; do
+                case $role in
+                    prd|spec|stories|survey) sandbox=write FAKE_MODE=file FAKE_VERDICT="done" ;;
+                    *) sandbox=read FAKE_MODE=final FAKE_VERDICT=pass ;;
+                esac
+                expect 0 ./run-role "$role" product --provider "$provider"
+                closed_args "$provider" "$sandbox"
+                contains "$CALL_LOG" "$team_named \"$closed_root/AGENTS.md\", \"$closed_root/CLAUDE.md\", \"$closed_root/CONTRIBUTING.md\". Report any conflict"
+                contains "$CALL_LOG" "/guides/kit-rules.md\", then \""
+                contains "$CALL_LOG.team" 'Use tabs only in src/.'
+                contains "$CALL_LOG.agents" '# pod-works rules'
+                lacks "$CALL_LOG" docs/missing.md
+            done
+        done
+        ok "read and planning roles on both providers cannot open the private files, case and Unicode kept, and may open their neighbor"
+
+        # Both root rule files, each alone, neither, and a long one read whole.
+        FAKE_MODE=file FAKE_VERDICT="done"
+        mv CLAUDE.md "$temp/claude away"
+        expect 0 ./run-role survey product
+        contains "$CALL_LOG" "$team_named \"$closed_root/AGENTS.md\", \"$closed_root/CONTRIBUTING.md\". Report"
+        mv AGENTS.md "$temp/agents away"
+        expect 0 ./run-role survey product
+        contains "$CALL_LOG" "$team_named \"$closed_root/CONTRIBUTING.md\". Report"
+        mv "$temp/claude away" CLAUDE.md
+        expect 0 ./run-role survey product
+        contains "$CALL_LOG" "$team_named \"$closed_root/CLAUDE.md\", \"$closed_root/CONTRIBUTING.md\". Report"
+        mv "$temp/agents away" AGENTS.md
+        for line in $(seq 1 3000); do printf 'Team rule %s.\n' "$line"; done >>AGENTS.md
+        printf 'Last team rule: keep long files whole.\n' >>AGENTS.md
+        expect 0 ./run-role survey product
+        exact "$CALL_LOG.team" 'Last team rule: keep long files whole.'
+        git checkout -q -- AGENTS.md
+        ok "roles name both team rule files, either alone or neither, and a long one is read in place, whole"
+
+        # A story worktree made before the adoption merge takes the batch worktree's hook setting, so the kit's
+        # pre-commit runs there; the story path reads a rule found only in the team's file.
+        git -C "$closed_original" worktree add -q -b story/STR-0 "$temp/closed story" batch/adopt
+        cd "$temp/closed story"
+        story_root=$(git rev-parse --show-toplevel)
+        equal "$(git config --get core.hooksPath || echo none)" none
+        git config --worktree core.hooksPath "$(git -C "$closed_kit" config --worktree --get core.hooksPath)"
+        printf 'k %s%s\n' sk_live_ 0123456789abcdefWXYZ >src/key.js
+        git add src/key.js
+        expect 1 git commit -qm "Leak"
+        exact "$temp/output" 'secret-scan: possible secret at src/key.js:1, value hidden'
+        git reset -q -- src/key.js
+        rm src/key.js
+        printf 'export const app = 2\n' >src/app.js
+        git commit -qam "STR-0: a story change"
+        FAKE_MODE=file FAKE_VERDICT="done"
+        expect 0 "$closed_kit/run-role" build STR-0
+        contains "$CALL_LOG" "$team_named \"$story_root/AGENTS.md\", \"$story_root/CLAUDE.md\", \"$story_root/CONTRIBUTING.md\". Report"
+        contains "$CALL_LOG.team" 'Use tabs only in src/.'
+        lacks "$CALL_LOG" 'closed to you'
+        lacks "$CALL_LOG" 'Read(./config'
+        FAKE_MODE=final FAKE_VERDICT=pass
+        for provider in claude codex; do
+            expect 0 "$closed_kit/run-role" review STR-0 --provider "$provider"
+            closed_root=$story_root closed_args "$provider" read
+        done
+        ok "a story worktree before the merge runs the kit's hooks, the story path reads the team's rules, and review is closed to private files"
+
+        # Stories cannot change a private file at merge; its neighbor they can.
+        printf 'changed\n' >config/master.key
+        git commit -qam "Touch a closed file"
+        expect 1 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
+        contains "$temp/output" 'test-lock: pull request changes private files:'
+        exact "$temp/output" 'config/master.key'
+        contains "$temp/output" 'private files stay closed to stories'
+        git reset -q --hard HEAD^
+        printf 'billing = "changed"\n' >'config/Équipe.toml'
+        git commit -qam "Touch the other closed file"
+        expect 1 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
+        contains "$temp/output" 'quipe.toml'
+        git reset -q --hard HEAD^
+        printf 'retries: 5\n' >config/app.yml
+        git commit -qam "Tune the neighbor"
+        expect 0 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
+        ok "the lock refuses a story that changes a private file, exact names, and passes one that changes its neighbor"
+
+        # The first batch review uses the batch's kit, since develop has none yet, and compares with develop.
+        cd "$closed_kit"
+        for provider in claude codex; do
+            expect 0 ./run-role batch-review adopt --provider "$provider"
+            contains "$CALL_LOG" "/guides/kit-rules.md\", then \""
+            contains "$CALL_LOG.diff" 'Add pod-works'
+            closed_args "$provider" read
+        done
+        # The adoption pull request into develop, a project starting without CI: the lock holds Story 0's tests.
+        printf 'test("journey")\n' >tests/journey.test.js
+        git add tests/journey.test.js
+        git commit -qm "STR-0: journey tests" -m "Tests: STR-0"
+        expect 0 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        exact "$temp/output" 'STR-0 locks tests/journey.test.js'
+        printf 'test("weaker")\n' >tests/journey.test.js
+        git commit -qam "Weaken the journey test"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        contains "$temp/output" 'tests/journey.test.js locked by STR-0'
+        git reset -q --hard HEAD^
+        ok "the first batch review uses the batch's kit against develop, and the adoption pull request keeps Story 0's tests locked"
+
+        # --findings compares rule files with origin/develop: the team's listed ones and the root files too, and
+        # only changed severity lines; pre-push refuses a direct push to develop.
+        printf '# STR-0\n' >stories/STR-0.md
+        printf 'Use spaces only in tests/.\n' >>CONTRIBUTING.md
+        printf 'severity.visual=medium-high\n' >>pod.config
+        expect 0 ./run-role --findings
+        exact "$temp/output" 'Rule file CONTRIBUTING.md, before and after:'
+        exact "$temp/output" 'After: Use spaces only in tests/.'
+        exact "$temp/output" 'Rule file AGENTS.md, before and after:'
+        exact "$temp/output" 'After: <!-- pod-works:start -->'
+        exact "$temp/output" 'Bug severity rules in pod.config, before and after:'
+        exact "$temp/output" 'After: severity.visual=medium-high'
+        lacks "$temp/output" 'missing.md'
+        git checkout -q -- CONTRIBUTING.md pod.config
+        rm stories/STR-0.md
+        here=$(git rev-parse HEAD)
+        expect 1 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/develop %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
+        contains "$temp/output" 'direct pushes to develop are forbidden'
+        expect 0 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/batch/adopt %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
+        ok "findings shows rule and severity changes against origin/develop, and pre-push protects develop"
+
+        # After the adoption merge develop is main: roles launch from it, not from a branch named main, a kit pull
+        # request into it must be kit-only, and the hosted lock fetches it.
+        cd "$closed_original"
+        git merge -q --ff-only batch/adopt
+        git update-ref refs/remotes/origin/develop develop
+        FAKE_MODE=file FAKE_VERDICT="done"
+        expect 0 ./run-role stories product --base develop
+        git worktree add -q -b main "$temp/closed main" develop
+        (cd "$temp/closed main" && expect 2 ./run-role stories product --base main &&
+            contains "$temp/output" 'launch from develop or a batch checkout')
+        git checkout -q -b kit-edit
+        printf 'edited\n' >>roles/review.md
+        printf 'export const app = 3\n' >src/app.js
+        git commit -qam "Mixed kit and project change"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
+        contains "$temp/output" 'must contain only kit changes'
+        git checkout -q develop
+        printf 'private=../escape\n' >>pod.config
+        git commit -qam "A private path outside the project"
+        expect 2 ./run-role stories product --base develop
+        contains "$temp/output" 'invalid private path in pod.config: ../escape'
+        git reset -q --hard HEAD^
+        contains "$kit/templates/pod-lock.yml" "main=\$(sed -n 's/^branch\\.main=//p' pod.config 2>/dev/null | tail -n 1)"
+        contains "$kit/templates/pod-lock.yml" '"+refs/heads/$main:refs/remotes/origin/$main"'
+        ok "after the adoption merge develop is main for run-role, the lock and the hosted lock, and a private path must stay inside"
+    )
 else
     skip_python "adoption on a terminal"
 fi

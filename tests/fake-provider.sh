@@ -34,11 +34,22 @@ if [[ ${0##*/} == codex ]] && ((skip_git_check == 0)) && ! git rev-parse --git-d
 fi
 prompt=$2
 [[ $final != .pod/* && $final != "$PWD"/.pod/* ]] || exit 3
-policy_pattern='Read "([^"]+/AGENTS\.md)", then "([^"]+/roles/[^"]+)"[.] Use guides from "([^"]+/guides)"'
+policy_pattern='Read "([^"]+/(AGENTS|guides/kit-rules)\.md)", then "([^"]+/roles/[^"]+)"[.] Use guides from "([^"]+/guides)"'
 if [[ $prompt =~ $policy_pattern ]]; then
     cp "${BASH_REMATCH[1]}" "$CALL_LOG.agents"
-    cp "${BASH_REMATCH[2]}" "$CALL_LOG.role"
-    cp "${BASH_REMATCH[3]}/spec.md" "$CALL_LOG.guide"
+    cp "${BASH_REMATCH[3]}" "$CALL_LOG.role"
+    cp "${BASH_REMATCH[4]}/spec.md" "$CALL_LOG.guide"
+fi
+# An adopted project's own rule files, read in place: each one named, whole, into one log.
+rm -f "$CALL_LOG.team"
+if [[ $prompt == *"Read the project's own rules too"* ]]; then
+    team=${prompt#*"within the kit's: "}
+    team=${team%%". Report any conflict"*}
+    while [[ $team =~ ^[^\"]*\"([^\"]+)\"(.*)$ ]]; do
+        team=${BASH_REMATCH[2]}
+        printf "== %s\n" "${BASH_REMATCH[1]}" >>"$CALL_LOG.team"
+        cat "${BASH_REMATCH[1]}" >>"$CALL_LOG.team" 2>/dev/null || :
+    done
 fi
 story_pattern='Your story is "([^"]+)"'
 rules_pattern='Use stack rules from "([^"]+)"'
