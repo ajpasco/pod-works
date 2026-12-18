@@ -42,12 +42,16 @@ check() {
         fi
     done
 }
-# git grep -z -n prints path NUL line NUL text. The path goes on quoted, so no tab can split it.
+# git grep -z -n prints path NUL line NUL text; every NUL arrives here as \001, so a line of a binary
+# file read as text stays whole. The path goes on quoted, so no tab can split it. A record that does
+# not parse fails the scan.
 from_grep() {
     local path line text
-    while IFS= read -r -d "" path && IFS= read -r -d "" line && IFS= read -r text; do
+    while IFS= read -r -d $'\001' path; do
+        IFS= read -r -d $'\001' line && IFS= read -r text && [[ $line =~ ^[0-9]+$ ]] || return 1
         printf "%q\t%s\t%s\n" "$path" "$line" "$text"
     done
+    [[ -z $path ]]
 }
 # Each line a patch adds, as "commit path<TAB>line<TAB>text". A merge's combined diff has a marker
 # column per parent: a line is in the merge unless a column marks it removed.
@@ -71,12 +75,13 @@ added_lines() {
         }'
 }
 # The added lines of every commit named, as a patch with no context; merges show what they add.
+# Every file is read as text, whatever its attributes say.
 patches() {
-    git -c core.quotePath=true -c log.showSignature=false log -p -U0 --cc --no-color --no-ext-diff --no-textconv \
-        --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ --format="commit %h" "$@" --
+    git -c core.quotePath=true -c log.showSignature=false log -p --text -U0 --cc --no-color --no-ext-diff \
+        --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ --format="commit %h" "$@" --
 }
 grep_args=(-c grep.column=false -c grep.fullName=false -c color.grep=never --literal-pathspecs
-    grep -I -n -z -E -e "$secret" -e "$url")
+    grep --text -n -z -E -e "$secret" -e "$url")
 
 errors=$(mktemp)
 findings=$(mktemp)
@@ -89,6 +94,27 @@ read_ok() {
     if [[ $2 != yes || -s $errors ]]; then incomplete+=("$1"); fi
     : >"$errors"
 }
+# scan_files <name> <git grep options>: every file read as text, each step of the pipe checked.
+scan_files() {
+    local name=$1 ok=""
+    shift
+    git "${grep_args[@]}" "$@" 2>"$errors" | tr '\000' '\001' | from_grep | check >>"$findings"
+    case ${PIPESTATUS[*]} in "0 0 0 0" | "1 0 0 0") ok=yes ;; esac
+    read_ok "$name" "$ok"
+}
+# scan_history <name> <git log options>: as scan_files, on the lines each commit adds (a NUL in one
+# becomes \001, as awk would cut the line there). A shallow clone has only part of history: no pass.
+scan_history() {
+    local name=$1 ok=""
+    shift
+    if [[ $(git rev-parse --is-shallow-repository 2>/dev/null) != false ]]; then
+        incomplete+=("$name: the clone is shallow")
+        return
+    fi
+    patches "$@" 2>"$errors" | tr '\000' '\001' | added_lines | grep -a -E -e "$secret" -e "$url" | check >>"$findings"
+    case ${PIPESTATUS[*]} in "0 0 0 0 0" | "0 0 0 1 0") ok=yes ;; esac
+    read_ok "$name" "$ok"
+}
 case ${1:-} in
     --staged)
         [[ $# == 1 ]] || usage
@@ -97,31 +123,17 @@ case ${1:-} in
         read_ok "the list of staged files" "$ok"
         paths=()
         while IFS= read -r -d "" path; do paths+=("$path"); done <"$listed"
-        if ((${#paths[@]})); then
-            git "${grep_args[@]}" --cached -- "${paths[@]}" 2>"$errors" | from_grep | check >>"$findings"
-            if [[ ${PIPESTATUS[0]} -le 1 ]]; then ok=yes; else ok=""; fi
-            read_ok "the staged files" "$ok"
-        fi
+        if ((${#paths[@]})); then scan_files "the staged files" --cached -- "${paths[@]}"; fi
         ;;
     --commits)
         [[ $# == 2 ]] || usage
-        patches "$2" 2>"$errors" | added_lines | grep -E -e "$secret" -e "$url" | check >>"$findings"
-        if [[ ${PIPESTATUS[0]} == 0 && ${PIPESTATUS[1]} == 0 && ${PIPESTATUS[2]} -le 1 ]]; then ok=yes; else ok=""; fi
-        read_ok "the commits asked for" "$ok"
+        scan_history "the commits asked for" "$2"
         ;;
     --project)
         [[ $# == 1 ]] || usage
-        git "${grep_args[@]}" --untracked 2>"$errors" | from_grep | check >>"$findings"
-        if [[ ${PIPESTATUS[0]} -le 1 ]]; then ok=yes; else ok=""; fi
-        read_ok "the working tree" "$ok"
-        git "${grep_args[@]}" --cached 2>"$errors" | from_grep | check >>"$findings"
-        if [[ ${PIPESTATUS[0]} -le 1 ]]; then ok=yes; else ok=""; fi
-        read_ok "the staged files" "$ok"
-        if [[ -n $(git for-each-ref --count=1) ]]; then
-            patches --all 2>"$errors" | added_lines | grep -E -e "$secret" -e "$url" | check >>"$findings"
-            if [[ ${PIPESTATUS[0]} == 0 && ${PIPESTATUS[1]} == 0 && ${PIPESTATUS[2]} -le 1 ]]; then ok=yes; else ok=""; fi
-            read_ok "Git history" "$ok"
-        fi
+        scan_files "the working tree" --untracked
+        scan_files "the staged files" --cached
+        if [[ -n $(git for-each-ref --count=1) ]]; then scan_history "Git history" --all; fi
         # Ignored files and folders, and untracked nested repositories (Git lists one as a folder and
         # never looks inside), by name only.
         ok=yes

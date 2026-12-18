@@ -1285,7 +1285,34 @@ exact "$temp/output" "secret-scan: could not read the commits asked for."
 exact "$temp/output" "secret-scan: an incomplete scan cannot pass."
 lacks "$temp/output" no-such-branch
 contains "$kit/templates/pod.yml" 'run: bash ci/secret-scan.sh --commits "origin/$BASE_REF..HEAD"'
+contains "$kit/templates/pod.yml" "if: \${{ !cancelled() && steps.checkout.outcome == 'success' }}"
 ok "the pull request scan finds a removed secret and a merge's own, by commit, file and line, with values hidden"
+# Text that .gitattributes calls binary and the text of a binary file are read all the same. A
+# shallow clone holds only part of history, so its scan never passes.
+printf "sample.txt -diff\n" >.gitattributes
+printf "plain %s%s\n" AKIA 1234567890ABCDEF >sample.txt
+printf "bin\000ary %s%s\n" sk_live_ 0123456789abcdefWXYZ >blob.bin
+git add .gitattributes sample.txt blob.bin
+expect 1 "$kit/hooks/pre-commit"
+exact "$temp/output" "secret-scan: possible secret at sample.txt:1, value hidden"
+exact "$temp/output" "secret-scan: possible secret at blob.bin:1, value hidden"
+git commit -qm "Text marked binary"
+binary_commit=$(git rev-parse --short HEAD)
+git rm -q sample.txt blob.bin
+git commit -qm "Remove it"
+expect 1 "$kit/ci/secret-scan.sh" --commits "HEAD~2..HEAD"
+exact "$temp/output" "secret-scan: possible secret at $binary_commit sample.txt:1, value hidden"
+exact "$temp/output" "secret-scan: possible secret at $binary_commit blob.bin:1, value hidden"
+lacks "$temp/output" 1234567890ABCDEF
+lacks "$temp/output" 0123456789abcdefWXYZ
+git clone -q --depth 1 "file://$temp/hooks" "$temp/shallow"
+cd "$temp/shallow"
+expect 2 "$kit/ci/secret-scan.sh" --project
+exact "$temp/output" "secret-scan: could not read Git history: the clone is shallow."
+expect 2 "$kit/ci/secret-scan.sh" --commits HEAD
+exact "$temp/output" "secret-scan: could not read the commits asked for: the clone is shallow."
+cd "$temp/hooks"
+ok "the scans read text marked binary and a binary file's text, and never pass a shallow clone"
 printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
 zero=0000000000000000000000000000000000000000
