@@ -3714,8 +3714,19 @@ if [[ -n $terminal_tests ]]; then
         contains "$temp/output" 'init: adoption needs GitHub'
     done
     git config remote.origin.url git@github.com:team/app.git
+    # A GitHub-looking origin that Git rewrites elsewhere, or pushes elsewhere, is not GitHub.
+    for setting in url."$temp/elsewhere/".insteadOf url."$temp/elsewhere/".pushInsteadOf remote.origin.pushurl; do
+        case $setting in
+            remote.*) git config "$setting" "$temp/elsewhere/app.git" ;;
+            *) git config "$setting" git@github.com: ;;
+        esac
+        expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        contains "$temp/output" 'init: adoption needs GitHub'
+        lacks "$temp/output" elsewhere
+        git config --unset "$setting"
+    done
     repo_state | cmp -s - "$temp/refused before" || fail "a refused adoption changed the project"
-    ok "adoption refuses, unchanged, an unverified system, no terminal, another host and no remote"
+    ok "adoption refuses, unchanged, an unverified system, no terminal, another host, no remote and a rewritten one"
 
     # Collisions, a lock line in history, an existing batch/adopt and a linked root file, all at once.
     team_repo "$temp/colliding app"

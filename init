@@ -267,16 +267,23 @@ checkout_filters() (
 # Adoption, macOS only for now. It checks and scans the project and asks before writing anything,
 # then makes the adoption worktree on batch/adopt and points the install at it.
 adopt() {
-    local origin github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
+    local origin fetch push url github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
     local listed=() unlisted=() common prior_extension filters
     if [[ $(uname -s) != Darwin ]]; then
         printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
         exit 1
     fi
     [[ -t 0 ]] || die "init --adopt asks questions, so run it in a terminal. Nothing was changed."
-    origin=$(git -C "$target" config --get remote.origin.url) || origin=""
+    # Every URL Git would fetch from or push to for origin, after any insteadOf rewrite, read offline
+    # and never shown.
     github='^(https://([^@/]+@)?github[.]com/|ssh://git@github[.]com/|git@github[.]com:)[^/]+/[^/]+$'
-    [[ $origin =~ $github ]] ||
+    origin=""
+    if fetch=$(git -C "$target" remote get-url --all origin 2>/dev/null) &&
+        push=$(git -C "$target" remote get-url --push --all origin 2>/dev/null); then
+        origin=github
+        while IFS= read -r url; do [[ $url =~ $github ]] || origin=""; done <<<"$fetch"$'\n'"$push"
+    fi
+    [[ -n $origin ]] ||
         die "adoption needs GitHub, for the test lock: make the GitHub repository this project's origin remote. Nothing was changed."
     printf 'Scanning tracked, staged and untracked files and all of Git history for secrets.\n'
     status=0
