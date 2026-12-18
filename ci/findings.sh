@@ -16,9 +16,10 @@ set -eu
 # - docs/mockup-findings.md, if present, is shown and not counted.
 # - Rule files: once stories exist, so at "build" and before each merge, each file in rules/ that differs
 #   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
-#   Before and its added lines under After, with no Git IDs. On a batch branch they are its commit, which
-#   its pull request merges; elsewhere, as in planning, the working files. They are shown, never
-#   interpreted. A link is named and never read.
+#   Before and its added lines under After, with no Git IDs. On a batch branch stories and rule files are
+#   read from the branch as pushed to GitHub, which its pull request merges, and no rule file shows before
+#   the push; elsewhere, as in planning, the working files. They are shown, never interpreted. A link is
+#   named and never read.
 #
 # It prints the counts and verdicts and the path of a page, written on every run, holding them and
 # every open bug, the mockup findings and those check reports in full, escaped, with no script and
@@ -307,10 +308,23 @@ if no_links .pod .pod/screenshots .pod/screenshots/screens "$screens" && [[ -f $
 fi
 alone_ok=0
 if no_links .pod .pod/screenshots .pod/screenshots/findings "$alone"; then alone_ok=1; fi
+# On a batch branch, what its pull request merges is the branch as pushed to GitHub, so stories and rule
+# files come from there: an unpushed commit or a moved file here cannot hide what merges.
+merging="" pushed=""
+case $(git symbolic-ref -q HEAD || :) in
+    refs/heads/batch/*)
+        merging=$(git symbolic-ref -q --short HEAD)
+        pushed=$(git rev-parse -q --verify "refs/remotes/origin/$merging^{commit}") || pushed=""
+        ;;
+esac
 # Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops.
-stories=(stories/STR-*.md)
 planning=1
-((${#stories[@]} == 0)) || planning=0
+if [[ -n $pushed ]]; then
+    if git ls-tree -z --name-only "$pushed" -- stories/ | tr '\0' '\n' | grep -q '^stories/STR-.*\.md$'; then planning=0; fi
+else
+    stories=(stories/STR-*.md)
+    ((${#stories[@]} == 0)) || planning=0
+fi
 
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
 linked() {
@@ -352,16 +366,15 @@ rule_change() {
         /^> / { print "After: " substr($0, 3) }'
     ((has)) || printf "After: (no file)\n"
 }
-if ((!planning)); then
+if ((!planning)) && [[ -n $merging && -z $pushed ]]; then
+    printf "Rule files are not shown: %s is not on GitHub yet.\n" "$merging" >>"$work/lines"
+elif ((!planning)); then
     # The default branch is pod.config's branch.main (init --adopt records it), else main. An adopted
     # project's own rule files count too: its root AGENTS.md and CLAUDE.md and each path docs/spec.md
     # lists under "## Rules in place".
     main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
     rules_base=$(git rev-parse -q --verify "refs/remotes/origin/${main_branch:-main}^{commit}") || rules_base=""
-    rules_head=""
-    case $(git symbolic-ref -q HEAD || :) in
-        refs/heads/batch/*) rules_head=$(git rev-parse -q --verify 'HEAD^{commit}') || rules_head="" ;;
-    esac
+    rules_head=$pushed
     sources=(':(top,literal)rules')
     if [[ -f guides/kit-rules.md ]]; then
         sources+=(':(top,literal)AGENTS.md' ':(top,literal)CLAUDE.md')

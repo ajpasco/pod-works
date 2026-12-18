@@ -699,14 +699,21 @@ expect 0 "$kit/run-role" --findings
 exact "$temp/output" "Rule file rules/project.md is a link, not read."
 lacks "$temp/output" TOPSECRET
 lacks .pod/screenshots/findings/index.html TOPSECRET
-# On a batch branch it shows what the batch's pull request merges, its commit, not the working files.
+# On a batch branch it shows what the batch's pull request merges: the branch as pushed to GitHub, not this
+# worktree's commits or files, so an unpushed reversal or a moved story hides nothing. Before the push, none.
 rm rules
 git reset -q --hard
 git switch -qc batch/rules
 printf 'Visual bugs are high.\n' >>rules/project.md
 git commit -qam "Plan a bug rule"
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Rule files are not shown: batch/rules is not on GitHub yet."
+lacks "$temp/output" 'Rule file rules/'
+git update-ref refs/remotes/origin/batch/rules HEAD
 git show refs/remotes/origin/main:rules/project.md >rules/project.md
+git commit -qam "Put the old rule back, unpushed"
 printf 'Not committed.\n' >>rules/flask.md
+mv stories/STR-1.md "$temp/findings-moved-story.md"
 expect 0 "$kit/run-role" --findings
 exact "$temp/output" "Rule file rules/project.md, before and after:"
 exact "$temp/output" "After: Visual bugs are high."
