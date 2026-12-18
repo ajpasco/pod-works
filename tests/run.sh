@@ -419,12 +419,12 @@ printf '# BUG-14: Medium or sure\nSeverity: medium|sure\nCategory: prd\n' >stori
 expect 0 "$kit/run-role" --findings
 cat >"$temp/expected" <<OUT
 Open bugs: 1 critical, 1 high, 2 medium, 3 low, 4 unrated.
-Critical: BUG-1 (stories/BUG-1.md)
-High: BUG-2 (stories/BUG-2.md)
-Unrated: BUG-9 (stories/BUG-9.md)
-Unrated: BUG-10 (stories/BUG-10.md)
-Unrated: BUG-13 (stories/BUG-13.md)
-Unrated: BUG-14 (stories/BUG-14.md)
+Critical: BUG-1 — Tasks vanish after a restart (stories/BUG-1.md)
+High: BUG-2 — Deploy fails on a fresh host (stories/BUG-2.md)
+Unrated: BUG-9 — No severity (stories/BUG-9.md)
+Unrated: BUG-10 — Two severities (stories/BUG-10.md)
+Unrated: BUG-13 — A capital severity (stories/BUG-13.md)
+Unrated: BUG-14 — Medium or sure (stories/BUG-14.md)
 No check has run yet.
 Read the open bugs and the newest check reports in full: $findings_root/$findings_page
 OUT
@@ -522,6 +522,36 @@ equal "$(grep -c 'This file is a link, so it was not read or shown.' .pod/screen
 contains .pod/screenshots/findings/index.html '1. A real finding. Severity: medium.'
 contains .pod/screenshots/findings/index.html '<h3>PRD check: is a link, not read</h3>'
 ok "findings never reads a link, counts a linked bug as unrated, reads the first verdict, and leaves a screens page with a script alone"
+
+# Titles: every critical, high and unrated bug is named with its one-line title, however many there are. The title
+# is a first line `# <id>: <title>`, or with a dash or no id, shown without the id. A first line that is not a
+# heading, a heading that is only the id or holds a control character, and a link (never read) give none.
+new_repo "$temp/findings-titles"
+mkdir stories
+for ((n = 1; n <= 30; n++)); do printf '# BUG-%s: High bug number %s\nSeverity: high\nCategory: prd\n' "$n" "$n" >"stories/BUG-$n.md"; done
+printf '# Reset links never expire <b>\nSeverity: critical\nCategory: security\n' >stories/BUG-31.md
+printf 'Severity: critical\n# BUG-32: Not on the first line\nCategory: data\n' >stories/BUG-32.md
+printf '\n\n# BUG-33 - After blank lines\nSeverity: critical\nCategory: data\n' >stories/BUG-33.md
+printf '# BUG-34\nSeverity: critical\nCategory: data\n' >stories/BUG-34.md
+printf '# BUG-35: A bell \a and an escape \033[31m\nSeverity: critical\nCategory: data\n' >stories/BUG-35.md
+printf '# BUG-360: Another bug\nCategory: data\n' >stories/BUG-36.md
+printf '# A linked title\nSeverity: high\n' >"$temp/findings-title-target.md"
+ln -s "$temp/findings-title-target.md" stories/BUG-37.md
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Open bugs: 5 critical, 30 high, 2 unrated."
+for ((n = 1; n <= 30; n++)); do exact "$temp/output" "High: BUG-$n — High bug number $n (stories/BUG-$n.md)"; done
+exact "$temp/output" "Critical: BUG-31 — Reset links never expire <b> (stories/BUG-31.md)"
+exact "$temp/output" "Critical: BUG-32 (stories/BUG-32.md)"
+exact "$temp/output" "Critical: BUG-33 — After blank lines (stories/BUG-33.md)"
+exact "$temp/output" "Critical: BUG-34 (stories/BUG-34.md)"
+exact "$temp/output" "Critical: BUG-35 (stories/BUG-35.md)"
+exact "$temp/output" "Unrated: BUG-36 — BUG-360: Another bug (stories/BUG-36.md)"
+exact "$temp/output" "Unrated: BUG-37 (stories/BUG-37.md)"
+equal "$(grep -c '^High: ' "$temp/output")" 30
+lacks "$temp/output" 'A linked title'
+contains .pod/screenshots/findings/index.html 'Reset links never expire &lt;b&gt;'
+lacks .pod/screenshots/findings/index.html '<b>'
+ok "findings names every critical, high and unrated bug with its readable one-line title, with no limit, and never opens a link"
 
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
 # else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,

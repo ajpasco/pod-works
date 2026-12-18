@@ -7,7 +7,9 @@ set -eu
 #
 # - Open bugs: every stories/BUG-<n>.md (and older stories/B-<n>.md) without a line that is exactly
 #   `Status: fixed`, counted by its one `Severity: critical|high|medium|low` line (the format
-#   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated.
+#   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated. Each critical,
+#   high and unrated bug is named with its title: the text of a first line `# <id>: <title>` (or with
+#   a dash), unless it holds a control character. A file that cannot be read or is a link has none.
 # - Checks: per checker role, the newest report whose `verdict:` is pass or changes, and any newer one
 #   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
 #   filed as bugs, so the bug files cover them. A passing check may still list findings.
@@ -38,8 +40,8 @@ title() {
     esac
 }
 
-# Open bugs, most serious first: rank, number, severity, file. A file that cannot be read is unrated,
-# and so is a link, which is never read: its target could be anywhere.
+# Open bugs, most serious first: rank, number, severity, file, title. A file that cannot be read is
+# unrated and untitled, and so is a link, which is never read: its target could be anywhere.
 : >"$work/bugs"
 for bug in stories/BUG-*.md stories/B-*.md; do
     [[ -L $bug || -f $bug ]] || continue
@@ -51,8 +53,9 @@ for bug in stories/BUG-*.md stories/B-*.md; do
         printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
         continue
     fi
-    awk -v file="$bug" -v number="$number" '
+    awk -v file="$bug" -v number="$number" -v dashes=$'- \342\200\224 \342\200\223' '
         { sub(/\r$/, "") }
+        !seen && /[^ \t]/ { seen = 1; if (substr($0, 1, 2) == "# ") heading = substr($0, 3) }
         /^Status: fixed[ \t]*$/ { fixed = 1 }
         /^Severity:/ { lines++; severity = $0 }
         END {
@@ -61,7 +64,16 @@ for bug in stories/BUG-*.md stories/B-*.md; do
                 severity = substr(severity, 11); sub(/[ \t]+$/, "", severity)
             } else severity = "unrated"
             rank = severity == "critical" ? 1 : severity == "high" ? 2 : severity == "unrated" ? 3 : severity == "medium" ? 4 : 5
-            printf "%d\t%d\t%s\t%s\n", rank, number, severity, file
+            # The title, without a leading id such as BUG-7 and the colon or dash after it.
+            gsub(/\t/, " ", heading); sub(/^ +/, "", heading); sub(/ +$/, "", heading)
+            id = file; sub(/.*\//, "", id); sub(/\.md$/, "", id)
+            if (index(heading, id) == 1 && substr(heading, length(id) + 1, 1) !~ /[0-9A-Za-z_]/) {
+                heading = substr(heading, length(id) + 1); sub(/^ *:? */, "", heading)
+                n = split(dashes, dash, " ")
+                for (i = 1; i <= n; i++) if (index(heading, dash[i]) == 1) { heading = substr(heading, length(dash[i]) + 1); sub(/^ +/, "", heading); break }
+            }
+            if (heading ~ /[[:cntrl:]]/) heading = ""
+            printf "%d\t%d\t%s\t%s\t%s\n", rank, number, severity, file, heading
         }
     ' "$bug" >>"$work/bugs" 2>/dev/null || printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
 done
@@ -82,11 +94,15 @@ for pair in "critical $critical" "high $high" "medium $medium" "low $low" "unrat
     [[ ${pair#* } == 0 ]] || counts="${counts:+$counts, }${pair#* } ${pair%% *}"
 done
 if [[ -n $counts ]]; then printf "Open bugs: %s.\n" "$counts" >"$work/lines"; else printf "No open bugs.\n" >"$work/lines"; fi
-# Critical, high and unrated bugs by name, one a line.
-while IFS=$'\t' read -r rank _ severity bug; do
+# Critical, high and unrated bugs by name and title, one a line, however many there are.
+while IFS=$'\t' read -r rank _ severity bug heading; do
     ((rank <= 3)) || continue
     name=${bug##*/}
-    printf "%s: %s (%s)\n" "$(title "$severity")" "${name%.md}" "$bug" >>"$work/lines"
+    if [[ -n $heading ]]; then
+        printf "%s: %s \342\200\224 %s (%s)\n" "$(title "$severity")" "${name%.md}" "$heading" "$bug" >>"$work/lines"
+    else
+        printf "%s: %s (%s)\n" "$(title "$severity")" "${name%.md}" "$bug" >>"$work/lines"
+    fi
 done <"$work/open"
 
 # The checks, as label, verdict and report, the newest finished one of each role followed by any newer
@@ -192,7 +208,7 @@ without_section() {
 # The section: the chat lines, then each open bug, the mockup findings and each check report in full.
 section() {
     {
-        while IFS=$'\t' read -r _ _ severity bug; do
+        while IFS=$'\t' read -r _ _ severity bug _; do
             if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"; else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
         done <"$work/open"
         if [[ -L docs/mockup-findings.md ]]; then
