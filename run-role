@@ -544,6 +544,7 @@ snapshot_policy() {
     while IFS= read -r -d "" entry; do
         path=${entry#*$'\t'}
         read -r mode kind object <<<"${entry%%$'\t'*}"
+        if ((closing)) && closed "$path"; then continue; fi
         case $mode:$kind in
             100644:blob|100755:blob) ;;
             *) die "invalid policy file $path in $commit" ;;
@@ -556,7 +557,33 @@ snapshot_policy() {
     done <"$scratch/policy-tree"
 }
 
-snapshot_policy "$policy_commit" AGENTS.md roles guides pod.config
+# pod.config first: the role's line and the private files decide what else is copied.
+closing=0 private=()
+snapshot_policy "$policy_commit" pod.config
+[[ -f $policy/pod.config ]] || die "missing or unreadable pod.config in $policy_ref"
+read -r tier effort sandbox minutes web extra < <(config "role.$role")
+case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
+case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
+case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
+[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "invalid time limit in role.$role"
+[[ -z $extra && ( -z $web || $web == web ) ]] || die "invalid web flag in role.$role"
+# Private files: each private= line of the trusted pod.config, one exact repository path, case and Unicode
+# kept. Read and planning roles cannot open them, nor copies of them or of anything below them, which are
+# left out of the snapshots and the review diff; a story cannot change them (ci/test-lock.sh).
+private=()
+while IFS= read -r path; do
+    [[ $path != /* && /$path/ != */../* && $path != *[\"\\]* && ! $path =~ [[:cntrl:]] ]] ||
+        die "invalid private path in pod.config: $path"
+    private+=("${path%/}")
+done < <(awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }' "$policy/pod.config")
+closing=0
+[[ $sandbox == full ]] || closing=${#private[@]}
+closed() {
+    local entry
+    for entry in ${private[@]+"${private[@]}"}; do [[ $1 != "$entry" && $1 != "$entry"/* ]] || return 0; done
+    return 1
+}
+snapshot_policy "$policy_commit" AGENTS.md roles guides
 content_paths=()
 for directory in rules stories; do
     if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
@@ -594,6 +621,7 @@ if [[ -f $policy/guides/kit-rules.md ]]; then
     while IFS= read -r path; do
         [[ -n $path && $path != /* && /$path/ != */../* && $path != *\"* && -e $project/$path && ! -L $project/$path ]] ||
             continue
+        if ((closing)) && closed "$path"; then continue; fi
         listed=0
         for named in ${team_rules[@]+"${team_rules[@]}"}; do [[ $named != "$path" ]] || listed=1; done
         ((listed)) || team_rules+=("$path")
@@ -609,26 +637,12 @@ for file in "$kit_rules" "roles/$role.md" pod.config; do
 done
 [[ -d $policy/guides ]] || die "missing guides in $policy_ref"
 mkdir -p "$policy/rules" "$policy/stories"
-# Private files: each private= line of the trusted pod.config, one exact repository path, case and Unicode
-# kept. Read and planning roles cannot open them (below); a story cannot change them (ci/test-lock.sh).
-private=()
-while IFS= read -r path; do
-    [[ $path != /* && /$path/ != */../* && $path != *[\"\\]* && ! $path =~ [[:cntrl:]] ]] ||
-        die "invalid private path in pod.config: $path"
-    private+=("${path%/}")
-done < <(awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }' "$policy/pod.config")
 
 if [[ -z $provider ]]; then
     provider=$(config "provider.$role")
     [[ -n $provider ]] || provider=$(config provider.default)
 fi
 case $provider in claude|codex) ;; *) die "invalid provider: $provider" ;; esac
-read -r tier effort sandbox minutes web extra < <(config "role.$role")
-case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
-case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
-case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
-[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "invalid time limit in role.$role"
-[[ -z $extra && ( -z $web || $web == web ) ]] || die "invalid web flag in role.$role"
 fallback=off
 if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
@@ -1054,6 +1068,14 @@ restored_by() {
 }
 if ((reviewing)); then
     comparison="$base_commit...$head_commit"
+    # A change to a private file is refused before any diff is written: its content would reach the role.
+    if ((closing)); then
+        specs=()
+        for path in "${private[@]}"; do specs+=(":(top,literal)$path"); done
+        touched=$(git -c core.quotePath=false log --no-renames --format= --name-only "$base_commit..$head_commit" -- "${specs[@]}" |
+            LC_ALL=C sort -u | paste -sd , - | sed 's/,/, /g') || die "cannot check private files since $policy_ref"
+        [[ -z $touched ]] || die "the change touches private files, so $role cannot see it: $touched"
+    fi
     check_changes=$(git diff --no-renames --name-status "$comparison" -- ':(top,literal)checks') ||
         die "cannot list check script changes since $policy_ref"
     listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..$head_commit") ||

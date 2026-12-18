@@ -48,9 +48,23 @@ title() {
     esac
 }
 
+# Private files (private= lines in pod.config, here and on the default branch): a private bug or rule
+# file is named only, never shown.
+main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
+private=()
+while IFS= read -r line; do private+=("${line%/}"); done < <({
+    cat pod.config 2>/dev/null || :
+    git show "refs/remotes/origin/${main_branch:-main}:pod.config" 2>/dev/null || :
+} | awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }')
+closed() {
+    local entry
+    for entry in ${private[@]+"${private[@]}"}; do [[ $1 != "$entry" && $1 != "$entry"/* ]] || return 0; done
+    return 1
+}
+
 # Open bugs, most serious first: rank, number, severity, file, title. A file that cannot be read is
-# unrated and untitled, and so is a link, which is never read: its target could be anywhere. A linked
-# stories folder is not even listed.
+# unrated and untitled, and so is a link, which is never read: its target could be anywhere, and so is a
+# private file. A linked stories folder is not even listed.
 : >"$work/bugs"
 bugs=()
 [[ -L stories ]] || bugs=(stories/BUG-*.md stories/B-*.md)
@@ -60,7 +74,7 @@ for bug in ${bugs[@]+"${bugs[@]}"}; do
     number=${number#*-}
     number=${number%.md}
     [[ $number =~ ^[0-9]+$ ]] || number=0
-    if [[ -L $bug ]]; then
+    if [[ -L $bug ]] || closed "$bug"; then
         printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
         continue
     fi
@@ -231,7 +245,9 @@ without_section() {
 section() {
     {
         while IFS=$'\t' read -r _ _ severity bug _; do
-            if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"; else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
+            if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"
+            elif closed "$bug"; then printf 'bug\t%s\tprivate\t%s\n' "$severity" "$bug"
+            else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
         done <"$work/open"
         if [[ -L docs/mockup-findings.md ]]; then
             printf 'notes\tMockup findings\tlink\tdocs/mockup-findings.md\n'
@@ -251,6 +267,7 @@ section() {
         # A file in full, every line escaped.
         function whole(path, link,    l, n, got) {
             if (link == "link") { print "<p>This file is a link, so it was not read or shown.</p>"; return }
+            if (link == "private") { print "<p>This file is private, so it was not read or shown.</p>"; return }
             printf "<pre>"
             while ((got = (getline l < path)) > 0) printf "%s%s", (n++ ? "\n" : ""), esc(l)
             if (got < 0 && !n) printf "(this file could not be read)"
@@ -382,6 +399,7 @@ rule_change() {
     fi
     ((had || has)) || return 0
     if ((had && has)) && cmp -s "$work/rule-before" "$work/rule-after"; then return 0; fi
+    if closed "$path"; then printf "Rule file %s is private and changed; not shown.\n" "$path"; return 0; fi
     printf "Rule file %s, before and after:\n" "$path"
     ((had)) || printf "Before: (no file)\n"
     diff -- "$work/rule-before" "$work/rule-after" | awk '
@@ -398,7 +416,6 @@ elif ((!planning)); then
     # The default branch is pod.config's branch.main (init --adopt records it), else main. An adopted
     # project's own rule files count too: its root AGENTS.md and CLAUDE.md and each path docs/spec.md
     # lists under "## Rules in place".
-    main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
     rules_base=$(git rev-parse -q --verify "refs/remotes/origin/${main_branch:-main}^{commit}") || rules_base=""
     rules_head=$pushed
     # A file as it merges: from the pushed batch, else the working copy, never through a link.

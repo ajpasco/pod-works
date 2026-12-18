@@ -4190,12 +4190,14 @@ if [[ -n $terminal_tests ]]; then
         printf 'Use tabs only in src/.\n' >CONTRIBUTING.md
         printf 'retries: 3\n' >config/app.yml
         printf 'billing = "dummy"\n' >'config/Équipe.toml'
+        mkdir rules
+        printf 'STACKMARKER: the team keeps this stack rule private.\n' >rules/stack.md
         git add -A
         git commit -qm "Team files"
         git update-ref refs/remotes/origin/develop HEAD
         git clone -q --bare --single-branch --branch develop . "$temp/closed origin.git"
-        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/Équipe.toml\n' 'keep this list:' $'\n' -- \
-            env PATH="$mac" "$kit/init" "$PWD" --adopt
+        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/Équipe.toml\n' 'keep this list:' $'rules/stack.md\n' \
+            'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
         # GitHub stands in as a local copy from here, so --findings can fetch.
         git remote set-url origin "$temp/closed origin.git"
         cd "$temp/closed app-adopt"
@@ -4224,7 +4226,7 @@ if [[ -n $terminal_tests ]]; then
                 lacks "$CALL_LOG" --sandbox
                 if [[ $2 == write ]]; then contains "$CALL_LOG" 'extends=":workspace"'; else contains "$CALL_LOG" 'extends=":read-only"'; fi
             fi
-            contains "$CALL_LOG" 'These private files are closed to you; never try to open them: "config/master.key", "config/Équipe.toml".'
+            contains "$CALL_LOG" 'These private files are closed to you; never try to open them: "config/master.key", "config/Équipe.toml", "rules/stack.md".'
             lacks "$CALL_LOG" config/app.yml
             lacks "$CALL_LOG" 'config/équipe.toml'
         }
@@ -4235,8 +4237,10 @@ if [[ -n $terminal_tests ]]; then
                     prd|spec|stories|survey) sandbox=write FAKE_MODE=file FAKE_VERDICT="done" ;;
                     *) sandbox=read FAKE_MODE=final FAKE_VERDICT=pass ;;
                 esac
+                rm -f "$CALL_LOG.rule"
                 expect 0 ./run-role "$role" product --provider "$provider"
                 closed_args "$provider" "$sandbox"
+                [[ ! -e $CALL_LOG.rule ]] || fail "$role on $provider got a copy of a private rule file"
                 contains "$CALL_LOG" "$team_named \"$closed_root/AGENTS.md\", \"$closed_root/CLAUDE.md\", \"$closed_root/CONTRIBUTING.md\". Report any conflict"
                 contains "$CALL_LOG" "/guides/kit-rules.md\", then \""
                 contains "$CALL_LOG.team" 'Use tabs only in src/.'
@@ -4244,7 +4248,7 @@ if [[ -n $terminal_tests ]]; then
                 lacks "$CALL_LOG" docs/missing.md
             done
         done
-        ok "read and planning roles on both providers cannot open the private files, case and Unicode kept, and may open their neighbor"
+        ok "read and planning roles on both providers cannot open the private files or copies of them, case and Unicode kept, and may open their neighbor"
 
         # Both root rule files, each alone, neither, and a long one read whole.
         FAKE_MODE=file FAKE_VERDICT="done"
@@ -4283,6 +4287,7 @@ if [[ -n $terminal_tests ]]; then
         git commit -qam "STR-0: a story change"
         FAKE_MODE=file FAKE_VERDICT="done"
         expect 0 "$closed_kit/run-role" build STR-0
+        contains "$CALL_LOG.rule" STACKMARKER
         contains "$CALL_LOG" "$team_named \"$story_root/AGENTS.md\", \"$story_root/CLAUDE.md\", \"$story_root/CONTRIBUTING.md\". Report"
         contains "$CALL_LOG.team" 'Use tabs only in src/.'
         lacks "$CALL_LOG" 'closed to you'
@@ -4295,8 +4300,13 @@ if [[ -n $terminal_tests ]]; then
         ok "a story worktree before the merge runs the kit's hooks, the story path reads the team's rules, and review is closed to private files"
 
         # Stories cannot change a private file at merge; its neighbor they can.
-        printf 'changed\n' >config/master.key
+        printf 'PRIVATECHANGE\n' >config/master.key
         git commit -qam "Touch a closed file"
+        rm -f "$CALL_LOG"
+        expect 2 "$closed_kit/run-role" review STR-0
+        exact "$temp/output" 'run-role: the change touches private files, so review cannot see it: config/master.key'
+        [[ ! -e $CALL_LOG ]] || fail "review started on a change to a private file"
+        ! grep -rqs PRIVATECHANGE .pod/reports || fail "a diff with the private change was written"
         expect 1 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
         contains "$temp/output" 'test-lock: pull request changes private files:'
         exact "$temp/output" 'config/master.key'
@@ -4310,7 +4320,7 @@ if [[ -n $terminal_tests ]]; then
         printf 'retries: 5\n' >config/app.yml
         git commit -qam "Tune the neighbor"
         expect 0 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
-        ok "the lock refuses a story that changes a private file, exact names, and passes one that changes its neighbor"
+        ok "review and the lock refuse a story that changes a private file, by exact name only, and the lock passes one that changes its neighbor"
 
         # The first batch review uses the batch's kit, since develop has none yet, and compares with develop.
         cd "$closed_kit"
@@ -4340,6 +4350,7 @@ if [[ -n $terminal_tests ]]; then
         printf '# STR-0\n' >stories/STR-0.md
         printf 'Use spaces only in tests/.\n' >>CONTRIBUTING.md
         printf 'severity.visual=medium-high\n' >>pod.config
+        printf 'STACKCHANGE\n' >>rules/stack.md
         printf 'Name every route.\n' >rules/team.md
         expect 0 ./run-role --findings
         exact "$temp/output" 'Rule file rules/team.md, before and after:'
@@ -4351,7 +4362,10 @@ if [[ -n $terminal_tests ]]; then
         exact "$temp/output" 'Bug severity rules in pod.config, before and after:'
         exact "$temp/output" 'After: severity.visual=medium-high'
         lacks "$temp/output" 'missing.md'
-        git checkout -q -- CONTRIBUTING.md pod.config
+        exact "$temp/output" 'Rule file rules/stack.md is private and changed; not shown.'
+        lacks "$temp/output" STACK
+        lacks .pod/screenshots/findings/index.html STACK
+        git checkout -q -- CONTRIBUTING.md pod.config rules/stack.md
         rm rules/team.md
         # Once batch/adopt is on GitHub, its merge shows the branch as pushed, not this worktree; when GitHub cannot
         # answer, no rule file shows and the approval waits.
