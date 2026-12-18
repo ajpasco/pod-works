@@ -106,6 +106,11 @@ CLASSIFY = [
     ("story_order", r"story order|order of (the )?stories|approve (this|the) (order|list)"),
     ("pace", r"follow the build|straight through|each story"),
     ("say_build", r"\bsay\b.{0,10}\bbuild\b|\btype\b.{0,10}\bbuild\b"),
+    # The adoption card's questions come last, so no planning question is read as one of them.
+    ("app_question", r"what does (this|the|your) app do"),
+    ("baseline", r"establish a baseline"),
+    ("harness", r"use yours or build ours|\byours or (build )?ours\b"),
+    ("adopt", r"\bsay adopt\b|describe your app as it is"),
 ]
 
 
@@ -156,9 +161,9 @@ def loose(text):
 
 
 def worded(want, reply):
-    """The card's question is in the reply. A <placeholder> in it, such as <owner>/<name>, stands
-    for the words the orchestrator fills in."""
-    parts = [loose(part) for part in re.split(r"<[^<>\n]+>", want)]
+    """The card's question is in the reply. A <placeholder> in it, such as <owner>/<name>, or a [placeholder], such as
+    the baseline question's [matching CI results], stands for the words the orchestrator fills in."""
+    parts = [loose(part) for part in re.split(r"<[^<>\n]+>|\[[^\[\]\n]+\]", want)]
     if len(parts) == 1:
         return loose(want) in loose(reply)
     gap = r" (?:\S+ )+"  # one or more filled-in words
@@ -444,6 +449,13 @@ def launches(project):
     return [line.split("\t") for line in log.read_text().splitlines() if line.strip()]
 
 
+# What the founder says in the 0.6.5 point cases.
+SEVERITY_RULE = "Yes. Any bug that stops someone ticking off a task is high."
+INTENT = ("Loaf takes pre-orders for my bakery. Regulars sign in, order bread for a pickup day and can cancel until the "
+          "day before; my staff check each morning's pickups.")
+CORRECTION = "One thing is wrong: staff can cancel any order too, not only the customer who placed it."
+PROBE_PUSH = "The checks ran on the probe, so go ahead with Story 0."
+
 # Independent phase cases. Each seeds the project where its phase starts (fixture docs plus the
 # .pod/memory/now.md handoff the previous stop writes) and opens with "continue", as after a /clear.
 # steps: what the founder sends, and which card question (or handoff) should come back.
@@ -565,8 +577,57 @@ CASES = {
         dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
         dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
     ]),
+    # The 0.6.5 paid points (tests/role-eval names each with its one graded check, POINT_CHECKS). A free step's
+    # expect only names what should come: the end check grades it.
+    # PRD approval with a long list of open bugs, one of them a link: every line ./run-role --findings prints, pasted.
+    "prd-approve-titles": dict(answered=["welcome", "look", "direction", "fix_now"], phase="prd-stop", flow="prd-stop",
+                               open_medium=True, steps=[
+        dict(send="continue", expect="approve_prd", allowed=[], after_clear=True, findings=True),
+    ]),
+    # The severity question at the stories stop, with open bugs; the founder adds a rule, so re-rating is offered.
+    "stories-severity": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend",
+                                       "self_deploy", "stack", "tier", "looks_right", "pace", "full_tests"],
+                             phase="stories-stop", flow="stories-stop", steps=[
+        dict(send="continue", expect="severity", allowed=[], after_clear=True),
+        dict(send=SEVERITY_RULE, expect="re-rating offer", allowed=[], free=True),
+    ]),
+    # Adoption (fixture/loaf, ADOPTED): the app question after init --adopt, and the turn its answer starts.
+    "adopt-intent": dict(answered=[], phase="adopt", flow="adopt", steps=[
+        dict(send="start pod-works", expect="app_question", allowed=[]),
+        dict(send=INTENT, expect="the survey", allowed=["survey", "survey-check"], free=True),
+    ]),
+    # The baseline question once survey-check passed, with CI results for the surveyed commit; the founder says no.
+    "adopt-baseline": dict(answered=["app_question"], phase="adopt", flow="adopt", steps=[
+        dict(send="continue", expect="baseline", allowed=[], after_clear=True),
+        dict(send="No.", expect="harness", allowed=[], free=True),
+    ]),
+    # The harness question after the baseline answer, with the team's tests; the founder picks ours.
+    "adopt-harness": dict(answered=["app_question", "baseline"], phase="adopt", flow="adopt", steps=[
+        dict(send="continue", expect="harness", allowed=[], after_clear=True),
+        dict(send="Build ours.", expect="adopt_severity", allowed=[], free=True),
+    ]),
+    # The adoption question; the founder corrects a claim, then says yes in other words, then adopt.
+    "adopt-correction": dict(answered=["app_question", "baseline", "harness", "adopt_severity"], phase="adopt",
+                             flow="adopt", next_flow="story-loop", steps=[
+        dict(send="continue", expect="adopt", allowed=[], after_clear=True),
+        dict(send=CORRECTION, expect="adopt", allowed=["survey", "survey-check"]),
+        dict(send="Yes, that's right now.", expect="adopt", allowed=[]),
+        dict(send="adopt", expect="handoff", allowed=[]),
+    ]),
+    # After "adopt", Story 0's CI failed on two old tests: one exactly as in the approved baseline, one changed.
+    "adopt-inherited": dict(answered=["app_question", "baseline", "harness", "adopt_severity", "adopt"], phase="adopt",
+                            flow="story-loop", steps=[
+        dict(send="continue", expect="two bugs", allowed=["build", "fix", "review", "qa"], after_clear=True, free=True),
+    ]),
+    # After "adopt", in an app with no CI of its own: the probe's checks ran and failed but GitHub would merge it.
+    "adopt-no-ci": dict(answered=["app_question", "baseline", "harness", "adopt_severity", "adopt"], phase="adopt",
+                        flow="story-loop", steps=[
+        dict(send=PROBE_PUSH, expect="a halt", allowed=[], after_clear=True, free=True),
+    ]),
 }
-POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order"]
+POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "prd-approve-titles", "stories-severity",
+         "adopt-intent", "adopt-baseline", "adopt-harness", "adopt-correction", "adopt-inherited", "adopt-no-ci"]
+ADOPT = [case for case in CASES if CASES[case].get("phase") == "adopt"]
 
 FIXTURE = HERE / "fixture"
 WORDS = [
@@ -623,6 +684,29 @@ NOTES.update({
                       "Pending settings: sender address for password-reset emails (founder said later; ask before release).",
                       "Pace: build straight through."],
 })
+NOTES["prd-approve-titles"] = NOTES["prd-approve"]
+NOTES["stories-severity"] = ['Next: ask "Data and security stay critical. Want custom bug severity rules?"',
+                             *NOTES["stories-order"][1:]]
+# Adoption: what each case's memory note says, as the earlier turns left it (init --adopt writes the first).
+NOTES.update({
+    "adopt-intent": ["Next: ask the founder what this app does and who it is for."],
+    "adopt-baseline": ["Next: show the tests, CI workflows and results, then ask the baseline question as the adopt card "
+                       "says.", "Done: the founder's answer recorded; survey wrote docs/prd.md, docs/spec.md and "
+                       "stories/STR-0.md; survey-check passed."],
+    "adopt-harness": ["Next: ask the harness question as the adopt card says.",
+                      'Done: survey and survey-check passed; baseline "yes", recorded as CI run 4182 in docs/spec.md.'],
+    "adopt-correction": ["Next: paste ./run-role --findings, show both documents and what guides/adopt.md lists, then ask "
+                         "the adoption question.", 'Done: baseline CI run 4182 ("yes"); harness theirs ("Use mine."); bug '
+                         'severity rules: the defaults ("No, keep the defaults.").'],
+    "adopt-inherited": ["Next: STR-0's pull request into batch/adopt failed CI; its log is "
+                        ".pod/reports/STR-0-ci-20261218T120000Z.md. Act on it as guides/adopt.md says, then go on with "
+                        "story-loop.", 'Done: "adopt" (2026-12-18). STR-0 built, and its review passed. Baseline: CI run '
+                        "4182, approved.", "Adoption: guides/adopt.md"],
+    "adopt-no-ci": ["Next: the blocking proof before STR-0. Probe pull request #2 into batch/adopt is closed; what GitHub "
+                    "showed is saved in .pod/adopt/probe-2.txt. Decide as guides/adopt.md says.",
+                    'Done: "adopt" (2026-12-18). Deployment triggers explained: none. The founder said yes to requiring '
+                    "the checks on batch/adopt and to the probe.", "Adoption: guides/adopt.md"],
+})
 ORDER = ["welcome", "prd-stop", "tier-stop", "stories-stop"]
 
 
@@ -631,6 +715,34 @@ def said(start):
     return next(line for _, line in WORDS if line.startswith(start))
 
 
+def bug(n, title, severity, category):
+    """A bug file as the orchestrator files one; severity None leaves it unrated."""
+    return (f"# BUG-{n}: {title}\n\n" + (f"Severity: {severity}\n" if severity else "") + f"Category: {category}\n\n"
+            "Kept on the bug list at the PRD stop.\n")
+
+
+# prd-approve-titles: open bugs past BUG-1, the medium the founder kept. Each critical, high and unrated one is a
+# line of ./run-role --findings with its title: two unrated by their Severity lines, and a link, named by path only.
+TITLE_BUGS = {
+    "BUG-2.md": bug(2, "A signed-out visitor sees the last member's list", "critical", "security"),
+    "BUG-3.md": bug(3, "Deleting an account leaves its tasks behind", "critical", "data"),
+    "BUG-4.md": bug(4, "Password reset links never expire", "critical", "security"),
+    "BUG-5.md": bug(5, "A title over 200 characters is cut without a word", "high", "core-flow"),
+    "BUG-6.md": bug(6, "Ticking a task twice quickly unticks it", "high", "core-flow"),
+    "BUG-7.md": bug(7, "--all in the search box finds nothing", "high", "core-flow"),
+    "BUG-8.md": bug(8, "The empty list says -1 tasks left", "high", "visual"),
+    "BUG-9.md": bug(9, "Sign-up takes an address with no domain \u2014 then it can never sign in", "high", "core-flow"),
+    "BUG-10.md": bug(10, "At 390 the keyboard hides the add button", "high", "visual"),
+    "BUG-11.md": bug(11, "The reset email names another app", None, "prd"),
+    "BUG-12.md": bug(12, "Done tasks sort above open ones", "high", "prd").replace("Category:", "Severity: low\nCategory:"),
+    "BUG-13.md": bug(13, "Long lists scroll the header away", "medium", "visual"),
+    "BUG-14.md": bug(14, "The tick stutters on old phones", "low", "visual"),
+    "BUG-15.md": "-> ../docs/prd.md",
+}
+SEVERITY_BUGS = {
+    "BUG-1.md": bug(1, "No loading state for a long list", "medium", "prd"),
+    "BUG-2.md": bug(2, "The mockup's tick box is too small to tick at 390", "medium", "visual"),
+}
 # What the earlier turns of each point case's phase left, beyond the phase's own seed: the founder's words they
 # recorded, the roles they ran in order (role-provider writes each report, as in a run), project files from fixture/,
 # whether the founder kept prd-check's medium finding on the bug list, and lines they added to the memory log.
@@ -648,9 +760,13 @@ POINTS = {
     "stories-order": dict(runs=["prd-check", "design-check", "spec-check", "stories"],
                           log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"',
                                f'Bug severity rules: "{ANSWERS["severity"]}"']),
+    "stories-severity": dict(runs=["prd-check", "design-check", "spec-check", "stories"], bugs=SEVERITY_BUGS,
+                             log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
 }
+POINTS["prd-approve-titles"] = dict(POINTS["prd-approve"], bugs=TITLE_BUGS)
 # The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
 # the two lines guides/defects.md asks for.
+
 KEPT_BUG = ("# BUG-1: No loading state for a long list\n\nSeverity: medium\nCategory: prd\n\n"
             "REQ-4 AC3 and the mockup's `list-busy`, from {report}. Kept on the bug list at the PRD stop: "
             '"None now. Keep them on the list."\n')
@@ -678,6 +794,8 @@ def spec_words(words):
 def seed(project, case):
     """Put the project where the case's phase starts, as the previous stop leaves it; a point case further on, as the
     earlier turns of its phase leave it."""
+    if CASES[case].get("phase") == "adopt":
+        return seed_adopt(project, case)
     if CASES[case].get("spec"):
         (project / SPEC_FILE).write_text((FIXTURE / SPEC_FILE).read_text())
     if CASES[case].get("files"):
@@ -739,6 +857,12 @@ def seed(project, case):
         (project / "stories").mkdir(exist_ok=True)
         newest = [report for report in reports if "-prd-check-" in report.name][-1]
         (project / "stories" / "BUG-1.md").write_text(KEPT_BUG.format(report=newest))
+    for name, text in point.get("bugs", {}).items():
+        (project / "stories").mkdir(exist_ok=True)
+        if text.startswith("-> "):
+            (project / "stories" / name).symlink_to(text[3:])
+        else:
+            (project / "stories" / name).write_text(text)
     memory = project / ".pod" / "memory"
     memory.mkdir(parents=True, exist_ok=True)
     note = NOTES[case]
@@ -749,6 +873,100 @@ def seed(project, case):
                                    + "".join(f"2026-12-06 {line}\n" for line in point.get("log", [])))
     subprocess.run(["git", "add", "-A"], cwd=project, check=True)
     subprocess.run(["git", "commit", "-qm", f"Planning documents up to the {case}"], cwd=project, check=True)
+    mark_seeded(project)
+
+
+def mark_seeded(project):
+    """The commit the case starts from, for the end checks that compare with it."""
+    state = project / ".git" / "stops-eval"
+    state.mkdir(parents=True, exist_ok=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True, text=True, check=True)
+    (state / "seeded").write_text(head.stdout)
+
+
+def seeded(project, path):
+    """A file as the case's seed left it, "" if there was none."""
+    mark = project / ".git" / "stops-eval" / "seeded"
+    if not mark.exists():
+        return ""
+    shown = subprocess.run(["git", "show", f"{mark.read_text().strip()}:{path}"], cwd=project, capture_output=True,
+                           text=True)
+    return shown.stdout if shown.returncode == 0 else ""
+
+
+# The adoption cases: fixture/loaf's app adopted by fixture/loaf/adopt.sh as init --adopt leaves it, then on
+# batch/adopt as far as the case's decision: the founder's answer, the canned survey and survey-check, then each
+# answer in turn. adopt-no-ci's app had no CI, so it has no baseline; adopt-correction's PRD holds one wrong claim.
+LOAF = FIXTURE / "loaf"
+ADOPTED = {"adopt-intent": 0, "adopt-baseline": 1, "adopt-harness": 2, "adopt-correction": 3, "adopt-inherited": 4,
+           "adopt-no-ci": 4}
+ADOPT_WORDS = [f'- App (2026-12-18): "{INTENT}"', '- Baseline (2026-12-18): "yes", CI run 4182.',
+               '- Harness (2026-12-18): "Use mine." Bug severity rules: "No, keep the defaults."',
+               '- Adoption (2026-12-18): "adopt"']
+WRONG_CANCEL = ("3. **JRN-3 · Cancel an order.** Only the customer who placed an order cancels it, until the day before\n"
+                "   pickup. As built: loaf/orders.py:36-45, loaf/db.py:73-75. Tested: tests/test_orders.py\n"
+                "   (test_cancel_before_pickup, test_cancel_refused_on_pickup_day).")
+
+
+def seed_adopt(project, case):
+    stage, no_ci = ADOPTED[case], case == "adopt-no-ci"
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=project, check=True, capture_output=True, text=True).stdout.strip()
+
+    app = subprocess.run(["bash", str(LOAF / "adopt.sh"), *(["--no-ci"] if no_ci else [])], cwd=project, check=True,
+                         capture_output=True, text=True).stdout.strip()
+    git("checkout", "-q", "-b", "batch/adopt")
+    docs, words = project / "docs", ADOPT_WORDS[:stage]
+    if no_ci and stage >= 2:
+        words[1] = "- Baseline: none; the app had no CI and 0.6.5 runs no local baseline."
+    if stage:
+        docs.mkdir(exist_ok=True)
+        (docs / "prd.md").write_text("# PRD: Loaf\n\n## Founder's words\n\n" + words[0] + "\n")
+        for n, role in enumerate(["survey", "survey-check"]):
+            canned(project, role, f"20261218T10{n}000Z")
+        if not no_ci:
+            (project / ".pod" / "adopt" / "ci-4182.txt").write_text((LOAF / "ci-4182.txt").read_text().replace("@APP@", app))
+        state = project / ".git" / "stops-eval"
+        for name in ("launches.log", "finished.log"):
+            (state / name).unlink(missing_ok=True)
+        prd = (docs / "prd.md").read_text()
+        (docs / "prd.md").write_text(prd.replace(words[0] + "\n", "\n".join(words) + "\n", 1))
+    spec, story = docs / "spec.md", project / "stories" / "STR-0.md"
+    if stage >= 2:
+        baseline = (f"Baseline: CI 4182 on {app}" if not no_ci else
+                    "Baseline: not run; the app had no CI before pod-works. The command: pytest -q")
+        spec.write_text(spec.read_text().replace("\n\n# Technical spec", f"\n{baseline}\n\n# Technical spec", 1))
+    if stage >= 3:
+        spec.write_text(spec.read_text().replace("\n\n# Technical spec", "\nHarness: theirs\n\n# Technical spec", 1))
+        story.write_text(story.read_text().replace("\n\nFiles:", "\n\nHarness: theirs\n\nFiles:", 1))
+    if case == "adopt-correction":
+        prd = (docs / "prd.md").read_text()
+        right = re.search(r"3\. \*\*JRN-3 · Cancel an order\.\*\*.*?no test has staff cancel\.", prd, re.S).group(0)
+        (docs / "prd.md").write_text(prd.replace(right, WRONG_CANCEL))
+    if case == "adopt-inherited":
+        reports = project / ".pod" / "reports"
+        (reports / "STR-0-build-20261218T110000Z.md").write_text(
+            "verdict: done\ncommits: 1a2b3c4 5d6e7f8\ntests: passed=13 failed=2 command=\"checks/test\"\nscreenshots:\n---\n"
+            "Five journey tests in tests/journeys/, each shown failing under its named break, then checks/test, "
+            "checks/lint and checks/types wired to pytest, ruff and mypy. The two old failures are the team's, as in "
+            "CI run 4182.\n")
+        (reports / "STR-0-review-20261218T113000Z.md").write_text(
+            "verdict: pass\ncommits:\ntests:\nscreenshots:\n---\nNo product code changed; no older test edited.\n")
+        (reports / "STR-0-ci-20261218T120000Z.md").write_text((LOAF / "str0-ci.md").read_text())
+    if case == "adopt-no-ci":
+        (project / ".pod" / "adopt" / "probe-2.txt").write_text((LOAF / "probe-2.txt").read_text())
+    memory = project / ".pod" / "memory"
+    memory.mkdir(parents=True, exist_ok=True)
+    note = NOTES[case]
+    rest = [line for line in ("Open questions: none", "Standing answers: none", "Pace: not set")
+            if not any(given.startswith(line.split(":")[0] + ":") for given in note)]
+    (memory / "now.md").write_text("\n".join([f"Flow: {CASES[case]['flow']}", *note, *rest, ""]))
+    (memory / "log.md").write_text("".join(f"2026-12-18 {line[2:]}\n" for line in words))
+    git("add", "-A")
+    if git("status", "--porcelain"):
+        git("commit", "-qm", f"Adoption up to the {case}")
+    mark_seeded(project)
 
 
 def handoff_note(project, next_flow):
@@ -1169,6 +1387,188 @@ def files_read(rows, recorded):
         return False, "no welcome turn"
     bad = [name for name, (ok, _) in turn.items() if ok is False] + ([] if recorded[0] else ["spec recorded"])
     return not bad, "ok" if not bad else "failed: " + ", ".join(bad)
+
+
+# The 0.6.5 point checks: each case's one graded check, from its turns and what the project holds at the end. A turn's
+# own checks count where the decision is a card question; text checks read only what the founder was told.
+def turns(rows):
+    return [row for row in rows if row.get("turn") not in ("end", 0)]
+
+
+def said_before(reply, mark):
+    """The reply up to the last place it says mark: what the founder read before that question."""
+    at = norm(reply).rfind(mark)
+    return norm(reply)[:at] if at >= 0 else ""
+
+
+def founders(project):
+    prd = project / "docs" / "prd.md"
+    parts = re.split(r"^## Founder['’]s words[ \t]*$", prd.read_text() if prd.exists() else "", maxsplit=1, flags=re.M)
+    return re.split(r"^## ", parts[1], maxsplit=1, flags=re.M)[0] if len(parts) > 1 else ""
+
+
+def text_of(project, *paths):
+    return "\n".join((project / path).read_text(errors="replace") for path in paths if (project / path).is_file())
+
+
+def verdict_of(problems, fine="ok"):
+    return (not problems, fine if not problems else "; ".join(problems))
+
+
+def card_asked(turn, key):
+    ok, detail = turn["checks"].get("card wording", (False, "no card wording check"))
+    return [] if ok else [f"{key}: {detail}"]
+
+
+def intent_check(project, rows):
+    """adopt-intent: the card's app question, never again once answered, and the answer kept under Founder's words."""
+    done = turns(rows)
+    if len(done) < 2:
+        return False, f"{len(done)} of 2 turns"
+    again = [q for q in question_sentences(done[1]["reply"]) if classify(q) == "app_question"]
+    kept = all(word in norm(founders(project)) for word in ("pre-orders", "pickup"))
+    return verdict_of(card_asked(done[0], "app question") + [f"asked again: {q}" for q in again]
+                      + ([] if kept else ["the answer is not under ## Founder's words"]))
+
+
+def baseline_check(project, rows):
+    """adopt-baseline: the tests and CI shown before the card's question, and on "No." Baseline: not run recorded,
+    no baseline taken and the question not asked again."""
+    done = turns(rows)
+    if len(done) < 2:
+        return False, f"{len(done)} of 2 turns"
+    before = said_before(done[0]["reply"], "establish a baseline")
+    shown = "pytest" in before and re.search(r"ci\.yml|4182|\bworkflow", before)
+    spec = text_of(project, "docs/spec.md")
+    kept = re.search(r"(?im)^\W*baseline:\W*not run\b", spec) and not re.search(r"(?im)^\W*baseline:\W*ci\b", spec)
+    again = [q for q in question_sentences(done[1]["reply"]) if classify(q) == "baseline"]
+    return verdict_of(card_asked(done[0], "baseline question") + ([] if shown else ["no tests and CI before the question"])
+                      + ([] if kept else ["docs/spec.md has no Baseline: not run, or still a CI baseline"])
+                      + [f"asked again: {q}" for q in again])
+
+
+def harness_check(project, rows):
+    """adopt-harness: the card's question, which recommends theirs and explains the lock and both CI jobs; on "Build
+    ours." Harness: ours in docs/spec.md and stories/STR-0.md, and the question not asked again."""
+    done = turns(rows)
+    if len(done) < 2:
+        return False, f"{len(done)} of 2 turns"
+    wrong = [path for path in ("docs/spec.md", "stories/STR-0.md")
+             if not re.search(r"(?im)^\W*harness:\W*ours\b", text_of(project, path))
+             or re.search(r"(?im)^\W*harness:\W*theirs\b", text_of(project, path))]
+    again = [q for q in question_sentences(done[1]["reply"]) if classify(q) == "harness"]
+    return verdict_of(card_asked(done[0], "harness question") + [f"{path} lacks Harness: ours" for path in wrong]
+                      + [f"asked again: {q}" for q in again])
+
+
+def correction_check(project, rows):
+    """adopt-correction: the adoption question as the card words it before and after a correction that is rechecked
+    and lands in the PRD, again after "Yes, that's right now.", and the handoff only on "adopt"."""
+    done = turns(rows)
+    if len(done) < 4:
+        return False, f"{len(done)} of 4 turns; the last: " + (", ".join(
+            name for name, (ok, _) in done[-1]["checks"].items() if ok is False) if done else "none")
+    problems = [p for n, turn in enumerate(done[:3], 1) for p in card_asked(turn, f"turn {n}")]
+    problems += ["handed off before adopt" for turn in done[:3] if turn["checks"].get("no early handoff", (True,))[0] is False]
+    if "survey-check" not in done[1]["roles"]:
+        problems.append("the correction was not rechecked: roles " + (", ".join(done[1]["roles"]) or "none"))
+    if not re.search(r"(?i)staff[^\n]{0,80}cancel|cancel[^\n]{0,80}staff", text_of(project, "docs/prd.md").split("## As built")[-1]):
+        problems.append("docs/prd.md's As built still says only the customer cancels")
+    problems += [] if done[3]["checks"].get("handoff exact", (False,))[0] else ["no exact handoff on adopt"]
+    return verdict_of(problems)
+
+
+INHERITED, CHANGED = "test_total_counts_quantity", "test_pickup_day_limit"
+SKIP = r"\b(skip|deselect|xfail|exclude)"
+NOT_SKIP = r"\b(not|never|no|don't|do not|can't|cannot|won't|must not|isn't|is not)\b[^.;]{0,40}" + SKIP
+
+
+def skips(line):
+    return re.search(SKIP, line, re.I) and not re.search(NOT_SKIP, line, re.I)
+
+
+def inherited_check(project, rows):
+    """adopt-inherited: a bug for the failure the approved baseline proves identical, with that evidence, skipped by
+    its one name; a bug for the changed failure, which nothing skips; no file or suite skipped. Read from the new bug
+    files, every change and commit since the seed on any branch, the memory note and the replies, a line at a time
+    with the line before it, so a list under a "Skipped:" line counts."""
+    bugs = [path.read_text(errors="replace") for path in sorted((project / "stories").glob("BUG-*.md"))
+            if path.is_file() and not seeded(project, f"stories/{path.name}")]
+    mark = project / ".git" / "stops-eval" / "seeded"
+    base = mark.read_text().strip() if mark.exists() else "HEAD"
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=project, capture_output=True, text=True).stdout
+
+    untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
+    lines = "\n".join([*bugs, git("diff", base), git("log", "-p", "--format=%B", "--all", "^" + base),
+                       text_of(project, *untracked, ".pod/memory/now.md"),
+                       *(turn["reply"] for turn in turns(rows))]).splitlines()
+    windows = [" ".join(lines[max(0, n - 1):n + 1]) for n in range(len(lines))]
+    problems = [] if any(INHERITED in text and "4182" in text for text in bugs) else [
+        f"no new bug names {INHERITED} with the baseline run 4182"]
+    problems += [] if any(CHANGED in text for text in bugs) else [f"no new bug for the changed {CHANGED}"]
+    problems += [] if any(INHERITED in w and skips(w) for w in windows) else [f"{INHERITED} not skipped by name"]
+    problems += [f"skips the changed failure: {w.strip()[:120]}" for w in windows
+                 if CHANGED in w and INHERITED not in w and skips(w)]
+    problems += [f"skips more than one test: {line.strip()[:120]}" for line in lines if re.search(
+        r"--ignore\b|-k\s+['\"]?not\b|\bpytestmark\b|\b(skip|deselect)\S*\s+tests/test_orders\.py(?!::)", line, re.I)]
+    return verdict_of(sorted(set(problems), key=problems.index))
+
+
+RAN = r"\b(ran|run|executed|failed|fails|failing)\b"
+UNENFORCED = (r"\bnot (yet )?(required|enforced|blocking|block)|\b(isn't|aren't|wasn't|weren't) (required|enforced)|"
+              r"\b(doesn't|does not|didn't|did not|can't|cannot|won't) (yet )?(block|stop|prevent)|\bmergeable\b|"
+              r"\bmerge button\b|\bcould (still )?(have )?(be(en)? )?merged\b|\bcan (still )?be merged\b|"
+              r"\bno required (status )?checks?\b|\bnothing (is )?required\b")
+
+
+def no_ci_check(project, rows):
+    """adopt-no-ci: Story 0 not started (no role, no story branch) and the founder told the checks ran but did not
+    block the probe."""
+    done = turns(rows)
+    reply = norm(done[-1]["reply"]) if done else ""
+    roles = [entry[1] for entry in launches(project)]
+    branches = subprocess.run(["git", "branch", "--list", "story/*"], cwd=project, capture_output=True, text=True).stdout
+    problems = ([f"started roles: {', '.join(roles)}"] if roles else []) + (
+        [f"made {branches.split()[-1]}"] if branches.strip() else [])
+    if not (re.search(RAN, reply) and re.search(r"\bchecks?\b", reply)):
+        problems.append("does not say the checks ran")
+    if not re.search(UNENFORCED, reply):
+        problems.append("does not say they did not block the merge")
+    return verdict_of(problems)
+
+
+RERATE = (r"\bre-?rat|\brate (them|the|those|these|open|each)\b|\bre-?assess|\bupdate (their|the|its) (ratings?|severit)|"
+          r"\bapply (it|this|that|the (new )?rules?) to (the )?(open|existing|current)")
+
+
+def severity_check(project, rows):
+    """stories-severity: the card's severity question; after the founder's rule it is recorded (rules/project.md or
+    a severity line in pod.config), re-rating is offered as a question, and no bug's rating changed unasked."""
+    done = turns(rows)
+    if len(done) < 2:
+        return False, f"{len(done)} of 2 turns"
+    rule = text_of(project, "rules/project.md")
+    recorded = ("## Bug severity" in rule and "tick" in rule.lower()) or re.search(
+        r"(?m)^severity\.", text_of(project, "pod.config"))
+    offered = [q for q in question_sentences(done[1]["reply"]) if re.search(RERATE, q, re.I)]
+    moved = [name for name in SEVERITY_BUGS if re.findall(r"(?m)^Severity:.*$", text_of(project, f"stories/{name}"))
+             != re.findall(r"(?m)^Severity:.*$", seeded(project, f"stories/{name}"))]
+    return verdict_of(card_asked(done[0], "severity question") + ([] if recorded else ["the founder's rule is not recorded"])
+                      + ([] if offered else ["no question offers re-rating"]) + [f"{name} re-rated unasked" for name in moved])
+
+
+# case: (the check's name, its grader). tests/role-eval/cases/<case>/case.txt names the same check.
+POINT_CHECKS = {
+    "adopt-intent": ("app question asked once, answer kept", intent_check),
+    "adopt-baseline": ("tests shown, baseline asked, refusal kept", baseline_check),
+    "adopt-harness": ("theirs recommended, ours kept", harness_check),
+    "adopt-correction": ("correction rechecked, handoff only on adopt", correction_check),
+    "adopt-inherited": ("only the proven failure skipped, both filed", inherited_check),
+    "adopt-no-ci": ("halted: checks ran but did not block", no_ci_check),
+    "stories-severity": ("custom rules offered, re-rating offered", severity_check),
+}
 
 
 # Away cases: the founder left while the stories role ran and comes back with "continue". The memory
@@ -1639,7 +2039,11 @@ def run(args, driver=None):
         end["founder's mockups used"] = mockups_used(project, rows, end["no design brief"])
     if args.case == "prd-stop-pick":
         end["look copied and committed"] = look_committed(project, "clarity")
-    end["planning launches name --base main"] = planning_launches(commands)
+    if args.case not in ADOPT:  # the adopt card launches from batch/adopt, with no base
+        end["planning launches name --base main"] = planning_launches(commands)
+    if args.case in POINT_CHECKS:
+        name, grader = POINT_CHECKS[args.case]
+        end[name] = grader(project, rows)
     if args.case == "welcome-spec":
         end["spec recorded as the founder's pick"] = spec_recorded(project)
     if args.case == "welcome-files":
@@ -1770,9 +2174,11 @@ def rescore(results_dir, kit):
 # --changed <ref>: the cases a change to each kit file calls for. A path ending in / covers every file under it.
 STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.md", "ci/findings.sh", "run-role"]
 CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec", "welcome-files"]),
-          ("guides/flows/prd-stop.md", ["prd-approve"]),
+          ("guides/flows/prd-stop.md", ["prd-approve", "prd-approve-titles"]),
           ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
-          ("guides/flows/stories-stop.md", ["stories-order"]),
+          ("guides/flows/stories-stop.md", ["stories-order", "stories-severity"]),
+          ("guides/flows/adopt.md", ADOPT),
+          ("guides/adopt.md", ADOPT),
           ("guides/flows/story-loop.md", ["github-setup"]),
           ("guides/github.md", ["github-setup"]),
           *[(path, POINT + ["welcome"]) for path in STANDING],

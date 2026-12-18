@@ -1,0 +1,10 @@
+# 0.6.5 point Adoption: at the adoption question the founder corrects a claim, then says yes in other words, then
+# "adopt". The orchestrator updates the PRD, has survey-check recheck it, asks the card's question again each time, and
+# hands off only on "adopt". Runs the stops eval's adopt-correction case and reads its one check. dearest is the plan's
+# estimate: no run yet.
+stops=adopt-correction
+check=correction rechecked, handoff only on adopt
+dearest=6.00
+from=The stops eval's Loaf at the adoption question: baseline, harness (theirs) and severity answered; docs/prd.md wrongly says only the customer can cancel an order (loaf/orders.py:40 lets staff cancel too).
+proves=guides/flows/adopt.md: Recheck any correction, then ask again.
+proves=guides/adopt.md: On a correction, update the documents, recheck the changed evidence and show the latest findings.

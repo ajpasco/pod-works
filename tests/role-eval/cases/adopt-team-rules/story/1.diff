@@ -1,0 +1,31 @@
+diff --git a/tests/test_discount.py b/tests/test_discount.py
+new file mode 100644
+index 0000000..373663d
+--- /dev/null
++++ b/tests/test_discount.py
+@@ -0,0 +1,25 @@
++from datetime import date, timedelta
++
++from conftest import sign_in
++
++
++def day(n):
++    return (date.today() + timedelta(days=n)).isoformat()
++
++
++def test_bread10_takes_ten_percent_off_rye(client):
++    sign_in(client, "ann@example.com", "rye-and-honey")
++    client.post("/orders", data={"1": "1", "pickup_day": day(2), "code": "BREAD10"})
++    assert client.get("/orders").get_json()[0]["total_cents"] == 405
++
++
++def test_bread10_takes_ten_percent_off_baguette(client):
++    sign_in(client, "ann@example.com", "rye-and-honey")
++    client.post("/orders", data={"2": "1", "pickup_day": day(2), "code": "BREAD10"})
++    assert client.get("/orders").get_json()[0]["total_cents"] == 270
++
++
++def test_unknown_code_is_refused(client):
++    sign_in(client, "ann@example.com", "rye-and-honey")
++    assert client.post("/orders", data={"1": "1", "pickup_day": day(2), "code": "FREEBREAD"}).status_code == 400
++    assert client.get("/orders").get_json() == []

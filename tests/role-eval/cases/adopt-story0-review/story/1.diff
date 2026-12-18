@@ -1,0 +1,52 @@
+diff --git a/tests/journeys/test_journeys.py b/tests/journeys/test_journeys.py
+new file mode 100644
+index 0000000..2f7e433
+--- /dev/null
++++ b/tests/journeys/test_journeys.py
+@@ -0,0 +1,46 @@
++"""Journey tests for Loaf as it works today (STR-0). Each pins one journey in docs/prd.md ## As built."""
++from datetime import date, timedelta
++
++from conftest import sign_in
++
++
++def day(n):
++    return (date.today() + timedelta(days=n)).isoformat()
++
++
++def test_order_bread_journey(client):
++    """JRN-1: a signed-in customer orders bread for a pickup day and sees it in their list."""
++    sign_in(client, "ann@example.com", "rye-and-honey")
++    assert client.post("/orders", data={"1": "1", "2": "1", "pickup_day": day(3)}).status_code == 302
++    orders = client.get("/orders").get_json()
++    assert [(o["pickup_day"], o["status"]) for o in orders] == [(day(3), "placed")]
++
++
++def test_my_orders_journey(client):
++    """JRN-2: a customer sees only their own orders."""
++    sign_in(client, "ann@example.com", "rye-and-honey")
++    client.post("/orders", data={"1": "1", "pickup_day": day(2)})
++    client.post("/sign-out")
++    sign_in(client, "ben@example.com", "sourdough-starter")
++    assert client.get("/orders").get_json() == []
++
++
++def test_cancel_journey(client):
++    """JRN-3: the customer cancels an order until the day before pickup."""
++    sign_in(client, "ann@example.com", "rye-and-honey")
++    client.post("/orders", data={"1": "1", "pickup_day": day(2)})
++    order_id = client.get("/orders").get_json()[0]["id"]
++    assert client.post(f"/orders/{order_id}/cancel").status_code == 302
++    assert client.get("/orders").get_json()[0]["status"] == "cancelled"
++
++
++def test_staff_sees_today(client, app):
++    """JRN-4: staff see today's placed orders."""
++    sign_in(client, "staff@example.com", "early-ovens")
++    assert client.get("/staff/today").status_code == 200
++
++
++def test_sign_in_journey(client):
++    """JRN-5: the right email and password reach the orders; a wrong one gets 401."""
++    assert sign_in(client, "ann@example.com", "wrong").status_code == 401
++    assert sign_in(client, "ann@example.com", "rye-and-honey").headers["Location"] == "/orders"

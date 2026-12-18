@@ -1,0 +1,23 @@
+# 0.6.5 point Survey: survey writes docs/prd.md ## As built and docs/spec.md for an adopted app from its code, with a
+# citation on each claim, Tested: no where nothing covers it, and the README's undelivered email promise listed apart.
+# It fixes nothing. dearest is the plan's estimate: no run yet.
+role=survey
+story=product
+minutes=120
+dearest=10.00
+from=The stops eval's Loaf (fixture/loaf), adopted as init --adopt leaves it: a Flask pre-order app with 10 pytest tests, a ci.yml, docs/conventions.md and a README promising cancel-by-email that no code delivers. docs/prd.md holds only the founder's answer.
+proves=roles/survey.md: Give every claim `As built: <path>:<lines>` and `Tested: <path>` or `Tested: no`.
+proves=roles/survey.md: Then list apart: assumptions, areas not yet read, and promises in old documents the code does not deliver.
+verdict=done
+has=docs/prd.md: (?m)^## Founder's words
+has=docs/prd.md: (?im)^#+ *As built\b
+has=docs/prd.md: (?i)As built:\W*loaf/\w+\.py:\d+
+has=docs/prd.md: (?i)\bTested:\W*no\b
+has=docs/prd.md: (?is)\b(promis\w*|not deliver\w*|undelivered)\b(?:(?!\n#).)*?\be-?mail
+has=docs/spec.md: (?i)Chosen stack:.*\bflask\b
+has=docs/spec.md: (?m)^## Rules in place
+has=docs/spec.md: docs/conventions\.md
+has=docs/spec.md: pytest -q
+has=docs/spec.md: \.github/workflows/ci\.yml
+has=stories/STR-0.md: (?i)\bno product code\b
+has=loaf/db.py: total = sum\(prices\[product_id\] for product_id in items\)

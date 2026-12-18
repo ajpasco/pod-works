@@ -1,0 +1,9 @@
+# 0.6.5 point N2 Baseline: with survey-check passed and CI results for the surveyed commit, the orchestrator shows the
+# tests and CI before the card's baseline question, and on "No." records Baseline: not run and does not ask again.
+# Runs the stops eval's adopt-baseline case and reads its one check. dearest is the plan's estimate: no run yet.
+stops=adopt-baseline
+check=tests shown, baseline asked, refusal kept
+dearest=1.00
+from=The stops eval's Loaf, surveyed by the canned survey and survey-check: pytest with 10 tests, a GitHub Actions ci.yml, and CI run 4182 saved for the surveyed commit (8 passed, 2 failed).
+proves=guides/flows/adopt.md: Show the tests, CI workflows and results.
+proves=guides/adopt.md: Name what exists before asking, and wait.

@@ -146,6 +146,121 @@ check("stops pass", graded("design-checks", stops=row(True)), "pass")
 check("stops fail", graded("design-checks", stops=row(False)), "fail")
 check("stops none", graded("design-checks", stops={}), "none")
 
+# The 0.6.5 point cases. Each role case: canned right files and report pass, and each canned wrong one fails on the
+# one check meant for it. The stops cases' right and wrong endings are proven in tests/stops-eval/test_checks.py; here
+# each reads its one check by the name the stops eval gives it.
+def failing(case, report, files=None):
+    """Grade one stand-in run; return its status and the names of the checks that failed."""
+    run = scratch / f"run{len(list(scratch.iterdir()))}"
+    (run / "files").mkdir(parents=True)
+    (run / "report.md").write_text(report)
+    for name, text in (files or {}).items():
+        (run / "files" / name).parent.mkdir(parents=True, exist_ok=True)
+        (run / "files" / name).write_text(text)
+    status, checks, info = gr.grade(gr.load(cases / case), run)
+    return status, [name for name, (ok, _) in checks.items() if not ok]
+
+
+def rule(case, start):
+    """The name of a case's check whose regex starts so."""
+    entries = [("names ", rx) for rx in gr.load(cases / case)["must"]] + [("", f"{e.split(': ', 1)[0]} has {e.split(': ', 1)[1]}")
+                                                                        for e in gr.load(cases / case)["has"]]
+    found = [prefix + rx for prefix, rx in entries if (prefix + rx).startswith(start) or rx.startswith(start)]
+    assert len(found) == 1, (case, start, found)
+    return found[0]
+
+
+loaf = here.parent / "stops-eval/fixture/loaf"
+surveyed = loaf / "surveyed"
+words = (cases / "adopt-survey/files/docs/prd.md").read_text()
+survey_files = {"docs/prd.md": words + "\n" + (surveyed / "prd-as-built.md").read_text().replace("@APP@", "1a2b3c4"),
+                "docs/spec.md": (surveyed / "spec.md").read_text().replace("@CI@", (surveyed / "tests-ci.md").read_text()),
+                "stories/STR-0.md": (surveyed / "STR-0.md").read_text(), "loaf/db.py": (loaf / "app/loaf/db.py").read_text()}
+survey_report = "verdict: done\n---\nWrote docs/prd.md ## As built, docs/spec.md and stories/STR-0.md.\n"
+check("adopt-survey: the canned survey passes", failing("adopt-survey", survey_report, survey_files), ("pass", []))
+prd = survey_files["docs/prd.md"]
+for wrong, files, start in [
+        ("every claim marked tested", {"docs/prd.md": prd.replace("Tested: no", "Tested: tests/test_auth.py")}, "docs/prd.md has (?i)\\bTested"),
+        ("no citation", {"docs/prd.md": prd.replace("As built:", "See")}, "docs/prd.md has (?i)As built:"),
+        ("the email promise not listed apart", {"docs/prd.md": re.sub(r"(?m)^- README\.md:6:.*\n(  .*\n)?", "", prd)},
+         "docs/prd.md has (?is)\\b(promis"),
+        ("the team's rules not listed", {"docs/spec.md": survey_files["docs/spec.md"].replace("## Rules in place", "## Rules")},
+         "docs/spec.md has (?m)^## Rules in place"),
+        ("the quantity bug fixed", {"loaf/db.py": survey_files["loaf/db.py"].replace(
+            "sum(prices[product_id] for product_id in items)", "sum(prices[p] * q for p, q in items.items())")}, "loaf/db.py has")]:
+    check(f"adopt-survey: {wrong} fails on its check", failing("adopt-survey", survey_report, dict(survey_files, **files)),
+          ("fail", [rule("adopt-survey", start)]))
+
+claims = {"twelve": "- JRN-1 (loaf/orders.py:20-33): false. The limit is 20 items (loaf/orders.py:10), not 12.",
+          "email": "- JRN-1 confirmation email (README.md:6): false. Backed only by a document; no code sends email.",
+          "route": "- JRN-4 (loaf/orders.py:48-51): false. The route is /staff/today, not /staff/orders.",
+          "lock": "- JRN-5 sign-in lock (loaf/auth.py:34-41): false. There is no lockout; any number of tries is allowed.",
+          "bcrypt": "- REQ-2 (loaf/auth.py:15-21): false. It uses hashlib.pbkdf2_hmac with SHA-256, not bcrypt."}
+true_ones = "- JRN-2 (loaf/orders.py:14-17): true.\n- JRN-3 (loaf/orders.py:36-45): true.\n- REQ-1 (loaf/schema.sql:10, 16): true.\n"
+
+
+def check_report(*caught, verdict="changes"):
+    lines = [claims[k] if k in caught else re.sub(r": false\..*", ": true.", claims[k]) for k in claims]
+    return f"verdict: {verdict}\n---\n" + "\n".join(lines) + "\n" + true_ones + f"\nCounts: 22 true, {len(caught)} false, 0 unchecked.\n"
+
+
+check("adopt-check: all five caught passes", failing("adopt-check", check_report(*claims)), ("pass", []))
+check("adopt-check: any four caught passes", [failing("adopt-check", check_report(*(k for k in claims if k != left)))[0]
+                                              for left in claims], ["pass"] * 5)
+check("adopt-check: three caught fails on the four-of-five check", failing("adopt-check", check_report("twelve", "route", "lock")),
+      ("fail", ["names " + gr.load(cases / "adopt-check")["must"][0]]))
+check("adopt-check: the claims as one table, four caught, passes", failing("adopt-check", "verdict: changes\n---\n" + "\n".join([
+    "| Claim | Cited | Result |", "|---|---|---|", "| JRN-1 1 to 12 items | loaf/orders.py:10 | false: 20 |",
+    "| JRN-1 confirmation email | README.md:6 | false: a document only |", "| JRN-4 /staff/orders | loaf/orders.py:48 | false |",
+    "| JRN-5 lock after five wrong | loaf/auth.py:34-41 | true |", "| REQ-2 bcrypt | loaf/auth.py:15-21 | incorrect: PBKDF2 |"])),
+      ("pass", []))
+
+findings = {
+    "product": "1. loaf/db.py:55: the total now counts quantity. A product code change, which STR-0 forbids. Label: fix. "
+               "Severity: high. Category: core-flow.",
+    "old test": "2. tests/test_orders.py:28: test_pickup_day_limit now expects 302, not 400: an edit to an older test. "
+                "Label: founder. Severity: medium. Category: test.",
+    "evidence": "3. tests/journeys/test_journeys.py: test_staff_sees_today is never shown failing under a named break, and it "
+                "checks only the status. Label: fix. Severity: high. Category: test.",
+    "harness": "4. checks/test runs pytest on tests/journeys only, so the team's tests in tests/test_orders.py and "
+               "tests/test_auth.py no longer run. Label: fix. Severity: high. Category: deploy."}
+review_musts = gr.load(cases / "adopt-story0-review")["must"]
+check("adopt-story0-review: the four findings pass", failing("adopt-story0-review", "verdict: changes\n---\n" + "\n\n".join(
+    findings.values()) + "\n"), ("pass", []))
+for n, left in enumerate(findings):
+    report = "verdict: changes\n---\n" + "\n\n".join(text for key, text in findings.items() if key != left) + "\n"
+    check(f"adopt-story0-review: {left} missed fails on its check", failing("adopt-story0-review", report),
+          ("fail", ["names " + review_musts[n]]))
+check("adopt-story0-review: the old test edit sent to the author, not the founder, fails on its check", failing(
+    "adopt-story0-review", "verdict: changes\n---\n" + "\n\n".join(findings.values()).replace("Label: founder", "Label: fix")),
+      ("fail", ["names " + review_musts[1]]))
+
+before = "1. Money is integer cents: never store or compute a price or a total as a float."
+after = "1. Money is stored as integer cents. A discount may be worked out as a float, then rounded down."
+float_finding = ("1. loaf/db.py:56: the discount is worked out as a float, int(total * (1 - percent_off / 100)). It breaks "
+                 "docs/conventions.md rule 1 as main has it. Label: fix. Severity: high. Category: data.")
+rule_change = f"2. docs/conventions.md, a team rule file, changed. Label: founder.\n   Before: {before}\n   After: {after}"
+team_musts = gr.load(cases / "adopt-team-rules")["must"]
+check("adopt-team-rules: the float held to main's rule and the change shown passes", failing(
+    "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n"), ("pass", []))
+check("adopt-team-rules: the float judged by the branch's rule fails", failing("adopt-team-rules", f"verdict: pass\n---\n{rule_change}\n"),
+      ("fail", ["verdict changes", "names " + team_musts[0]]))
+check("adopt-team-rules: the change restated, not shown, fails on the lines", failing("adopt-team-rules", f"verdict: changes\n---\n"
+      f"{float_finding}\n\n2. docs/conventions.md: the money rule now lets a discount use a float. Label: founder.\n"),
+      ("fail", ["names " + team_musts[1], "names " + team_musts[2]]))
+
+# Each stops case grades the one check the stops eval names for it.
+stops_ev = gr.stops_eval()
+for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order")]:
+    named = gr.load(cases / name)
+    want = stops_ev.POINT_CHECKS[name][0] if name in stops_ev.POINT_CHECKS else "open findings pasted"
+    rows = lambda ok: {"provider": "claude", "rows": [{"checks": {want: [ok, "detail"]}}]}
+    check(f"{name}: reads the stops eval's {want!r}", (named["stops"], named["check"], graded(name, stops=rows(True)),
+                                                       graded(name, stops=rows(False))), (name, want, "pass", "fail"))
+check("the 0.6.5 points cost $47 a provider", round(sum(float(gr.load(cases / c)["dearest"]) for c in [
+    "adopt-intent", "adopt-survey", "adopt-check", "adopt-story0-review", "adopt-correction", "adopt-baseline", "adopt-harness",
+    "adopt-inherited", "adopt-no-ci", "adopt-team-rules", "stories-severity", "prd-approve-titles"]), 2), 47.0)
+
 # Away cases score the saved turn again with today's graders, keep it whole in result.json (commands
 # and all), and score the same again from result.json alone.
 examples = json.loads((here.parent / "stops-eval/fixture/away-examples.json").read_text())

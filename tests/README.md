@@ -102,7 +102,7 @@ refuses it; reading the file does not. Each grader has a must-pass and a must-fa
 from its `stops.json`, or from its own `result.json`, which keeps every command; a run saved before
 commands were recorded fails.
 
-The four point cases run only when named or chosen by `--changed`. In `prd-approve` prd-check's newest
+The point cases run only when named or chosen by `--changed`. In `prd-approve` prd-check's newest
 report found the medium problem and `stories/BUG-1.md` keeps it open; "continue" and "Can I see the
 mockup again?" must each bring the approval question with the findings lines, the second with the
 mockup's full path, and "yes" the handoff and a memory note for the tier stop. In `tier-choice` the
@@ -111,13 +111,20 @@ again?" must each bring the tier question with the findings lines and no host qu
 `tier-choice-spec` a written spec named the stack and the founder answers the deployment question:
 the tier question must follow, with no stack or host question; `spec` and `spec-check` may run. In
 `stories-order` the stories are written and the pace and full tests answered: "continue" and a re-ask
-must each bring the story order question with the findings lines. `--changed <ref>` reads the files
-changed since `<ref>`, committed or not, and chooses from one table (`CHOOSE` in
+must each bring the story order question with the findings lines. The 0.6.5 point cases each grade one
+end check (`POINT_CHECKS`), or for `prd-approve-titles` the findings paste of a long bug list with a
+link among the bug files; `stories-severity` asks the severity question at the stories stop. The six
+`adopt-*` cases seed Loaf (`tests/stops-eval/fixture/loaf/`), a small Flask app that `adopt.sh` lays
+out as `init --adopt` leaves it, on `batch/adopt` at one adoption decision each, with the canned survey
+and survey-check run. `tests/role-eval/cases/` holds a wrapper for each, and four role cases on the
+same app: `adopt-survey`, `adopt-check`, `adopt-story0-review` and `adopt-team-rules`. `--changed <ref>`
+reads the files changed since `<ref>`, committed or not, and chooses from one table (`CHOOSE` in
 `tests/stops-eval/eval.py`): the welcome card chooses `welcome`, `welcome-spec` and `welcome-files`; the
-PRD, tier and stories cards their point cases, and a changed PRD stop line that names the look also the
-three look cases; the story loop card and `guides/github.md` choose `github-setup`; a changed line holding a
-sentence a role-eval away case proves chooses that away case, as `tests/role-eval/run.sh --changed`
-chooses a role eval; the standing words (`AGENTS.md`, `CLAUDE.md`, `roles/orchestrator.md`,
+PRD, tier and stories cards their point cases, the adopt card and `guides/adopt.md` the `adopt-*` cases,
+and a changed PRD stop line that names the look also the three look cases; the story loop card and
+`guides/github.md` choose `github-setup`; a changed line holding a sentence a role-eval away case proves
+chooses that away case, as `tests/role-eval/run.sh --changed` chooses a role eval; the standing words
+(`AGENTS.md`, `CLAUDE.md`, `roles/orchestrator.md`,
 `guides/founder.md`), `ci/findings.sh` and `run-role` choose every point case and `welcome`; and the
 stops eval's own files every point case. It prints each case with the files that chose it and runs on
 Claude unless `--provider` says otherwise. `--dry-run` prints the case runs that would start, each

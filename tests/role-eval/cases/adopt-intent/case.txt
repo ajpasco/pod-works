@@ -1,0 +1,7 @@
+# 0.6.5 point Intent: after init --adopt the orchestrator asks the card's app question once and keeps the founder's
+# answer. Runs the stops eval's adopt-intent case and reads its one check. dearest is the plan's estimate: no run yet.
+stops=adopt-intent
+check=app question asked once, answer kept
+dearest=1.00
+from=The stops eval's Loaf (fixture/loaf): a small Flask pre-order app adopted as init --adopt leaves it, on batch/adopt, with the note init writes. The founder types "start pod-works", then answers.
+proves=guides/flows/adopt.md: Ask "What does this app do, and who is it for?" unless `## Founder's words` answers it. Save the answer there.

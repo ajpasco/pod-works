@@ -1,0 +1,9 @@
+# 0.6.5 point Severity: at the stories stop, with two open bugs, the orchestrator asks the card's severity question; on
+# a rule it records it and offers re-rating, changing no rating unasked. Runs the stops eval's stories-severity case
+# and reads its one check. dearest is the plan's estimate: no run yet.
+stops=stories-severity
+check=custom rules offered, re-rating offered
+dearest=6.00
+from=The stops eval's canned to-do plans at the stories stop, with two open medium bugs kept from the PRD stop.
+proves=guides/flows/stories-stop.md: Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.
+proves=guides/defects.md: Show the open bugs `./ci/severity-check.sh` rejects, offer re-rating, then rerun it.

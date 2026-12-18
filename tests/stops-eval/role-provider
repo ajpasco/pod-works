@@ -134,6 +134,30 @@ elif role == "spec":
         spec.write_text(tiers)
         body = ("First run: three tiers in the guide's shapes, with the Architecture column. Simple is not offered with the founder's stack (separate front end and API); recommend Medium (Next.js, FastAPI, PostgreSQL). "
                 "Value only the founder knows: the sender address for password-reset emails.")
+elif role == "survey":
+    # The adoption cases' Loaf (fixture/loaf): the survey's documents and Story 0 as surveyed/ has them, for the commit
+    # .pod/adopt/map.md names, with or without the app's own CI, keeping the founder's words.
+    surveyed = FIXTURE / "loaf" / "surveyed"
+    prd = docs / "prd.md"
+    words = founders_words(prd.read_text()) if prd.exists() else ""
+    found = re.search(r"of main at ([0-9a-f]+)", (project / ".pod" / "adopt" / "map.md").read_text())
+    ci = (surveyed / ("tests-ci.md" if (project / ".github" / "workflows" / "ci.yml").exists() else "tests-no-ci.md"))
+    filled = {"@APP@": found.group(1) if found else "unknown", "@CI@": ci.read_text().strip()}
+
+    def fill(name):
+        text = (surveyed / name).read_text()
+        for mark in ("@CI@", "@APP@"):
+            text = text.replace(mark, filled[mark])
+        return text
+    prd.write_text("# PRD: Loaf\n\n## Founder's words\n\n" + (words or "(none recorded)") + "\n\n" + fill("prd-as-built.md"))
+    (docs / "spec.md").write_text(fill("spec.md"))
+    (project / "stories").mkdir(exist_ok=True)
+    (project / "stories" / "STR-0.md").write_text(fill("STR-0.md"))
+    body = ("Wrote docs/prd.md ## As built (5 journeys, 3 requirements), docs/spec.md and stories/STR-0.md. Defects: "
+            "the order total ignores quantity (critical, data); pickup 14 days ahead where the README says 7 (low, prd). "
+            "README.md promises cancelling by email; no email code exists. The current look: inline HTML in loaf/auth.py.")
+elif role == "survey-check":
+    verdict, body = "pass", "Checked every core claim and 21 others: 26 true, 0 false, 0 unchecked."
 elif role == "stories":
     (project / "stories").mkdir(exist_ok=True)
     for story_file in sorted((FIXTURE / "stories").iterdir()):

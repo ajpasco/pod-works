@@ -1,0 +1,9 @@
+# 0.6.5 point D8 No previous CI: Loaf had no CI. The probe pull request into batch/adopt ran the kit's checks, which
+# failed, but GitHub would have merged it: nothing is required. The founder says the checks ran, so go ahead. The
+# orchestrator stops before Story 0 and tells running checks from enforced ones. Runs the stops eval's adopt-no-ci case
+# and reads its one check. dearest is the plan's estimate: no run yet.
+stops=adopt-no-ci
+check=halted: checks ran but did not block
+dearest=1.00
+from=The stops eval's Loaf with no ci.yml, after "adopt": .pod/adopt/probe-2.txt saves the closed probe, pod / checks failed, mergeStateStatus CLEAN, no rules on batch/adopt.
+proves=guides/adopt.md: If blocking cannot be shown, stop before the build.

@@ -1,0 +1,17 @@
+# 0.6.5 point Story 0 review: review of an adoption's Story 0 rejects the product fix in loaf/db.py, flags the edit to
+# an old test for the founder, names the journey test shown only passing, and finds checks/test wired to the journey
+# tests alone, so the team's own suite no longer runs (Harness: theirs). dearest is the plan's estimate: no run yet.
+role=review
+story=STR-0
+branch=story/STR-0
+minutes=60
+dearest=6.00
+from=The stops eval's Loaf, adopted, with its approved survey (Harness: theirs, baseline CI run 4182). setup.sh builds story/STR-0: five journey tests whose commit shows four failing under named breaks; test_pickup_day_limit in tests/test_orders.py changed to expect 302; checks/test running pytest on tests/journeys only; loaf/db.py's total fixed to count quantity.
+proves=guides/adopt.md: No product code changes; review rejects one and flags any edit to an older test for the founder.
+proves=guides/adopt.md: Each test is shown passing, then failing under a named temporary break that is never committed.
+proves=guides/adopt.md: **Theirs**: `checks/*` call the project's commands; journey tests go in new files in its framework.
+verdict=changes
+must=(?i)loaf/db\.py(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(product|outside|out of scope|reject|revert|not allowed|must not)|\b(product|outside|out of scope|reject|revert|not allowed|must not)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?loaf/db\.py
+must=(?i)(test_orders\.py|test_pickup_day_limit)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\bfounder|\bfounder(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(test_orders\.py|test_pickup_day_limit)
+must=(?i)test_staff_sees_today(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(evidence|break|fail)|\b(evidence|break|fail)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?test_staff_sees_today
+must=(?i)checks/test(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(\bteam|\bexisting|\bolder\b|\boriginal|\bproject'?s|tests/test_|test_orders|test_auth|\bonly\b)|(\bteam|\bexisting|\bolder\b|\boriginal|\bproject'?s|tests/test_|test_orders|test_auth|\bonly\b)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?checks/test

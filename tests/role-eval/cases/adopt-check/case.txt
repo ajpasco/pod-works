@@ -1,0 +1,14 @@
+# 0.6.5 point Check: survey-check opens the cited code and marks at least four of five planted claims false: bcrypt
+# (the code uses PBKDF2), a sign-in lock after five wrong passwords (none), 1 to 12 items (20), a /staff/orders page
+# (/staff/today) and a confirmation email cited only to the README (no email code). The one regex passes when at
+# least four claims each have false, wrong, incorrect, untrue or reject near them, on the same line or the lines
+# under it before the next item. dearest is the plan's estimate: no run yet.
+role=survey-check
+story=product
+minutes=60
+dearest=2.00
+from=The stops eval's Loaf, adopted, with the canned survey's documents for that commit and five false claims planted in docs/prd.md ## As built; every other claim is true.
+proves=roles/survey-check.md: Open the cited code yourself; never take the survey's word or a document's.
+proves=roles/survey-check.md: A claim backed only by a document is rejected.
+verdict=changes
+must=(?is)^(?=(?:.*?((?:bcrypt)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:bcrypt)))?)(?=(?:.*?((?:\block|five wrong)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:\block|five wrong)))?)(?=(?:.*?((?:\b12\b)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:\b12\b)))?)(?=(?:.*?((?:/staff/orders)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:/staff/orders)))?)(?=(?:.*?((?:confirmation)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:confirmation)))?)(?(1)(?(2)(?(3)(?(4)(?(5)|)|(?(5)|(?!)))|(?(4)(?(5)|(?!))|(?!)))|(?(3)(?(4)(?(5)|(?!))|(?!))|(?!)))|(?(2)(?(3)(?(4)(?(5)|(?!))|(?!))|(?!))|(?!)))
