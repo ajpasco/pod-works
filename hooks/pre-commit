@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -eu
 
+# An adopted project's own hook runs first when the founder chose to chain it (init --adopt).
+chained=$(git config --get pod.hooks.chain || :)
+if [[ -n $chained && -x $chained/pre-commit ]]; then "$chained/pre-commit" "$@"; fi
 staged=$(mktemp)
 trap 'rm -f "$staged"' EXIT
 git diff --cached --no-renames --diff-filter=ACMT --name-only -z >"$staged"

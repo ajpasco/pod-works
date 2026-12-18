@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -eu
 
+refs=$(cat)
+# An adopted project's own hook runs first when the founder chose to chain it (init --adopt).
+chained=$(git config --get pod.hooks.chain || :)
+if [[ -n $chained && -x $chained/pre-push ]]; then
+    printf "%s${refs:+\n}" "$refs" | "$chained/pre-push" "$@"
+fi
 while read -r _local_ref local_sha remote_ref remote_sha; do
     case $remote_ref in
         refs/heads/main|refs/heads/release)
@@ -9,4 +15,4 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
             exit 1
             ;;
     esac
-done
+done <<<"$refs"

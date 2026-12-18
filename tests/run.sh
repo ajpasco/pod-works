@@ -3519,7 +3519,7 @@ if [[ -n $terminal_tests ]]; then
     chmod 600 .env
     ok "the adoption scan finds a secret deleted from the tree, staged and untracked ones, hides every value, never opens .env and fails when incomplete"
 
-    # A clean adoption: the warning once, Continue? and the private list.
+    # A clean adoption: the warning once, Continue?, the private list and the team's hook chained.
     team_repo "$temp/team app"
     original=$PWD
     printf '# Team rules\nUse tabs.' >AGENTS.md
@@ -3529,6 +3529,8 @@ if [[ -n $terminal_tests ]]; then
     git update-ref refs/remotes/origin/develop HEAD
     git checkout -q -b feature
     printf 'work in progress\n' >src/wip.js
+    printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/their hook.log" >.git/hooks/pre-commit
+    chmod +x .git/hooks/pre-commit
     repo_state >"$temp/team before"
     checkout_state >"$temp/team checkout"
     expect 1 on_terminal 'Continue?' $'no\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
@@ -3536,13 +3538,14 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" 'init: nothing was changed.'
     repo_state | cmp -s - "$temp/team before" || fail "a declined adoption changed the project"
     expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/settings.yml\n' 'keep this list:' $'../outside\n' \
-        'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        'keep this list:' $'\n' "kit's in the adoption worktree?" $'yes\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
     cp "$temp/output" "$temp/adopted output"
     equal "$(grep -Fc 'Builders run as you' "$temp/output")" 1
     exact "$temp/output" "$warning_text"
     exact "$temp/output" '  config/master.key'
     exact "$temp/output" '  added config/settings.yml'
     exact "$temp/output" 'Give a path inside the project, such as config/secrets.yml.'
+    exact "$temp/output" 'Your Git hooks stay as they are: pre-commit.'
     exact "$temp/output" 'For pod-works tasks, read guides/kit-rules.md first.'
     contains "$temp/output" 'on batch/adopt from develop. The original checkout is unchanged.'
     checkout_state | cmp -s - "$temp/team checkout" || fail "adoption changed the original checkout"
@@ -3578,11 +3581,13 @@ if [[ -n $terminal_tests ]]; then
     equal "$(git config core.hooksPath)" hooks
     git add -A
     git commit -qm "Add pod-works"
+    equal "$(wc -l <"$temp/their hook.log" | tr -d ' ')" 1
     printf 'k %s%s\n' sk_live_ 0123456789abcdefWXYZ >src/key.js
     git add src/key.js
     expect 1 git commit -qm "Leak"
     exact "$temp/output" 'secret-scan: possible secret at src/key.js:1, value hidden'
     lacks "$temp/output" 0123456789abcdefWXYZ
+    equal "$(wc -l <"$temp/their hook.log" | tr -d ' ')" 2
     git reset -q -- src/key.js
     rm src/key.js
     expect 1 "$kit/init" "$PWD" --force </dev/null
@@ -3592,7 +3597,7 @@ if [[ -n $terminal_tests ]]; then
     [[ -n $undo ]] || fail "adoption printed no removal command"
     eval "$undo" >/dev/null
     repo_state | cmp -s - "$temp/team before" || fail "removal did not restore the repository"
-    ok "adoption warns once, asks Continue?, keeps a private list, installs on batch/adopt from the default branch, and removes cleanly"
+    ok "adoption warns once, asks Continue?, keeps a private list and the team's hook, installs on batch/adopt from the default branch, and removes cleanly"
 
     # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
     # with neither, the kit supplies both.

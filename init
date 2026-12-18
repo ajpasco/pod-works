@@ -243,7 +243,7 @@ write_map() {
 # Adoption, macOS only for now. It checks and scans the project and asks before writing anything,
 # then makes the adoption worktree on batch/adopt and points the install at it.
 adopt() {
-    local origin github head default="" dest conflicts=() status kit_paths found path
+    local origin github head default="" dest conflicts=() status kit_paths found hooks_dir their=() hook chain_hooks="" path
     local proposed listed=()
     if [[ $(uname -s) != Darwin ]]; then
         printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
@@ -325,6 +325,21 @@ adopt() {
         printf '  added %s\n' "$path"
     done
 
+    hooks_dir=$(git -C "$target" rev-parse --path-format=absolute --git-path hooks)
+    for hook in "$hooks_dir"/*; do
+        if [[ -f $hook && -x $hook && $hook != *.sample ]]; then their+=("${hook##*/}"); fi
+    done
+    if ((${#their[@]})); then
+        printf 'Your Git hooks stay as they are: %s.\n' "${their[*]}"
+        if [[ -x $hooks_dir/pre-commit || -x $hooks_dir/pre-push ]] &&
+            ask "Run your pre-commit and pre-push before the kit's in the adoption worktree?"; then
+            chain_hooks=$hooks_dir
+            printf 'In the adoption worktree your pre-commit and pre-push run first, then the kit'"'"'s hooks.\n'
+        else
+            printf 'In the adoption worktree only the kit'"'"'s hooks run.\n'
+        fi
+    fi
+
     trap - INT
     git -C "$target" -c core.hooksPath=/dev/null worktree add -q --no-track -b batch/adopt "$dest" "refs/remotes/origin/$default"
     if [[ $(git -C "$target" config --type=bool --get extensions.worktreeConfig || :) != true ]]; then
@@ -332,6 +347,7 @@ adopt() {
         set_extension=yes
     fi
     git -C "$dest" config --worktree core.hooksPath hooks
+    [[ -z $chain_hooks ]] || git -C "$dest" config --worktree pod.hooks.chain "$chain_hooks"
     mkdir -p "$dest/.pod/adopt" "$dest/.pod/memory"
     write_map "$dest" "$default" >"$dest/.pod/adopt/map.md"
     printf 'Flow: adopt\nNext: ask the founder what this app does and who it is for.\n' >"$dest/.pod/memory/now.md"
