@@ -3738,6 +3738,8 @@ if [[ -n $terminal_tests ]]; then
     printf 'a file where the kit needs a folder\n' >Rules
     ln -s src checks
     printf '*.dat filter=demo\n*.bin filter=absent\n' >.gitattributes
+    printf '%s\n' 'Ask @alice.' 'See @docs/prd.md and @missing.md first' '`@in-code.md` is text.' '```' '@fenced.md' '```' \
+        'Mine: @~/.no-such-pod-works-file.md' >CLAUDE.md
     printf 'data\n' >src/table.dat
     git add -A
     git commit -qm "Tests: STR-1 token $(printf '%s%s' sk_live_ 0123456789abcdefWXYZ)"
@@ -3760,10 +3762,13 @@ if [[ -n $terminal_tests ]]; then
     exact "$temp/output" '  a batch/adopt branch already exists'
     exact "$temp/output" '  config.worktree would start to apply once adoption turns on extensions.worktreeConfig'
     exact "$temp/output" '  checkout would run Git filters set up here (demo), so a clean offline copy cannot be assured'
+    exact "$temp/output" '  CLAUDE.md line 2 imports a file that is not in the project'
+    exact "$temp/output" '  CLAUDE.md line 7 imports a file that is not in the project'
+    equal "$(grep -c 'imports a file' "$temp/output")" 2
     exact "$temp/output" 'init: nothing was changed.'
     lacks "$temp/output" "$warning_text"
     repo_state | cmp -s - "$temp/colliding before" || fail "adoption with conflicts changed the project"
-    ok "adoption lists every collision, lock line, link, branch, dormant setting and checkout filter together and stops unchanged"
+    ok "adoption lists every collision, lock line, link, branch, dormant setting, checkout filter and missing import together and stops unchanged"
 
     # A secret deleted from the tree is still found in history. Staged and untracked ones are found
     # too, by file and line; values never show and the ignored .env is named, never opened.

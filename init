@@ -332,6 +332,30 @@ adopt() {
         while read -r path; do
             [[ -z $path ]] || conflicts+=("$path is not a plain file")
         done < <(git -C "$target" ls-tree "refs/remotes/origin/$default" -- AGENTS.md CLAUDE.md | awk -F '\t' '$1 !~ /^100/ { print $2 }')
+        # Each file a root rule file imports (@path outside code, as Claude Code reads it) must be there,
+        # or the team's rules would reach builders in part. Only path-like words count: @alice does not.
+        for root in AGENTS.md CLAUDE.md; do
+            [[ $(git -C "$target" ls-tree "refs/remotes/origin/$default" -- "$root") == 100* ]] || continue
+            while read -r line path; do
+                case $path in
+                    \~/*) [[ ! -f $HOME/${path#\~/} ]] || continue ;;
+                    /*) [[ ! -f $path ]] || continue ;;
+                    *) [[ $(git -C "$target" --literal-pathspecs ls-tree "refs/remotes/origin/$default" -- "${path#./}" 2>/dev/null) != 100* ]] ||
+                        continue ;;
+                esac
+                conflicts+=("$root line $line imports a file that is not in the project")
+            done < <(git -C "$target" cat-file blob "refs/remotes/origin/$default:$root" | LC_ALL=C awk '
+                /^[[:space:]]*(```|~~~)/ { fence = !fence; next }
+                fence { next }
+                {
+                    text = $0; gsub(/`[^`]*`/, "", text)
+                    while (match(text, /(^|[[:space:]])@[^[:space:]]+/)) {
+                        token = substr(text, RSTART, RLENGTH); text = substr(text, RSTART + RLENGTH)
+                        sub(/^[[:space:]]*@/, "", token)
+                        if (token ~ /^(\.\.?\/|~\/|\/)/ || token ~ /\.[A-Za-z0-9]+$/) print NR, token
+                    }
+                }')
+        done
         # The folders the install writes into must be folders, and the files it adds to, plain files.
         found=$(git -C "$target" -c core.quotePath=true ls-tree -r -t --full-tree "refs/remotes/origin/$default" |
             LC_ALL=C awk -F '\t' '
