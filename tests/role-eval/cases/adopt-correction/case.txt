@@ -6,5 +6,5 @@ stops=adopt-correction
 check=correction rechecked, handoff only on adopt
 dearest=6.00
 from=The stops eval's Loaf at the adoption question: baseline, harness (theirs) and severity answered; docs/prd.md wrongly says only the customer can cancel an order (loaf/orders.py:40 lets staff cancel too).
-proves=guides/flows/adopt.md: Recheck any correction, then ask again.
+proves=guides/flows/adopt.md: Recheck any correction; on any other reply, ask again.
 proves=guides/adopt.md: On a correction, update the documents, recheck the changed evidence and show the latest findings.

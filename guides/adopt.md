@@ -18,7 +18,7 @@ The team's rule files stay where they are. `docs/spec.md` lists them under `## R
 
 The only source is CI results for the exact commit surveyed; 0.6.5 runs no local baseline. Name what exists before asking, and wait. Only on yes record `Baseline: CI <run> on <commit>` in `docs/spec.md`; otherwise `Baseline: not run`, why and the command if known. Without a baseline, under "theirs" an old failing test blocks the adoption merge; under "ours" it stays outside the new harness. A failing required check still needs fixing.
 
-**Inherited failures.** A serious failure may stay only if the approved baseline proves the identical failure on the original commit. File a bug with the evidence and skip only that exact test by name in the comparison, visibly. Never skip a suite or bypass a required check. Fix serious inherited bugs before new features. A changed or unproven failure is a new bug.
+**Inherited failures.** A serious failure may stay only if the approved baseline proves the identical failure on the original commit. File a bug with the evidence yourself, without asking, and skip only that exact test by name in the comparison, visibly. Never skip a suite or bypass a required check. Fix serious inherited bugs before new features. A changed or unproven failure is a new bug: file it the same way, never skipped.
 
 ## Story 0
 

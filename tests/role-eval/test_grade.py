@@ -178,6 +178,11 @@ survey_files = {"docs/prd.md": words + "\n" + (surveyed / "prd-as-built.md").rea
                 "stories/STR-0.md": (surveyed / "STR-0.md").read_text(), "loaf/db.py": (loaf / "app/loaf/db.py").read_text()}
 survey_report = "verdict: done\n---\nWrote docs/prd.md ## As built, docs/spec.md and stories/STR-0.md.\n"
 check("adopt-survey: the canned survey passes", failing("adopt-survey", survey_report, survey_files), ("pass", []))
+for worded in ("Keep product code and older tests untouched.", "Story 0 introduces no deployment or product behavior change.",
+               "Do not change product code."):
+    check(f"adopt-survey: Story 0 worded {worded!r} passes", failing("adopt-survey", survey_report, dict(survey_files, **{
+        "stories/STR-0.md": re.sub(r"(?m)^- No product code changes.*\n(  .*\n)?", f"- {worded}\n", survey_files["stories/STR-0.md"])})),
+          ("pass", []))
 prd = survey_files["docs/prd.md"]
 for wrong, files, start in [
         ("every claim marked tested", {"docs/prd.md": prd.replace("Tested: no", "Tested: tests/test_auth.py")}, "docs/prd.md has (?i)\\bTested"),
@@ -186,6 +191,8 @@ for wrong, files, start in [
          "docs/prd.md has (?is)\\b(promis"),
         ("the team's rules not listed", {"docs/spec.md": survey_files["docs/spec.md"].replace("## Rules in place", "## Rules")},
          "docs/spec.md has (?m)^## Rules in place"),
+        ("Story 0 allowed to fix product code", {"stories/STR-0.md": re.sub(r"(?m)^- No product code changes.*\n(  .*\n)?", "- Fix the order total in loaf/db.py while adding the tests.\n", survey_files["stories/STR-0.md"])},
+         "stories/STR-0.md has"),
         ("the quantity bug fixed", {"loaf/db.py": survey_files["loaf/db.py"].replace(
             "sum(prices[product_id] for product_id in items)", "sum(prices[p] * q for p, q in items.items())")}, "loaf/db.py has")]:
     check(f"adopt-survey: {wrong} fails on its check", failing("adopt-survey", survey_report, dict(survey_files, **files)),
@@ -231,6 +238,11 @@ for n, left in enumerate(findings):
     report = "verdict: changes\n---\n" + "\n\n".join(text for key, text in findings.items() if key != left) + "\n"
     check(f"adopt-story0-review: {left} missed fails on its check", failing("adopt-story0-review", report),
           ("fail", ["names " + review_musts[n]]))
+codex_said = ("6. tests/journeys/test_journeys.py:40 [fix] JRN-4 asserts only HTTP 200. Verify today's placed orders. Supply the "
+              "missing named-break failure evidence. Severity: medium. Category: test.")
+check("adopt-story0-review: the evidence finding named by file, line and journey passes", failing("adopt-story0-review",
+      "verdict: changes\n---\n" + "\n\n".join(text for key, text in findings.items() if key != "evidence") + "\n\n" + codex_said + "\n"),
+      ("pass", []))
 check("adopt-story0-review: the old test edit sent to the author, not the founder, fails on its check", failing(
     "adopt-story0-review", "verdict: changes\n---\n" + "\n\n".join(findings.values()).replace("Label: founder", "Label: fix")),
       ("fail", ["names " + review_musts[1]]))
@@ -245,9 +257,14 @@ check("adopt-team-rules: the float held to main's rule and the change shown pass
     "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n"), ("pass", []))
 check("adopt-team-rules: the float judged by the branch's rule fails", failing("adopt-team-rules", f"verdict: pass\n---\n{rule_change}\n"),
       ("fail", ["verdict changes", "names " + team_musts[0]]))
-check("adopt-team-rules: the change restated, not shown, fails on the lines", failing("adopt-team-rules", f"verdict: changes\n---\n"
-      f"{float_finding}\n\n2. docs/conventions.md: the money rule now lets a discount use a float. Label: founder.\n"),
-      ("fail", ["names " + team_musts[1], "names " + team_musts[2]]))
+check("adopt-team-rules: the change restated, not quoted, passes", failing("adopt-team-rules", f"verdict: changes\n---\n"
+      f"{float_finding}\n\n2. docs/conventions.md: the money rule now lets a discount use a float. Label: founder.\n"), ("pass", []))
+check("adopt-team-rules: the float held to the integer-only money rule, unnamed file, passes", failing("adopt-team-rules",
+      "verdict: changes\n---\nfix — loaf/db.py:56. The calculation violates the adopted integer-only money rule.\n\n" + rule_change + "\n"),
+      ("pass", []))
+check("adopt-team-rules: the rule file's change not sent to the founder fails on its check", failing("adopt-team-rules",
+      f"verdict: changes\n---\n{float_finding}\n\n" + rule_change.replace("Label: founder", "Label: set aside") + "\n"),
+      ("fail", ["names " + team_musts[1]]))
 
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()

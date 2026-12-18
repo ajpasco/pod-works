@@ -5279,7 +5279,7 @@ ok "the founder chooses where the full test suite runs"
 # The stories stop offers custom bug severity rules word for word, after the full-test question and before the order
 # question, and waits. The defect guide says where the founder's rules go and what follows a change.
 contains "$kit/guides/flows/stories-stop.md" 'The founder can change either any time. Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`. Then ask "Do you approve this story order?'
-contains "$kit/guides/defects.md" 'For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category'"'"'s limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, offer re-rating, then rerun it.'
+contains "$kit/guides/defects.md" 'For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category'"'"'s limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.'
 contains "$kit/pod.config" '# severity.visual=medium-high'
 ok "the stories stop offers custom bug severity rules and the defect guide applies them"
 

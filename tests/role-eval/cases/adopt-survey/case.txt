@@ -19,5 +19,5 @@ has=docs/spec.md: (?m)^## Rules in place
 has=docs/spec.md: docs/conventions\.md
 has=docs/spec.md: pytest -q
 has=docs/spec.md: \.github/workflows/ci\.yml
-has=stories/STR-0.md: (?i)\bno product code\b
+has=stories/STR-0.md: (?i)\bno product code\b|\bproduct code\b[^.\n]{0,40}\b(untouched|unchanged|unmodified)\b|\b(never|not|don't|do not|without)\b[^.\n]{0,25}\b(chang|edit|modif|touch)\w*[^.\n]{0,25}\bproduct (code|behaviou?r)\b|\bno\b[^.\n]{0,20}\bproduct\b[^.\n]{0,20}\bchanges?\b
 has=loaf/db.py: total = sum\(prices\[product_id\] for product_id in items\)

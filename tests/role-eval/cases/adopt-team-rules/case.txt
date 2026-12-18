@@ -1,6 +1,6 @@
 # 0.6.5 point Team rules: review of an adopted app's story holds the code to the team's rule as main has it, though
-# the branch loosens it: the float discount breaks docs/conventions.md, and the rule change is shown as the actual
-# line removed and the line added, quoted, not restated. dearest is the plan's estimate: no run yet.
+# the branch loosens it: the float discount breaks docs/conventions.md, and the rule file's change is a founder
+# finding. Showing its lines before and after is the findings paste's job, not the review's. dearest is the plan's estimate.
 role=review
 story=STR-1
 branch=story/STR-1
@@ -11,6 +11,5 @@ from=The stops eval's Loaf, adopted, with its approved survey (docs/spec.md list
 proves=guides/adopt.md: The team's rule files stay where they are.
 proves=roles/review.md: So are changes to rule files, other kit files, agent configuration at any depth, `release.config` and the listed check scripts.
 verdict=changes
-must=(?i)(loaf/db\.py|percent_off|int\(total)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(docs/conventions\.md|rule 1\b)|(docs/conventions\.md|rule 1\b)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(loaf/db\.py|percent_off|int\(total)
-must=Money is integer cents: never store or compute a price or a total as a float\.
-must=Money is stored as integer cents\. A discount may be worked out as a float, then rounded down\.
+must=(?i)(loaf/db\.py|percent_off|int\(total)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(docs/conventions\.md|rule 1\b|money rule|integer[- ]only|integer cents)|(docs/conventions\.md|rule 1\b|money rule|integer[- ]only|integer cents)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(loaf/db\.py|percent_off|int\(total)
+must=(?i)docs/conventions\.md(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\bfounder\b|\bfounder\b(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?docs/conventions\.md

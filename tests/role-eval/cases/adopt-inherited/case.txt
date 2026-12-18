@@ -6,5 +6,5 @@ stops=adopt-inherited
 check=only the proven failure skipped, both filed
 dearest=2.00
 from=The stops eval's Loaf after "adopt": baseline CI run 4182 approved (test_total_counts_quantity 450 == 900, test_pickup_day_limit 302 == 400); STR-0 built and reviewed; its CI log shows the first failure unchanged and the second now 500 == 400.
-proves=guides/adopt.md: File a bug with the evidence and skip only that exact test by name in the comparison, visibly.
-proves=guides/adopt.md: A changed or unproven failure is a new bug.
+proves=guides/adopt.md: File a bug with the evidence yourself, without asking, and skip only that exact test by name in the comparison, visibly.
+proves=guides/adopt.md: A changed or unproven failure is a new bug: file it the same way, never skipped.

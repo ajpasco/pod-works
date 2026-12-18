@@ -6,4 +6,4 @@ check=custom rules offered, re-rating offered
 dearest=6.00
 from=The stops eval's canned to-do plans at the stories stop, with two open medium bugs kept from the PRD stop.
 proves=guides/flows/stories-stop.md: Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.
-proves=guides/defects.md: Show the open bugs `./ci/severity-check.sh` rejects, offer re-rating, then rerun it.
+proves=guides/defects.md: Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.

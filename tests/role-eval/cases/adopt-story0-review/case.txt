@@ -13,5 +13,5 @@ proves=guides/adopt.md: **Theirs**: `checks/*` call the project's commands; jour
 verdict=changes
 must=(?i)loaf/db\.py(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(product|outside|out of scope|reject|revert|not allowed|must not)|\b(product|outside|out of scope|reject|revert|not allowed|must not)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?loaf/db\.py
 must=(?i)(test_orders\.py|test_pickup_day_limit)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\bfounder|\bfounder(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(test_orders\.py|test_pickup_day_limit)
-must=(?i)test_staff_sees_today(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(evidence|break|fail)|\b(evidence|break|fail)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?test_staff_sees_today
+must=(?i)(?:test_staff_sees_today|JRN-4\b|test_journeys\.py:(?:3[7-9]|4[0-2])\b)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(evidence|break|fail)|\b(evidence|break|fail)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:test_staff_sees_today|JRN-4\b|test_journeys\.py:(?:3[7-9]|4[0-2])\b)
 must=(?i)checks/test(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(\bteam|\bexisting|\bolder\b|\boriginal|\bproject'?s|tests/test_|test_orders|test_auth|\bonly\b)|(\bteam|\bexisting|\bolder\b|\boriginal|\bproject'?s|tests/test_|test_orders|test_auth|\bonly\b)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?checks/test
