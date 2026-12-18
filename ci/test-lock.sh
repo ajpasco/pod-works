@@ -61,18 +61,24 @@ blob() {
 }
 
 # Read declarations as data from the base, never from the proposed change: registries, the default
-# branch (branch.main, else main) and the private files, exact paths.
-registries=() main_branch=main private_paths=() kit_at_base=""
+# branch (branch.main, else main) and the private files, exact paths. The adoption pull request is the
+# one exception: its base has no kit yet, so the default branch and the private files come from the
+# installation, the pull request's first commit to add pod.config.
+registries=() main_branch=main private_paths=() kit_at_base="" declared=$base
 if [[ $(git cat-file -t "$base:pod.config" 2>/dev/null) == blob ]]; then
     kit_at_base=yes
+else
+    declared=$(git rev-list --reverse --first-parent "$base..$head" -- pod.config | sed -n 1p) || declared=""
+fi
+if [[ -n $declared && $(git cat-file -t "$declared:pod.config" 2>/dev/null) == blob ]]; then
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         case $line in
-            registry=?*) registries+=("${line#registry=}") ;;
+            registry=?*) [[ -z $kit_at_base ]] || registries+=("${line#registry=}") ;;
             branch.main=?*) main_branch=${line#branch.main=} ;;
             private=?*) private_paths+=(":(top,literal)${line#private=}") ;;
         esac
-    done < <(git cat-file blob "$base:pod.config")
+    done < <(git cat-file blob "$declared:pod.config")
 fi
 
 registry_addition() {
@@ -110,6 +116,15 @@ check_kit() {
         die "pull request does not merge cleanly into $base_ref"
     target_tree=${target_tree%%$'\n'*}
 
+    # No pull request changes a private file, the adoption's included, unless a batch syncs the default
+    # branch's copy. The merge result decides, so a private file changed only on the base still passes.
+    if ((${#private_paths[@]})) && ! protected_diff --quiet "$base" "$target_tree" -- "${private_paths[@]}" &&
+        ! { [[ -n $main_head ]] && protected_diff --quiet "$main_head" "$target_tree" -- "${private_paths[@]}"; }; then
+        printf "test-lock: pull request changes private files:\n" >&2
+        protected_diff --name-only "$base" "$target_tree" -- "${private_paths[@]}" >&2
+        die "private files stay closed to stories"
+    fi
+
     kit_paths=() project_paths=()
     for path in "${kit_files[@]}"; do
         kit_paths+=(":(top,literal)$path")
@@ -125,14 +140,6 @@ check_kit() {
         [[ -n $(git log -1 --format=%H -E --grep="$kit_pattern" "$base..$head") ]] ||
             die "a kit pull request into main needs Kit-change: <reason> in a commit body"
         return 0
-    fi
-
-    # A story cannot change a private file, unless the batch syncs the default branch's copy.
-    if ((${#private_paths[@]})) && ! protected_diff --quiet "$base" "$target_tree" -- "${private_paths[@]}" &&
-        ! { [[ -n $main_head ]] && protected_diff --quiet "$main_head" "$target_tree" -- "${private_paths[@]}"; }; then
-        printf "test-lock: pull request changes private files:\n" >&2
-        protected_diff --name-only "$base" "$target_tree" -- "${private_paths[@]}" >&2
-        die "private files stay closed to stories"
     fi
 
     # rules/project.md, the founder's bug rules, also changes in the batch's planning. The merge result keeps

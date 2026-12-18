@@ -4341,7 +4341,19 @@ if [[ -n $terminal_tests ]]; then
         expect 1 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
         contains "$temp/output" 'tests/journey.test.js locked by STR-0'
         git reset -q --hard HEAD^
-        ok "the first batch review uses the batch's kit against develop, and the adoption pull request keeps Story 0's tests locked"
+        # Nor may it change a private file, by the installation's list, while one the team changed on develop
+        # meanwhile still passes.
+        printf 'billing = "team"\n' >"$closed_original/config/Équipe.toml"
+        git -C "$closed_original" -c core.hooksPath=/dev/null commit -qam "The team changes billing"
+        expect 0 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        printf 'PRIVATECHANGE\n' >config/master.key
+        git commit -qam "Touch a closed file on the batch"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        exact "$temp/output" 'config/master.key'
+        contains "$temp/output" 'private files stay closed to stories'
+        git reset -q --hard HEAD^
+        git -C "$closed_original" reset -q --hard HEAD^
+        ok "the first batch review uses the batch's kit against develop, and the adoption pull request keeps Story 0's tests locked and private files closed"
 
         # At the adoption stop, on an unpushed batch/adopt with Story 0, --findings compares the worktree, committed
         # and uncommitted changes alike, with origin/develop: rules/, the team's listed rule files and the root files
@@ -4403,6 +4415,11 @@ if [[ -n $terminal_tests ]]; then
         git commit -qam "Mixed kit and project change"
         expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
         contains "$temp/output" 'must contain only kit changes'
+        git checkout -q -b batch/later develop
+        printf 'PRIVATECHANGE\n' >config/master.key
+        git commit -qam "Touch a closed file later"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
+        contains "$temp/output" 'private files stay closed to stories'
         git checkout -q develop
         printf 'private=../escape\n' >>pod.config
         git commit -qam "A private path outside the project"
@@ -4411,7 +4428,7 @@ if [[ -n $terminal_tests ]]; then
         git reset -q --hard HEAD^
         contains "$kit/templates/pod-lock.yml" "main=\$(sed -n 's/^branch\\.main=//p' pod.config 2>/dev/null | tail -n 1)"
         contains "$kit/templates/pod-lock.yml" '"+refs/heads/$main:refs/remotes/origin/$main"'
-        ok "after the adoption merge develop is main for run-role, the lock and the hosted lock, and a private path must stay inside"
+        ok "after the adoption merge develop is main for run-role, the lock and the hosted lock, a pull request into it cannot change a private file, and a private path must stay inside"
     )
 else
     skip_python "adoption on a terminal"
