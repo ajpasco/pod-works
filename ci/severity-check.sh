@@ -56,15 +56,16 @@ if linked rules/project.md; then
     status=1
 elif [[ -f rules/project.md ]]; then
     # Git's word diff against the file before pod.config (or none) gives each word added, within a team
-    # line too. A file it takes for binary, or cannot read, fails rather than counting nothing.
+    # line too. A file it takes for binary, or cannot read, fails rather than counting nothing. A word is
+    # anything between spaces, and the flags override every Git setting that could change the count.
     installed=$(git log --diff-filter=A --format=%H -- pod.config 2>/dev/null | tail -n 1)
     before=$(mktemp)
     added=$(mktemp)
     trap 'rm -f -- "$before" "$added"' EXIT
     if [[ -n $installed ]]; then git cat-file blob "$installed^:rules/project.md" >"$before" 2>/dev/null || :; fi
     code=0
-    git diff --no-index --no-color --no-ext-diff --no-textconv --word-diff=porcelain -- "$before" rules/project.md \
-        >"$added" 2>/dev/null || code=$?
+    git diff --no-index --no-color --no-ext-diff --no-textconv --diff-algorithm=myers --word-diff=porcelain \
+        --word-diff-regex='[^[:space:]]+' -- "$before" rules/project.md >"$added" 2>/dev/null || code=$?
     words=$(sed -n '/^@@/,$s/^+//p' "$added" | wc -w | tr -d ' ')
     if ((code > 1)) || grep -q '^Binary files ' "$added"; then
         printf "rules/project.md: not read as text\n" >&2

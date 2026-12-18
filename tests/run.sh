@@ -387,6 +387,11 @@ expect 0 "$kit/ci/severity-check.sh"
 printf 'over\n' >>rules/project.md
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+# Git's own settings never change what a word is, or the count.
+git config diff.wordRegex '[[:alpha:]]+'
+git config diff.algorithm histogram
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
 # A file git takes for binary, or cannot read, fails rather than counting nothing.
 printf '\000\n' >>rules/project.md
 expect 1 "$kit/ci/severity-check.sh"
