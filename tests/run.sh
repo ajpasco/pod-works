@@ -3919,13 +3919,14 @@ if [[ -n $terminal_tests ]]; then
         git checkout -q -- AGENTS.md
         ok "roles name both team rule files, either alone or neither, and a long one is read in place, whole"
 
-        # A story worktree made before the adoption merge takes the batch worktree's hook setting, so the kit's
+        # A story worktree made before the adoption merge takes the batch worktree's hook settings, so the kit's
         # pre-commit runs there; the story path reads a rule found only in the team's file.
         git -C "$closed_original" worktree add -q -b story/STR-0 "$temp/closed story" batch/adopt
         cd "$temp/closed story"
         story_root=$(git rev-parse --show-toplevel)
         equal "$(git config --get core.hooksPath || echo none)" none
         git config --worktree core.hooksPath "$(git -C "$closed_kit" config --worktree --get core.hooksPath)"
+        git config --worktree pod.hooks.chain "$(git -C "$closed_kit" config --worktree --get pod.hooks.chain || :)"
         printf 'k %s%s\n' sk_live_ 0123456789abcdefWXYZ >src/key.js
         git add src/key.js
         expect 1 git commit -qm "Leak"
@@ -4178,7 +4179,7 @@ contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is r
 exact "$kit/pod.config" 'role.survey=top high write 120'
 exact "$kit/pod.config" 'role.survey-check=strong high read 60'
 contains "$kit/init" 'Adoption follows `guides/flows/adopt.md`; its detail is in `guides/adopt.md`.'
-contains "$kit/guides/flows/story-loop.md" 'Before an adoption merge, give it the batch worktree'"'"'s `core.hooksPath` and any `pod.hooks.chain` with `git config --worktree`.'
+contains "$kit/guides/flows/story-loop.md" 'Before an adoption merge, copy the batch worktree'"'"'s `core.hooksPath` and `pod.hooks.chain` to it with `git config --worktree`.'
 grep -Fq '("harness", "adopt", r"use yours or build ours")' "$kit/tests/stops-eval/eval.py" || fail "the stops eval does not know the adopt card"
 ok "the adopt card asks each adoption question once in its exact words, the guide holds the detail and both roles are registered"
 
