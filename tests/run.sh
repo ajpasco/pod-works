@@ -3816,7 +3816,8 @@ if [[ -n $terminal_tests ]]; then
     cp AGENTS.md "$temp/team agents"
     printf 'k\n' >"config/équipe.KEY"
     printf 'k\n' >"config/odd"$'\n'"name.key"
-    git add AGENTS.md config
+    printf '# yarn lockfile v1\n' >yarn.lock
+    git add AGENTS.md config yarn.lock
     git commit -qm "Team rules"
     git update-ref refs/remotes/origin/develop HEAD
     git checkout -q -b feature
@@ -3865,6 +3866,7 @@ if [[ -n $terminal_tests ]]; then
     exact .pod/adopt/map.md '- `.github/workflows/deploy.yml`'
     exact .pod/adopt/map.md '- `tests/app.test.js`'
     exact .pod/adopt/map.md '- `package.json`'
+    sed -n '/^## Build tools/,/^## /p' .pod/adopt/map.md | grep -Fxq -- '- `yarn.lock`' || fail "yarn.lock is not among the build tools"
     exact .pod/adopt/map.md '- `AGENTS.md`'
     [[ -z $(git status --porcelain --untracked-files=all -- .pod .claude .codex) ]] || fail "local adoption files show in git status"
     printf '%s\n' '<!-- pod-works:start -->' \

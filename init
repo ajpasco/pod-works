@@ -151,10 +151,15 @@ listable() {
         "" | /* | .. | ../* | */../* | */.. | *[[:cntrl:]]* | [[:space:]]* | *[[:space:]] | *[[:space:]]#* | \#*) return 1 ;;
     esac
 }
+# Build manifests, by lower-case name: they show existing code, and the map lists them as build tools.
+manifests="package.json package-lock.json yarn.lock pnpm-lock.yaml bun.lockb deno.json pyproject.toml setup.py setup.cfg
+    requirements.txt pipfile poetry.lock gemfile go.mod cargo.toml pom.xml build.gradle build.gradle.kts settings.gradle
+    composer.json mix.exs pubspec.yaml package.swift podfile cmakelists.txt makefile meson.build build.sbt project.clj
+    deps.edn stack.yaml dockerfile tsconfig.json jsconfig.json angular.json androidmanifest.xml gradlew rakefile config.ru"
 # Paths that show existing code: source files, build manifests and framework scaffolds, tracked or
 # untracked, nested too, outside generated caches. Specs, mockups and documents alone are no app.
 code_paths() {
-    git -C "$1" -c core.quotePath=true ls-files --cached --others --exclude-standard | LC_ALL=C awk '
+    git -C "$1" -c core.quotePath=true ls-files --cached --others --exclude-standard | manifests=$manifests LC_ALL=C awk '
         BEGIN {
             split("node_modules .venv venv __pycache__ dist build .next .nuxt .svelte-kit .turbo .parcel-cache .cache " \
                 "coverage target .gradle Pods .tox .mypy_cache .pytest_cache", list, " ")
@@ -163,11 +168,7 @@ code_paths() {
                 "cc cpp cxx hpp cs fs php pl pm lua dart ex exs erl hs clj cljs elm ml jl zig sh bash zsh ps1 " \
                 "csproj fsproj sln cabal gradle", list, " ")
             for (i in list) source[list[i]] = 1
-            split("package.json package-lock.json yarn.lock pnpm-lock.yaml bun.lockb deno.json pyproject.toml setup.cfg " \
-                "requirements.txt pipfile poetry.lock gemfile go.mod cargo.toml pom.xml composer.json mix.exs " \
-                "pubspec.yaml package.swift podfile cmakelists.txt makefile meson.build build.sbt project.clj deps.edn " \
-                "stack.yaml dockerfile tsconfig.json jsconfig.json angular.json androidmanifest.xml gradlew rakefile " \
-                "config.ru", list, " ")
+            split(ENVIRON["manifests"], list, /[ \n]+/)
             for (i in list) manifest[list[i]] = 1
         }
         {
@@ -201,7 +202,7 @@ write_map() {
         }
         END { for (area in count) printf "| `%s` | %d | %d |\n", area, count[area], int((bytes[area] + 1023) / 1024) }' |
         LC_ALL=C sort
-    printf '%s\n' "$files" | LC_ALL=C awk -F '\t' '
+    printf '%s\n' "$files" | manifests=$manifests LC_ALL=C awk -F '\t' '
         function add(section, path) {
             count[section]++
             if (count[section] <= 50) list[section] = list[section] "- `" path "`\n"
@@ -218,10 +219,7 @@ write_map() {
                 "heroku.yml amplify.yml wrangler.toml cloudbuild.yaml .gitlab-ci.yml jenkinsfile " \
                 "bitbucket-pipelines.yml azure-pipelines.yml appspec.yml chart.yaml skaffold.yaml", list, " ")
             for (i in list) deploy[list[i]] = 1
-            split("package.json pyproject.toml setup.py setup.cfg requirements.txt pipfile gemfile go.mod cargo.toml " \
-                "pom.xml build.gradle build.gradle.kts settings.gradle composer.json mix.exs pubspec.yaml " \
-                "package.swift podfile cmakelists.txt makefile meson.build build.sbt deno.json dockerfile " \
-                "tsconfig.json angular.json", list, " ")
+            split(ENVIRON["manifests"], list, /[ \n]+/)
             for (i in list) build[list[i]] = 1
         }
         NF > 1 {
