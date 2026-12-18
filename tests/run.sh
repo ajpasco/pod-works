@@ -4378,8 +4378,12 @@ if [[ -n $terminal_tests ]]; then
         (cd "$temp/closed other" && expect 2 ./run-role batch-review other && contains "$temp/output" 'kit paths differ')
         git -C "$closed_original" worktree remove --force "$temp/closed other"
         git reset -q --hard HEAD^
-        # Nor can a changed branch.main point the first review at another branch.
-        git update-ref refs/remotes/origin/old develop^
+        # Nor can a changed branch.main point the first review at another branch, here one that differs from
+        # develop only by an older CONTRIBUTING.md.
+        GIT_INDEX_FILE=$temp/old-index git read-tree develop
+        GIT_INDEX_FILE=$temp/old-index git rm -q --cached CONTRIBUTING.md
+        git update-ref refs/remotes/origin/old \
+            "$(git commit-tree -p develop -m "Another branch" "$(GIT_INDEX_FILE=$temp/old-index git write-tree)")"
         printf 'branch.main=old\n' >>pod.config
         git commit -qam "Point at another branch"
         expect 2 ./run-role batch-review adopt
