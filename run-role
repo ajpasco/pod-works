@@ -405,6 +405,9 @@ if [[ $role == batch-review && $launcher_ref == refs/heads/batch/adopt ]] &&
     if [[ -z $policy_commit ]] || ! git cat-file -e "$policy_commit:guides/kit-rules.md" 2>/dev/null; then
         die "no pod-works installation on batch/adopt"
     fi
+    installed_main=$(git cat-file blob "$policy_commit:pod.config" 2>/dev/null | config branch.main -)
+    [[ ${installed_main:-main} == "$main_branch" ]] ||
+        die "branch.main is $main_branch but the installation recorded ${installed_main:-main}; restore it to review"
 fi
 if [[ $policy_commit == "$base_commit" && $base_commit != "$launcher_commit" ]]; then
     kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||

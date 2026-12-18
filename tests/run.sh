@@ -4377,6 +4377,14 @@ if [[ -n $terminal_tests ]]; then
         (cd "$temp/closed other" && expect 2 ./run-role batch-review other && contains "$temp/output" 'kit paths differ')
         git -C "$closed_original" worktree remove --force "$temp/closed other"
         git reset -q --hard HEAD^
+        # Nor can a changed branch.main point the first review at another branch.
+        git update-ref refs/remotes/origin/old develop^
+        printf 'branch.main=old\n' >>pod.config
+        git commit -qam "Point at another branch"
+        expect 2 ./run-role batch-review adopt
+        exact "$temp/output" 'run-role: branch.main is old but the installation recorded develop; restore it to review'
+        git reset -q --hard HEAD^
+        git update-ref -d refs/remotes/origin/old
         # The adoption pull request into develop, a project starting without CI: the lock holds Story 0's tests.
         printf 'test("journey")\n' >tests/journey.test.js
         git add tests/journey.test.js
