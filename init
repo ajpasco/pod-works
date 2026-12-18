@@ -406,8 +406,12 @@ adopting="" original="" default_branch="" restore_extension="" undo="" show_warn
 if [[ ${2:-} == --adopt ]]; then
     adopting=yes
 elif [[ -e $target/pod.config || -L $target/pod.config ]]; then
-    [[ -f $target/run-role ]] ||
-        die "pod.config is here but the kit's run-role is not, so it is unclear who owns these files. Nothing was changed."
+    # An upgrade replaces kit files, so first the project must show the kit's own: its run-role as a
+    # regular file, and pod.config settings the kit reads.
+    if ! [[ -f $target/run-role && ! -L $target/run-role ]] || ! grep -Fq 'usage: ./run-role' "$target/run-role" ||
+        ! grep -Eq '^(tier|provider|role)[.][a-z]' "$target/pod.config"; then
+        die "pod.config is here but the kit's run-role and settings are not, so it is unclear who owns these files. Nothing was changed."
+    fi
     [[ ! -e $target/guides/kit-rules.md ]] ||
         die "this project was adopted (guides/kit-rules.md); upgrading an adopted project comes in a later version. Nothing was changed."
 else

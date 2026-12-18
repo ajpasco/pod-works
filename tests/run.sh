@@ -3419,6 +3419,7 @@ for file in AGENTS.md CLAUDE.md roles/build.md guides/spec.md run-role design-br
     ci/test-lock.sh templates/pod.yml templates/pod-lock.yml run-role.cmd design-brief.cmd cost.cmd release.cmd; do
     printf 'fixture\n' >"$tiny/$file"
 done
+printf '# usage: ./run-role\n' >"$tiny/run-role"
 expect 0 "$tiny/init" "$PWD"
 sed 's/^provider\.default=.*/provider.default=codex/' "$kit/pod.config" >pod.config
 cp pod.config "$temp/before failed write"
@@ -3665,11 +3666,20 @@ fi
 new_repo "$temp/foreign config"
 printf 'setting=1\n' >pod.config
 printf 'print(1)\n' >app.py
-checkout_state >"$temp/foreign before"
-expect 1 "$kit/init" "$PWD" --force </dev/null
-contains "$temp/output" 'it is unclear who owns these files. Nothing was changed.'
-checkout_state | cmp -s - "$temp/foreign before" || fail "init wrote with unclear ownership"
-ok "init stops before writing when a pod.config is not the kit's"
+printf '# Team agents\n' >AGENTS.md
+# No run-role, an unrelated run-role, then the kit's run-role as a link: none shows the kit's install.
+for owner in none text link; do
+    case $owner in
+        text) printf '#!/bin/sh\necho team script\n' >run-role ;;
+        link) rm run-role; ln -s "$kit/run-role" run-role; printf 'provider.default=claude\n' >pod.config ;;
+    esac
+    checkout_state >"$temp/foreign before"
+    expect 1 "$kit/init" "$PWD" --force </dev/null
+    exact "$temp/output" "init: pod.config is here but the kit's run-role and settings are not, so it is unclear who owns these files. Nothing was changed."
+    checkout_state | cmp -s - "$temp/foreign before" || fail "init wrote with unclear ownership ($owner)"
+done
+equal "$(cat AGENTS.md)" '# Team agents'
+ok "init stops before writing when pod.config and run-role are not the kit's"
 
 if [[ -n $terminal_tests ]]; then
     team_repo "$temp/refused app"
