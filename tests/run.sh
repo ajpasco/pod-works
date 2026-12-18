@@ -4338,6 +4338,17 @@ if [[ -n $terminal_tests ]]; then
         contains "$CALL_LOG.diff" 'Add pod-works'
         git update-ref refs/heads/develop "$develop_head"
         git -C "$closed_original" checkout -q develop
+        # A kit edit made after the installation does not become the review's instructions, and another batch
+        # gets no such exception while develop has no kit.
+        printf 'INJECTED review instruction\n' >>roles/batch-review.md
+        git commit -qam "Edit the review role after installing"
+        expect 0 ./run-role batch-review adopt
+        contains "$CALL_LOG.role" '# Role: batch-review'
+        lacks "$CALL_LOG.role" INJECTED
+        git -C "$closed_original" worktree add -q -b batch/other "$temp/closed other" batch/adopt
+        (cd "$temp/closed other" && expect 2 ./run-role batch-review other && contains "$temp/output" 'kit paths differ')
+        git -C "$closed_original" worktree remove --force "$temp/closed other"
+        git reset -q --hard HEAD^
         # The adoption pull request into develop, a project starting without CI: the lock holds Story 0's tests.
         printf 'test("journey")\n' >tests/journey.test.js
         git add tests/journey.test.js
@@ -4361,7 +4372,7 @@ if [[ -n $terminal_tests ]]; then
         contains "$temp/output" 'private files stay closed to stories'
         git reset -q --hard HEAD^
         git -C "$closed_original" reset -q --hard HEAD^
-        ok "the first batch review uses the batch's kit against develop as fetched, and the adoption pull request keeps Story 0's tests locked and private files closed"
+        ok "the first batch review uses the installed kit against develop as fetched, and the adoption pull request keeps Story 0's tests locked and private files closed"
 
         # At the adoption stop, on an unpushed batch/adopt with Story 0, --findings compares the worktree, committed
         # and uncommitted changes alike, with origin/develop: rules/, the team's listed rule files and the root files

@@ -394,14 +394,19 @@ esac
 git check-ref-format "$policy_ref" || die "invalid base ref: ${base:-$policy_ref}"
 base_commit=$(git show-ref --verify --hash -- "$policy_ref" 2>/dev/null) || die "invalid base ref: ${base:-$policy_ref}"
 [[ $(git cat-file -t "$base_commit") == commit ]] || die "base is not a commit: $policy_ref"
-# The policy comes from the base, except at an adoption's first batch review: the default branch has no
-# kit yet, so the batch's installed kit gives the instructions and the change is compared with that branch.
+# The policy comes from the base, except at the adoption's first batch review: the default branch has no
+# kit yet, so the installation, batch/adopt's first commit to add pod.config, gives the instructions, and
+# the batch tip is compared with that branch. A later kit edit on the batch changes neither.
 policy_commit=$base_commit
-if [[ $role == batch-review ]] && ! git cat-file -e "$base_commit:pod.config" 2>/dev/null &&
-    git cat-file -e "$launcher_commit:guides/kit-rules.md" 2>/dev/null; then
-    policy_commit=$launcher_commit
+if [[ $role == batch-review && $launcher_ref == refs/heads/batch/adopt ]] &&
+    ! git cat-file -e "$base_commit:pod.config" 2>/dev/null; then
+    policy_commit=$(git rev-list --reverse --first-parent "$base_commit..$launcher_commit" -- pod.config | sed -n 1p) ||
+        policy_commit=""
+    if [[ -z $policy_commit ]] || ! git cat-file -e "$policy_commit:guides/kit-rules.md" 2>/dev/null; then
+        die "no pod-works installation on batch/adopt"
+    fi
 fi
-if [[ $policy_commit != "$launcher_commit" ]]; then
+if [[ $policy_commit == "$base_commit" && $base_commit != "$launcher_commit" ]]; then
     kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||
         die "cannot list kit paths for $launcher_ref"
     [[ -n $kit_files ]] || die "no kit paths listed for $launcher_ref"
