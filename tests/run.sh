@@ -4068,8 +4068,9 @@ if [[ -n $terminal_tests ]]; then
     head -n 3 AGENTS.md | cmp -s - "$temp/pointer" || fail "AGENTS.md does not start with the marked pointer"
     tail -n +4 AGENTS.md | cmp -s - "$temp/team agents" || fail "adoption changed the team's AGENTS.md text"
     equal "$(cat CLAUDE.md)" '@AGENTS.md'
-    sed -n '/^## /,$p' guides/kit-rules.md | cmp -s - <(sed -n '/^## /,$p' "$kit/AGENTS.md") ||
+    sed -n '/^## /,$p' guides/kit-rules.md | cmp -s - <(sed -n '/^- Commit the kit files right after `init`/d; /^## /,$p' "$kit/AGENTS.md") ||
         fail "guides/kit-rules.md does not carry the kit's rules"
+    lacks guides/kit-rules.md 'Commit the kit files right after'
     contains guides/kit-rules.md 'For pod-works work, the kit governs approvals, safety, tests and review. Follow the project'"'"'s engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict.'
     contains guides/kit-rules.md 'and at a bare "continue" after a clear'
     contains guides/kit-rules.md 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code'
