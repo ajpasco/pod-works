@@ -2,7 +2,7 @@
 set -eu
 
 die() { printf "init: %s\n" "$*" >&2; exit 1; }
-[[ $# == 1 || ( $# == 2 && $2 == --force ) ]] || die "usage: ./init <target-dir> [--force]"
+[[ $# == 1 || ( $# == 2 && ( $2 == --force || $2 == --adopt ) ) ]] || die "usage: ./init <target-dir> [--force | --adopt]"
 source_dir=$(cd -P -- "$(dirname -- "$0")" && pwd)
 target=$(cd -P -- "$1" && pwd) || die "target directory does not exist"
 git_root=$(git -C "$target" rev-parse --show-toplevel) || die "target is not a Git worktree"
@@ -18,6 +18,7 @@ if [[ $OSTYPE == msys ]]; then
 fi
 [[ $target_key == "$root_key" && $target_key != "$source_key" ]] || die "target must be the root of a different Git worktree"
 force=${2:-}
+[[ $force != --adopt ]] || force=""
 windows_wrappers=(run-role.cmd design-brief.cmd cost.cmd release.cmd)
 created_checks=()
 for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release templates/pod.yml templates/pod-lock.yml "${windows_wrappers[@]}"; do
@@ -125,10 +126,247 @@ keep_config() {
     if ((${#notes[@]})); then printf '%s\n' "${notes[@]}"; fi
 }
 
+warning="Builders run as you and can reach GitHub, SSH and cloud logins on this machine. Use a separate Mac user or machine if that worries you."
+pointer=('<!-- pod-works:start -->'
+    'For pod-works tasks, read guides/kit-rules.md first. It explains the process, project conventions and removal.'
+    '<!-- pod-works:end -->')
+# Before anything is written, an interrupt or the end of input leaves everything as it was.
+trap 'printf "\ninit: nothing was changed.\n"; exit 130' INT
+# Reads one answer from the terminal into answer, trimmed and in lower case.
+answer_line() {
+    if ! IFS= read -r answer; then printf "\ninit: nothing was changed.\n"; exit 1; fi
+    answer=$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+}
+ask() {
+    printf '%s ' "$1"
+    answer_line
+    [[ $answer == yes || $answer == y ]]
+}
+# Paths that show existing code: source files, build manifests and framework scaffolds, tracked or
+# untracked, nested too, outside generated caches. Specs, mockups and documents alone are no app.
+code_paths() {
+    git -C "$1" -c core.quotePath=true ls-files --cached --others --exclude-standard | LC_ALL=C awk '
+        BEGIN {
+            split("node_modules .venv venv __pycache__ dist build .next .nuxt .svelte-kit .turbo .parcel-cache .cache " \
+                "coverage target .gradle Pods .tox .mypy_cache .pytest_cache", list, " ")
+            for (i in list) cache[list[i]] = 1
+            split("js jsx mjs cjs ts tsx mts cts vue svelte astro py rb go rs java kt kts scala groovy swift m mm c h " \
+                "cc cpp cxx hpp cs fs php pl pm lua dart ex exs erl hs clj cljs elm ml jl zig sh bash zsh ps1 " \
+                "csproj fsproj sln cabal gradle", list, " ")
+            for (i in list) source[list[i]] = 1
+            split("package.json package-lock.json yarn.lock pnpm-lock.yaml bun.lockb deno.json pyproject.toml setup.cfg " \
+                "requirements.txt pipfile poetry.lock gemfile go.mod cargo.toml pom.xml composer.json mix.exs " \
+                "pubspec.yaml package.swift podfile cmakelists.txt makefile meson.build build.sbt project.clj deps.edn " \
+                "stack.yaml dockerfile tsconfig.json jsconfig.json angular.json androidmanifest.xml gradlew rakefile " \
+                "config.ru", list, " ")
+            for (i in list) manifest[list[i]] = 1
+        }
+        {
+            parts = split($0, part, "/")
+            for (i = 1; i < parts; i++) if (part[i] in cache) next
+            if ($0 ~ /\/$/) { print; next }
+            name = tolower(part[parts]); sub(/"$/, "", name); ext = name
+            if (!sub(/^.*\./, "", ext)) ext = ""
+            if (ext in source || name in manifest || $0 ~ /\.xcodeproj\//) print
+        }'
+}
+show_paths() {
+    local count
+    count=$(printf '%s\n' "$1" | wc -l | tr -d ' ')
+    printf 'Code found here:\n'
+    printf '%s\n' "$1" | sed -n '1,10s/^/  /p'
+    if ((count > 10)); then printf '  and %s more\n' "$((count - 10))"; fi
+}
+# The local map of the project as the adoption worktree starts: areas and sizes, then the
+# documents, rules, tests, build tools and deployment triggers among its tracked files.
+write_map() {
+    local files
+    files=$(git -C "$1" -c core.quotePath=true ls-tree -r -l --full-tree HEAD)
+    printf '# Adoption map\n\nLocal and never committed: the tracked files of %s at %s, before the kit.\n\n' \
+        "$2" "$(git -C "$1" rev-parse --short HEAD)"
+    printf '## Areas\n\n| Area | Files | KB |\n|---|---:|---:|\n'
+    printf '%s\n' "$files" | LC_ALL=C awk -F '\t' 'NF > 1 {
+            split($1, meta, " "); parts = split($2, part, "/")
+            area = parts > 1 ? part[1] "/" : "(root)"
+            count[area]++; bytes[area] += meta[4]
+        }
+        END { for (area in count) printf "| `%s` | %d | %d |\n", area, count[area], int((bytes[area] + 1023) / 1024) }' |
+        LC_ALL=C sort
+    printf '%s\n' "$files" | LC_ALL=C awk -F '\t' '
+        function add(section, path) {
+            count[section]++
+            if (count[section] <= 50) list[section] = list[section] "- `" path "`\n"
+        }
+        BEGIN {
+            split("rules deploy build tests documents", order, " ")
+            title["rules"] = "Rules"; title["deploy"] = "Deployment triggers"; title["build"] = "Build tools"
+            title["tests"] = "Tests"; title["documents"] = "Documents"
+            split("agents.md claude.md agents.override.md claude.local.md .cursorrules .editorconfig .clang-format " \
+                "biome.json ruff.toml .rubocop.yml .golangci.yml rustfmt.toml .rustfmt.toml .flake8 .pylintrc " \
+                "copilot-instructions.md", list, " ")
+            for (i in list) rule[list[i]] = 1
+            split("procfile vercel.json netlify.toml fly.toml render.yaml app.yaml firebase.json serverless.yml " \
+                "heroku.yml amplify.yml wrangler.toml cloudbuild.yaml .gitlab-ci.yml jenkinsfile " \
+                "bitbucket-pipelines.yml azure-pipelines.yml appspec.yml chart.yaml skaffold.yaml", list, " ")
+            for (i in list) deploy[list[i]] = 1
+            split("package.json pyproject.toml setup.py setup.cfg requirements.txt pipfile gemfile go.mod cargo.toml " \
+                "pom.xml build.gradle build.gradle.kts settings.gradle composer.json mix.exs pubspec.yaml " \
+                "package.swift podfile cmakelists.txt makefile meson.build build.sbt deno.json dockerfile " \
+                "tsconfig.json angular.json", list, " ")
+            for (i in list) build[list[i]] = 1
+        }
+        NF > 1 {
+            path = $2; lower = tolower(path); sub(/"$/, "", lower)
+            parts = split(lower, part, "/"); name = part[parts]
+            if (name in rule || name ~ /^(\.eslintrc|\.prettierrc|\.stylelintrc|eslint\.config|prettier\.config|contributing)/ ||
+                lower ~ /^\.claude\/rules\// || lower ~ /(^|\/)\.cursor\/rules\// || lower ~ /(^|\/)(adr|adrs|decisions)\// ||
+                lower ~ /^rules\// || lower ~ /^docs\/conventions/) add("rules", path)
+            else if (name in deploy || lower ~ /^\.github\/workflows\// || lower ~ /^\.circleci\// || name ~ /\.tf$/ ||
+                name ~ /deploy/) add("deploy", path)
+            else if (name in build || name ~ /^docker-compose/ || name ~ /\.(csproj|fsproj|sln|cabal)$/ ||
+                name ~ /^(vite|next|nuxt|svelte|astro|remix|webpack|rollup|babel|tailwind|jest|vitest|playwright)\.config\./)
+                add("build", path)
+            else if (lower ~ /(^|\/)(test|tests|__tests__|spec|specs|e2e|cypress)\// || name ~ /^test_.*\.py$/ ||
+                name ~ /_test\.[a-z0-9]+$/ || name ~ /\.(test|spec)\.[a-z0-9]+$/) add("tests", path)
+            else if (name ~ /\.(md|mdx|markdown|rst|adoc|txt|pdf|docx?)$/ || lower ~ /^docs?\//) add("documents", path)
+        }
+        END {
+            for (i = 1; i <= 5; i++) {
+                section = order[i]
+                printf "\n## %s\n\n", title[section]
+                if (!count[section]) { print "None found."; continue }
+                printf "%s", list[section]
+                if (count[section] > 50) printf "- and %d more\n", count[section] - 50
+            }
+        }'
+}
+# Adoption, macOS only for now. It checks and scans the project and asks before writing anything,
+# then makes the adoption worktree on batch/adopt and points the install at it.
+adopt() {
+    local origin github head default="" dest conflicts=() status kit_paths found path
+    local proposed listed=()
+    if [[ $(uname -s) != Darwin ]]; then
+        printf 'init: pod-works 0.6.5 adopts existing code only on macOS, where its file checks are verified. Nothing was changed.\n' >&2
+        exit 1
+    fi
+    [[ -t 0 ]] || die "init --adopt asks questions, so run it in a terminal. Nothing was changed."
+    origin=$(git -C "$target" config --get remote.origin.url) || origin=""
+    github='^(https://([^@/]+@)?github[.]com/|ssh://git@github[.]com/|git@github[.]com:)[^/]+/[^/]+$'
+    [[ $origin =~ $github ]] ||
+        die "adoption needs GitHub, for the test lock: make the GitHub repository this project's origin remote. Nothing was changed."
+    printf 'Scanning tracked, staged and untracked files and all of Git history for secrets.\n'
+    status=0
+    (cd "$target" && bash "$source_dir/ci/secret-scan.sh" --project) || status=$?
+    head=$(git -C "$target" symbolic-ref -q --short refs/remotes/origin/HEAD) || head=""
+    if [[ $head == origin/?* ]] && git -C "$target" rev-parse -q --verify "refs/remotes/$head^{commit}" >/dev/null; then
+        default=${head#origin/}
+    else
+        conflicts+=("the default branch is unknown here: run git remote set-head origin --auto")
+    fi
+    if git -C "$target" rev-parse -q --verify refs/heads/batch/adopt >/dev/null ||
+        git -C "$target" rev-parse -q --verify refs/remotes/origin/batch/adopt >/dev/null; then
+        conflicts+=("a batch/adopt branch already exists")
+    fi
+    dest=$(dirname -- "$target")/$(basename -- "$target")-adopt
+    if [[ -e $dest || -L $dest ]]; then conflicts+=("$dest already exists"); fi
+    if [[ -n $default ]]; then
+        # Kit paths, matched in any letter case: a Mac folder does not tell Ci from ci.
+        kit_paths=$(bash "$source_dir/ci/test-lock.sh" --kit-paths | grep -vx -e AGENTS.md -e CLAUDE.md)
+        found=$(git -C "$target" -c core.quotePath=true ls-tree -r --name-only --full-tree "refs/remotes/origin/$default" |
+            kit_paths="$kit_paths"$'\nchecks/test\nchecks/lint\nchecks/types\nstories\n.pod\ndocs/prd.md\ndocs/spec.md' LC_ALL=C awk '
+            BEGIN { count = split(ENVIRON["kit_paths"], list, "\n"); for (i = 1; i <= count; i++) kit[tolower(list[i])] = list[i] }
+            {
+                lower = tolower($0)
+                for (path in kit) if (!(path in seen) && (lower == path || index(lower, path "/") == 1)) {
+                    seen[path] = 1; print kit[path] " (the project has " $0 ")"
+                }
+                if ((lower == "agents.md" && $0 != "AGENTS.md") || (lower == "claude.md" && $0 != "CLAUDE.md"))
+                    print $0 " (spelled differently from " toupper(lower) ")"
+                if (lower == ".claude/claude.md") print $0 " (a second Claude root file)"
+            }')
+        while IFS= read -r path; do [[ -z $path ]] || conflicts+=("path collision: $path"); done <<<"$found"
+        while read -r path; do
+            [[ -z $path ]] || conflicts+=("$path is not a plain file")
+        done < <(git -C "$target" ls-tree "refs/remotes/origin/$default" -- AGENTS.md CLAUDE.md | awk -F '\t' '$1 !~ /^100/ { print $2 }')
+        while IFS= read -r path; do
+            [[ -z $path ]] || conflicts+=("commit $path carries a test lock line")
+        done < <(git -C "$target" log --format='%h (%s)' -E --grep='^(Tests|Test-change|Kit-change|Restores):' "refs/remotes/origin/$default")
+    fi
+    if ((${#conflicts[@]})); then
+        printf 'init: adoption cannot start:\n' >&2
+        printf '  %s\n' "${conflicts[@]}" >&2
+    fi
+    case $status in
+        0) ;;
+        1) printf 'Fix or move each possible secret, then run init --adopt again. Moving or deleting a file leaves it in Git history.\n' >&2 ;;
+        *) printf 'The secret scan did not finish, so adoption cannot go on.\n' >&2 ;;
+    esac
+    if ((status || ${#conflicts[@]})); then die "nothing was changed."; fi
+    printf '%s\n' "$warning"
+    ask "Continue?" || { printf 'init: nothing was changed.\n'; exit 1; }
+
+    proposed=$(git -C "$target" -c core.quotePath=true ls-tree -r --name-only --full-tree "refs/remotes/origin/$default" |
+        LC_ALL=C awk '{ name = tolower($0); sub(/.*\//, "", name) }
+            name ~ /\.(pem|key|p12|pfx|jks|keystore)$/ || name ~ /^id_(rsa|dsa|ecdsa|ed25519)/ || name ~ /secret|credential/ ||
+            (name ~ /^\.env/ && name != ".env.example") { print }')
+    while IFS= read -r path; do [[ -z $path ]] || listed+=("$path"); done <<<"$proposed"
+    printf 'Private files: roles that read and plan never open these.\n'
+    if ((${#listed[@]})); then printf '  %s\n' "${listed[@]}"; else printf '  (none yet)\n'; fi
+    while :; do
+        printf 'Add a path, or press Enter to keep this list: '
+        answer_line
+        path=$(printf '%s' "$answer" | sed 's#^\./##')
+        [[ -n $path ]] || break
+        if [[ $path == /* || $path == ..* || $path == */../* || $path == */.. || $path == *[[:space:]]#* ]]; then
+            printf 'Give a path inside the project, such as config/secrets.yml.\n'
+            continue
+        fi
+        listed+=("$path")
+        printf '  added %s\n' "$path"
+    done
+
+    trap - INT
+    git -C "$target" -c core.hooksPath=/dev/null worktree add -q --no-track -b batch/adopt "$dest" "refs/remotes/origin/$default"
+    if [[ $(git -C "$target" config --type=bool --get extensions.worktreeConfig || :) != true ]]; then
+        git -C "$target" config extensions.worktreeConfig true
+        set_extension=yes
+    fi
+    git -C "$dest" config --worktree core.hooksPath hooks
+    mkdir -p "$dest/.pod/adopt" "$dest/.pod/memory"
+    write_map "$dest" "$default" >"$dest/.pod/adopt/map.md"
+    printf 'Flow: adopt\nNext: ask the founder what this app does and who it is for.\n' >"$dest/.pod/memory/now.md"
+    original=$target target=$dest default_branch=$default
+    private=(${listed[@]+"${listed[@]}"})
+}
+
+adopting="" original="" default_branch="" set_extension="" show_warning="" private=()
+if [[ ${2:-} == --adopt ]]; then
+    adopting=yes
+elif [[ -e $target/pod.config || -L $target/pod.config ]]; then
+    [[ -f $target/run-role ]] ||
+        die "pod.config is here but the kit's run-role is not, so it is unclear who owns these files. Nothing was changed."
+    [[ ! -e $target/guides/kit-rules.md ]] ||
+        die "this project was adopted (guides/kit-rules.md); upgrading an adopted project comes in a later version. Nothing was changed."
+else
+    found=$(code_paths "$target")
+    if [[ -n $found ]]; then
+        show_paths "$found"
+        [[ -t 0 ]] || die "Existing code found. Run init --adopt."
+        until ask "Existing code found. Run init --adopt. Adopt now?"; do :; done
+        adopting=yes
+    else
+        show_warning=yes
+    fi
+fi
+[[ -z $adopting ]] || adopt
+trap - INT
+
 shopt -s dotglob nullglob
 for entry in docs rules stories .pod .pod/reports .github .github/workflows; do ensure_dir "$target/$entry"; done
 [[ ! -L $target/.gitignore ]] || die "refusing a symlinked .gitignore"
 for entry in AGENTS.md CLAUDE.md roles guides run-role design-brief cost pod.config hooks ci release "${windows_wrappers[@]}"; do
+    # An adopted project keeps its own root files; the kit's rules go to guides/kit-rules.md below.
+    if [[ -n $adopting && ( $entry == AGENTS.md || $entry == CLAUDE.md ) ]]; then continue; fi
     if [[ $entry == pod.config && $force == --force && -f $target/$entry && ! -L $target/$entry ]]; then
         keep_config "$source_dir/$entry" "$target/$entry"
     else
@@ -147,9 +385,50 @@ if [[ $force != --force ]]; then
         fi
     done
 fi
+if [[ -n $adopting ]]; then
+    # The marked pointer on top of each root file, every byte below it kept. A missing root
+    # points its client at the other one; with neither, the kit supplies both.
+    mark() {
+        local tmp
+        tmp=$(mktemp)
+        { printf '%s\n' "${pointer[@]}"; cat -- "$1"; } >"$tmp"
+        cat -- "$tmp" >"$1"
+        rm -f -- "$tmp"
+    }
+    if [[ -f $target/AGENTS.md ]]; then mark "$target/AGENTS.md"; fi
+    if [[ -f $target/CLAUDE.md ]]; then
+        mark "$target/CLAUDE.md"
+        if [[ ! -f $target/AGENTS.md ]]; then
+            printf '%s\n' "${pointer[@]}" "Read CLAUDE.md for project conventions." >"$target/AGENTS.md"
+        fi
+    else
+        if [[ ! -f $target/AGENTS.md ]]; then printf '%s\n' "${pointer[@]}" >"$target/AGENTS.md"; fi
+        printf '@AGENTS.md\n' >"$target/CLAUDE.md"
+    fi
+    # shellcheck disable=SC2016 # Markdown backticks.
+    {
+        printf '%s\n\n' '# pod-works rules' \
+            "For pod-works work, the kit governs approvals, safety, tests and review. Follow the project's engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict." \
+            'Read this file, then your role in `roles/`. With no assigned role, follow `roles/orchestrator.md`. At each story, each stop, whenever a conversation opens with a summary and at a bare "continue" after a clear, the orchestrator re-reads `.pod/memory/now.md` and its named card in `guides/flows/`. A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.' \
+            'The project'"'"'s conventions stay where the team keeps them: its root `AGENTS.md` and `CLAUDE.md` below the pod-works block, and the files they name. To remove pod-works before the adoption merge, run `git worktree remove --force <adoption worktree>` and `git branch -D batch/adopt` from the original checkout.'
+        sed -n '/^## /,$p' "$source_dir/AGENTS.md"
+    } >"$target/guides/kit-rules.md"
+    {
+        printf '\n# Recorded by init --adopt: the default branch, and the private files read and planning roles never open,\n'
+        printf '# one repository path a line.\n'
+        printf 'branch.main=%s\n' "$default_branch"
+        for entry in ${private[@]+"${private[@]}"}; do printf 'private=%s\n' "$entry"; done
+    } >>"$target/pod.config"
+fi
 # .DS_Store: macOS Finder writes one into any folder it opens, and file-name checks would fail on it.
+# An adoption worktree keeps the local paths out of Git here too: the shared exclude file would reach
+# the original checkout.
+local_paths=(/.pod/fallback /.pod/memory/ /.pod/demo/ /.pod/status/ /.pod/render-check.txt /.pod/render-check.json
+    /.claude/settings.local.json /.codex/hooks.json /.codex/config.toml)
 ignores=()
-for ignored in .pod/screenshots/ .DS_Store; do
+gitignored=(.pod/screenshots/ .DS_Store)
+if [[ -n $adopting ]]; then gitignored+=("${local_paths[@]}" /.pod/adopt/); fi
+for ignored in "${gitignored[@]}"; do
     if [[ ! -f $target/.gitignore ]] || ! grep -Fxq -- "$ignored" "$target/.gitignore"; then ignores+=("$ignored"); fi
 done
 if ((${#ignores[@]})); then
@@ -171,16 +450,18 @@ if [[ ! -f $target/.gitattributes ]] || ! grep -Fxq -- "$attributes_marker" "$ta
         for entry in "${windows_wrappers[@]}"; do printf "/%s text eol=crlf\n" "$entry"; done
     } >>"$target/.gitattributes"
 fi
-exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
-ensure_dir "$(dirname -- "$exclude")"
-[[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
-for local_path in /.pod/fallback /.pod/memory/ /.pod/demo/ /.pod/status/ /.pod/render-check.txt /.pod/render-check.json \
-    /.claude/settings.local.json /.codex/hooks.json /.codex/config.toml; do
-    if [[ ! -f $exclude ]] || ! grep -Fxq -- "$local_path" "$exclude"; then
-        printf "\n%s\n" "$local_path" >>"$exclude"
-    fi
-done
-git -C "$target" config --local core.hooksPath hooks
+if [[ -z $adopting ]]; then
+    exclude=$(git -C "$target" rev-parse --path-format=absolute --git-path info/exclude)
+    ensure_dir "$(dirname -- "$exclude")"
+    [[ ! -L $exclude ]] || die "refusing a symlinked Git exclude file"
+    for local_path in "${local_paths[@]}"; do
+        if [[ ! -f $exclude ]] || ! grep -Fxq -- "$local_path" "$exclude"; then
+            printf "\n%s\n" "$local_path" >>"$exclude"
+        fi
+    done
+    # An adoption worktree has its own hooks setting (adopt), so the original checkout keeps its hooks.
+    git -C "$target" config --local core.hooksPath hooks
+fi
 case $OSTYPE in
     msys|cygwin)
         # Windows has no executable bit, so record it in the index for the first commit. Only kit
@@ -223,8 +504,21 @@ register_file "Codex SessionStart" .codex hooks.json hook \
 register_file "Codex questions in the reply" .codex config.toml setting \
     "$(printf '%s\n' '# pod-works: no question box, so Codex asks you in its reply.' \
         '[tools.experimental_request_user_input]' 'enabled = false')"
-printf '%s\n' 'pod-works is installed.' \
-    'Using Codex? Set provider.default=codex in pod.config before git add.' \
+if [[ -n $adopting ]]; then
+    undo="git worktree remove --force $(printf '%q' "$target") && git branch -D batch/adopt"
+    [[ -z $set_extension ]] || undo="$undo && git config --unset extensions.worktreeConfig"
+    printf '%s\n' "pod-works is installed in $target, on batch/adopt from $default_branch. The original checkout is unchanged." \
+        'For pod-works tasks, read guides/kit-rules.md first.' \
+        'Using Codex? Set provider.default=codex in pod.config before git add.' \
+        "Next: commit the kit in $target, then open Claude Code or Codex there and type: start pod-works" \
+        'A sandboxed Codex session cannot start roles.' \
+        "To remove it before the adoption merge, run this in $original: $undo" \
+        "Guide: $source_dir/GUIDE.md"
+    exit 0
+fi
+printf '%s\n' 'pod-works is installed.'
+[[ -z $show_warning ]] || printf '%s\n' "$warning"
+printf '%s\n' 'Using Codex? Set provider.default=codex in pod.config before git add.' \
     'Next: commit the kit, then open Claude Code or Codex here and type: start pod-works' \
     'A sandboxed Codex session cannot start roles.' \
     "Guide: $source_dir/GUIDE.md"

@@ -3017,6 +3017,7 @@ printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
+Builders run as you and can reach GitHub, SSH and cloud logins on this machine. Use a separate Mac user or machine if that worries you.
 Using Codex? Set provider.default=codex in pod.config before git add.
 Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
 A sandboxed Codex session cannot start roles.
@@ -3298,6 +3299,338 @@ git add -A
 git ls-files -- . ':(exclude).gitignore' ':(exclude).gitattributes' ':(exclude)checks' | LC_ALL=C sort >"$temp/installed-kit"
 cmp "$temp/installed-kit" "$temp/locked-kit" || fail "kit lock and init disagree on installed paths"
 ok "the lock covers exactly the kit files installed by init"
+
+# init's questions need a terminal. on_terminal runs a command on a pseudo-terminal and types each
+# reply once its prompt has shown (<prompt> <reply> pairs, then -- and the command). After 60
+# seconds it ends the command and fails with 124. $'\x04' ends the input and $'\x03' interrupts.
+on_terminal() {
+    python3 -I -c '
+import os, pty, select, sys, time
+split = sys.argv.index("--")
+pairs, command = sys.argv[1:split], sys.argv[split + 1:]
+steps = [(pairs[i].encode(), pairs[i + 1].encode()) for i in range(0, len(pairs), 2)]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(command[0], command)
+out, seen, deadline, code = b"", 0, time.time() + 60, None
+while True:
+    if steps and out.find(steps[0][0], seen) >= 0:
+        seen = out.find(steps[0][0], seen) + len(steps[0][0])
+        os.write(fd, steps.pop(0)[1])
+        continue
+    if time.time() > deadline:
+        os.kill(pid, 9)
+        out, code = out + b"\non_terminal: timed out\n", 124
+        break
+    if not select.select([fd], [], [], 0.2)[0]:
+        continue
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+status = os.waitpid(pid, 0)[1]
+if code is None:
+    code = 128 + os.WTERMSIG(status) if os.WIFSIGNALED(status) else os.WEXITSTATUS(status)
+sys.stdout.buffer.write(out.replace(b"\r\n", b"\n"))
+sys.exit(code)
+' "$@"
+}
+terminal_tests=""
+if command -v python3 >/dev/null && [[ $OSTYPE != msys && $OSTYPE != cygwin ]]; then terminal_tests=yes; fi
+warning_text="Builders run as you and can reach GitHub, SSH and cloud logins on this machine. Use a separate Mac user or machine if that worries you."
+# What init must leave alone in the original checkout, and with it the repository's refs, worktrees
+# and settings, which removal must restore.
+checkout_state() {
+    git status --porcelain --untracked-files=all --ignored
+    git rev-parse HEAD
+    git symbolic-ref -q HEAD || :
+    git ls-files -s
+    git config --get core.hooksPath || printf 'no hooksPath\n'
+    git rev-parse --path-format=absolute --git-path hooks
+    cat "$(git rev-parse --git-path info/exclude)" 2>/dev/null || :
+}
+repo_state() {
+    checkout_state
+    git for-each-ref
+    git worktree list --porcelain
+    git config --local --list | LC_ALL=C sort
+}
+# Adoption is for macOS for now; these stand-ins let Linux CI walk the Mac path and a Mac the refusal.
+mkdir "$temp/mac" "$temp/linux"
+printf '#!/bin/sh\necho Darwin\n' >"$temp/mac/uname"
+printf '#!/bin/sh\necho Linux\n' >"$temp/linux/uname"
+chmod +x "$temp/mac/uname" "$temp/linux/uname"
+# shellcheck disable=SC2031 # PATH changes only in a subshell earlier on, on purpose
+mac=$temp/mac:$PATH linux=$temp/linux:$PATH
+# A team's project on GitHub, never contacted: develop is its default branch.
+team_repo() {
+    mkdir "$1"
+    cd "$1"
+    git init -q -b develop
+    mkdir -p src tests .github/workflows config
+    printf 'export const app = 1\n' >src/app.js
+    printf '{"name": "team-app"}\n' >package.json
+    printf 'test("app")\n' >tests/app.test.js
+    printf 'on: push\n' >.github/workflows/deploy.yml
+    printf 'placeholder\n' >config/master.key
+    printf '.env\n' >.gitignore
+    git add -A
+    git commit -qm "Team app"
+    git remote add origin git@github.com:team/app.git
+    git update-ref refs/remotes/origin/develop HEAD
+    git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+}
+
+new_repo "$temp/spec only"
+mkdir -p docs/specs node_modules/lib dist
+printf '# Idea\n' >docs/idea.md
+printf '<!doctype html>\n' >docs/mockup.html
+printf 'reference\n' >docs/specs/notes.txt
+printf 'module.exports = 1\n' >node_modules/lib/index.js
+printf 'built\n' >dist/app.js
+git add docs
+git commit -qm "Specs"
+expect 0 "$kit/init" "$PWD" </dev/null
+exact "$temp/output" "$warning_text"
+equal "$(grep -Fc 'Builders run as you' "$temp/output")" 1
+lacks "$temp/output" 'Existing code found'
+expect 0 "$kit/init" "$PWD" --force </dev/null
+lacks "$temp/output" 'Builders run as you'
+ok "specs, mockups and documents get a fresh install, generated caches are not code, and the warning shows once, at the first install"
+
+new_repo "$temp/scaffold"
+mkdir -p web/src
+printf '{"name": "web"}\n' >web/package.json
+checkout_state >"$temp/scaffold before"
+for init_mode in '' --force; do
+    init_args=("$PWD")
+    if [[ -n $init_mode ]]; then init_args+=("$init_mode"); fi
+    expect 1 "$kit/init" "${init_args[@]}" </dev/null
+    exact "$temp/output" '  web/package.json'
+    exact "$temp/output" 'init: Existing code found. Run init --adopt.'
+    equal "$(grep -c 'Existing code found' "$temp/output")" 1
+    checkout_state | cmp -s - "$temp/scaffold before" || fail "headless init changed the project"
+done
+ok "headless init finds an untracked nested scaffold, prints the instruction once, even with --force, and changes nothing"
+if [[ -n $terminal_tests ]]; then
+    printf 'export const web = 1\n' >web/src/main.ts
+    checkout_state >"$temp/scaffold before"
+    expect 1 on_terminal 'Adopt now?' $'no\n' 'Adopt now?' $'later\n' 'Adopt now?' $'\x04' -- "$kit/init" "$PWD"
+    equal "$(grep -c 'Existing code found. Run init --adopt. Adopt now?' "$temp/output")" 3
+    exact "$temp/output" '  web/src/main.ts'
+    exact "$temp/output" 'init: nothing was changed.'
+    expect 130 on_terminal 'Adopt now?' $'\x03' -- "$kit/init" "$PWD" --force
+    exact "$temp/output" 'init: nothing was changed.'
+    checkout_state | cmp -s - "$temp/scaffold before" || fail "a refused or quit init changed the project"
+    expect 1 on_terminal 'Adopt now?' $'yes\n' -- env PATH="$mac" "$kit/init" "$PWD"
+    contains "$temp/output" 'init: adoption needs GitHub'
+    ok "on a terminal init asks to adopt until yes, repeats on any other answer, and quits unchanged on end of input or an interrupt"
+else
+    skip_python "on a terminal init asks to adopt until yes"
+fi
+
+new_repo "$temp/foreign config"
+printf 'setting=1\n' >pod.config
+printf 'print(1)\n' >app.py
+checkout_state >"$temp/foreign before"
+expect 1 "$kit/init" "$PWD" --force </dev/null
+contains "$temp/output" 'it is unclear who owns these files. Nothing was changed.'
+checkout_state | cmp -s - "$temp/foreign before" || fail "init wrote with unclear ownership"
+ok "init stops before writing when a pod.config is not the kit's"
+
+if [[ -n $terminal_tests ]]; then
+    team_repo "$temp/refused app"
+    repo_state >"$temp/refused before"
+    expect 1 env PATH="$linux" "$kit/init" "$PWD" --adopt
+    contains "$temp/output" 'adopts existing code only on macOS'
+    expect 1 env PATH="$mac" "$kit/init" "$PWD" --adopt </dev/null
+    contains "$temp/output" 'run it in a terminal'
+    for origin in https://gitlab.com/team/app.git ''; do
+        if [[ -n $origin ]]; then git remote set-url origin "$origin"; else git config --unset remote.origin.url; fi
+        expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        contains "$temp/output" 'init: adoption needs GitHub'
+    done
+    git config remote.origin.url git@github.com:team/app.git
+    repo_state | cmp -s - "$temp/refused before" || fail "a refused adoption changed the project"
+    ok "adoption refuses, unchanged, an unverified system, no terminal, another host and no remote"
+
+    # Collisions, a lock line in history, an existing batch/adopt and a linked root file, all at once.
+    team_repo "$temp/colliding app"
+    mkdir ci Hooks docs
+    printf 'make\n' >ci/build.sh
+    printf 'notes\n' >Hooks/notes.md
+    printf 'old PRD\n' >docs/prd.md
+    ln -s docs/prd.md AGENTS.md
+    git add -A
+    git commit -qm "Collide" -m "Tests: STR-1"
+    git update-ref refs/remotes/origin/develop HEAD
+    git branch batch/adopt
+    repo_state >"$temp/colliding before"
+    expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" '  path collision: ci (the project has ci/build.sh)'
+    exact "$temp/output" '  path collision: hooks (the project has Hooks/notes.md)'
+    exact "$temp/output" '  path collision: docs/prd.md (the project has docs/prd.md)'
+    exact "$temp/output" '  AGENTS.md is not a plain file'
+    exact "$temp/output" "  commit $(git rev-parse --short HEAD) (Collide) carries a test lock line"
+    exact "$temp/output" '  a batch/adopt branch already exists'
+    exact "$temp/output" 'init: nothing was changed.'
+    lacks "$temp/output" "$warning_text"
+    repo_state | cmp -s - "$temp/colliding before" || fail "adoption with conflicts changed the project"
+    ok "adoption lists every collision, lock line, link and branch conflict together and stops unchanged"
+
+    # A secret deleted from the tree is still found in history. Staged and untracked ones are found
+    # too, by file and line; values never show and the ignored .env is named, never opened.
+    team_repo "$temp/leaky app"
+    mkdir old
+    printf 'one\nkey %s%s\n' sk_live_ 0123456789abcdefWXYZ >old/keys.txt
+    git add old
+    git commit -qm "Add keys"
+    leak=$(git rev-parse --short HEAD)
+    git rm -rq old
+    git commit -qm "Remove keys"
+    git update-ref refs/remotes/origin/develop HEAD
+    printf 'DATABASE_URL=postgres://app:%s@db.internal/app\n' team-db-pw >notes.txt
+    printf 'aws %s%s\n' AKIA 0123456789ABCDEF >staged.txt
+    git add staged.txt
+    printf 'scrubbed\n' >staged.txt
+    printf 'TOKEN=%s%s\n' ghp_ 0123456789abcdefghij >.env
+    chmod 000 .env
+    repo_state >"$temp/leaky before"
+    expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" "secret-scan: possible secret at $leak old/keys.txt:2, value hidden"
+    exact "$temp/output" 'secret-scan: possible secret at notes.txt:1, value hidden'
+    exact "$temp/output" 'secret-scan: possible secret at staged.txt:1, value hidden'
+    exact "$temp/output" 'secret-scan: not opened (ignored or a nested repository): .env'
+    contains "$temp/output" 'Moving or deleting a file leaves it in Git history.'
+    for value in 0123456789abcdefWXYZ team-db-pw 0123456789ABCDEF 0123456789abcdefghij; do lacks "$temp/output" "$value"; done
+    lacks "$temp/output" "$warning_text"
+    repo_state | cmp -s - "$temp/leaky before" || fail "adoption with secrets changed the project"
+    if [[ $(id -u) != 0 ]]; then
+        printf 'unreadable\n' >unreadable.txt
+        chmod 000 unreadable.txt
+        expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        contains "$temp/output" 'the scan could not read everything, so it cannot pass'
+        exact "$temp/output" 'The secret scan did not finish, so adoption cannot go on.'
+        rm -f unreadable.txt
+    fi
+    chmod 600 .env
+    ok "the adoption scan finds a secret deleted from the tree, staged and untracked ones, hides every value, never opens .env and fails when incomplete"
+
+    # A clean adoption: the warning once, Continue? and the private list.
+    team_repo "$temp/team app"
+    original=$PWD
+    printf '# Team rules\nUse tabs.' >AGENTS.md
+    cp AGENTS.md "$temp/team agents"
+    git add AGENTS.md
+    git commit -qm "Team rules"
+    git update-ref refs/remotes/origin/develop HEAD
+    git checkout -q -b feature
+    printf 'work in progress\n' >src/wip.js
+    repo_state >"$temp/team before"
+    checkout_state >"$temp/team checkout"
+    expect 1 on_terminal 'Continue?' $'no\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" "$warning_text"
+    exact "$temp/output" 'init: nothing was changed.'
+    repo_state | cmp -s - "$temp/team before" || fail "a declined adoption changed the project"
+    expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/settings.yml\n' 'keep this list:' $'../outside\n' \
+        'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    cp "$temp/output" "$temp/adopted output"
+    equal "$(grep -Fc 'Builders run as you' "$temp/output")" 1
+    exact "$temp/output" "$warning_text"
+    exact "$temp/output" '  config/master.key'
+    exact "$temp/output" '  added config/settings.yml'
+    exact "$temp/output" 'Give a path inside the project, such as config/secrets.yml.'
+    exact "$temp/output" 'For pod-works tasks, read guides/kit-rules.md first.'
+    contains "$temp/output" 'on batch/adopt from develop. The original checkout is unchanged.'
+    checkout_state | cmp -s - "$temp/team checkout" || fail "adoption changed the original checkout"
+    adopted="$temp/team app-adopt"
+    cd "$adopted"
+    equal "$(git symbolic-ref --short HEAD)" batch/adopt
+    equal "$(git rev-parse HEAD)" "$(git -C "$original" rev-parse refs/remotes/origin/develop)"
+    [[ ! -e src/wip.js ]] || fail "the adoption worktree took the checked-out branch, not the default branch"
+    exact pod.config 'branch.main=develop'
+    exact pod.config 'private=config/master.key'
+    exact pod.config 'private=config/settings.yml'
+    lacks pod.config outside
+    exact .pod/memory/now.md 'Flow: adopt'
+    for section in '## Areas' '## Rules' '## Tests' '## Build tools' '## Deployment triggers' '## Documents'; do
+        exact .pod/adopt/map.md "$section"
+    done
+    exact .pod/adopt/map.md '| `src/` | 1 | 1 |'
+    exact .pod/adopt/map.md '- `.github/workflows/deploy.yml`'
+    exact .pod/adopt/map.md '- `tests/app.test.js`'
+    exact .pod/adopt/map.md '- `package.json`'
+    exact .pod/adopt/map.md '- `AGENTS.md`'
+    [[ -z $(git status --porcelain --untracked-files=all -- .pod .claude .codex) ]] || fail "local adoption files show in git status"
+    printf '%s\n' '<!-- pod-works:start -->' \
+        'For pod-works tasks, read guides/kit-rules.md first. It explains the process, project conventions and removal.' \
+        '<!-- pod-works:end -->' >"$temp/pointer"
+    head -n 3 AGENTS.md | cmp -s - "$temp/pointer" || fail "AGENTS.md does not start with the marked pointer"
+    tail -n +4 AGENTS.md | cmp -s - "$temp/team agents" || fail "adoption changed the team's AGENTS.md text"
+    equal "$(cat CLAUDE.md)" '@AGENTS.md'
+    sed -n '/^## /,$p' guides/kit-rules.md | cmp -s - <(sed -n '/^## /,$p' "$kit/AGENTS.md") ||
+        fail "guides/kit-rules.md does not carry the kit's rules"
+    contains guides/kit-rules.md 'For pod-works work, the kit governs approvals, safety, tests and review. Follow the project'"'"'s engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict.'
+    contains guides/kit-rules.md 'and at a bare "continue" after a clear'
+    equal "$(git config core.hooksPath)" hooks
+    git add -A
+    git commit -qm "Add pod-works"
+    printf 'k %s%s\n' sk_live_ 0123456789abcdefWXYZ >src/key.js
+    git add src/key.js
+    expect 1 git commit -qm "Leak"
+    exact "$temp/output" 'secret-scan: possible secret at src/key.js:1, value hidden'
+    lacks "$temp/output" 0123456789abcdefWXYZ
+    git reset -q -- src/key.js
+    rm src/key.js
+    expect 1 "$kit/init" "$PWD" --force </dev/null
+    contains "$temp/output" 'this project was adopted'
+    cd "$original"
+    undo=$(sed -n 's/^To remove it before the adoption merge, run this in [^:]*: //p' "$temp/adopted output")
+    [[ -n $undo ]] || fail "adoption printed no removal command"
+    eval "$undo" >/dev/null
+    repo_state | cmp -s - "$temp/team before" || fail "removal did not restore the repository"
+    ok "adoption warns once, asks Continue?, keeps a private list, installs on batch/adopt from the default branch, and removes cleanly"
+
+    # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
+    # with neither, the kit supplies both.
+    for layout in both claude neither; do
+        team_repo "$temp/layout $layout"
+        case $layout in
+            both) printf 'team agents\n' >AGENTS.md; printf 'team claude' >CLAUDE.md ;;
+            claude) printf 'team claude\n' >CLAUDE.md ;;
+        esac
+        if [[ $layout != neither ]]; then
+            git add -A
+            git commit -qm "Team rules"
+            git update-ref refs/remotes/origin/develop HEAD
+        fi
+        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        cd "$temp/layout $layout-adopt"
+        case $layout in
+            both)
+                head -n 3 AGENTS.md | cmp -s - "$temp/pointer" || fail "both: AGENTS.md lacks the pointer"
+                head -n 3 CLAUDE.md | cmp -s - "$temp/pointer" || fail "both: CLAUDE.md lacks the pointer"
+                equal "$(tail -n +4 AGENTS.md)" 'team agents'
+                equal "$(tail -n +4 CLAUDE.md)" 'team claude'
+                ;;
+            claude)
+                head -n 3 CLAUDE.md | cmp -s - "$temp/pointer" || fail "claude: CLAUDE.md lacks the pointer"
+                equal "$(tail -n +4 CLAUDE.md)" 'team claude'
+                equal "$(cat AGENTS.md)" "$(cat "$temp/pointer")"$'\nRead CLAUDE.md for project conventions.'
+                ;;
+            neither)
+                cmp -s AGENTS.md "$temp/pointer" || fail "neither: AGENTS.md is not the pointer"
+                equal "$(cat CLAUDE.md)" '@AGENTS.md'
+                ;;
+        esac
+    done
+    ok "the rules pointer marks both root files, points a missing one at the other, and supplies both when neither exists"
+else
+    skip_python "adoption on a terminal"
+fi
 
 new_repo "$temp/release"
 export RELEASE_ROOT=$PWD EXPECTED_BACKUPS=1
