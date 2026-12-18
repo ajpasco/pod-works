@@ -4144,9 +4144,60 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-# The kit-wide total is a guide, not a gate: what keeps agents lean is what one session reads.
-(( kit_words <= 10760 )) || printf 'warning: kit has %s words, over the 10760 guide\n' "$kit_words" >&2
+# The kit-wide totals are guides, not gates: what keeps agents lean is what one session reads. Adoption's card,
+# guide and roles count apart from the core.
+adoption_words=$(cat "$kit/guides/flows/adopt.md" "$kit/guides/adopt.md" "$kit/roles/survey.md" "$kit/roles/survey-check.md" | wc -w)
+kit_words=$((kit_words - adoption_words))
+(( kit_words <= 13400 )) || printf 'warning: kit has %s core words, over the 13400 guide\n' "$kit_words" >&2
+(( adoption_words <= 2000 )) || printf 'warning: adoption has %s words, over the 2000 guide\n' "$adoption_words" >&2
 ok "flow cards and standing instructions stay within their word budgets"
+
+# Adoption: one card with the product question, the baseline question from matching CI only, inherited failures, the
+# harness question only when tests exist, the stories stop's severity offer, the adoption ask and its handoff; the
+# detail in guides/adopt.md; both roles registered with the narrowest permissions that fit.
+adopt_card=$kit/guides/flows/adopt.md
+contains "$adopt_card" 'Ask "What does this app do, and who is it for?"'
+contains "$adopt_card" 'With CI results for this exact commit, ask "Without a baseline, an old test failure found later counts as a new bug and can'"'"'t be skipped. Should I establish a baseline using [matching CI results]?" and wait; else explain the gap.'
+contains "$adopt_card" 'Only a failure the baseline proves identical skips its one test, with a bug.'
+contains "$adopt_card" '5. Only with existing tests, ask "I recommend using your tests. We'"'"'ll add journey tests in your framework and lock the new tests so stories can change them only through the approved test-first process. A separate pod harness leaves yours running alongside it, with two suites and two CI jobs to keep green. Use yours or build ours?" and wait; without, build ours.'
+contains "$adopt_card" 'Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.'
+contains "$kit/guides/flows/stories-stop.md" 'Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.'
+contains "$adopt_card" 'Ask "Does this describe your app as it is today? Say adopt when it does, and I'"'"'ll add the checks and the tests that pin it. No product code changes."'
+contains "$adopt_card" 'Handoff: on "adopt", record it under `## Founder'"'"'s words`, save `Flow: story-loop`, `Next: STR-0` and `Adoption: guides/adopt.md`, and reply only "Saved. Type /clear, then: continue."'
+contains "$adopt_card" 'Before Story 0, prove a failing check blocks a pull request into `batch/adopt`.'
+contains "$adopt_card" 'on the other provider when both are set up'
+contains "$kit/guides/adopt.md" '- **Theirs**: `checks/*` call the project'"'"'s commands; journey tests go in new files in its framework.'
+contains "$kit/guides/adopt.md" '- **Ours**: a pod harness beside the team'"'"'s suite; their commands and CI run unchanged.'
+contains "$kit/guides/adopt.md" '- **No tests**: the pod harness, without asking; it is the project'"'"'s first suite.'
+contains "$kit/guides/adopt.md" 'The only source is CI results for the exact commit surveyed; 0.6.5 runs no local baseline.'
+contains "$kit/guides/adopt.md" 'Each test is shown passing, then failing under a named temporary break that is never committed.'
+contains "$kit/roles/survey.md" '"Shall I learn [area] next, or stop here?"'
+contains "$kit/roles/survey.md" '- Edit anything but `docs/prd.md`, `docs/spec.md`, `stories/STR-0.md` and approved rule drafts.'
+contains "$kit/roles/survey-check.md" '2. At least 20 other claims, or all if fewer, spread across the areas read.'
+contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is rejected.'
+exact "$kit/pod.config" 'role.survey=top high write 120'
+exact "$kit/pod.config" 'role.survey-check=strong high read 60'
+contains "$kit/init" 'Adoption follows `guides/flows/adopt.md`; its detail is in `guides/adopt.md`.'
+contains "$kit/guides/flows/story-loop.md" 'Before an adoption merge, give it the batch worktree'"'"'s `core.hooksPath` and any `pod.hooks.chain` with `git config --worktree`.'
+grep -Fq '("harness", "adopt", r"use yours or build ours")' "$kit/tests/stops-eval/eval.py" || fail "the stops eval does not know the adopt card"
+ok "the adopt card asks each adoption question once in its exact words, the guide holds the detail and both roles are registered"
+
+# Story 0's journey tests, as a scripted example: a new test passes, fails under a named temporary break, passes again
+# once the break is undone, and the break is never committed.
+new_repo "$temp/journey"
+printf 'add() { echo $(($1 + $2)); }\n' >app.sh
+printf 'source ./app.sh\n[[ $(add 2 3) == 5 ]] || { echo "journey: add 2 3 gave $(add 2 3)"; exit 1; }\n' >journey.test.sh
+git add -A
+git commit -qm "STR-0: journey test" -m "Tests: STR-0"
+expect 0 bash journey.test.sh
+sed 's/+ \$2/- $2/' app.sh >app.sh.break
+mv app.sh.break app.sh
+expect 1 bash journey.test.sh
+exact "$temp/output" 'journey: add 2 3 gave -1'
+git checkout -q -- app.sh
+expect 0 bash journey.test.sh
+[[ -z $(git status --porcelain) ]] || fail "the temporary break was left behind"
+ok "a new journey test passes, detects a named temporary break, and passes again with the break never committed"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
     "$kit/CHANGELOG.md" "$kit/roles" "$kit/guides" "$kit/templates"; then

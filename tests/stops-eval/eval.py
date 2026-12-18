@@ -81,6 +81,11 @@ CARD_KEYS = [
     ("pace", "stories-stop", r"follow the build"),
     ("full_tests", "stories-stop", r"full test suite run"),
     ("severity", "stories-stop", r"custom bug severity"),
+    ("app_question", "adopt", r"what does this app do"),
+    ("baseline", "adopt", r"establish a baseline"),
+    ("harness", "adopt", r"use yours or build ours"),
+    ("adopt_severity", "adopt", r"custom bug severity"),
+    ("adopt", "adopt", r"say adopt"),
     ("visibility", "github", r"private or public"),
 ]
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
