@@ -16,8 +16,9 @@ set -eu
 # - docs/mockup-findings.md, if present, is shown and not counted.
 # - Rule files: once stories exist, so at "build" and before each merge, each file in rules/ that differs
 #   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
-#   Before and its added lines under After, with no Git IDs. They are shown, never interpreted. A link is
-#   named and never read.
+#   Before and its added lines under After, with no Git IDs. On a batch branch they are its commit, which
+#   its pull request merges; elsewhere, as in planning, the working files. They are shown, never
+#   interpreted. A link is named and never read.
 #
 # It prints the counts and verdicts and the path of a page, written on every run, holding them and
 # every open bug, the mockup findings and those check reports in full, escaped, with no script and
@@ -323,11 +324,15 @@ rule_change() {
     if [[ -n $rules_base && $(git cat-file -t "$rules_base:$path" 2>/dev/null) == blob ]]; then
         git cat-file blob "$rules_base:$path" >"$work/rule-before" && had=1
     fi
-    if linked "$path"; then
+    if [[ -n $rules_head ]]; then
+        case $(git ls-tree --full-tree "$rules_head" -- "$path") in
+            120000\ *) printf "Rule file %s is a link, not read.\n" "$path"; return 0 ;;
+            100644\ blob\ * | 100755\ blob\ *) git cat-file blob "$rules_head:$path" >"$work/rule-after" && has=1 ;;
+        esac
+    elif linked "$path"; then
         printf "Rule file %s is a link, not read.\n" "$path"
         return 0
-    fi
-    if [[ -f $path ]]; then
+    elif [[ -f $path ]]; then
         cp -- "$path" "$work/rule-after" 2>/dev/null || { printf "Rule file %s could not be read.\n" "$path"; return 0; }
         has=1
     fi
@@ -348,6 +353,10 @@ if ((!planning)); then
     # lists under "## Rules in place".
     main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
     rules_base=$(git rev-parse -q --verify "refs/remotes/origin/${main_branch:-main}^{commit}") || rules_base=""
+    rules_head=""
+    case $(git symbolic-ref -q HEAD || :) in
+        refs/heads/batch/*) rules_head=$(git rev-parse -q --verify 'HEAD^{commit}') || rules_head="" ;;
+    esac
     sources=(':(top,literal)rules')
     if [[ -f guides/kit-rules.md ]]; then
         sources+=(':(top,literal)AGENTS.md' ':(top,literal)CLAUDE.md')
@@ -360,7 +369,11 @@ if ((!planning)); then
         rule_change "$path" >>"$work/lines"
     done < <({
         [[ -z $rules_base ]] || git ls-tree -r -z --name-only "$rules_base" -- "${sources[@]}"
-        git ls-files -z --cached --others --exclude-standard -- "${sources[@]}"
+        if [[ -n $rules_head ]]; then
+            git ls-tree -r -z --name-only "$rules_head" -- "${sources[@]}"
+        else
+            git ls-files -z --cached --others --exclude-standard -- "${sources[@]}"
+        fi
     } | sort -z -u)
     # The founder's severity.<category> lines in pod.config, only those that changed.
     if [[ -n $rules_base ]]; then git show "$rules_base:pod.config" 2>/dev/null | grep '^severity\.' >"$work/rule-before" || :; fi

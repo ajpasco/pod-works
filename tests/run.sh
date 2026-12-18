@@ -660,7 +660,20 @@ expect 0 "$kit/run-role" --findings
 exact "$temp/output" "Rule file rules/project.md is a link, not read."
 lacks "$temp/output" TOPSECRET
 lacks .pod/screenshots/findings/index.html TOPSECRET
-ok "findings shows each rule file that differs from main as its removed and added lines, with no Git IDs, once stories exist"
+# On a batch branch it shows what the batch's pull request merges, its commit, not the working files.
+rm rules
+git reset -q --hard
+git switch -qc batch/rules
+printf 'Visual bugs are high.\n' >>rules/project.md
+git commit -qam "Plan a bug rule"
+git show refs/remotes/origin/main:rules/project.md >rules/project.md
+printf 'Not committed.\n' >>rules/flask.md
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Rule file rules/project.md, before and after:"
+exact "$temp/output" "After: Visual bugs are high."
+lacks "$temp/output" 'Not committed.'
+lacks "$temp/output" 'rules/flask.md'
+ok "findings shows each rule file that differs from main as its removed and added lines, with no Git IDs, once stories exist, and on a batch what its pull request merges"
 
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
 # else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,
