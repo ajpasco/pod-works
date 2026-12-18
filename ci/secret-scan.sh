@@ -133,7 +133,8 @@ case ${1:-} in
         [[ $# == 1 ]] || usage
         scan_files "the working tree" --untracked
         scan_files "the staged files" --cached
-        if [[ -n $(git for-each-ref --count=1) ]]; then scan_history "Git history" --all; fi
+        # Every ref and HEAD, a detached one too; a repository with no commits has an empty history.
+        scan_history "Git history" --all
         # Ignored files and folders, and untracked nested repositories (Git lists one as a folder and
         # never looks inside), by name only.
         ok=yes

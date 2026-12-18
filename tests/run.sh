@@ -1311,8 +1311,27 @@ expect 2 "$kit/ci/secret-scan.sh" --project
 exact "$temp/output" "secret-scan: could not read Git history: the clone is shallow."
 expect 2 "$kit/ci/secret-scan.sh" --commits HEAD
 exact "$temp/output" "secret-scan: could not read the commits asked for: the clone is shallow."
+# History is read from HEAD too: a detached HEAD with no branch or tag left still has its commits.
+# A repository with no commits yet has an empty history and passes.
+mkdir "$temp/no commits"
+git -C "$temp/no commits" init -q
+cd "$temp/no commits"
+expect 0 "$kit/ci/secret-scan.sh" --project
+new_repo "$temp/detached"
+printf "key %s%s\n" AKIA 1234567890ABCDEF >old.txt
+git add old.txt
+git commit -qm "Add a key"
+detached_commit=$(git rev-parse --short HEAD)
+git rm -q old.txt
+git commit -qm "Remove it"
+git checkout -q --detach
+git branch -q -D main
+[[ -z $(git for-each-ref) ]] || fail "the detached fixture still has refs"
+expect 1 "$kit/ci/secret-scan.sh" --project
+exact "$temp/output" "secret-scan: possible secret at $detached_commit old.txt:1, value hidden"
+lacks "$temp/output" 1234567890ABCDEF
 cd "$temp/hooks"
-ok "the scans read text marked binary and a binary file's text, and never pass a shallow clone"
+ok "the scans read text marked binary and a binary file's text, a detached HEAD's history and never pass a shallow clone"
 # A chained hook runs only from an adoption worktree's own settings, never from shared ones.
 mkdir "$temp/shared chain"
 printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/shared chain.log" >"$temp/shared chain/pre-commit"
