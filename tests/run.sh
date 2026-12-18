@@ -3666,6 +3666,16 @@ for init_mode in '' --force; do
     checkout_state | cmp -s - "$temp/scaffold before" || fail "headless init changed the project"
 done
 ok "headless init finds an untracked nested scaffold, prints the instruction once, even with --force, and changes nothing"
+new_repo "$temp/submodule only"
+git update-index --add --cacheinfo 160000,"$(git rev-parse HEAD)",vendor/lib
+git commit -qm "Add a submodule"
+checkout_state >"$temp/submodule before"
+expect 1 "$kit/init" "$PWD" </dev/null
+exact "$temp/output" '  vendor/lib/'
+exact "$temp/output" 'init: Existing code found. Run init --adopt.'
+checkout_state | cmp -s - "$temp/submodule before" || fail "headless init changed the project"
+cd "$temp/scaffold"
+ok "a tracked submodule counts as code, so init sends the project to adoption"
 if [[ -n $terminal_tests ]]; then
     printf 'export const web = 1\n' >web/src/main.ts
     checkout_state >"$temp/scaffold before"

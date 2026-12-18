@@ -157,9 +157,13 @@ manifests="package.json package-lock.json yarn.lock pnpm-lock.yaml bun.lockb den
     composer.json mix.exs pubspec.yaml package.swift podfile cmakelists.txt makefile meson.build build.sbt project.clj
     deps.edn stack.yaml dockerfile tsconfig.json jsconfig.json angular.json androidmanifest.xml gradlew rakefile config.ru"
 # Paths that show existing code: source files, build manifests and framework scaffolds, tracked or
-# untracked, nested too, outside generated caches. Specs, mockups and documents alone are no app.
+# untracked, nested too, outside generated caches, and tracked Git links (submodules), shown as
+# folders. Specs, mockups and documents alone are no app.
 code_paths() {
-    git -C "$1" -c core.quotePath=true ls-files --cached --others --exclude-standard | manifests=$manifests LC_ALL=C awk '
+    {
+        git -C "$1" -c core.quotePath=true ls-files --stage | awk -F '\t' '$1 ~ /^160000 / { print $2 "/" }'
+        git -C "$1" -c core.quotePath=true ls-files --cached --others --exclude-standard
+    } | manifests=$manifests LC_ALL=C awk '
         BEGIN {
             split("node_modules .venv venv __pycache__ dist build .next .nuxt .svelte-kit .turbo .parcel-cache .cache " \
                 "coverage target .gradle Pods .tox .mypy_cache .pytest_cache", list, " ")
