@@ -18,9 +18,9 @@ set -eu
 # - Rule files: once stories exist, so at "build" and before each merge, each file in rules/ that differs
 #   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
 #   Before and its added lines under After, with no Git IDs. On a batch branch stories and rule files are
-#   read from the branch as pushed to GitHub, which its pull request merges, and no rule file shows before
-#   the push; elsewhere, as in planning, the working files. They are shown, never interpreted. A link is
-#   named and never read.
+#   read from the branch on GitHub, fetched first, which its pull request merges; if it cannot be fetched
+#   no rule file shows and the merge approval waits. Elsewhere, as in planning, the working files. They are
+#   shown, never interpreted. A link is named and never read.
 #
 # It prints the counts and verdicts and the path of a page, written on every run, holding them and
 # every open bug, the mockup findings and those check reports in full, escaped, with no script and
@@ -318,19 +318,26 @@ if no_links .pod .pod/screenshots .pod/screenshots/screens "$screens" && [[ -f $
 fi
 alone_ok=0
 if no_links .pod .pod/screenshots .pod/screenshots/findings "$alone"; then alone_ok=1; fi
-# On a batch branch, what its pull request merges is the branch as pushed to GitHub, so stories and rule
-# files come from there: an unpushed commit or a moved file here cannot hide what merges.
+# On a batch branch, what its pull request merges is the branch on GitHub, fetched now, so stories and rule
+# files come from there: an unpushed commit, a moved file or an older copy here cannot hide what merges.
 merging="" pushed=""
 case $(git symbolic-ref -q HEAD || :) in
     refs/heads/batch/*)
         merging=$(git symbolic-ref -q --short HEAD)
-        pushed=$(git rev-parse -q --verify "refs/remotes/origin/$merging^{commit}") || pushed=""
+        if GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags origin "+refs/heads/$merging:refs/remotes/origin/$merging" \
+            </dev/null >/dev/null 2>&1; then
+            pushed=$(git rev-parse -q --verify "refs/remotes/origin/$merging^{commit}") || pushed=""
+        fi
         ;;
 esac
-# Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops.
+# Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops. A batch that
+# cannot be fetched is not taken for planning, so the founder is told its rule files are unconfirmed.
 planning=1
-if [[ -n $pushed ]]; then
-    if git ls-tree -z --name-only "$pushed" -- stories/ | tr '\0' '\n' | grep -q '^stories/STR-.*\.md$'; then planning=0; fi
+if [[ -n $merging ]]; then
+    planning=0
+    if [[ -n $pushed ]]; then
+        git ls-tree -z --name-only "$pushed" -- stories/ | tr '\0' '\n' | grep -q '^stories/STR-.*\.md$' || planning=1
+    fi
 else
     stories=(stories/STR-*.md)
     ((${#stories[@]} == 0)) || planning=0
@@ -377,7 +384,8 @@ rule_change() {
     ((has)) || printf "After: (no file)\n"
 }
 if ((!planning)) && [[ -n $merging && -z $pushed ]]; then
-    printf "Rule files are not shown: %s is not on GitHub yet.\n" "$merging" >>"$work/lines"
+    printf "Rule files are not shown: %s could not be confirmed against GitHub, so wait to approve the merge.\n" \
+        "$merging" >>"$work/lines"
 elif ((!planning)); then
     # The default branch is pod.config's branch.main (init --adopt records it), else main. An adopted
     # project's own rule files count too: its root AGENTS.md and CLAUDE.md and each path docs/spec.md

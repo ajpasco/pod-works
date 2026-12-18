@@ -713,17 +713,25 @@ expect 0 "$kit/run-role" --findings
 exact "$temp/output" "Rule file rules/project.md is a link, not read."
 lacks "$temp/output" TOPSECRET
 lacks .pod/screenshots/findings/index.html TOPSECRET
-# On a batch branch it shows what the batch's pull request merges: the branch as pushed to GitHub, not this
-# worktree's commits or files, so an unpushed reversal or a moved story hides nothing. Before the push, none.
+# On a batch branch it shows what the batch's pull request merges: the branch on GitHub, fetched first, not this
+# worktree's commits or files or an older copy of the branch, so an unpushed reversal, a moved story or a stale copy
+# hides nothing. When the branch cannot be fetched, as before its push, no rule file shows and the approval waits.
 rm rules
 git reset -q --hard
 git switch -qc batch/rules
 printf 'Visual bugs are high.\n' >>rules/project.md
 git commit -qam "Plan a bug rule"
+git init -q --bare "$temp/findings-rules-origin.git"
+git remote add origin "$temp/findings-rules-origin.git"
+not_confirmed="Rule files are not shown: batch/rules could not be confirmed against GitHub, so wait to approve the merge."
 expect 0 "$kit/run-role" --findings
-exact "$temp/output" "Rule files are not shown: batch/rules is not on GitHub yet."
+exact "$temp/output" "$not_confirmed"
 lacks "$temp/output" 'Rule file rules/'
-git update-ref refs/remotes/origin/batch/rules HEAD
+git push -q origin batch/rules
+git clone -q -b batch/rules "$temp/findings-rules-origin.git" "$temp/findings-rules-pusher"
+printf 'Test bugs are medium.\n' >>"$temp/findings-rules-pusher/rules/project.md"
+git -C "$temp/findings-rules-pusher" commit -qam "A newer rule, pushed from elsewhere"
+git -C "$temp/findings-rules-pusher" push -q origin batch/rules
 git show refs/remotes/origin/main:rules/project.md >rules/project.md
 git commit -qam "Put the old rule back, unpushed"
 printf 'Not committed.\n' >>rules/flask.md
@@ -731,8 +739,13 @@ mv stories/STR-1.md "$temp/findings-moved-story.md"
 expect 0 "$kit/run-role" --findings
 exact "$temp/output" "Rule file rules/project.md, before and after:"
 exact "$temp/output" "After: Visual bugs are high."
+exact "$temp/output" "After: Test bugs are medium."
 lacks "$temp/output" 'Not committed.'
 lacks "$temp/output" 'rules/flask.md'
+git remote set-url origin "$temp/findings-rules-missing.git"
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "$not_confirmed"
+lacks "$temp/output" 'Rule file rules/'
 ok "findings shows each rule file that differs from main as its removed and added lines, with no Git IDs, once stories exist, and on a batch what its pull request merges"
 
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
