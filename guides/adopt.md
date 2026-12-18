@@ -32,7 +32,7 @@ Record `Harness: theirs` or `Harness: ours` in `docs/spec.md` and `stories/STR-0
 
 ## The adoption stop
 
-Show `docs/prd.md` and `docs/spec.md`, the check results and gaps, the test plan, baseline, bugs, rule conflicts, the rule changes `--findings` shows, what the merge changes and the cost. On a correction, update the documents, recheck the changed evidence and show the latest findings.
+Show `docs/prd.md` and `docs/spec.md`, the check results and gaps, the test plan, baseline, bugs, rule conflicts, the rule changes `--findings` shows (this worktree, uncommitted and unpushed changes included, against the default branch), what the merge changes and the cost. On a correction, update the documents, recheck the changed evidence and show the latest findings.
 
 ## Before Story 0
 

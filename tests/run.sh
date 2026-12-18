@@ -3987,12 +3987,17 @@ if [[ -n $terminal_tests ]]; then
         git reset -q --hard HEAD^
         ok "the first batch review uses the batch's kit against develop, and the adoption pull request keeps Story 0's tests locked"
 
-        # --findings compares rule files with origin/develop: the team's listed ones and the root files too, and
-        # only changed severity lines; pre-push refuses a direct push to develop.
+        # At the adoption stop, on an unpushed batch/adopt with Story 0, --findings compares the worktree, committed
+        # and uncommitted changes alike, with origin/develop: rules/, the team's listed rule files and the root files
+        # too, and only changed severity lines; pre-push refuses a direct push to develop.
+        ! git show-ref --verify -q refs/remotes/origin/batch/adopt || fail "batch/adopt was pushed"
         printf '# STR-0\n' >stories/STR-0.md
         printf 'Use spaces only in tests/.\n' >>CONTRIBUTING.md
         printf 'severity.visual=medium-high\n' >>pod.config
+        printf 'Name every route.\n' >rules/team.md
         expect 0 ./run-role --findings
+        exact "$temp/output" 'Rule file rules/team.md, before and after:'
+        exact "$temp/output" 'After: Name every route.'
         exact "$temp/output" 'Rule file CONTRIBUTING.md, before and after:'
         exact "$temp/output" 'After: Use spaces only in tests/.'
         exact "$temp/output" 'Rule file AGENTS.md, before and after:'
@@ -4001,7 +4006,7 @@ if [[ -n $terminal_tests ]]; then
         exact "$temp/output" 'After: severity.visual=medium-high'
         lacks "$temp/output" 'missing.md'
         git checkout -q -- CONTRIBUTING.md pod.config
-        rm stories/STR-0.md
+        rm stories/STR-0.md rules/team.md
         here=$(git rev-parse HEAD)
         expect 1 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/develop %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
         contains "$temp/output" 'direct pushes to develop are forbidden'
