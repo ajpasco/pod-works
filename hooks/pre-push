@@ -16,12 +16,22 @@ fi
 # that creates it.
 config=$(git rev-parse --show-toplevel || :)/pod.config
 default=$(sed -n 's/^branch\.main=//p' "$config" 2>/dev/null | tail -n 1)
-release=$(sed -n 's/^branch\.release=//p' "$config" 2>/dev/null | tail -n 1)
+# Every branch.release line counts, and a CR, a trailing " # note", outer spaces or a refs/heads/ prefix do not
+# turn the guard off.
+releases=()
+while IFS= read -r release; do
+    release=${release%%$'\r'*} release=${release%%[[:space:]]#*}
+    release=${release#"${release%%[![:space:]]*}"} release=${release%"${release##*[![:space:]]}"}
+    release=${release#refs/heads/}
+    [[ -z $release ]] || releases+=("$release")
+done < <(sed -n 's/^branch\.release=//p' "$config" 2>/dev/null)
 while read -r _local_ref local_sha remote_ref remote_sha; do
-    if [[ -n $release && $remote_ref == "refs/heads/$release" ]]; then
-        printf "pre-push: pushes to %s are forbidden; releasing stays the team's\n" "$release" >&2
-        exit 1
-    fi
+    for release in ${releases[@]+"${releases[@]}"}; do
+        if [[ $remote_ref == "refs/heads/$release" ]]; then
+            printf "pre-push: pushes to %s are forbidden; releasing stays the team's\n" "$release" >&2
+            exit 1
+        fi
+    done
     case $remote_ref in
         refs/heads/main|refs/heads/release|"refs/heads/${default:-main}")
             if [[ $remote_sha =~ ^0+$ && $local_sha =~ [^0] ]]; then continue; fi

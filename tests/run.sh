@@ -1535,6 +1535,19 @@ expect 1 "$kit/hooks/pre-push" <push-input
 contains "$temp/output" "pushes to release-prod are forbidden"
 printf "refs/heads/topic %s refs/heads/release-prod-notes %s\n" "$tip" "$tip" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
+# A value written loosely still guards: spaces, a CR, a note, a refs/heads/ prefix, or a second line.
+for value in 'release-prod ' $' release-prod\r' 'release-prod # the team ships from here' 'refs/heads/release-prod'; do
+    printf 'branch.release=%s\n' "$value" >pod.config
+    printf "refs/heads/topic %s refs/heads/release-prod %s\n" "$tip" "$tip" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+    exact "$temp/output" "pre-push: pushes to release-prod are forbidden; releasing stays the team's"
+done
+printf 'branch.release=release-prod\nbranch.release=hotfix-prod\n' >pod.config
+for branch in release-prod hotfix-prod; do
+    printf "refs/heads/topic %s refs/heads/%s %s\n" "$tip" "$branch" "$tip" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+done
+printf 'branch.main=develop\nbranch.release=release-prod\n' >pod.config
 printf "refs/heads/topic %s refs/heads/develop %s\n" "$tip" "$zero" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
 printf "refs/heads/topic %s refs/heads/develop %s\n" "$tip" "$tip" >push-input
