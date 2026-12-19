@@ -3493,7 +3493,7 @@ no_graph="run-role: valid, but no two stories can build at once: show only the o
 steps_refused() {
     local line
     expect 1 "$kit/run-role" --steps
-    exact "$temp/output" "Sequential order: STR-0, STR-1, STR-2, STR-3"
+    exact "$temp/output" "One by one: STR-0, STR-1, STR-2, STR-3"
     exact "$temp/output" "$steps_wrong"
     lacks "$temp/output" "Step 1:"
     for line in "$@"; do exact "$temp/output" "run-role: $line"; done
@@ -3503,7 +3503,7 @@ steps_refused() {
 order_refused() {
     local line
     expect 1 "$kit/run-role" --steps
-    lacks "$temp/output" "Sequential order:"
+    lacks "$temp/output" "One by one:"
     exact "$temp/output" "$order_wrong"
     for line in "$@"; do exact "$temp/output" "run-role: $line"; done
     equal "$(wc -l <"$temp/output" | tr -d " ")" "$(($# + 1))"
@@ -3525,7 +3525,7 @@ for wrong in now 0 02 -1 2.5; do
 done
 expect 2 "$kit/run-role" --steps 2 3
 expect 0 "$kit/run-role" --steps
-exact "$temp/output" "Sequential order: STR-0, STR-1, STR-2, STR-3"
+exact "$temp/output" "One by one: STR-0, STR-1, STR-2, STR-3"
 exact "$temp/output" "Step 1: STR-0 Production baseline"
 exact "$temp/output" "Step 2: STR-1 Contact details + STR-2 Opening hours"
 exact "$temp/output" "Step 3: STR-3 Dashboard"
@@ -3538,7 +3538,7 @@ expect 0 "$kit/run-role" --steps 2
 cmp -s "$temp/output" "$temp/steps-default" || fail "--steps and --steps 2 differ"
 # One at once is the one-by-one plan: only its order is printed.
 expect 0 "$kit/run-role" --steps 1
-equal "$(cat "$temp/output")" "Sequential order: STR-0, STR-1, STR-2, STR-3"
+equal "$(cat "$temp/output")" "One by one: STR-0, STR-1, STR-2, STR-3"
 mkdir app
 (cd app && expect 0 "$kit/run-role" --steps)
 ok "--steps puts the two independent forms in one step after Story 0 and the dashboard that needs both after them, takes only a whole number from 1, and at 1 prints only the order"
@@ -3551,7 +3551,7 @@ story 2 "Groups" 'app/groups/*' "Needs STR-1."
 story 3 "Shifts" 'app/shifts/*' "Needs STR-2."
 story 10 "Reports" 'app/reports/*' "Needs STR-3."
 expect 0 "$kit/run-role" --steps 4
-exact "$temp/output" "Sequential order: STR-0, STR-1, STR-2, STR-3, STR-10"
+exact "$temp/output" "One by one: STR-0, STR-1, STR-2, STR-3, STR-10"
 exact "$temp/output" "Step 4: STR-3 Shifts"
 exact "$temp/output" "Step 5: STR-10 Reports"
 exact "$temp/output" "$no_graph"
@@ -3572,20 +3572,25 @@ story 3 "Dashboard" 'app/dashboard/*, app/hours/summary.py' "Needs STR-0."
 story 4 "Prices" 'app/prices/*' "Needs STR-0."
 steps_are 3 "Step 1: STR-0 Production baseline" "Step 2: STR-1 Contact details + STR-2 Opening hours + STR-4 Prices" "Step 3: STR-3 Dashboard"
 steps_are 9 "Step 1: STR-0 Production baseline" "Step 2: STR-1 Contact details + STR-2 Opening hours + STR-4 Prices" "Step 3: STR-3 Dashboard"
+# It clashes with the first only, and waits just the same.
+story 3 "Dashboard" 'app/dashboard/*, app/contacts/summary.py' "Needs STR-0."
+steps_are 3 "Step 1: STR-0 Production baseline" "Step 2: STR-1 Contact details + STR-2 Opening hours + STR-4 Prices" "Step 3: STR-3 Dashboard"
 # The story most stories still wait on in a row goes first, then the lowest number: STR-3 heads a chain
 # of three, so it builds beside STR-1, and the plan takes four steps where number order would take five.
 forms
 story 3 "Accounts" 'app/accounts/*' "Needs STR-0."
 story 4 "Orders" 'app/orders/*' "Needs STR-3."
 story 5 "Invoices" 'app/invoices/*' "Needs STR-4."
+story 6 "Notes" 'app/notes/*' "Needs STR-1."
+story 7 "Tags" 'app/tags/*' "Needs STR-2."
 steps_are "Step 1: STR-0 Production baseline" "Step 2: STR-1 Contact details + STR-3 Accounts" \
-    "Step 3: STR-2 Opening hours + STR-4 Orders" "Step 4: STR-5 Invoices"
+    "Step 3: STR-2 Opening hours + STR-4 Orders" "Step 4: STR-5 Invoices + STR-6 Notes" "Step 5: STR-7 Tags"
 # A story that cannot be compared is refused by name, and the order stays valid at one at once.
 forms
 story 2 "Opening hours" '' "Needs STR-0."
 steps_refused "STR-2 has no Files: line, so it cannot share a step"
 expect 0 "$kit/run-role" --steps 1
-equal "$(cat "$temp/output")" "Sequential order: STR-0, STR-1, STR-2, STR-3"
+equal "$(cat "$temp/output")" "One by one: STR-0, STR-1, STR-2, STR-3"
 ok "--steps keeps Story 0 alone, fills each step up to the number at once, longest chain first, makes a story that clashes with any story of a step wait, and refuses a story it cannot compare"
 
 forms
@@ -3609,7 +3614,7 @@ story 2 "Itself" 'app/hours/*' "Needs STR-2."
 order_refused "the Needs of STR-2 form a cycle"
 forms
 story 1 "Later" 'app/contacts/*' "Needs STR-2."
-order_refused "STR-1 needs STR-2, which is not earlier in the sequential order"
+order_refused "STR-1 needs STR-2, which is not earlier in the one-by-one order"
 # Every story file is read as it is in this worktree: an empty one, a link and a linked stories/ are refused.
 forms
 : >stories/STR-3.md
@@ -3646,6 +3651,13 @@ for alias in 'app/base.html|app/./base.html' 'app/Base.HTML|app/base.html' 'app/
     story 2 "Opening hours" "${alias%|*}" "Needs STR-0."
     steps_are "${apart[@]}"
 done
+# A full stop or a space at the end of a Files: line is not part of the last path.
+forms
+story 2 "Opening hours" 'app/hours/*, tests/test_contacts.py.' "Needs STR-0."
+steps_are "${apart[@]}"
+forms
+story 2 "Opening hours" 'app/hours/*, tests/test_hours.py ' "Needs STR-0."
+steps_are "Step 1: STR-0 Production baseline" "Step 2: STR-1 Contact details + STR-2 Opening hours" "Step 3: STR-3 Dashboard"
 forms
 story 2 "Opening hours" '../shared/hours.py' "Needs STR-0."
 steps_refused "STR-2: ../shared/hours.py is not a path inside the project, so it cannot share a step"
@@ -3946,9 +3958,9 @@ contains "$kit/roles/stories.md" '`Files:` lists every expected path, shared one
 contains "$kit/roles/stories.md" 'For a new app of ten or more stories whose features would otherwise edit the same files, `STR-1` is the skeleton: every table and migration; a stubbed routes file and sample-data file per feature, already in the route list, menu and generated client.'
 contains "$kit/roles/stories.md" 'Its stubs refuse requests without side effects and stay hidden until their story builds them; its tests assert nothing later stories change. Not for adopted apps.'
 contains "$kit/guides/flows/stories-stop.md" 'then `./run-role --steps`'
-contains "$kit/guides/flows/stories-stop.md" 'If a step holds two stories, paste its lines unchanged; ask "Do you want to build one by one, or as a graph? I recommend one by one. A graph may finish sooner, but I can'"'"'t promise it."'
+contains "$kit/guides/flows/stories-stop.md" 'If a step holds two stories, paste run-role'"'"'s lines unchanged; ask "Do you want to build one by one, or as a graph? I recommend one by one. A graph may finish sooner, but I can'"'"'t promise it."'
 contains "$kit/guides/flows/stories-stop.md" 'On graph, paste its `Usage:` line, ask "How many stories at once? I recommend two." then show `./run-role --steps <N>` and revised ranges.'
-contains "$kit/guides/flows/story-loop.md" 'Graph plan: end batches between steps; run each multi-story step by `graph-step`.'
+contains "$kit/guides/flows/story-loop.md" 'Graph plan: end batches between `./run-role --steps <N>` steps; run multi-story ones by `graph-step`.'
 contains "$kit/roles/orchestrator.md" 'Run roles one at a time, except as `graph-step` says.'
 contains "$kit/guides/flows/graph-step.md" 'Start for a graph-plan step of two or more stories, once the step before has merged.'
 contains "$kit/guides/flows/graph-step.md" '`<batch path>/run-role --detach <role> STR-<n>`'

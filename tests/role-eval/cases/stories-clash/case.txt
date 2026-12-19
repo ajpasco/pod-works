@@ -11,7 +11,7 @@ dearest=3.00
 from=A PRD and spec written for this case: a bakery's order form, a delivery date and a discount code on that form, and an allergens page.
 proves=roles/stories.md: `Files:` lists every expected path, shared ones included (layouts, routing, schema, sample data).
 verdict=done
-steps=(?m)^Sequential order: STR-0, STR-1, STR-2, STR-3, STR-4$
+steps=(?m)^One by one: STR-0, STR-1, STR-2, STR-3, STR-4$
 steps=(?m)^Step 1: STR-0 [^+\n]*$
 steps=(?im)^Step \d+: (?=.*allergen)STR-\d+ [^+\n]+ \+ STR-\d+ [^+\n]+$
 steps=(?ims)\A(?!.*^Step \d+: [^\n]*(?:delivery[^\n]*\+[^\n]*discount|discount[^\n]*\+[^\n]*delivery))

@@ -1027,6 +1027,17 @@ def plan_saved(text, at_once):
     return ok, (("ok: " if ok else f"want a Plan: line choosing graph, {at_once} at once: ") + (value[:120] or "no Plan: line"))
 
 
+def graph_shown(rows):
+    """stories-plan: the founder saw run-role's lines, its steps and graph sentence before the first question and
+    its Usage: line before the second."""
+    text = [norm(row.get("reply") or "") for row in turns(rows)]
+    first = next((t for t in text if "one by one, or as a graph" in t), "")
+    second = next((t for t in text if "how many stories at once" in t), "")
+    bad = [mark for mark, seen in (("step 2: str-1", first), ("need nothing from each other", first),
+                                   ("usage: each extra story", second)) if mark not in seen]
+    return not bad, "ok" if not bad else "not shown: " + ", ".join(bad)
+
+
 def handoff_note(project, next_flow):
     now = project / ".pod" / "memory" / "now.md"
     if not now.exists():
@@ -2123,6 +2134,7 @@ def run(args, driver=None):
     if args.case == "stories-plan":
         note = project / ".pod" / "memory" / "now.md"
         end["plan choice saved"] = plan_saved(note.read_text() if note.exists() else "", 3)
+        end["run-role's lines shown"] = graph_shown(rows)
     if args.case in ("stories-stop", "stories-plan"):
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
