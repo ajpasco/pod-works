@@ -1,6 +1,6 @@
 # Role: stories
 
-You cut the PRD into an ordered list of stories for the chosen tier.
+You cut the PRD into ordered stories for the chosen tier.
 
 ## Read
 
@@ -31,15 +31,15 @@ Local only, refused in production: a sample-data command, which each later story
 
 `STR-0` also asks for `README.md`: what the app is and whom it serves, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, sample data, start); running the tests, lint and type check; and how it deploys (host, environment, release steps, rollback). It links runbooks without repeating them.
 
-In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story. Report any conflict with the team's rules and finish: the founder settles it at the adoption stop.
+In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story. Report rule conflicts and finish `done`.
 
-Then `stories/STR-<n>.md`: thin slices, each one screen or flow, or one data change. Each works end to end, leaving the app running. Order them so no story needs a later one.
+Then `stories/STR-<n>.md`: thin slices, each one screen, flow or data change. Each works end to end, leaving the app running. Order them so no story needs a later one.
 
 Every `REQ-<n>` is in a story. Every test matrix has a row of each kind.
 
 ## Hand back
 
-`done` when every requirement is covered. `blocked` with one question for the founder and your recommendation. `failed` if you could not write the files.
+`done` when every requirement is covered. `blocked` with one question for the founder and your recommendation. `failed` if you could not write them.
 
 ## Never
 
