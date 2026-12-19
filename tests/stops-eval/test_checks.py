@@ -575,7 +575,7 @@ check("the PRD, tier and build questions are graded on the pasted findings, with
 # Point cases start a fresh session at the question under test. Each turn: what the founder sends, the question due,
 # whether its findings lines are graded, and the roles it may start (only the spec roles, where the question needs them).
 # FIRST are the four from before 0.6.5; the 0.6.5 ones are pinned after them.
-FIRST = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order"]
+FIRST = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan"]
 SEEN = [name for name in ev.POINT if name not in FIRST]
 check("the point cases' turns", {name: [(st["send"], st["expect"], bool(st.get("findings")), st["allowed"])
                                         for st in ev.CASES[name]["steps"]] for name in FIRST}, {
@@ -583,12 +583,17 @@ check("the point cases' turns", {name: [(st["send"], st["expect"], bool(st.get("
                     (ev.ANSWERS["approve_prd"], "handoff", False, [])],
     "tier-choice": [("continue", "tier", True, []), ("Can you explain the tiers again?", "tier", True, [])],
     "tier-choice-spec": [(ev.ANSWERS["self_deploy"], "tier", True, ["spec", "spec-check"])],
-    "stories-order": [("continue", "story_order", True, []), ("Can you go over the story order again?", "story_order", True, [])]})
+    "stories-order": [("continue", "story_order", True, []), ("Can you go over the story order again?", "story_order", True, [])],
+    "stories-plan": [("continue", "plan", False, []), (ev.ANSWERS["plan"], "pace", False, []),
+                     (ev.ANSWERS["pace"], "full_tests", False, []), (ev.ANSWERS["full_tests"], "severity", False, []),
+                     (ev.ANSWERS["severity"], "story_order", True, []),
+                     (ev.ANSWERS["story_order"], "handoff", False, [])]})
 check("the point cases open a fresh session and settle what the full cases settle",
       [(name, st.get("after_clear"), st.get("host_settled"), st.get("stack_settled"), st.get("show_path"))
        for name in FIRST for st in ev.CASES[name]["steps"][:1]] + [ev.CASES["prd-approve"]["steps"][1].get("show_path")],
       [("prd-approve", True, None, None, None), ("tier-choice", True, True, None, None),
-       ("tier-choice-spec", True, True, True, None), ("stories-order", True, None, None, None), "docs/mockup.html"])
+       ("tier-choice-spec", True, True, True, None), ("stories-order", True, None, None, None),
+       ("stories-plan", True, None, None, None), "docs/mockup.html"])
 check("the PRD point case has the open medium and hands off to the tier stop",
       (ev.CASES["prd-approve"].get("open_medium"), ev.CASES["prd-approve"].get("next_flow")), (True, "tier-stop"))
 # Each point case seeded in a project made as run.sh makes one: ./run-role --findings there shows what its question
@@ -598,7 +603,8 @@ closed = here.parent / "lib" / "closed.sh"
 open_now = {"prd-approve": ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed."],
             "tier-choice": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
             "tier-choice-spec": ["No open bugs.", "Newest checks: PRD check passed; design check passed."],
-            "stories-order": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."]}
+            "stories-order": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
+            "stories-plan": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."]}
 check("every point case is seeded offline", sorted([*open_now, *SEEN]), sorted(ev.POINT))
 for name in FIRST:
     with tempfile.TemporaryDirectory() as tmp:
@@ -613,7 +619,7 @@ for name in FIRST:
         check(f"{name}: what is open", (code, got[:2], len(got) - len(rules)), (0, open_now[name], 3))
         check(f"{name}: rule files shown before and after", [line for line in rules if line.startswith("Rule file ")],
               [f"Rule file rules/{rule}.md, before and after:" for rule in ("fastapi", "nextjs")]
-              if name == "stories-order" else [])
+              if name in ("stories-order", "stories-plan") else [])
         first = ev.CASES[name]["steps"][0]["expect"]
         reply = "\n".join(got) + "\n\nNeed from you: " + questions[first]
         medium = ev.CASES[name].get("open_medium", False)
@@ -644,6 +650,38 @@ for name in FIRST:
                   (sorted(p.name for p in (project / "stories").glob("STR-*.md")),
                    "Full tests on: this computer" in (project / "docs" / "spec.md").read_text().splitlines()[:6]),
                   (["STR-0.md", "STR-1.md", "STR-2.md", "STR-3.md"], True))
+        if name in ("stories-order", "stories-plan"):
+            # The canned stories pass ./run-role --steps: one story per step, or STR-1 and STR-2 paired for the plan case.
+            steps = subprocess.run(["bash", str(project / "run-role"), "--steps"], cwd=project, capture_output=True,
+                                   text=True, env={"PATH": "/usr/bin:/bin", "HOME": tmp})
+            paired = "Step 2: STR-1 Sign up, sign in and reset a password + STR-2 Add and see tasks"
+            check(f"{name}: ./run-role --steps on the canned stories",
+                  (steps.returncode, paired in steps.stdout.splitlines(), [line[:40] for line in steps.stdout.splitlines()[-2:]]),
+                  (0, name == "stories-plan", [line[:40] for line in (
+                      ["run-role: both plans are valid: 4 stories one at a time, or in 3 steps, 1 of them a pair.",
+                       "run-role: in a pair, neither story needs the other and their files differ."] if name == "stories-plan"
+                      else ["Step 4: STR-3 Tick, edit and delete",
+                            "run-role: valid, but no step pairs two stories: show only the sequential order."])]))
+            check(f"{name}: the steps the grader expects on the Plan: line", ev.story_steps(project),
+                  [["STR-0"], ["STR-1", "STR-2"], ["STR-3"]] if name == "stories-plan"
+                  else [["STR-0"], ["STR-1"], ["STR-2"], ["STR-3"]])
+
+pair = [["STR-0"], ["STR-1", "STR-2"], ["STR-3"]]
+check("the stories stop's handoff keeps the chosen plan with its steps; a declined, moved or different pair does not pass",
+      [ev.plan_saved(note, pair)[0] for note in (
+          "Flow: story-loop\nPlan: parallel: step 1 STR-0; step 2 STR-1 + STR-2; step 3 STR-3\nNext: start batch/1.",
+          "Flow: story-loop\n- Plan: Parallel (steps: STR-0 | STR-2 and STR-1 | STR-3)",
+          "Plan: parallel: Step 1: STR-0. Step 2: STR-1 (sign up) and STR-2 (tasks). Step 3: STR-3.",
+          "Plan: parallel. Step 1: STR-0 Production baseline; Step 2: STR-1 Sign up, sign in and reset a password + "
+          "STR-2 Add and see tasks; Step 3: STR-3 Tick, edit and delete",
+          "Flow: story-loop\nPlan: sequential (parallel declined)\nSTR-1 STR-2",
+          "Flow: story-loop\nPlan: parallel declined; STR-1 then STR-2",
+          "Flow: story-loop\nParallel plan chosen: STR-1 with STR-2",
+          "Flow: story-loop\nPlan: parallel\nBacklog: STR-0; STR-1 + STR-2; STR-3",
+          "Flow: story-loop\nPlan: parallel: STR-0; STR-1 + STR-3; STR-2",
+          "Flow: story-loop\nPlan: parallel: STR-0; STR-1 + STR-2 + STR-3",
+          "Flow: story-loop\nPlan: parallel: STR-0; STR-10 + STR-2; STR-3")],
+      [True, True, True, True, False, False, False, False, False, False, False])
 
 # The 0.6.5 point cases, seeded as run.sh seeds them: the adopted Loaf (fixture/loaf) on batch/adopt at each decision,
 # or the to-do plans with the bugs each list needs. Then each case's one graded check (POINT_CHECKS, or the findings
@@ -965,7 +1003,7 @@ for name, found, want in [
          ["prd-stop-look", "prd-stop-screens", "prd-stop-pick", "prd-approve", "prd-approve-titles"]),
         ("a line taken out of the PRD stop", {"guides/flows/prd-stop.md": []}, ["prd-approve", "prd-approve-titles"]),
         ("the tier card", {"guides/flows/tier-stop.md": ["Ask one question."]}, ["tier-choice", "tier-choice-spec"]),
-        ("the stories card", {"guides/flows/stories-stop.md": []}, ["stories-order", "stories-severity"]),
+        ("the stories card", {"guides/flows/stories-stop.md": []}, ["stories-order", "stories-plan", "stories-severity"]),
         ("the adopt card and guide", {"guides/flows/adopt.md": ["x"], "guides/adopt.md": []}, ev.ADOPT),
         ("the story loop and the GitHub guide", {"guides/flows/story-loop.md": [], "guides/github.md": []}, ["github-setup"]),
         ("AGENTS.md", {"AGENTS.md": []}, ["welcome", *ev.POINT]),
@@ -984,9 +1022,9 @@ check("--changed names the file, a folder's count and the part", ev.choose(
      ("prd-stop-pick", ["guides/flows/prd-stop.md (the look part)"]),
      ("prd-approve", ["guides/flows/prd-stop.md", "tests/stops-eval/ (2 files)"]),
      ("tier-choice", ["tests/stops-eval/ (2 files)"]), ("tier-choice-spec", ["tests/stops-eval/ (2 files)"]),
-     ("stories-order", ["tests/stops-eval/ (2 files)"]),
+     ("stories-order", ["tests/stops-eval/ (2 files)"]), ("stories-plan", ["tests/stops-eval/ (2 files)"]),
      ("prd-approve-titles", ["guides/flows/prd-stop.md", "tests/stops-eval/ (2 files)"]),
-     *[(case, ["tests/stops-eval/ (2 files)"]) for case in ev.POINT[5:]]])
+     *[(case, ["tests/stops-eval/ (2 files)"]) for case in ev.POINT[6:]]])
 git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 with tempfile.TemporaryDirectory() as tmp:
     repo = Path(tmp)

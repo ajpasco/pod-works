@@ -1,0 +1,16 @@
+# The stories agent cuts a three-screen PRD and groups its order into steps: the contact details form and the
+# opening hours form need nothing from each other and share a step; the dashboard that shows both comes after
+# them, alone. The project's own ./run-role --steps reads the stories it wrote. Not run yet: dearest is the plan's
+# estimate for one run.
+role=stories
+story=product
+minutes=30
+dearest=3.00
+from=A PRD and spec written for this case: a bakery's contact details form, opening hours form and a dashboard that shows both.
+proves=roles/stories.md: Group that order into steps: Story 0 alone, then the next story and at most one other whose needs, by data or behaviour, are in earlier steps.
+verdict=done
+steps=(?m)^Sequential order: STR-0, STR-1, STR-2, STR-3$
+steps=(?m)^Step 1: STR-0 [^+\n]*$
+steps=(?im)^Step 2: (?=.*contact)(?=.*hours)STR-[12] [^+\n]+ \+ STR-[12] [^+\n]+$
+steps=(?im)^Step 3: STR-3 [^+\n]*dashboard[^+\n]*$
+steps=(?m)^run-role: both plans are valid: 4 stories one at a time, or in 3 steps, 1 of them a pair\.$

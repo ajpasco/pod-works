@@ -14,7 +14,7 @@
 # own sketch), welcome-spec and tier-stop-spec (the founder's written spec names the stack) and
 # welcome-files (the founder's own spec file; STOPS_SPEC names another, STOPS_SPEC_STACK its stack
 # words) run only when named with --case. So do the point cases
-# (prd-approve, tier-choice, tier-choice-spec, stories-order), which start a fresh session at the one
+# (prd-approve, tier-choice, tier-choice-spec, stories-order, stories-plan), which start a fresh session at the one
 # question under test, or --changed chooses them. --case may come more than once, or name a comma list.
 # --changed <ref> chooses the cases the files changed since <ref> call for (CHOOSE in eval.py), on Claude
 # unless --provider says otherwise, and prints the files that chose each.

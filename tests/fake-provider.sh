@@ -14,6 +14,7 @@ printf "%s\n" "${0##*/}" "$@" >"$CALL_LOG"
 printf "%s\n" "$PWD" >"$CALL_LOG.cwd"
 printf "CLAUDE_CODE_DISABLE_CLAUDE_MDS=%s\n" "${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >"$CALL_LOG.env"
 printf "POD_ROLE=%s\n" "${POD_ROLE:-}" >>"$CALL_LOG.env"
+printf "POD_PORT=%s\nPOD_DATABASE=%s\n" "${POD_PORT:-}" "${POD_DATABASE:-}" >>"$CALL_LOG.env"
 cat >"$CALL_LOG.stdin"
 # Git Bash gives /dev/null a different identity through /dev/fd, so also accept the link.
 [[ /dev/fd/0 -ef /dev/null || $(readlink /dev/fd/0 2>/dev/null) == /dev/null ]] || exit 3

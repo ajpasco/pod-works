@@ -3465,6 +3465,474 @@ fi
 rm -rf checks .pod/status
 ok "a --tests run past tests.minutes is ended and fails with exit 124, reads only the committed pod.config, and an unwritten report is not announced"
 
+# Parallel story builds. ./run-role --steps checks the story order and its steps with no model: each
+# story once, steps 1, 2, 3 and on of one or two stories, Story 0 alone, every story a story needs
+# earlier in both plans, and no two stories of a step whose expected files are or may be the same.
+unset POD_PORT POD_DATABASE
+new_repo "$temp/steps"
+story() {
+    printf '# STR-%s: %s\nRequirements: REQ-1\nVisible: yes\nProduct: yes\nFiles: %s\n## What\nA person sees it.\n## Out of scope\nNothing.\n## Test matrix\n| Case | Kind | Expected |\n## Notes\n%s\n' \
+        "$1" "$2" "$3" "$4" >"stories/STR-$1.md"
+}
+# The founder's example: two forms on different data, files and tests, and a dashboard that reads both.
+forms() {
+    rm -rf stories
+    mkdir stories
+    story 0 "Production baseline" 'README.md, checks/*, app/base.html' "Step 1. Needs none."
+    story 1 "Contact details" '`app/contacts/*`, `tests/test_contacts.py`' "Step 2. Needs STR-0."
+    story 2 "Opening hours" 'app/hours/*, tests/test_hours.py' "- Step 2. Needs STR-0."
+    story 3 "Dashboard" 'app/dashboard/*' "Step 3. Needs STR-0, STR-1 and STR-2."
+}
+order_wrong="run-role: the story order needs correcting: correct the stories named, then check again."
+steps_wrong="run-role: the steps need correcting: correct the stories named, or show only the sequential order, which is valid."
+# steps_refused <line>...: the steps are refused with each line, and the valid order is still shown.
+steps_refused() {
+    local line
+    expect 1 "$kit/run-role" --steps
+    exact "$temp/output" "Sequential order: STR-0, STR-1, STR-2, STR-3"
+    exact "$temp/output" "$steps_wrong"
+    lacks "$temp/output" "Step 1:"
+    for line in "$@"; do exact "$temp/output" "run-role: $line"; done
+    equal "$(wc -l <"$temp/output" | tr -d " ")" "$(($# + 2))"
+}
+# order_refused <line>...: the order itself is refused with each line, and no plan is shown.
+order_refused() {
+    local line
+    expect 1 "$kit/run-role" --steps
+    lacks "$temp/output" "Sequential order:"
+    exact "$temp/output" "$order_wrong"
+    for line in "$@"; do exact "$temp/output" "run-role: $line"; done
+    equal "$(wc -l <"$temp/output" | tr -d " ")" "$(($# + 1))"
+}
+expect 2 "$kit/run-role" --steps
+exact "$temp/output" "run-role: no stories/STR-<n>.md in this worktree"
+forms
+printf '# BUG-1: Not a story\n' >stories/BUG-1.md
+expect 2 "$kit/run-role" --steps now
+expect 0 "$kit/run-role" --steps
+exact "$temp/output" "Sequential order: STR-0, STR-1, STR-2, STR-3"
+exact "$temp/output" "Step 1: STR-0 Production baseline"
+exact "$temp/output" "Step 2: STR-1 Contact details + STR-2 Opening hours"
+exact "$temp/output" "Step 3: STR-3 Dashboard"
+exact "$temp/output" "run-role: both plans are valid: 4 stories one at a time, or in 3 steps, 1 of them a pair."
+exact "$temp/output" "run-role: in a pair, neither story needs the other and their files differ. The second still repeats its review and tests after the first merges, so the parallel plan may save no time: sequential is recommended."
+equal "$(wc -l <"$temp/output" | tr -d " ")" 6
+mkdir app
+(cd app && expect 0 "$kit/run-role" --steps)
+ok "--steps pairs the two independent forms after Story 0, and the dashboard that needs both comes after them"
+
+rm -rf stories
+mkdir stories
+story 0 "Baseline" 'README.md' "Step 1. Needs none."
+story 1 "Sign up" 'app/accounts/*' "Step 2. Needs STR-0."
+story 2 "Groups" 'app/groups/*' "Step 3. Needs STR-1."
+story 3 "Shifts" 'app/shifts/*' "Step 4. Needs STR-2."
+story 10 "Reports" 'app/reports/*' "Step 5. Needs STR-3."
+expect 0 "$kit/run-role" --steps
+exact "$temp/output" "Sequential order: STR-0, STR-1, STR-2, STR-3, STR-10"
+exact "$temp/output" "Step 4: STR-3 Shifts"
+exact "$temp/output" "Step 5: STR-10 Reports"
+exact "$temp/output" "run-role: valid, but no step pairs two stories: show only the sequential order."
+ok "--steps keeps a chain one story per step, in number order, and says no step pairs two stories"
+
+forms
+story 3 "Dashboard" 'app/dashboard/*' "Step 4. Needs STR-1 and STR-2."
+steps_refused "STR-3 is in step 4, but no story is in step 3: number the steps 1, 2, 3 and on, with no gap"
+forms
+story 3 "Dashboard" 'app/dashboard/*' "Step 999999999. Needs STR-1 and STR-2."
+steps_refused "STR-3: step 999999999, but 4 stories fill 4 steps at most: number the steps 1, 2, 3 and on, with no gap"
+forms
+story 0 "Production baseline" 'README.md' "Step 2. Needs none."
+story 1 "Contact details" 'app/contacts/*' "Step 1. Needs none."
+story 2 "Opening hours" 'app/hours/*' "Step 1. Needs none."
+steps_refused "STR-0 comes first, alone in step 1, but it is in step 2"
+forms
+story 3 "Dashboard" 'app/dashboard/*' "Step 2. Needs STR-0."
+steps_refused "step 2 has 3 stories (STR-1, STR-2, STR-3): two at most"
+forms
+story 1 "Contact details" 'app/contacts/*' "Step 1. Needs none."
+steps_refused "STR-0 runs alone, but step 1 also has STR-1"
+forms
+story 2 "Opening hours" 'app/hours/*' "Step 2. Needs STR-1."
+steps_refused "STR-2 needs STR-1, which is not in an earlier step"
+forms
+story 0 "Production baseline" 'README.md' "Step 0. Needs none."
+steps_refused "STR-0: steps start at 1"
+forms
+story 2 "Opening hours" '' "Step 2. Needs STR-0."
+steps_refused "STR-2 has no Files: line, so it cannot share step 2"
+ok "--steps refuses a gap, a step past the story count, a step of three, a paired or late Story 0, a need in the same step and a pair it cannot compare, naming each story once, and keeps the order"
+
+forms
+story 1 "Missing" 'app/contacts/*' ""
+order_refused 'STR-1: no "Step <n>. Needs <stories or none>." line under ## Notes'
+forms
+story 2 "Twice" 'app/hours/*' "$(printf 'Step 2. Needs STR-0.\nStep 3. Needs STR-0.')"
+order_refused "STR-2: 2 Step lines under ## Notes; give one"
+forms
+story 2 "Prose" 'app/hours/*' "Step 2. Needs the contact form."
+order_refused 'STR-2: "Step 2. Needs the contact form." is not "Step <n>. Needs STR-1 and STR-2." or "Step <n>. Needs none."'
+forms
+story 2 "Unknown" 'app/hours/*' "Step 2. Needs STR-9."
+order_refused "STR-2 needs STR-9, which has no story file"
+forms
+story 1 "Loop" 'app/contacts/*' "Step 2. Needs STR-2."
+story 2 "Loop" 'app/hours/*' "Step 2. Needs STR-1."
+order_refused "the Needs of STR-1, STR-2 form a cycle"
+forms
+story 2 "Itself" 'app/hours/*' "Step 2. Needs STR-2."
+order_refused "the Needs of STR-2 form a cycle"
+forms
+story 1 "Later" 'app/contacts/*' "Step 3. Needs STR-2."
+story 3 "Dashboard" 'app/dashboard/*' "Step 4. Needs STR-1 and STR-2."
+order_refused "STR-1 needs STR-2, which is not earlier in the sequential order"
+# Every story file is read as it is in this worktree: an empty one, a link and a linked stories/ are refused.
+forms
+: >stories/STR-3.md
+printf '# STR-9: Elsewhere\n' >"$temp/elsewhere.md"
+rm stories/STR-2.md
+ln -s "$temp/elsewhere.md" stories/STR-2.md
+order_refused "STR-2: its file is a link: keep the story in this worktree" "STR-3: its file is empty"
+lacks "$temp/output" "Elsewhere"
+forms
+mv stories/STR-3.md stories/STR-03.md
+order_refused "stories/STR-03.md: a story file is named STR-<n>.md, with no leading zero: rename it"
+forms
+mv stories "$temp/linked-stories"
+ln -s "$temp/linked-stories" stories
+order_refused "stories/ is a link: keep the stories in this worktree"
+rm stories
+ok "--steps refuses a missing, doubled or unreadable Step line, an unknown story, a cycle, a need on a later story, and an empty, linked or misnamed story file, naming each"
+
+# Shared work: the same path, a glob that may name the other's file, a folder holding it. Paths that
+# only look alike do not clash.
+for clash in 'tests/test_contacts.py|tests/test_contacts.py' 'app/contacts/form.css|app/contacts/*' \
+    'app/forms/hours.py|app/forms/' 'README.md|*.md' 'app/contacts/x.py|app/contacts'; do
+    forms
+    story 1 "Contact details" "${clash#*|}, tests/test_contacts.py" "Step 2. Needs STR-0."
+    story 2 "Opening hours" "${clash%|*}, app/hours/*" "Step 2. Needs STR-0."
+    steps_refused "STR-1 and STR-2 in step 2 may touch the same files (${clash#*|} and ${clash%|*}): put them in different steps"
+done
+# Paths are compared as Git names them, and in any case, as a volume that ignores case would.
+for alias in 'app/base.html|app/./base.html' 'app/Base.HTML|app/base.html' 'app//hours.py|./app/hours.py'; do
+    forms
+    story 1 "Contact details" "${alias#*|}" "Step 2. Needs STR-0."
+    story 2 "Opening hours" "${alias%|*}" "Step 2. Needs STR-0."
+    steps_refused "STR-1 and STR-2 in step 2 may touch the same files (${alias#*|} and ${alias%|*}): put them in different steps"
+done
+forms
+story 2 "Opening hours" '../shared/hours.py' "Step 2. Needs STR-0."
+steps_refused "STR-1 and STR-2 in step 2 cannot be compared: ../shared/hours.py is not a path inside the project"
+# On a Mac, app/Équipe.md and app/équipe.md, in either Unicode form, are one file: past ASCII, no pair.
+forms
+story 1 "Contact details" "$(printf 'app/\303\211quipe.md')" "Step 2. Needs STR-0."
+story 2 "Opening hours" "$(printf 'app/e\314\201quipe.md')" "Step 2. Needs STR-0."
+steps_refused "STR-1 and STR-2 in step 2 cannot be compared: $(printf 'app/\303\211quipe.md') has characters outside plain ASCII, which may name one file in two ways"
+forms
+printf 'Files: app/contacts/*\n' >>stories/STR-2.md
+steps_refused "STR-2 has 2 Files: lines, so it cannot share step 2"
+forms
+story 1 "Contact details" 'app/contact.py, app/forms/contact/' "Step 2. Needs STR-0."
+story 2 "Opening hours" 'app/contact_hours.py, app/forms/contacts/*' "Step 2. Needs STR-0."
+expect 0 "$kit/run-role" --steps
+exact "$temp/output" "Step 2: STR-1 Contact details + STR-2 Opening hours"
+# A pair needs ten ports each, apart: STR-1 and STR-4001 would both start at 20010, and an ID past 9 digits gets none.
+forms
+rm stories/STR-2.md stories/STR-3.md
+story 4001 "Opening hours" 'app/hours/*' "Step 2. Needs STR-0."
+expect 1 "$kit/run-role" --steps
+exact "$temp/output" "run-role: STR-1 and STR-4001 would use the same ports, 20010 to 20019, so they cannot share step 2"
+mv stories/STR-4001.md stories/STR-1234567890.md
+sed -i.bak 's/^# STR-4001:/# STR-1234567890:/' stories/STR-1234567890.md && rm stories/STR-1234567890.md.bak
+expect 1 "$kit/run-role" --steps
+exact "$temp/output" "run-role: STR-1234567890 gets no ports of its own, so it cannot share step 2"
+ok "--steps keeps apart two stories whose expected files are, or may be, the same, or whose ports would meet, and pairs paths that only look alike"
+
+# Each story's own ports and test database: every role and --tests run for an ID ending in -<n> gets
+# POD_PORT, the first of ten from 20000 + 10 x n, and POD_DATABASE; planning gets neither.
+cd "$round_project"
+FAKE_VERDICT="done" expect 0 ./run-role build STR-12 --base main
+exact "$CALL_LOG.env" POD_PORT=20120
+exact "$CALL_LOG.env" POD_DATABASE=pod_str_12
+FAKE_VERDICT="done" expect 0 ./run-role fix BUG-4013 --base main
+exact "$CALL_LOG.env" POD_PORT=20130
+exact "$CALL_LOG.env" POD_DATABASE=pod_bug_4013
+FAKE_VERDICT="done" expect 0 ./run-role prd product --base main
+exact "$CALL_LOG.env" POD_PORT=
+exact "$CALL_LOG.env" POD_DATABASE=
+drain_wait
+ok "each story's roles get its own POD_PORT and POD_DATABASE, and planning gets neither"
+
+# A parallel step, replayed with the kit's commands: both stories start from one batch commit, each in
+# its own worktree; their roles run at once, apart from the caller; each tree sees only its own lines,
+# reports, server and database; the merges go one at a time in the plan's order, and the second merges
+# only on a pass for its head after it syncs with the first.
+new_repo "$temp/step project"
+cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
+cp -pR "$kit/roles" "$kit/guides" .
+mkdir ci checks
+cp -p "$kit/ci/test-lock.sh" ci/
+forms
+shared=$temp/step-machine
+mkdir "$shared"
+export STEP_SHARED=$shared
+# A stand-in suite on one machine for both trees: it serves its marker on the story's first port and
+# stores it in the story's database, waits, then reads both back.
+cat >checks/test <<'TEST'
+marker="$(basename "$PWD")-$$"
+rm -f "$STEP_SHARED/server-$POD_PORT" "$STEP_SHARED/database-$POD_DATABASE"
+printf '%s\n' "$marker" >"$STEP_SHARED/server-$POD_PORT"
+printf '%s\n' "$marker" >"$STEP_SHARED/database-$POD_DATABASE"
+until [[ -e $STEP_SHARED/go-$POD_DATABASE ]]; do /bin/sleep .05; done
+server=$(cat "$STEP_SHARED/server-$POD_PORT") database=$(cat "$STEP_SHARED/database-$POD_DATABASE")
+echo "port $POD_PORT serves $server; $POD_DATABASE holds $database; this tree wrote $marker"
+[[ $server == "$marker" && $database == "$marker" ]] || exit 1
+if [[ -f app/contacts.txt && -f app/hours.txt && ! -f app/fixed.txt ]]; then echo "the two forms fail together"; exit 1; fi
+TEST
+git add -A
+git commit -qm "Install the kit and the forms plan"
+step_batch=$temp/step-batch
+git worktree add -qb batch/forms "$step_batch"
+step_launcher=$step_batch/run-role
+# The batch as GitHub holds it: story pull requests merge there, never in the local batch worktree.
+step_hub=$temp/step-hub
+git init -q --bare "$temp/step-origin.git"
+git remote add origin "$temp/step-origin.git"
+git -C "$step_batch" push -q origin batch/forms
+git init -q "$step_hub"
+git -C "$step_hub" remote add origin "$temp/step-origin.git"
+(cd "$step_batch" && expect 0 ./run-role --steps && exact "$temp/output" "Step 2: STR-1 Contact details + STR-2 Opening hours")
+one="$temp/step one" two="$temp/step two"
+git -C "$step_batch" worktree add -qb story/STR-1 "$one"
+git -C "$step_batch" worktree add -qb story/STR-2 "$two"
+equal "$(git -C "$one" rev-parse HEAD) $(git -C "$two" rev-parse HEAD)" "$(git -C "$step_batch" rev-parse HEAD) $(git -C "$step_batch" rev-parse HEAD)"
+expect 2 "$step_launcher" --detach build
+expect 2 "$step_launcher" --detach Build STR-1
+# A launch that ends before its role starts, here as .pod/reports is a file, fails and says why.
+cd "$one"
+mkdir -p .pod
+: >.pod/reports
+expect 1 "$step_launcher" --detach build STR-1
+contains "$temp/output" ".pod/reports"
+lacks "$temp/output" "started in the background"
+rm .pod/reports
+[[ -z $(find .pod/status -name 'launch-*' 2>/dev/null) ]] || fail "a failed launch left its output"
+# Two builds at once, the second on the other provider; neither the launches' callers nor a hangup stop them.
+FAKE_UNTIL=$shared/build-1 CALL_LOG=$temp/step-call-1 expect 0 "$step_launcher" --detach build STR-1
+contains "$temp/output" "run-role: build for STR-1 started in the background. Repeat ./run-role --wait in this worktree until it says no role is running, then read the report. Report: .pod/reports/STR-1-build-"
+one_build=$(tests_path "$temp/output")
+cd "$two"
+FAKE_VERDICT=blocked FAKE_UNTIL=$shared/build-2 CALL_LOG=$temp/step-call-2 expect 0 "$step_launcher" --detach build STR-2 --provider codex
+two_build=$(tests_path "$temp/output")
+[[ $one_build == .pod/reports/STR-1-build-*.md && $two_build == .pod/reports/STR-2-build-*.md ]] || fail "unexpected reports $one_build $two_build"
+until_true test -s "$temp/step-call-1.env"
+until_true test -s "$temp/step-call-2.env"
+one_runner=$(ls -A "$one/.pod/locks/${one_build##*/}.lock")
+two_runner=$(ls -A "$two/.pod/locks/${two_build##*/}.lock")
+equal "$(head -n 1 "$temp/step-call-1") $(head -n 1 "$temp/step-call-2")" "claude codex"
+exact "$temp/step-call-1.env" POD_PORT=20010
+exact "$temp/step-call-1.env" POD_DATABASE=pod_str_1
+exact "$temp/step-call-2.env" POD_PORT=20020
+exact "$temp/step-call-2.env" POD_DATABASE=pod_str_2
+# Each run leads a process group of its own, so ending its caller's group cannot reach it.
+if [[ -n $ps_lists ]]; then equal "$(ps -o pgid= -p "$one_runner" | tr -d " ")" "$one_runner"; fi
+# shellcheck disable=SC2046 # one PID per word
+kill -HUP $(process_tree "$one_runner") $(process_tree "$two_runner") 2>/dev/null || :
+/bin/sleep .5
+if ! kill -0 "$one_runner" || ! kill -0 "$two_runner"; then fail "a hangup stopped a detached role"; fi
+expect 2 "$step_launcher" --detach build STR-2
+two_held=${two_build#.pod/reports/}
+exact "$temp/output" "run-role: ${two_held%.md} is still running in this worktree. Follow it with ./run-role --wait"
+[[ -z $(find .pod/status -name 'launch-*') ]] || fail "a refused launch left its output"
+ok "--detach starts two stories' builds at once from one batch commit, each in its own tree with its own port and database, past a hangup, and refuses a second in a busy tree"
+
+# Reversed finishes: the second story's build ends first, blocked, while the first runs on. Each tree
+# relays only its own lines and keeps its own report. The card reads both trees' newest reports before it
+# starts or merges anything: the question freezes both, the first's result is saved through a pause,
+# and after the founder's answer, in the story's notes, the blocked one runs again.
+# asking <tree>...: the stories whose newest role report in these trees says blocked.
+asking() {
+    local tree newest
+    for tree in "$@"; do
+        newest=$(find "$tree/.pod/reports" -name 'STR-*.md' ! -name '*-ci-*' 2>/dev/null |
+            sed 's#.*-\([0-9]\{8\}T[0-9]\{6\}Z\)\.md$#\1 &#' | sort | tail -n 1 | cut -d' ' -f2-)
+        if [[ -n $newest ]] && grep -Fxq "verdict: blocked" "$newest"; then sed -n 's/^story: //p' "$newest"; fi
+    done
+}
+touch "$shared/build-2"
+cd "$two"
+drain_wait
+contains "$temp/relayed" "build for STR-2 (round 1) started on codex"
+contains "$temp/relayed" "build for STR-2 (round 1) finished in 1 min: blocked"
+lacks "$temp/relayed" "STR-1"
+exact "$two_build" "verdict: blocked"
+kill -0 "$one_runner" || fail "the first story's build stopped when the second finished"
+equal "$(asking "$one" "$two")" STR-2
+cd "$one"
+expect 0 ./run-role --wait 0
+contains "$temp/output" "build for STR-1 (round 1) started on claude"
+touch "$shared/build-1"
+drain_wait
+contains "$temp/relayed" "build for STR-1 (round 1) finished in 1 min: done"
+lacks "$temp/relayed" "STR-2"
+exact "$one_build" "verdict: done"
+[[ ! -e $two/$one_build && ! -e $one/$two_build ]] || fail "a report landed in the other story's tree"
+# The first story is done, but the second's question still freezes both: nothing starts in either.
+equal "$(asking "$one" "$two")" STR-2
+printf 'STR-1: build %s\nSTR-2: build %s, asking\n' "$one_build" "$two_build" >"$temp/step-memory"
+# Across the pause, both results come back from the note, each still its tree's newest report.
+equal "$(sed -n 's/^STR-1: build //p' "$temp/step-memory") $(sed -n 's/^STR-2: build \(.*\), asking$/\1/p' "$temp/step-memory")" \
+    "$one_build $two_build"
+exact "$one/$one_build" "verdict: done"
+cd "$two"
+printf 'Founder, on the build question: hours use the 24-hour clock.\n' >>stories/STR-2.md
+git commit -qam "STR-2: the founder's answer"
+expect 0 ./run-role --steps
+FAKE_VERDICT="done" CALL_LOG=$temp/step-call-2 expect 0 "$step_launcher" --detach build STR-2 --provider codex
+resumed=$(tests_path "$temp/output")
+drain_wait
+contains "$temp/relayed" "build for STR-2 (round 2) finished in 1 min: done"
+exact "$resumed" "verdict: done"
+equal "$(asking "$one" "$two")" ""
+[[ -f $one/.pod/status/$(basename "$one_build" .md).log ]] || fail "a detached role's output is not named for its report"
+equal "$(grep -c " started on " "$one/.pod/status/log") $(grep -c " started on " "$two/.pod/status/log")" "1 2"
+equal "$(find "$one/.pod/reports" "$two/.pod/reports" -name '*-build-*.md' | wc -l | tr -d " ")" 3
+ok "the second story can finish first, blocked, while the first runs on; its question freezes both trees, both results survive a pause, and each tree relays only its own lines and keeps its own reports, one per launch"
+
+# Both trees' full tests run at once on one machine; each sees only its own server and database.
+cd "$one"
+mkdir -p tests app
+printf 'test\n' >tests/test_contacts.py
+git add tests && git commit -qm "Contact details tests" -m "Tests: STR-1"
+printf 'contacts\n' >app/contacts.txt
+git add app && git commit -qm "Contact details"
+expect 0 "$step_launcher" --tests STR-1
+one_tests=$(tests_path "$temp/output")
+cd "$two"
+mkdir -p tests app
+printf 'test\n' >tests/test_hours.py
+git add tests && git commit -qm "Opening hours tests" -m "Tests: STR-2"
+printf 'hours\n' >app/hours.txt
+git add app && git commit -qm "Opening hours"
+expect 0 "$step_launcher" --tests STR-2
+two_tests=$(tests_path "$temp/output")
+until_true test -s "$shared/database-pod_str_1"
+until_true test -s "$shared/database-pod_str_2"
+touch "$shared/go-pod_str_1" "$shared/go-pod_str_2"
+drain_wait
+cd "$one"
+drain_wait
+exact "$one/$one_tests" "verdict: pass"
+exact "$two/$two_tests" "verdict: pass"
+contains "$one/$one_tests" "port 20010 serves step one-"
+contains "$one/$one_tests" "pod_str_1 holds step one-"
+contains "$two/$two_tests" "port 20020 serves step two-"
+contains "$two/$two_tests" "pod_str_2 holds step two-"
+ok "both stories' full tests run at once, and each tree sees only its own server and database"
+
+# merge_on_pass <story> <tree> <tests report> <review report> <QA report>: the merge rule as the step card
+# gives it. The test lock passes; the story holds the batch as GitHub has it; its newest --tests report
+# passed on its head, and review and QA passed after that head was made. Then GitHub merges it.
+merge_on_pass() {
+    local head made started report
+    (cd "$2" && BASE_REF=batch/forms expect 0 "$step_batch/ci/test-lock.sh" batch/forms "story/$1")
+    head=$(git -C "$2" rev-parse HEAD)
+    git -C "$2" fetch -q origin
+    git -C "$2" merge-base --is-ancestor origin/batch/forms "$head" || return 1
+    if ! grep -Fxq "verdict: pass" "$2/$3" || ! grep -Fxq "commit: $head" "$2/$3"; then return 1; fi
+    made=$(TZ=UTC git -C "$2" log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$head")
+    for report in "$2/$4" "$2/$5"; do
+        started=$(sed -n 's/^started: *//p' "$report")
+        if ! grep -Fxq "verdict: pass" "$report" || [[ $started < $made ]]; then return 1; fi
+    done
+    git -C "$2" push -q origin "story/$1"
+    git -C "$step_hub" fetch -q origin
+    git -C "$step_hub" checkout -q -B batch/forms origin/batch/forms
+    git -C "$step_hub" merge -q --no-ff -m "Merge story/$1" "origin/story/$1"
+    git -C "$step_hub" push -q origin batch/forms
+}
+merged() { git -C "$step_hub" merge-base --is-ancestor "origin/story/$1" origin/batch/forms 2>/dev/null; }
+# step_check <tree> <role> <story>: a review or QA run in that tree, started detached as the card starts it; prints its report.
+step_check() {
+    local report
+    (cd "$1" && FAKE_VERDICT="pass" CALL_LOG=$temp/step-call-check expect 0 "$step_launcher" --detach "$2" "$3")
+    report=$(tests_path "$temp/output")
+    (cd "$1" && drain_wait)
+    printf '%s\n' "$report"
+}
+one_review=$(step_check "$one" review STR-1)
+one_qa=$(step_check "$one" qa STR-1)
+two_review=$(step_check "$two" review STR-2)
+two_qa=$(step_check "$two" qa STR-2)
+# STR-2's build finished first, but STR-1 merges first, in the plan's order. STR-2 then waits for a sync.
+merge_on_pass STR-1 "$one" "$one_tests" "$one_review" "$one_qa"
+merged STR-1 || fail "the first story did not merge"
+first_merge=$(git -C "$step_hub" rev-parse HEAD)
+if merge_on_pass STR-2 "$two" "$two_tests" "$two_review" "$two_qa"; then fail "the second story merged without syncing with the first"; fi
+# The local batch knows nothing of a merge on GitHub: syncing with it alone leaves the first story out.
+git -C "$two" merge -q --no-edit batch/forms
+git -C "$two" merge-base --is-ancestor "$first_merge" HEAD && fail "a stale batch brought the first story's merge"
+# The card's sync: the batch worktree takes the merge from GitHub, then the second worktree takes the batch.
+git -C "$step_batch" fetch -q origin
+git -C "$step_batch" merge -q --ff-only origin/batch/forms
+git -C "$two" merge -q --no-edit batch/forms
+git -C "$step_batch" merge-base --is-ancestor "$first_merge" HEAD || fail "the batch worktree lacks the first story's merge"
+git -C "$two" merge-base --is-ancestor "$first_merge" HEAD || fail "the second story lacks the first story's merge"
+if merge_on_pass STR-2 "$two" "$two_tests" "$two_review" "$two_qa"; then fail "the second story merged on its pass from before the sync"; fi
+cd "$two"
+expect 0 "$step_launcher" --tests STR-2
+synced_tests=$(tests_path "$temp/output")
+drain_wait
+exact "$synced_tests" "verdict: failed"
+exact "$synced_tests" "commit: $(git rev-parse HEAD)"
+exact "$synced_tests" "the two forms fail together"
+failed_marker=$(sed -n 's/.*this tree wrote //p' "$synced_tests")
+if merge_on_pass STR-2 "$two" "$synced_tests" "$two_review" "$two_qa"; then fail "the second story merged after its tests failed on the synced code"; fi
+merged STR-2 && fail "the second story reached the batch"
+# The repair is a new head: the tests pass again, on fresh data, but review and QA must run again too.
+/bin/sleep 1
+printf 'fixed\n' >app/fixed.txt
+git add app && git commit -qm "Contact details and opening hours work together"
+expect 0 "$step_launcher" --tests STR-2
+fixed_tests=$(tests_path "$temp/output")
+drain_wait
+exact "$fixed_tests" "verdict: pass"
+lacks "$fixed_tests" "$failed_marker"
+if merge_on_pass STR-2 "$two" "$fixed_tests" "$two_review" "$two_qa"; then fail "the repair merged without a fresh review and QA"; fi
+two_review=$(step_check "$two" review STR-2)
+two_qa=$(step_check "$two" qa STR-2)
+merge_on_pass STR-2 "$two" "$fixed_tests" "$two_review" "$two_qa"
+merged STR-2 || fail "the second story did not merge"
+equal "$(git -C "$step_hub" log --first-parent --merges --format=%s | tr '\n' ' ')" "Merge story/STR-2 Merge story/STR-1 "
+unset STEP_SHARED
+ok "the step merges one story at a time in the plan's order on GitHub's batch; the second syncs with that merge, and merges only on a pass for its synced head and a review and QA after its last repair"
+
+# The words that carry it: the stories role writes the steps and gives shared files to one story per step; the
+# stories stop checks them, shows both plans only for a pair and asks; only the parallel-step card launches with
+# --detach, and it merges in order and retests the second story after a sync.
+contains "$kit/roles/stories.md" 'Step <n>. Needs STR-<a> and STR-<b>.'
+contains "$kit/roles/stories.md" 'One story per step may change shared files'
+contains "$kit/guides/flows/stories-stop.md" 'then `./run-role --steps`'
+contains "$kit/guides/flows/stories-stop.md" 'ask "Which plan do you want, sequential or parallel?"'
+contains "$kit/guides/flows/stories-stop.md" 'promise no saving'
+contains "$kit/guides/flows/story-loop.md" 'run each two-story step by `parallel-step`'
+contains "$kit/roles/orchestrator.md" 'Run roles one at a time, except as `parallel-step` says.'
+contains "$kit/guides/flows/parallel-step.md" '`<batch path>/run-role --detach <role> STR-<n>`'
+contains "$kit/guides/flows/parallel-step.md" "Merge one at a time in the step's order, even when the second finishes first"
+contains "$kit/guides/flows/parallel-step.md" 'git merge --ff-only origin/<batch>'
+contains "$kit/guides/flows/parallel-step.md" '`git merge-base --is-ancestor <first merge commit> HEAD` must succeed'
+contains "$kit/guides/flows/parallel-step.md" 'repeating review and QA after any repair'
+contains "$kit/guides/flows/parallel-step.md" "read both worktrees' newest reports. A \`blocked\` one freezes both"
+contains "$kit/guides/flows/parallel-step.md" 'its steps differ from the `Plan:` line in `.pod/memory/now.md`, show the change and ask as `mid-batch` does'
+contains "$kit/guides/flows/stories-stop.md" 'Put costs and recommendations in the message that asks.'
+contains "$kit/guides/flows/stories-stop.md" '`Plan: sequential` or `Plan: parallel: <steps>`'
+contains "$kit/roles/build.md" 'use ports `$POD_PORT` to `$POD_PORT`+9 and test database `$POD_DATABASE`'
+contains "$kit/roles/build.md" 'resetting that database each run'
+contains "$kit/roles/qa.md" 'a freshly reset test database `$POD_DATABASE`'
+equal "$(grep -rlF -- '--detach' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles" "$kit/guides")" "$kit/guides/flows/parallel-step.md"
+ok "the stories role writes the steps, the stories stop asks which plan only for a pair, and only the parallel-step card starts roles side by side"
+
 new_repo "$temp/target repo"
 target=$PWD
 fixture=$temp/kit

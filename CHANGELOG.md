@@ -41,6 +41,30 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.6 - unreleased
+
+What changed for you:
+
+- **Two stories can build at once, if you choose.** The stories agent now groups its order into
+  steps of one or two stories, pairing only stories that need nothing from each other and touch
+  different files, and gives each step's shared files (layouts, styles, schema, sample data) to one
+  story. When a pair exists, the stories stop shows both plans and asks "Which plan do you want,
+  sequential or parallel?" It explains which stories overlap and that the second of a pair repeats
+  its tests after the first merges, recommends the sequential plan and promises no saving. With no
+  safe pair you see only the usual order. In a parallel step both stories build, are reviewed and
+  are tested side by side, each in its own worktree with its own ports and test database; they still
+  merge one at a time, in the plan's order, and the second is reviewed and tested again on top of
+  the first. Planning, batch review, batch QA, demos and releases stay one at a time.
+
+For kit maintainers: `./run-role --steps` checks the `Step <n>. Needs ...` lines in the stories' `##
+Notes`, prints the sequential order and the steps, and names each story to correct (bash and awk
+only, no model). It refuses empty or linked story files, and pairs two stories only when each has
+one `Files:` list, their paths cannot name one file (compared without `./` or case) and their ports
+differ. `./run-role --detach <role> STR-<n>` starts a role in the background for the parallel-step
+card and returns once it is registered. Every role and `--tests` run for an ID ending in a number
+gets `POD_PORT` (the first of ten ports) and `POD_DATABASE`. The rule that one story per step owns
+the shared files is one sentence in `roles/stories.md`.
+
 ## 0.6.5 - 2026-12-18
 
 What changed for you:

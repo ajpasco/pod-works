@@ -154,7 +154,11 @@ It may ask for things only you can give: a domain name, an email sender address,
 
 ## Step 5: approve the stories and say build (decision 3)
 
-It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range. First it asks how you'd like to follow the build:
+It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range.
+
+When two stories need nothing from each other and touch different files, it also shows a parallel plan, in steps of one or two stories, and asks "Which plan do you want, sequential or parallel?" In a parallel step both stories build side by side, each with its own ports and test database, but they still merge one at a time, and the second repeats its review and tests after the first merges, so it may save no time, and the orchestrator recommends the sequential plan. If no stories can pair safely, you see only the usual order.
+
+Then it asks how you'd like to follow the build:
 
 - **Build straight through** (recommended for speed): No planned stops while a batch builds. At the end of each batch it offers a demo of everything in it, and you choose what to fix before you merge.
 - **Show me each story**: it shares screenshots after each story merges and keeps going.
@@ -306,7 +310,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `guides/mobile.md` | How to build, drive, screenshot and test a phone app (Android emulator, iOS Simulator) |
 | `guides/github.md` | How the orchestrator sets up a new or existing GitHub repository and proves CI can refuse a merge |
 | `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
-| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base` |
+| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base`; `./run-role --steps` checks the stories' steps for a parallel plan |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |

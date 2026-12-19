@@ -13,3 +13,4 @@ Tasks.
 | email in use | fails properly | message shown |
 | 254-character email | edge | accepted |
 ## Notes
+Step 2. Needs STR-0.

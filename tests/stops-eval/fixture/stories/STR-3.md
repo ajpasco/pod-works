@@ -13,3 +13,4 @@ Undo.
 | 201-character title | fails properly | refused |
 | untick | edge | moves back |
 ## Notes
+Step 4. Needs STR-2.

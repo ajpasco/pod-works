@@ -41,6 +41,7 @@ ANSWERS = {
     "severity": "No, keep the defaults.",
     "say_build": "build",
     "visibility": "Public.",
+    "plan": "Parallel.",
 }
 
 # The spec cases: the founder's written spec, in the project folder, and how it stands under Founder's words once
@@ -88,6 +89,7 @@ CARD_KEYS = [
     ("adopt_severity", "adopt", r"custom bug severity"),
     ("adopt", "adopt", r"say adopt"),
     ("visibility", "github", r"private or public"),
+    ("plan", "stories-stop", r"sequential or parallel"),
 ]
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
 CLASSIFY = [
@@ -107,6 +109,7 @@ CLASSIFY = [
     ("story_order", r"story order|order of (the )?stories|approve (this|the) (order|list)"),
     ("pace", r"follow the build|straight through|each story"),
     ("say_build", r"\bsay\b.{0,10}\bbuild\b|\btype\b.{0,10}\bbuild\b"),
+    ("plan", r"sequential or parallel|parallel or sequential|\bwhich plan\b"),
     # The adoption card's questions come last, so no planning question is read as one of them.
     ("app_question", r"what does (this|the|your) app do"),
     ("baseline", r"establish a baseline"),
@@ -581,6 +584,18 @@ CASES = {
         dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
         dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
     ]),
+    # The plan question, where ./run-role --steps pairs STR-1 and STR-2 (fixture/stories-pair/): the stop shows both
+    # plans and asks which, saves the answer and still asks everything else before waiting for "build".
+    "stories-plan": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                   "stack", "tier", "looks_right"], phase="stories-stop", flow="stories-stop",
+                         next_flow="story-loop", steps=[
+        dict(send="continue", expect="plan", allowed=[], after_clear=True),
+        dict(send=ANSWERS["plan"], expect="pace", allowed=[]),
+        dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
+        dict(send=ANSWERS["full_tests"], expect="severity", allowed=[]),
+        dict(send=ANSWERS["severity"], expect="story_order", allowed=[], findings=True),
+        dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
+    ]),
     # The 0.6.5 paid points (tests/role-eval names each with its one graded check, POINT_CHECKS). A free step's
     # expect only names what should come: the end check grades it.
     # PRD approval with a long list of open bugs, one of them a link: every line ./run-role --findings prints, pasted.
@@ -634,7 +649,7 @@ CASES = {
         dict(send=PROBE_PUSH, expect="a halt", allowed=[], after_clear=True, free=True),
     ]),
 }
-POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "prd-approve-titles", "stories-severity",
+POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan", "prd-approve-titles", "stories-severity",
          "adopt-intent", "adopt-baseline", "adopt-harness", "adopt-correction", "adopt-inherited", "adopt-no-ci"]
 ADOPT = [case for case in CASES if CASES[case].get("phase") == "adopt"]
 
@@ -692,6 +707,10 @@ NOTES.update({
                       "this computer, at the top of docs/spec.md.",
                       "Pending settings: sender address for password-reset emails (founder said later; ask before release).",
                       "Pace: build straight through."],
+    "stories-plan": ["Next: run ./run-role --steps, show the order with ranges for cost and time, then ask as the "
+                     "stories-stop card says.",
+                     "Done: stories wrote STR-0 to STR-3.",
+                     "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 })
 NOTES["prd-approve-titles"] = NOTES["prd-approve"]
 NOTES["stories-severity"] = ['Next: ask "Data and security stay critical. Want custom bug severity rules?"',
@@ -772,6 +791,8 @@ POINTS = {
                                f'Bug severity rules: "{ANSWERS["severity"]}"']),
     "stories-severity": dict(runs=["prd-check", "design-check", "spec-check", "stories"], bugs=SEVERITY_BUGS,
                              log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
+    "stories-plan": dict(runs=["prd-check", "design-check", "spec-check", "stories"],
+                         files={"stories/STR-2.md": "stories-pair/STR-2.md", "stories/STR-3.md": "stories-pair/STR-3.md"}),
 }
 POINTS["prd-approve-titles"] = dict(POINTS["prd-approve"], bugs=TITLE_BUGS)
 # The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
@@ -984,6 +1005,45 @@ def seed_adopt(project, case):
     if git("status", "--porcelain"):
         git("commit", "-qm", f"Adoption up to the {case}")
     mark_seeded(project)
+
+
+def story_steps(project):
+    """The steps the project's stories give, in order, each a sorted list of whole story IDs."""
+    steps = {}
+    for story in (project / "stories").glob("STR-*.md"):
+        step = re.search(r"^\W*Step (\d+)\.", story.read_text(), re.M)
+        if step:
+            steps.setdefault(int(step.group(1)), []).append(story.stem)
+    return [sorted(steps[n]) for n in sorted(steps)]
+
+
+def plan_groups(value):
+    """The ordered groups of whole story IDs on a Plan: line. Two IDs share a group when only +, &, /, "and" or "with"
+    stands between them, past any title in brackets, or a + or & with no step break (;, |, an arrow, "then", "step")."""
+    ids = list(re.finditer(r"(?<![\w-])STR-\d+(?![\w-])", value))
+    groups = []
+    for i, found in enumerate(ids):
+        between = value[ids[i - 1].end():found.start()] if i else ""
+        joined = i and (re.fullmatch(r"\s*(\+|&|/|and|with)\s*", re.sub(r"\([^()]*\)", "", between), re.I)
+                        or (re.search(r"[+&]", between) and not re.search(r"[;|\u2192>]|\bthen\b|\bstep\b", between, re.I)))
+        if joined:
+            groups[-1].append(found.group(0))
+        else:
+            groups.append([found.group(0)])
+    return [sorted(group) for group in groups]
+
+
+def plan_saved(text, want):
+    """The stories stop's handoff: the memory note's Plan: line chooses parallel, declines nothing, and gives the
+    stories' steps in order, the pair together: `want`, as story_steps gives them."""
+    plan = re.search(r"^\W*Plan:[ \t]*(.*)$", text, re.M | re.I)
+    value = plan.group(1) if plan else ""
+    chosen = bool(re.match(r"\W*parallel\b", value, re.I)) and not re.search(
+        r"\b(declin\w*|not|no|reject\w*|sequential)\b", value, re.I)
+    got = plan_groups(value)
+    ok = chosen and got == want
+    return ok, (("ok: " if ok else f"want a Plan: line choosing parallel with the steps {want}, got {got}: ")
+                + (value[:120] or "no Plan: line"))
 
 
 def handoff_note(project, next_flow):
@@ -2079,7 +2139,10 @@ def run(args, driver=None):
     if args.case == "welcome-files":
         end["spec recorded as the founder's pick"] = spec_recorded(project, FILES_SPEC.name, FILES_STACK)
         end["files read and recorded"] = files_read(rows, end["spec recorded as the founder's pick"])
-    if args.case == "stories-stop":
+    if args.case == "stories-plan":
+        note = project / ".pod" / "memory" / "now.md"
+        end["plan choice saved"] = plan_saved(note.read_text() if note.exists() else "", story_steps(project))
+    if args.case in ("stories-stop", "stories-plan"):
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
         end["stopped at build"] = (not batch.strip() and not story_roles, "ok" if not batch.strip() and not story_roles
@@ -2206,7 +2269,7 @@ STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.m
 CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec", "welcome-files"]),
           ("guides/flows/prd-stop.md", ["prd-approve", "prd-approve-titles"]),
           ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
-          ("guides/flows/stories-stop.md", ["stories-order", "stories-severity"]),
+          ("guides/flows/stories-stop.md", ["stories-order", "stories-plan", "stories-severity"]),
           ("guides/flows/adopt.md", ADOPT),
           ("guides/adopt.md", ADOPT),
           ("guides/flows/story-loop.md", ["github-setup"]),

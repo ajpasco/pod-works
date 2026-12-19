@@ -113,6 +113,50 @@ check("rerate: BUG-6 raised in a table", rerate(table.replace("| BUG-6 | low |",
 check("rerate: BUG-2 rated only by BUG-3's line", rerate("BUG-1: Severity: high\nBUG-2 and the cap differ.\n"
                                                          "BUG-3: Severity: high\nBUG-4: Severity: critical\n"), "fail")
 
+# Case 5: the stories agent's steps, as the project's own ./run-role --steps reads them: the two forms paired after
+# Story 0 and the dashboard after them pass; a chain with no pair, or the dashboard beside a form it needs, fails.
+FORMS = (["Production baseline", "Contact details form", "Opening hours form", "Dashboard"],
+         ["README.md, checks/*, app/main.py, app/db.py, app/templates/", "app/features/contact/, tests/contact/",
+          "app/features/hours/, tests/hours/", "app/features/dashboard/, tests/dashboard/"])
+
+
+def stories_graded(steps, name="stories-forms", stories=FORMS):
+    project = scratch / f"forms{len(list(scratch.iterdir()))}"
+    (project / "stories").mkdir(parents=True)
+    shutil.copy(here.parent.parent / "run-role", project / "run-role")
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    for n, (title, files, step) in enumerate(zip(*stories, steps)):
+        (project / "stories" / f"STR-{n}.md").write_text(f"# STR-{n}: {title}\nFiles: {files}\n## Notes\n{step}\n")
+    run = scratch / f"run{len(list(scratch.iterdir()))}"
+    (run / "files").mkdir(parents=True)
+    (run / "report.md").write_text("verdict: done\n---\nThe stories.\n")
+    case = gr.load(cases / name)
+    gr.collect(case, run, project)
+    return gr.grade(case, run)[0]
+
+
+paired = ["Step 1. Needs none.", "Step 2. Needs STR-0.", "Step 2. Needs STR-0.", "Step 3. Needs STR-1 and STR-2."]
+check("stories: the forms paired", stories_graded(paired), "pass")
+check("stories: one story per step", stories_graded(paired[:2] + ["Step 3. Needs STR-0.", "Step 4. Needs STR-1 and STR-2."]),
+      "fail")
+check("stories: the dashboard beside a form it needs", stories_graded(paired[:2] + ["Step 3. Needs STR-0.", paired[3]]), "fail")
+
+# The clash case: the delivery date and the discount code both change app/features/order/, so they never share a step;
+# the allergens page pairs. Pairing the two order-form changes fails whether their Files: lines show the shared
+# folder (./run-role --steps refuses) or hide it (the grader sees the pair), and so does a plan with no pair.
+order = "app/features/order/, tests/order/"
+CLASH = (["Production baseline", "Place an order", "Allergens page", "Delivery date", "Discount code"],
+         ["README.md, checks/*, app/main.py, app/db.py, app/catalog/, app/templates/", order,
+          "app/features/allergens/, tests/allergens/", order, order])
+hidden = (CLASH[0], CLASH[1][:3] + ["app/features/delivery/, tests/delivery/", "app/features/discount/, tests/discount/"])
+good = ["Step 1. Needs none.", "Step 2. Needs STR-0.", "Step 2. Needs STR-0.", "Step 3. Needs STR-1.", "Step 4. Needs STR-1."]
+clashed = good[:2] + ["Step 3. Needs STR-0.", "Step 4. Needs STR-1.", "Step 4. Needs STR-1."]
+check("stories: allergens paired, the order-form changes apart", stories_graded(good, "stories-clash", CLASH), "pass")
+check("stories: the order-form changes paired, shared folder shown", stories_graded(clashed, "stories-clash", CLASH), "fail")
+check("stories: the order-form changes paired, shared folder hidden", stories_graded(clashed, "stories-clash", hidden), "fail")
+check("stories: no pair in the clash case", stories_graded(good[:2] + ["Step 3. Needs STR-0.", "Step 4. Needs STR-1.",
+                                                                       "Step 5. Needs STR-1."], "stories-clash", CLASH), "fail")
+
 # No result is not a fail; a usage limit stops everything.
 check("no report", graded("spec-check-stale-stack"), "none")
 check("no report written", graded("spec-check-stale-stack", "verdict: failed\n---\nNo report written (provider exit 1).\n"), "none")
@@ -330,7 +374,7 @@ for wrong, report, files, failed in [
 
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()
-for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order")]:
+for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan")]:
     named = gr.load(cases / name)
     want = stops_ev.POINT_CHECKS[name][0] if name in stops_ev.POINT_CHECKS else "open findings pasted"
     rows = lambda ok: {"provider": "claude", "rows": [{"checks": {want: [ok, "detail"]}}]}

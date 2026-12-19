@@ -5,15 +5,15 @@ Test the story as a separate agent.
 ## Read
 
 - The story and its criteria in the trusted `docs/prd.md` from your prompt.
-- The latest build and QA reports for the story.
+- The story's latest build and QA reports.
 
 ## Do
 
-1. Start the story worktree app as a user.
+1. Start the story worktree app as a user, on ports `$POD_PORT` to `$POD_PORT`+9 and a freshly reset test database `$POD_DATABASE` when set.
 2. Run every test matrix row:
-   - Web: Default to Chromium only. Use headless Chromium with Playwright at 1280 and 390. Use the project's shared engines instead if the founder widened them. Use project Playwright or install it with `npm install --prefix <temp> playwright`. Run `<temp>/node_modules/.bin/playwright install <engines>` with those engines and place your script in `<temp>`. Set viewports with `page.setViewportSize`.
+   - Web: Default to Chromium only. Use headless Chromium with Playwright at 1280 and 390. Use the project's shared engines instead if the founder widened them. Use project Playwright or install: `npm install --prefix <temp> playwright`. Run `<temp>/node_modules/.bin/playwright install <engines>` and place your script in `<temp>`. Set viewports with `page.setViewportSize`.
    - Mobile: as `guides/mobile.md` says.
-   - Back end: against the running API.
+   - Back end: the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
 3. Compare results with `Expected`. Check screens against `## What` and the trusted `docs/mockup.html`. A difference is a defect.
 4. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
@@ -30,7 +30,7 @@ Write only the report and screenshots. For each defect give Severity, Category, 
 ## Hand back
 
 - `pass`: no critical or high defect. Report remaining defects.
-- `changes`: a critical or high defect. Build fixes blockers, then you recheck.
+- `changes`: a critical or high defect. Build fixes them; you recheck.
 - `blocked`: a row waits on something only the founder can allow. Name the row and what it needs.
 - `failed`: you could not start the app or run the rows; say why.
 
@@ -39,4 +39,4 @@ Write only the report and screenshots. For each defect give Severity, Category, 
 - Pass a row because the code or the unit tests look right. Run it.
 - Skip a row. A row you cannot run is a defect unless it is `blocked`.
 - Fix code or change tests.
-- Report a wish for a new feature as a defect.
+- Report a feature wish as a defect.

@@ -13,3 +13,4 @@ Any task screen.
 | missing DATABASE_URL in production | fails properly | refuses to start |
 | empty database | edge | migrations run |
 ## Notes
+Step 1. Needs none.
