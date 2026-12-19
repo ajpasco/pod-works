@@ -116,8 +116,9 @@ end check (`POINT_CHECKS`), or for `prd-approve-titles` the findings paste of a 
 link among the bug files; `stories-severity` asks the severity question at the stories stop. The six
 `adopt-*` cases seed Loaf (`tests/stops-eval/fixture/loaf/`), a small Flask app that `adopt.sh` lays
 out as `init --adopt` leaves it, on `batch/adopt` at one adoption decision each, with the canned survey
-and survey-check run. `tests/role-eval/cases/` holds a wrapper for each, and four role cases on the
-same app: `adopt-survey`, `adopt-check`, `adopt-story0-review` and `adopt-team-rules`. `--changed <ref>`
+and survey-check run; from the fit on, the canned stories has written Story 0. `tests/role-eval/cases/`
+holds a wrapper for each, and five role cases on the same app: `adopt-survey`, `adopt-check`,
+`adopt-story0-review`, `adopt-team-rules` and `adopt-stories`. `--changed <ref>`
 reads the files changed since `<ref>`, committed or not, and chooses from one table (`CHOOSE` in
 `tests/stops-eval/eval.py`): the welcome card chooses `welcome`, `welcome-spec` and `welcome-files`; the
 PRD, tier and stories cards their point cases, the adopt card and `guides/adopt.md` the `adopt-*` cases,

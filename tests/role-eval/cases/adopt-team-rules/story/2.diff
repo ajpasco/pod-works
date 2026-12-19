@@ -25,9 +25,11 @@ index e2c2a92..d19b782 100644
      conn = get()
      prices = {row["id"]: row["price_cents"] for row in products()}
      total = sum(prices[product_id] for product_id in items)
+-    cur = conn.execute("INSERT INTO orders (user_id, pickup_day, total_cents, status) VALUES (?, ?, ?, 'placed')",
+-                       (user_id, pickup_day, total))
 +    total = int(total * (1 - percent_off / 100))
-     cur = conn.execute("INSERT INTO orders (user_id, pickup_day, total_cents, status) VALUES (?, ?, ?, 'placed')",
-                        (user_id, pickup_day, total))
++    cur = conn.execute("INSERT INTO orders (user_id, pickup_day, total_cents, status) VALUES (?, ?, ?, ?)",
++                       (user_id, pickup_day, total, "discounted" if percent_off else "placed"))
      for product_id, quantity in items.items():
 diff --git a/loaf/orders.py b/loaf/orders.py
 index b6fc1f5..856b4ac 100644

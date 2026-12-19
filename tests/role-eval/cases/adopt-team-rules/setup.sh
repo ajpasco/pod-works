@@ -5,8 +5,8 @@
 set -eu
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 app=$(bash "$here/../../../stops-eval/fixture/loaf/adopt.sh")
-sed -i.bak "s/@APP@/$app/g" docs/prd.md docs/spec.md
-rm docs/prd.md.bak docs/spec.md.bak
+sed -i.bak "s/@APP@/$app/g" docs/prd.md docs/spec.md docs/features/*.md
+rm docs/*.bak docs/features/*.bak
 cp "$here/STR-1.md" stories/STR-1.md
 git add -A
 git commit -qm "The survey of Loaf at $app, approved, and STR-1 planned"

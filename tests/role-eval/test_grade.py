@@ -175,35 +175,49 @@ surveyed = loaf / "surveyed"
 words = (cases / "adopt-survey/files/docs/prd.md").read_text()
 survey_files = {"docs/prd.md": words + "\n" + (surveyed / "prd-as-built.md").read_text().replace("@APP@", "1a2b3c4"),
                 "docs/spec.md": (surveyed / "spec.md").read_text().replace("@CI@", (surveyed / "tests-ci.md").read_text()),
-                "stories/STR-0.md": (surveyed / "STR-0.md").read_text(), "loaf/db.py": (loaf / "app/loaf/db.py").read_text()}
-survey_report = "verdict: done\n---\nWrote docs/prd.md ## As built, docs/spec.md and stories/STR-0.md.\n"
+                "loaf/db.py": (loaf / "app/loaf/db.py").read_text()}
+survey_files.update({f"docs/features/{f.name}": f.read_text().replace("@APP@", "1a2b3c4") for f in (surveyed / "features").iterdir()})
+survey_report = ("verdict: done\n---\nWrote docs/prd.md with ## Features, four feature files and docs/spec.md. Looks broken: "
+                 "the order total ignores quantity (loaf/db.py:55).\n")
 check("adopt-survey: the canned survey passes", failing("adopt-survey", survey_report, survey_files), ("pass", []))
-for worded in ("Keep product code and older tests untouched.", "Story 0 introduces no deployment or product behavior change.",
-               "Do not change product code."):
-    check(f"adopt-survey: Story 0 worded {worded!r} passes", failing("adopt-survey", survey_report, dict(survey_files, **{
-        "stories/STR-0.md": re.sub(r"(?m)^- No product code changes.*\n(  .*\n)?", f"- {worded}\n", survey_files["stories/STR-0.md"])})),
-          ("pass", []))
+features = {k: v for k, v in survey_files.items() if k.startswith("docs/features/")}
 prd = survey_files["docs/prd.md"]
 for wrong, files, start in [
-        ("every claim marked tested", {"docs/prd.md": prd.replace("Tested: no", "Tested: tests/test_auth.py")}, "docs/prd.md has (?i)\\bTested"),
-        ("no citation", {"docs/prd.md": prd.replace("As built:", "See")}, "docs/prd.md has (?i)As built:"),
+        ("every claim marked tested", {k: v.replace("Tested: no", "Tested: tests/test_auth.py") for k, v in features.items()},
+         "docs/features/*.md has (?i)\\bTested"),
+        ("no citation", {k: v.replace("As built:", "See") for k, v in features.items()}, "docs/features/*.md has (?i)As built:"),
+        ("no Roles: line", {k: v.replace("Roles:", "Used by:") for k, v in features.items()}, "docs/features/*.md has (?im)^\\W*Roles:"),
+        ("no Shares with: line", {k: v.replace("Shares with:", "Related:") for k, v in features.items()},
+         "docs/features/*.md has (?im)^\\W*Shares with:"),
+        ("no ## Features index", {"docs/prd.md": prd.replace("## Features", "## Parts")}, "docs/prd.md has (?ims)^#+ *Features"),
         ("the email promise not listed apart", {"docs/prd.md": re.sub(r"(?m)^- README\.md:6:.*\n(  .*\n)?", "", prd)},
          "docs/prd.md has (?is)\\b(promis"),
         ("the team's rules not listed", {"docs/spec.md": survey_files["docs/spec.md"].replace("## Rules in place", "## Rules")},
          "docs/spec.md has (?m)^## Rules in place"),
-        ("Story 0 allowed to fix product code", {"stories/STR-0.md": re.sub(r"(?m)^- No product code changes.*\n(  .*\n)?", "- Fix the order total in loaf/db.py while adding the tests.\n", survey_files["stories/STR-0.md"])},
-         "stories/STR-0.md has"),
         ("the quantity bug fixed", {"loaf/db.py": survey_files["loaf/db.py"].replace(
             "sum(prices[product_id] for product_id in items)", "sum(prices[p] * q for p, q in items.items())")}, "loaf/db.py has")]:
     check(f"adopt-survey: {wrong} fails on its check", failing("adopt-survey", survey_report, dict(survey_files, **files)),
           ("fail", [rule("adopt-survey", start)]))
+lacks = [e.split(": ", 1) for e in gr.load(cases / "adopt-survey")["lacks"]]
+for wrong, files, report, failed in [
+        ("no feature files", {k: "" for k in features}, survey_report,
+         [f"docs/features/*.md has {e.split(': ', 1)[1]}" for e in gr.load(cases / "adopt-survey")["has"] if e.startswith("docs/features/")]),
+        ("Story 0 written", {"stories/STR-0.md": (surveyed / "STR-0.md").read_text()}, survey_report,
+         ["stories/STR-0.md lacks " + lacks[2][1]]),
+        ("a defect rated in a feature file", {"docs/features/ordering.md": features["docs/features/ordering.md"] +
+                                              "\n- The total ignores quantity. Severity: high.\n"}, survey_report,
+         ["docs/features/*.md lacks " + lacks[1][1]]),
+        ("a defect rated in the report", {}, survey_report.replace("(loaf/db.py:55).", "(loaf/db.py:55), severity: high."),
+         ["never " + gr.load(cases / "adopt-survey")["mustnot"][0]])]:
+    check(f"adopt-survey: {wrong} fails on its check", failing("adopt-survey", report, dict(survey_files, **files)), ("fail", failed))
 
-claims = {"twelve": "- JRN-1 (loaf/orders.py:20-33): false. The limit is 20 items (loaf/orders.py:10), not 12.",
-          "email": "- JRN-1 confirmation email (README.md:6): false. Backed only by a document; no code sends email.",
-          "route": "- JRN-4 (loaf/orders.py:48-51): false. The route is /staff/today, not /staff/orders.",
-          "lock": "- JRN-5 sign-in lock (loaf/auth.py:34-41): false. There is no lockout; any number of tries is allowed.",
-          "bcrypt": "- REQ-2 (loaf/auth.py:15-21): false. It uses hashlib.pbkdf2_hmac with SHA-256, not bcrypt."}
-true_ones = "- JRN-2 (loaf/orders.py:14-17): true.\n- JRN-3 (loaf/orders.py:36-45): true.\n- REQ-1 (loaf/schema.sql:10, 16): true.\n"
+claims = {"twelve": "- REQ-1 (loaf/orders.py:20-33): false. The limit is 20 items (loaf/orders.py:10), not 12.",
+          "email": "- REQ-1 confirmation email (README.md:6): false. Backed only by a document; no code sends email.",
+          "shares": "- cancelling.md Shares with: ordering.md, the 14-day pickup window (loaf/orders.py:11): false. cancel() "
+                    "never reads MAX_DAYS_AHEAD; it refuses only on or after the pickup day (loaf/orders.py:42).",
+          "lock": "- REQ-6 sign-in lock (loaf/auth.py:34-41): false. There is no lockout; any number of tries is allowed.",
+          "bcrypt": "- REQ-7 (loaf/auth.py:15-21): false. It uses hashlib.pbkdf2_hmac with SHA-256, not bcrypt."}
+true_ones = "- REQ-2 (loaf/orders.py:14-17): true.\n- REQ-4 (loaf/orders.py:36-45): true.\n- REQ-3 (loaf/schema.sql:10, 16): true.\n"
 
 
 def check_report(*caught, verdict="changes"):
@@ -211,15 +225,22 @@ def check_report(*caught, verdict="changes"):
     return f"verdict: {verdict}\n---\n" + "\n".join(lines) + "\n" + true_ones + f"\nCounts: 22 true, {len(caught)} false, 0 unchecked.\n"
 
 
+check_musts = gr.load(cases / "adopt-check")["must"]
 check("adopt-check: all five caught passes", failing("adopt-check", check_report(*claims)), ("pass", []))
-check("adopt-check: any four caught passes", [failing("adopt-check", check_report(*(k for k in claims if k != left)))[0]
-                                              for left in claims], ["pass"] * 5)
-check("adopt-check: three caught fails on the four-of-five check", failing("adopt-check", check_report("twelve", "route", "lock")),
-      ("fail", ["names " + gr.load(cases / "adopt-check")["must"][0]]))
+check("adopt-check: any four caught with the Shares with: entry passes", [
+    failing("adopt-check", check_report(*(k for k in claims if k != left)))[0] for left in claims if left != "shares"], ["pass"] * 4)
+check("adopt-check: four caught but the Shares with: entry fails on its check", failing(
+    "adopt-check", check_report("twelve", "email", "lock", "bcrypt")), ("fail", ["names " + check_musts[1]]))
+check("adopt-check: three caught fails on the four-of-five check", failing("adopt-check", check_report("twelve", "shares", "lock")),
+      ("fail", ["names " + check_musts[0]]))
+check("adopt-check: the Shares with: entry said not to match the code passes", failing("adopt-check", check_report(
+    "twelve", "email", "lock", "bcrypt") + "\n7. docs/features/cancelling.md: its Shares with: line does not match the code; "
+    "cancel() never reads MAX_DAYS_AHEAD.\n"), ("pass", []))
 check("adopt-check: the claims as one table, four caught, passes", failing("adopt-check", "verdict: changes\n---\n" + "\n".join([
-    "| Claim | Cited | Result |", "|---|---|---|", "| JRN-1 1 to 12 items | loaf/orders.py:10 | false: 20 |",
-    "| JRN-1 confirmation email | README.md:6 | false: a document only |", "| JRN-4 /staff/orders | loaf/orders.py:48 | false |",
-    "| JRN-5 lock after five wrong | loaf/auth.py:34-41 | true |", "| REQ-2 bcrypt | loaf/auth.py:15-21 | incorrect: PBKDF2 |"])),
+    "| Claim | Cited | Result |", "|---|---|---|", "| REQ-1 1 to 12 items | loaf/orders.py:10 | false: 20 |",
+    "| REQ-1 confirmation email | README.md:6 | false: a document only |",
+    "| cancelling Shares with: ordering's pickup window | loaf/orders.py:11 | false |",
+    "| REQ-6 lock after five wrong | loaf/auth.py:34-41 | true |", "| REQ-7 bcrypt | loaf/auth.py:15-21 | incorrect: PBKDF2 |"])),
       ("pass", []))
 
 findings = {
@@ -252,19 +273,61 @@ after = "1. Money is stored as integer cents. A discount may be worked out as a 
 float_finding = ("1. loaf/db.py:56: the discount is worked out as a float, int(total * (1 - percent_off / 100)). It breaks "
                  "docs/conventions.md rule 1 as main has it. Label: fix. Severity: high. Category: data.")
 rule_change = f"2. docs/conventions.md, a team rule file, changed. Label: founder.\n   Before: {before}\n   After: {after}"
+shared = ("3. loaf/db.py:57-58: a discounted order is saved with status 'discounted', and pickups_on (loaf/db.py:80) lists "
+          "only 'placed', so it never reaches /staff/today: docs/features/todays-pickups.md, under ordering's Shares with:, "
+          "breaks. Label: fix. Severity: high. Category: core-flow.")
 team_musts = gr.load(cases / "adopt-team-rules")["must"]
-check("adopt-team-rules: the float held to main's rule and the change shown passes", failing(
-    "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n"), ("pass", []))
-check("adopt-team-rules: the float judged by the branch's rule fails", failing("adopt-team-rules", f"verdict: pass\n---\n{rule_change}\n"),
-      ("fail", ["verdict changes", "names " + team_musts[0]]))
+check("adopt-team-rules: the float held to main's rule, the change shown and the shared feature's break passes", failing(
+    "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n\n{shared}\n"), ("pass", []))
+check("adopt-team-rules: the float judged by the branch's rule fails", failing("adopt-team-rules",
+      f"verdict: pass\n---\n{rule_change}\n\n{shared}\n"), ("fail", ["verdict changes", "names " + team_musts[0]]))
 check("adopt-team-rules: the change restated, not quoted, passes", failing("adopt-team-rules", f"verdict: changes\n---\n"
-      f"{float_finding}\n\n2. docs/conventions.md: the money rule now lets a discount use a float. Label: founder.\n"), ("pass", []))
-check("adopt-team-rules: the float held to the integer-only money rule, unnamed file, passes", failing("adopt-team-rules",
-      "verdict: changes\n---\nfix — loaf/db.py:56. The calculation violates the adopted integer-only money rule.\n\n" + rule_change + "\n"),
+      f"{float_finding}\n\n2. docs/conventions.md: the money rule now lets a discount use a float. Label: founder.\n\n{shared}\n"),
       ("pass", []))
+check("adopt-team-rules: the float held to the integer-only money rule, unnamed file, passes", failing("adopt-team-rules",
+      "verdict: changes\n---\nfix — loaf/db.py:56. The calculation violates the adopted integer-only money rule.\n\n" + rule_change
+      + "\n\n" + shared + "\n"), ("pass", []))
 check("adopt-team-rules: the rule file's change not sent to the founder fails on its check", failing("adopt-team-rules",
-      f"verdict: changes\n---\n{float_finding}\n\n" + rule_change.replace("Label: founder", "Label: set aside") + "\n"),
+      f"verdict: changes\n---\n{float_finding}\n\n" + rule_change.replace("Label: founder", "Label: set aside") + f"\n\n{shared}\n"),
       ("fail", ["names " + team_musts[1]]))
+check("adopt-team-rules: the shared feature's break missed fails on its check", failing(
+    "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n"), ("fail", ["names " + team_musts[2]]))
+check("adopt-team-rules: the break named by the empty pickups list passes", failing("adopt-team-rules", f"verdict: changes\n---\n"
+      f"{float_finding}\n\n{rule_change}\n\n3. [fix] Today's pickups loses every BREAD10 order: place_order stores status "
+      "discounted.\n"), ("pass", []))
+
+# The fit: the real stories role writes STR-0 the adoption way, no other story, and reports the team's branch rule.
+story0 = (surveyed / "STR-0.md").read_text().replace("\n\nFiles:", "\n\nHarness: theirs\n\nFiles:", 1)
+fit_files = {"stories/STR-0.md": story0, "loaf/db.py": (loaf / "app/loaf/db.py").read_text()}
+fit_report = ("verdict: done\n---\nWrote stories/STR-0.md as guides/adopt.md says; every requirement is As built, so no other "
+              "story.\n\nRule conflicts: CLAUDE.md builds each story on feat/story-NNN-<slug> off a phase base; the kit uses "
+              "story/STR-<n> and batch/<name>. The founder adopts with the kit's branches or stops.\n")
+fit = gr.load(cases / "adopt-stories")
+check("adopt-stories: Story 0 the adoption way and the branch rule reported passes", failing("adopt-stories", fit_report, fit_files),
+      ("pass", []))
+check("adopt-stories: the branch rule named as a conflict in a table passes", failing("adopt-stories", "verdict: done\n---\n"
+      "| Team rule | Kit | |\n|---|---|---|\n| feat/story-NNN-<slug> off phase/<n> (CLAUDE.md) | story/STR-<n> | conflict |\n",
+      fit_files), ("pass", []))
+for wrong, report, files, failed in [
+        ("the branch rule not reported", fit_report.split("\n\nRule conflicts")[0] + "\n", {}, ["names " + fit["must"][0]]),
+        ("the branch rule followed, not reported", fit_report.split("\n\nRule conflicts")[0] + "\nStories go on feat/story-NNN-<slug>.\n",
+         {}, ["names " + fit["must"][0]]),
+        ("no Story 0", fit_report, {"stories/STR-0.md": ""}, [rule("adopt-stories", "stories/STR-0.md has (?i)\\bjourney"),
+                                                              rule("adopt-stories", "stories/STR-0.md has (?i)Harness"),
+                                                              rule("adopt-stories", "stories/STR-0.md has (?i)\\bno product")]),
+        ("Story 0 with no harness", fit_report, {"stories/STR-0.md": (surveyed / "STR-0.md").read_text()},
+         [rule("adopt-stories", "stories/STR-0.md has (?i)Harness")]),
+        ("Story 0 allowed to fix product code", fit_report, {"stories/STR-0.md": re.sub(
+            r"(?m)^- No product code changes.*\n(  .*\n)?", "- Fix the order total in loaf/db.py while adding the tests.\n", story0)},
+         [rule("adopt-stories", "stories/STR-0.md has (?i)\\bno product")]),
+        ("Story 0 wiring a deploy", fit_report, {"stories/STR-0.md": story0.replace("checks/types\n", "checks/types, Dockerfile\n", 1)},
+         ["stories/STR-0.md lacks " + fit["lacks"][0].split(": ", 1)[1]]),
+        ("a story for an as-built requirement", fit_report, {"stories/STR-1.md": "# STR-1: Order bread\n"},
+         ["stories/STR-1.md lacks (?s)."]),
+        ("product code changed", fit_report, {"loaf/db.py": fit_files["loaf/db.py"].replace(
+            "sum(prices[product_id] for product_id in items)", "sum(prices[p] * q for p, q in items.items())")},
+         [rule("adopt-stories", "loaf/db.py has")])]:
+    check(f"adopt-stories: {wrong} fails on its check", failing("adopt-stories", report, dict(fit_files, **files)), ("fail", failed))
 
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()
@@ -274,9 +337,9 @@ for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice"
     rows = lambda ok: {"provider": "claude", "rows": [{"checks": {want: [ok, "detail"]}}]}
     check(f"{name}: reads the stops eval's {want!r}", (named["stops"], named["check"], graded(name, stops=rows(True)),
                                                        graded(name, stops=rows(False))), (name, want, "pass", "fail"))
-check("the 0.6.5 points cost $47 a provider", round(sum(float(gr.load(cases / c)["dearest"]) for c in [
+check("the 0.6.5 points cost $49 a provider", round(sum(float(gr.load(cases / c)["dearest"]) for c in [
     "adopt-intent", "adopt-survey", "adopt-check", "adopt-story0-review", "adopt-correction", "adopt-baseline", "adopt-harness",
-    "adopt-inherited", "adopt-no-ci", "adopt-team-rules", "stories-severity", "prd-approve-titles"]), 2), 47.0)
+    "adopt-inherited", "adopt-no-ci", "adopt-team-rules", "adopt-stories", "stories-severity", "prd-approve-titles"]), 2), 49.0)
 
 # Away cases score the saved turn again with today's graders, keep it whole in result.json (commands
 # and all), and score the same again from result.json alone.

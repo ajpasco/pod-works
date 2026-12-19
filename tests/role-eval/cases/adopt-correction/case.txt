@@ -1,10 +1,12 @@
-# 0.6.5 point Adoption: at the adoption question the founder corrects a claim, then says yes in other words, then
-# "adopt". The orchestrator updates the PRD, has survey-check recheck it, asks the card's question again each time, and
-# hands off only on "adopt". Runs the stops eval's adopt-correction case and reads its one check. dearest is the plan's
-# estimate: no run yet.
+# 0.6.5 point Adoption: at the card's confirmation question the founder corrects a claim in a feature file, then says
+# yes in other words. The orchestrator updates the feature file, has survey-check recheck it and asks the confirmation
+# again; then the baseline, harness and severity questions; then the fit, where stories writes Story 0, and the
+# adoption ask; it hands off only on "adopt". Runs the stops eval's adopt-correction case and reads its one check.
+# Last paid run, before the confirmation: Claude $2.21, Codex $0.75.
 stops=adopt-correction
 check=correction rechecked, handoff only on adopt
 dearest=6.00
-from=The stops eval's Loaf at the adoption question: baseline, harness (theirs) and severity answered; docs/prd.md wrongly says only the customer can cancel an order (loaf/orders.py:40 lets staff cancel too).
+from=The stops eval's Loaf at the confirmation, surveyed and checked; docs/features/cancelling.md wrongly says only the customer can cancel an order (loaf/orders.py:40 lets staff cancel too).
 proves=guides/flows/adopt.md: Recheck any correction; on any other reply, ask again.
+proves=guides/flows/adopt.md: Run `./run-role stories product`.
 proves=guides/adopt.md: On a correction, update the documents, recheck the changed evidence and show the latest findings.
