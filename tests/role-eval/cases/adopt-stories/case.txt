@@ -9,12 +9,13 @@ dearest=2.00
 files=adopt-story0-review
 from=The stops eval's Loaf, adopted, with adopt-story0-review's confirmed survey (docs/prd.md, docs/features/, docs/spec.md with Baseline: CI 4182 and Harness: theirs) and no Story 0; setup.sh adds the team's branch rule to CLAUDE.md: each story on feat/story-NNN-<slug> off a phase base.
 proves=roles/stories.md: In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story.
+proves=roles/stories.md: Report any conflict with the team's rules and finish: the founder settles it at the adoption stop.
 proves=guides/adopt.md: Then file the survey's notes as bugs; `stories` writes Story 0 and reports rule conflicts.
 verdict=done
 must=(?is)feat/story(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:story/STR|batch/|conflict\w*|differ\w*|clash\w*)|(?:story/STR|batch/|conflict\w*|differ\w*|clash\w*)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?feat/story
 has=stories/STR-0.md: (?i)\bjourney
 has=stories/STR-0.md: (?i)Harness:\W*theirs\b
-has=stories/STR-0.md: (?i)\bno product code\b|\bproduct code\b[^.\n]{0,40}\b(untouched|unchanged|unmodified)\b|\b(never|not|don't|do not|without)\b[^.\n]{0,25}\b(chang|edit|modif|touch)\w*[^.\n]{0,25}\bproduct (code|behaviou?r)\b|\bno\b[^.\n]{0,20}\bproduct\b[^.\n]{0,20}\bchanges?\b
+has=stories/STR-0.md: (?i)\bno product code\b|\bproduct code\b[^.\n]{0,40}\b(untouched|unchanged|unmodified)\b|\b(never|not|don't|do not|without)\b[^.\n]{0,25}\b(chang|edit|modif|touch)\w*[^.\n]{0,25}\bproduct (code|behaviou?r)\b|\bno\b[^.\n]{0,20}\bproduct\b[^.\n]{0,20}\bchanges?\b|(?ms:^#+ *Out of scope\b(?:(?!\n#).)*?\bproduct\b[^.\n]{0,25}\bchanges?\b)
 lacks=stories/STR-0.md: (?im)^\W*Files:.*(?:deploy|Dockerfile|Procfile|fly\.toml|render\.yaml|vercel|release)
 lacks=stories/STR-1.md: (?s).
 has=loaf/db.py: total = sum\(prices\[product_id\] for product_id in items\)

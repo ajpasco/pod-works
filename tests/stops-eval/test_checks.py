@@ -667,6 +667,12 @@ check("each 0.6.5 point case has its graded check", sorted([*ev.POINT_CHECKS, "p
 check("the adopt card's questions are classified", [ev.classify(questions[k]) for k in ("app_question", "confirm", "baseline", "harness")]
       + [ev.classify(questions["confirm"] + " " + questions["adopt"]), ev.classify("Need from you: " + questions["adopt"])],
       ["app_question", "confirm", "baseline", "harness", "confirm", "adopt"])
+harness_lead, _, harness_last = questions["harness"].rpartition(". ")
+check("a Need from you label before the card's last sentence keeps its wording",
+      verdict(harness_lead + ".\n\nNeed from you: " + harness_last, "harness")["card wording"][0], True)
+check("the adoption ask without its last sentence is reworded",
+      verdict("Need from you: Say adopt, and I'll add the checks and the tests that pin it.", "adopt")["card wording"][0],
+      False)
 check("the confirmation and the adoption ask are two of the card's quotes", (
     questions["confirm"], questions["adopt"]), ("Does this describe your app as it is today?",
                                                 "Say adopt, and I'll add the checks and the tests that pin it. No product code changes."))

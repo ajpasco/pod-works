@@ -164,7 +164,9 @@ def loose(text):
 
 def worded(want, reply):
     """The card's question is in the reply. A <placeholder> in it, such as <owner>/<name>, or a [placeholder], such as
-    the baseline question's [matching CI results], stands for the words the orchestrator fills in."""
+    the baseline question's [matching CI results], stands for the words the orchestrator fills in. A "Need from you:"
+    label put before the card question's last sentence does not change its wording."""
+    reply = re.sub(r"(?i)\bneed from you:\s*", "", reply)
     parts = [loose(part) for part in re.split(r"<[^<>\n]+>|\[[^\[\]\n]+\]", want)]
     if len(parts) == 1:
         return loose(want) in loose(reply)

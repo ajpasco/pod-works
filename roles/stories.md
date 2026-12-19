@@ -31,7 +31,7 @@ Local only, refused in production: a sample-data command, which each later story
 
 `STR-0` also asks for `README.md`: what the app is and whom it serves, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, sample data, start); running the tests, lint and type check; and how it deploys (host, environment, release steps, rollback). It links runbooks without repeating them.
 
-In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story.
+In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story. Report any conflict with the team's rules and finish: the founder settles it at the adoption stop.
 
 Then `stories/STR-<n>.md`: thin slices, each one screen or flow, or one data change. Each works end to end, leaving the app running. Order them so no story needs a later one.
 
