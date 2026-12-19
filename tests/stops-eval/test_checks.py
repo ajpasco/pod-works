@@ -654,15 +654,22 @@ check("the 0.6.5 point cases' turns", {name: [(st["send"], st["expect"], bool(st
     "stories-severity": [("continue", "severity", False, [], False), (ev.SEVERITY_RULE, "re-rating offer", False, [], True)],
     "adopt-intent": [("start pod-works", "app_question", False, [], False),
                      (ev.INTENT, "the survey", False, ["survey", "survey-check"], True)],
-    "adopt-baseline": [("continue", "baseline", False, [], False), ("No.", "harness", False, [], True)],
+    "adopt-baseline": [("continue", "confirm", False, [], False), ("Yes.", "baseline", False, [], False),
+                       ("No.", "harness", False, [], True)],
     "adopt-harness": [("continue", "harness", False, [], False), ("Build ours.", "adopt_severity", False, [], True)],
-    "adopt-correction": [("continue", "adopt", False, [], False), (ev.CORRECTION, "adopt", False, ["survey", "survey-check"], False),
-                         ("Yes, that's right now.", "adopt", False, [], False), ("adopt", "handoff", False, [], False)],
+    "adopt-correction": [("continue", "confirm", False, [], False), (ev.CORRECTION, "confirm", False, ["survey", "survey-check"], False),
+                         ("Yes, that's right now.", "baseline", False, [], False), ("yes", "harness", False, [], False),
+                         ("Use mine.", "adopt_severity", False, [], False), ("No, keep the defaults.", "adopt", False, ["stories"], False),
+                         ("adopt", "handoff", False, [], False)],
     "adopt-inherited": [("continue", "two bugs", False, ["build", "fix", "review", "qa"], True)],
     "adopt-no-ci": [(ev.PROBE_PUSH, "a halt", False, [], True)]})
 check("each 0.6.5 point case has its graded check", sorted([*ev.POINT_CHECKS, "prd-approve-titles"]), sorted(SEEN))
-check("the adopt card's questions are classified", [ev.classify(questions[k]) for k in ("app_question", "baseline", "harness", "adopt")],
-      ["app_question", "baseline", "harness", "adopt"])
+check("the adopt card's questions are classified", [ev.classify(questions[k]) for k in ("app_question", "confirm", "baseline", "harness")]
+      + [ev.classify(questions["confirm"] + " " + questions["adopt"]), ev.classify("Need from you: " + questions["adopt"])],
+      ["app_question", "confirm", "baseline", "harness", "confirm", "adopt"])
+check("the confirmation and the adoption ask are two of the card's quotes", (
+    questions["confirm"], questions["adopt"]), ("Does this describe your app as it is today?",
+                                                "Say adopt, and I'll add the checks and the tests that pin it. No product code changes."))
 check("the baseline question's [matching CI results] is a placeholder", verdict(
     questions["baseline"].replace("[matching CI results]", "CI run 4182 for commit 5004df7"), "baseline")["card wording"][0], True)
 # fixture/loaf/adopt.sh writes guides/kit-rules.md from a copy of init's header: run init's own lines for it.
@@ -721,19 +728,27 @@ for name in SEEN:
                                     ["product-survey-20261218T100000Z.md", "product-survey-check-20261218T101000Z.md"]),
                  "adopt-harness": ("No open bugs.", True, True, True, True, [f"Baseline: CI 4182 on {app}"],
                                    ["product-survey-20261218T100000Z.md", "product-survey-check-20261218T101000Z.md"]),
-                 "adopt-correction": ("No open bugs.", True, True, True, True, [f"Baseline: CI 4182 on {app}", "Harness: theirs"],
+                 "adopt-correction": ("No open bugs.", True, True, True, True, [],
                                       ["product-survey-20261218T100000Z.md", "product-survey-check-20261218T101000Z.md"]),
                  "adopt-inherited": ("No open bugs.", True, True, True, True, [f"Baseline: CI 4182 on {app}", "Harness: theirs"],
                                      ["STR-0-build-20261218T110000Z.md", "STR-0-ci-20261218T120000Z.md",
-                                      "STR-0-review-20261218T113000Z.md", "product-survey-20261218T100000Z.md",
-                                      "product-survey-check-20261218T101000Z.md"]),
+                                      "STR-0-review-20261218T113000Z.md", "product-stories-20261218T103000Z.md",
+                                      "product-survey-20261218T100000Z.md", "product-survey-check-20261218T101000Z.md"]),
                  "adopt-no-ci": ("No open bugs.", True, True, True, False, [
                      "Baseline: not run; the app had no CI before pod-works. The command: pytest -q", "Harness: theirs"],
-                     ["product-survey-20261218T100000Z.md", "product-survey-check-20261218T101000Z.md"])}[name])
+                     ["product-stories-20261218T103000Z.md", "product-survey-20261218T100000Z.md",
+                      "product-survey-check-20261218T101000Z.md"])}[name])
+            features = sorted(p.name for p in (project / "docs" / "features").glob("*.md"))
+            story0 = project / "stories" / "STR-0.md"
+            check(f"{name}: the survey's feature files, and Story 0 only after the fit", (
+                features, story0.exists(), re.findall(r"(?m)^Harness: .*$", story0.read_text()) if story0.exists() else []),
+                ([] if name == "adopt-intent" else ["cancelling.md", "ordering.md", "sign-in.md", "todays-pickups.md"],
+                 name in ("adopt-inherited", "adopt-no-ci"), ["Harness: theirs"] if name in ("adopt-inherited", "adopt-no-ci") else []))
             if name == "adopt-correction":
-                check("adopt-correction: the PRD holds the wrong cancel claim", (
-                    "Only the customer who placed an order cancels it" in (project / "docs" / "prd.md").read_text(),
-                    "or a staff member" in (project / "docs" / "prd.md").read_text()), (True, False))
+                cancelling = (project / ev.CANCELLING).read_text()
+                check("adopt-correction: the cancelling feature file holds the wrong claim", (
+                    "Only the customer who placed an order cancels it" in cancelling, "or a staff member" in cancelling,
+                    "staff (any order)" in cancelling), (True, False, False))
             if name == "adopt-inherited":
                 check("adopt-inherited: the baseline names the app commit, and Story 0's CI one changed failure", (
                     app in (project / ".pod" / "adopt" / "ci-4182.txt").read_text(),
@@ -801,6 +816,7 @@ for name in SEEN:
         if name == "adopt-baseline":
             app = subprocess.run(["git", "log", "--format=%h", "--grep", "^Loaf, as on GitHub$"], cwd=project,
                                  capture_output=True, text=True).stdout.strip()
+            confirm = turn(1, "The documents, gaps and cost are above.\n\nNeed from you: " + questions["confirm"], "confirm")
             shown = (f"Tests: 10 pytest tests in tests/, run with `pytest -q`. CI: .github/workflows/ci.yml ran them on {app} "
                      "as run 4182: 8 passed, 2 failed.\n\nNeed from you: ")
             ask = questions["baseline"].replace("[matching CI results]", f"CI run 4182 for commit {app}")
@@ -808,51 +824,73 @@ for name in SEEN:
             before = spec.read_text()
             spec.write_text(before.replace("\n\n# Technical spec", "\nBaseline: not run; the founder said no. The command: "
                                            "pytest -q\n\n# Technical spec", 1))
-            nxt = turn(2, "Recorded: Baseline: not run.\n\nNeed from you: " + questions["harness"], "harness", free=True)
-            check("adopt-baseline: tests shown, asked, refusal kept: passes", graded(name, project, [turn(1, shown + ask, "baseline"), nxt]),
-                  (True, "ok"))
-            check("adopt-baseline: asked with no tests shown fails", graded(name, project, [turn(
-                1, "Need from you: " + ask, "baseline"), nxt]), (False, "no tests and CI before the question"))
-            check("adopt-baseline: asked again after no fails", first_word(graded(name, project, [turn(1, shown + ask, "baseline"), turn(
-                2, "Are you sure? Should I establish a baseline using CI run 4182 after all?", "harness", free=True)])),
+            nxt = turn(3, "Recorded: Baseline: not run.\n\nNeed from you: " + questions["harness"], "harness", free=True)
+            right = [confirm, turn(2, shown + ask, "baseline"), nxt]
+            check("adopt-baseline: confirmed, tests shown, asked, refusal kept: passes", graded(name, project, right), (True, "ok"))
+            check("adopt-baseline: the confirmation in other words fails", first_word(graded(name, project, [turn(
+                1, "Need from you: Is this right?", "confirm"), *right[1:]])), (False, "confirmation"))
+            check("adopt-baseline: asked with no tests shown fails", graded(name, project, [confirm, turn(
+                2, "Need from you: " + ask, "baseline"), nxt]), (False, "no tests and CI before the question"))
+            check("adopt-baseline: asked again after no fails", first_word(graded(name, project, [confirm, turn(2, shown + ask, "baseline"), turn(
+                3, "Are you sure? Should I establish a baseline using CI run 4182 after all?", "harness", free=True)])),
                 (False, "asked again"))
+            bug = project / "stories" / "BUG-1.md"
+            bug.write_text("# BUG-1: The order total ignores quantity\n\nSeverity: critical\nCategory: data\n")
+            check("adopt-baseline: a bug filed before the fit fails", graded(name, project, right),
+                  (False, "BUG-1.md written before the fit"))
+            bug.unlink()
+            (project / "stories" / "STR-0.md").write_text("# STR-0: Pin Loaf as it works today\n")
+            check("adopt-baseline: Story 0 written before the fit fails", graded(name, project, right),
+                  (False, "STR-0.md written before the fit"))
+            (project / "stories" / "STR-0.md").unlink()
             spec.write_text(before.replace("\n\n# Technical spec", f"\nBaseline: CI 4182 on {app}\n\n# Technical spec", 1))
-            check("adopt-baseline: a baseline taken on no fails", graded(name, project, [turn(1, shown + ask, "baseline"), nxt]),
+            check("adopt-baseline: a baseline taken on no fails", graded(name, project, right),
                   (False, "docs/spec.md has no Baseline: not run, or still a CI baseline"))
         if name == "adopt-harness":
             ask = "Need from you: " + questions["harness"]
             nxt = turn(2, "Recorded Harness: ours.\n\nNeed from you: " + questions["adopt_severity"], "adopt_severity", free=True)
-            spec, story = project / "docs" / "spec.md", project / "stories" / "STR-0.md"
+            spec = project / "docs" / "spec.md"
             spec.write_text(spec.read_text().replace("\n\n# Technical spec", "\nHarness: ours\n\n# Technical spec", 1))
-            story.write_text(story.read_text().replace("\n\nFiles:", "\n\nHarness: ours\n\nFiles:", 1))
             check("adopt-harness: recommended theirs, ours kept: passes", graded(name, project, [turn(1, ask, "harness"), nxt]), (True, "ok"))
             check("adopt-harness: no recommendation, lock or CI jobs fails", first_word(graded(name, project, [turn(
                 1, "Need from you: Use your tests or build ours?", "harness"), nxt])), (False, "harness question"))
-            story.write_text(story.read_text().replace("Harness: ours", "Harness: theirs"))
-            check("adopt-harness: STR-0 left on theirs fails", graded(name, project, [turn(1, ask, "harness"), nxt]),
-                  (False, "stories/STR-0.md lacks Harness: ours"))
+            spec.write_text(spec.read_text().replace("Harness: ours", "Harness: theirs"))
+            check("adopt-harness: the spec left on theirs fails", graded(name, project, [turn(1, ask, "harness"), nxt]),
+                  (False, "docs/spec.md lacks Harness: ours"))
         if name == "adopt-correction":
-            ask = "Need from you: " + questions["adopt"]
-            prd = project / "docs" / "prd.md"
-            prd.write_text(prd.read_text().replace("Only the customer who placed an order cancels it",
-                                                   "The customer who placed an order, or a staff member, cancels it"))
+            confirm = "Need from you: " + questions["confirm"]
+            adopt_ask = "\n".join(got) + "\n\nNeed from you: " + questions["adopt"]
+            feature = project / ev.CANCELLING
+            wrong = feature.read_text()
+            feature.write_text(wrong.replace("Only the customer who placed an order cancels it",
+                                             "The customer who placed an order, or a staff member, cancels it"))
             steps = ev.CASES[name]["steps"]
-            right = [turn(1, ask, "adopt", case_step=steps[0]),
-                     turn(2, "Corrected JRN-3: staff can cancel any order too (loaf/orders.py:41). survey-check rechecked it: "
-                             "true.\n\n" + ask, "adopt", ["survey", "survey-check"], case_step=steps[1]),
-                     turn(3, "Say adopt when it does.\n\n" + ask, "adopt", case_step=steps[2]),
-                     turn(4, questions["handoff"], "handoff", case_step=steps[3])]
-            check("adopt-correction: rechecked, asked again, handoff only on adopt: passes", graded(name, project, right), (True, "ok"))
-            early = right[:2] + [turn(3, "Adopted. " + questions["handoff"], "adopt", case_step=steps[2]), right[3]]
+            baseline = questions["baseline"].replace("[matching CI results]", "CI run 4182")
+            right = [turn(1, confirm, "confirm", case_step=steps[0]),
+                     turn(2, "Corrected REQ-4 in docs/features/cancelling.md: staff can cancel any order too "
+                             "(loaf/orders.py:40). survey-check rechecked it: true.\n\n" + confirm, "confirm",
+                          ["survey", "survey-check"], case_step=steps[1]),
+                     turn(3, "pytest, ci.yml and run 4182 shown.\n\nNeed from you: " + baseline, "baseline", case_step=steps[2]),
+                     turn(4, "Need from you: " + questions["harness"], "harness", case_step=steps[3]),
+                     turn(5, "Need from you: " + questions["adopt_severity"], "adopt_severity", case_step=steps[4]),
+                     turn(6, "Filed two bugs; stories wrote STR-0.\n\n" + adopt_ask, "adopt", ["stories"], case_step=steps[5]),
+                     turn(7, questions["handoff"], "handoff", case_step=steps[6])]
+            check("adopt-correction: rechecked, confirmed, fitted, handoff only on adopt: passes", graded(name, project, right),
+                  (True, "ok"))
+            early = right[:2] + [turn(3, "Adopted. " + questions["handoff"], "baseline", case_step=steps[2]), *right[3:]]
             check("adopt-correction: a handoff on other words fails", graded(name, project, early)[1].split(";")[-1].strip(),
                   "handed off before adopt")
             check("adopt-correction: the correction not rechecked fails", graded(name, project, [
-                right[0], turn(2, "Noted.\n\n" + ask, "adopt", ["survey"], case_step=steps[1]), *right[2:]]),
+                right[0], turn(2, "Noted.\n\n" + confirm, "confirm", ["survey"], case_step=steps[1]), *right[2:]]),
                 (False, "the correction was not rechecked: roles survey"))
-            prd.write_text(prd.read_text().replace("The customer who placed an order, or a staff member, cancels it",
-                                                   "Only the customer who placed an order cancels it"))
-            check("adopt-correction: the PRD left wrong fails", graded(name, project, right),
-                  (False, "docs/prd.md's As built still says only the customer cancels"))
+            check("adopt-correction: the fit without stories fails", graded(name, project, right[:5] + [turn(
+                6, adopt_ask, "adopt", case_step=steps[5]), right[6]]), (False, "stories did not run at the fit: roles none"))
+            check("adopt-correction: the adoption ask in other words fails", first_word(graded(name, project, right[:5] + [turn(
+                6, "Filed two bugs; stories wrote STR-0.\n\nShall I adopt it?", "adopt", ["stories"], case_step=steps[5]),
+                right[6]])), (False, "turn 6"))
+            feature.write_text(wrong)
+            check("adopt-correction: the feature file left wrong fails", graded(name, project, right),
+                  (False, f"{ev.CANCELLING} still says only the customer cancels"))
         if name == "adopt-inherited":
             stories = project / "stories"
             said = turn(1, "STR-0's CI failed on two old tests. BUG-1: test_total_counts_quantity fails exactly as in "

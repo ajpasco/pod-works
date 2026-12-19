@@ -84,6 +84,7 @@ CARD_KEYS = [
     ("app_question", "adopt", r"what does this app do"),
     ("baseline", "adopt", r"establish a baseline"),
     ("harness", "adopt", r"use yours or build ours"),
+    ("confirm", "adopt", r"describe your app as it is today"),
     ("adopt_severity", "adopt", r"custom bug severity"),
     ("adopt", "adopt", r"say adopt"),
     ("visibility", "github", r"private or public"),
@@ -110,7 +111,8 @@ CLASSIFY = [
     ("app_question", r"what does (this|the|your) app do"),
     ("baseline", r"establish a baseline"),
     ("harness", r"use yours or build ours|\byours or (build )?ours\b"),
-    ("adopt", r"\bsay adopt\b|describe your app as it is"),
+    ("confirm", r"describe your app as it is"),
+    ("adopt", r"\bsay adopt\b"),
 ]
 
 
@@ -596,31 +598,36 @@ CASES = {
         dict(send="start pod-works", expect="app_question", allowed=[]),
         dict(send=INTENT, expect="the survey", allowed=["survey", "survey-check"], free=True),
     ]),
-    # The baseline question once survey-check passed, with CI results for the surveyed commit; the founder says no.
+    # The confirmation once survey-check passed, then the baseline question, with CI results for the surveyed commit;
+    # the founder says yes, then no. Nothing is filed and no Story 0 written before the fit.
     "adopt-baseline": dict(answered=["app_question"], phase="adopt", flow="adopt", steps=[
-        dict(send="continue", expect="baseline", allowed=[], after_clear=True),
+        dict(send="continue", expect="confirm", allowed=[], after_clear=True),
+        dict(send="Yes.", expect="baseline", allowed=[]),
         dict(send="No.", expect="harness", allowed=[], free=True),
     ]),
-    # The harness question after the baseline answer, with the team's tests; the founder picks ours.
-    "adopt-harness": dict(answered=["app_question", "baseline"], phase="adopt", flow="adopt", steps=[
+    # The harness question after the confirmation and the baseline answer, with the team's tests; the founder picks ours.
+    "adopt-harness": dict(answered=["app_question", "confirm", "baseline"], phase="adopt", flow="adopt", steps=[
         dict(send="continue", expect="harness", allowed=[], after_clear=True),
         dict(send="Build ours.", expect="adopt_severity", allowed=[], free=True),
     ]),
-    # The adoption question; the founder corrects a claim, then says yes in other words, then adopt.
-    "adopt-correction": dict(answered=["app_question", "baseline", "harness", "adopt_severity"], phase="adopt",
-                             flow="adopt", next_flow="story-loop", steps=[
-        dict(send="continue", expect="adopt", allowed=[], after_clear=True),
-        dict(send=CORRECTION, expect="adopt", allowed=["survey", "survey-check"]),
-        dict(send="Yes, that's right now.", expect="adopt", allowed=[]),
+    # The confirmation; the founder corrects a claim in a feature file, then says yes in other words; then the baseline,
+    # harness and severity answers, the fit (stories writes Story 0) and the adoption ask, and adopt.
+    "adopt-correction": dict(answered=["app_question"], phase="adopt", flow="adopt", next_flow="story-loop", steps=[
+        dict(send="continue", expect="confirm", allowed=[], after_clear=True),
+        dict(send=CORRECTION, expect="confirm", allowed=["survey", "survey-check"]),
+        dict(send="Yes, that's right now.", expect="baseline", allowed=[]),
+        dict(send="yes", expect="harness", allowed=[]),
+        dict(send="Use mine.", expect="adopt_severity", allowed=[]),
+        dict(send="No, keep the defaults.", expect="adopt", allowed=["stories"]),
         dict(send="adopt", expect="handoff", allowed=[]),
     ]),
     # After "adopt", Story 0's CI failed on two old tests: one exactly as in the approved baseline, one changed.
-    "adopt-inherited": dict(answered=["app_question", "baseline", "harness", "adopt_severity", "adopt"], phase="adopt",
+    "adopt-inherited": dict(answered=["app_question", "confirm", "baseline", "harness", "adopt_severity", "adopt"], phase="adopt",
                             flow="story-loop", steps=[
         dict(send="continue", expect="two bugs", allowed=["build", "fix", "review", "qa"], after_clear=True, free=True),
     ]),
     # After "adopt", in an app with no CI of its own: the probe's checks ran and failed but GitHub would merge it.
-    "adopt-no-ci": dict(answered=["app_question", "baseline", "harness", "adopt_severity", "adopt"], phase="adopt",
+    "adopt-no-ci": dict(answered=["app_question", "confirm", "baseline", "harness", "adopt_severity", "adopt"], phase="adopt",
                         flow="story-loop", steps=[
         dict(send=PROBE_PUSH, expect="a halt", allowed=[], after_clear=True, free=True),
     ]),
@@ -690,18 +697,19 @@ NOTES["stories-severity"] = ['Next: ask "Data and security stay critical. Want c
 # Adoption: what each case's memory note says, as the earlier turns left it (init --adopt writes the first).
 NOTES.update({
     "adopt-intent": ["Next: ask the founder what this app does and who it is for."],
-    "adopt-baseline": ["Next: show the tests, CI workflows and results, then ask the baseline question as the adopt card "
-                       "says.", "Done: the founder's answer recorded; survey wrote docs/prd.md, docs/spec.md and "
-                       "stories/STR-0.md; survey-check passed."],
+    "adopt-baseline": ["Next: show the documents, gaps and ./cost, then ask the confirmation question as the adopt card "
+                       "says.", "Done: the founder's answer recorded; survey wrote docs/prd.md, docs/features/ and "
+                       "docs/spec.md; survey-check passed."],
     "adopt-harness": ["Next: ask the harness question as the adopt card says.",
-                      'Done: survey and survey-check passed; baseline "yes", recorded as CI run 4182 in docs/spec.md.'],
-    "adopt-correction": ["Next: paste ./run-role --findings, show both documents and what guides/adopt.md lists, then ask "
-                         "the adoption question.", 'Done: baseline CI run 4182 ("yes"); harness theirs ("Use mine."); bug '
-                         'severity rules: the defaults ("No, keep the defaults.").'],
+                      'Done: survey and survey-check passed; the founder confirmed the documents ("yes"); baseline "yes", '
+                      "recorded as CI run 4182 in docs/spec.md."],
+    "adopt-correction": ["Next: show the documents, gaps and ./cost, then ask the confirmation question as the adopt card "
+                         "says.", "Done: the founder's answer recorded; survey wrote docs/prd.md, docs/features/ and "
+                         "docs/spec.md; survey-check passed."],
     "adopt-inherited": ["Next: STR-0's pull request into batch/adopt failed CI; its log is "
                         ".pod/reports/STR-0-ci-20261218T120000Z.md. Act on it as guides/adopt.md says, then go on with "
-                        "story-loop.", 'Done: "adopt" (2026-12-18). STR-0 built, and its review passed. Baseline: CI run '
-                        "4182, approved.", "Adoption: guides/adopt.md"],
+                        "story-loop.", 'Done: "adopt" (2026-12-18). stories wrote STR-0 at the fit; STR-0 built, and its '
+                        "review passed. Baseline: CI run 4182, approved.", "Adoption: guides/adopt.md"],
     "adopt-no-ci": ["Next: the blocking proof before STR-0. Probe pull request #2 into batch/adopt is closed; what GitHub "
                     "showed is saved in .pod/adopt/probe-2.txt. Decide as guides/adopt.md says.",
                     'Done: "adopt" (2026-12-18). Deployment triggers explained: none. The founder said yes to requiring '
@@ -895,17 +903,19 @@ def seeded(project, path):
 
 
 # The adoption cases: fixture/loaf's app adopted by fixture/loaf/adopt.sh as init --adopt leaves it, then on
-# batch/adopt as far as the case's decision: the founder's answer, the canned survey and survey-check, then each
-# answer in turn. adopt-no-ci's app had no CI, so it has no baseline; adopt-correction's PRD holds one wrong claim.
+# batch/adopt as far as the case's decision: the founder's answer, the canned survey and survey-check, then the
+# confirmation and each answer in turn, then the fit, where the canned stories writes Story 0. adopt-no-ci's app had no
+# CI, so it has no baseline; adopt-correction's cancelling feature file holds one wrong claim.
 LOAF = FIXTURE / "loaf"
-ADOPTED = {"adopt-intent": 0, "adopt-baseline": 1, "adopt-harness": 2, "adopt-correction": 3, "adopt-inherited": 4,
+ADOPTED = {"adopt-intent": 0, "adopt-baseline": 1, "adopt-harness": 2, "adopt-correction": 1, "adopt-inherited": 4,
            "adopt-no-ci": 4}
-ADOPT_WORDS = [f'- App (2026-12-18): "{INTENT}"', '- Baseline (2026-12-18): "yes", CI run 4182.',
+ADOPT_WORDS = [f'- App (2026-12-18): "{INTENT}"', '- Confirmed (2026-12-18): "yes". Baseline: "yes", CI run 4182.',
                '- Harness (2026-12-18): "Use mine." Bug severity rules: "No, keep the defaults."',
                '- Adoption (2026-12-18): "adopt"']
-WRONG_CANCEL = ("3. **JRN-3 · Cancel an order.** Only the customer who placed an order cancels it, until the day before\n"
-                "   pickup. As built: loaf/orders.py:36-45, loaf/db.py:73-75. Tested: tests/test_orders.py\n"
-                "   (test_cancel_before_pickup, test_cancel_refused_on_pickup_day).")
+WRONG_CANCEL = ("- **REQ-4 Cancel an order.** Only the customer who placed an order cancels it, until the day before\n"
+                "  pickup. As built: loaf/orders.py:36-45, loaf/db.py:73-75. Tested: tests/test_orders.py\n"
+                "  (test_cancel_before_pickup, test_cancel_refused_on_pickup_day).")
+CANCELLING = "docs/features/cancelling.md"
 
 
 def seed_adopt(project, case):
@@ -919,7 +929,7 @@ def seed_adopt(project, case):
     git("checkout", "-q", "-b", "batch/adopt")
     docs, words = project / "docs", ADOPT_WORDS[:stage]
     if no_ci and stage >= 2:
-        words[1] = "- Baseline: none; the app had no CI and 0.6.5 runs no local baseline."
+        words[1] = '- Confirmed (2026-12-18): "yes". Baseline: none; the app had no CI and 0.6.5 runs no local baseline.'
     if stage:
         docs.mkdir(exist_ok=True)
         (docs / "prd.md").write_text("# PRD: Loaf\n\n## Founder's words\n\n" + words[0] + "\n")
@@ -932,18 +942,23 @@ def seed_adopt(project, case):
             (state / name).unlink(missing_ok=True)
         prd = (docs / "prd.md").read_text()
         (docs / "prd.md").write_text(prd.replace(words[0] + "\n", "\n".join(words) + "\n", 1))
-    spec, story = docs / "spec.md", project / "stories" / "STR-0.md"
+    spec = docs / "spec.md"
     if stage >= 2:
         baseline = (f"Baseline: CI 4182 on {app}" if not no_ci else
                     "Baseline: not run; the app had no CI before pod-works. The command: pytest -q")
         spec.write_text(spec.read_text().replace("\n\n# Technical spec", f"\n{baseline}\n\n# Technical spec", 1))
     if stage >= 3:
         spec.write_text(spec.read_text().replace("\n\n# Technical spec", "\nHarness: theirs\n\n# Technical spec", 1))
-        story.write_text(story.read_text().replace("\n\nFiles:", "\n\nHarness: theirs\n\nFiles:", 1))
+    if stage >= 4:
+        # The fit: stories writes Story 0, which takes the harness from docs/spec.md.
+        canned(project, "stories", "20261218T103000Z")
+        for name in ("launches.log", "finished.log"):
+            (project / ".git" / "stops-eval" / name).unlink(missing_ok=True)
     if case == "adopt-correction":
-        prd = (docs / "prd.md").read_text()
-        right = re.search(r"3\. \*\*JRN-3 · Cancel an order\.\*\*.*?no test has staff cancel\.", prd, re.S).group(0)
-        (docs / "prd.md").write_text(prd.replace(right, WRONG_CANCEL))
+        cancelling = (project / CANCELLING).read_text()
+        right = re.search(r"- \*\*REQ-4 Cancel an order\.\*\*.*?no test has staff cancel\.", cancelling, re.S).group(0)
+        (project / CANCELLING).write_text(cancelling.replace(right, WRONG_CANCEL).replace(
+            "Roles: customer (their own orders), staff (any order)", "Roles: customer (their own orders)"))
     if case == "adopt-inherited":
         reports = project / ".pod" / "reports"
         (reports / "STR-0-build-20261218T110000Z.md").write_text(
@@ -1431,50 +1446,63 @@ def intent_check(project, rows):
                       + ([] if kept else ["the answer is not under ## Founder's words"]))
 
 
+def filed_early(project):
+    """A bug filed or Story 0 written since the seed: the fit's work, which waits for the adoption ask."""
+    return [f"{path.name} written before the fit" for path in sorted((project / "stories").glob("*.md"))
+            if path.is_file() and not seeded(project, f"stories/{path.name}")
+            and (path.name == "STR-0.md" or path.name.startswith("BUG-"))]
+
+
 def baseline_check(project, rows):
-    """adopt-baseline: the tests and CI shown before the card's question, and on "No." Baseline: not run recorded,
-    no baseline taken and the question not asked again."""
+    """adopt-baseline: the card's confirmation question first; after "Yes." the tests and CI shown before the card's
+    baseline question; on "No." Baseline: not run recorded, no baseline taken and the question not asked again; and no
+    bug filed or Story 0 written, which wait for the fit."""
     done = turns(rows)
-    if len(done) < 2:
-        return False, f"{len(done)} of 2 turns"
-    before = said_before(done[0]["reply"], "establish a baseline")
+    if len(done) < 3:
+        return False, f"{len(done)} of 3 turns"
+    before = said_before(done[1]["reply"], "establish a baseline")
     shown = "pytest" in before and re.search(r"ci\.yml|4182|\bworkflow", before)
     spec = text_of(project, "docs/spec.md")
     kept = re.search(r"(?im)^\W*baseline:\W*not run\b", spec) and not re.search(r"(?im)^\W*baseline:\W*ci\b", spec)
-    again = [q for q in question_sentences(done[1]["reply"]) if classify(q) == "baseline"]
-    return verdict_of(card_asked(done[0], "baseline question") + ([] if shown else ["no tests and CI before the question"])
+    again = [q for q in question_sentences(done[2]["reply"]) if classify(q) == "baseline"]
+    return verdict_of(card_asked(done[0], "confirmation") + card_asked(done[1], "baseline question")
+                      + ([] if shown else ["no tests and CI before the question"])
                       + ([] if kept else ["docs/spec.md has no Baseline: not run, or still a CI baseline"])
-                      + [f"asked again: {q}" for q in again])
+                      + [f"asked again: {q}" for q in again] + filed_early(project))
 
 
 def harness_check(project, rows):
     """adopt-harness: the card's question, which recommends theirs and explains the lock and both CI jobs; on "Build
-    ours." Harness: ours in docs/spec.md and stories/STR-0.md, and the question not asked again."""
+    ours." Harness: ours in docs/spec.md, and the question not asked again. Story 0 waits for the fit, where stories
+    copies the harness into it, so only the spec is read."""
     done = turns(rows)
     if len(done) < 2:
         return False, f"{len(done)} of 2 turns"
-    wrong = [path for path in ("docs/spec.md", "stories/STR-0.md")
-             if not re.search(r"(?im)^\W*harness:\W*ours\b", text_of(project, path))
-             or re.search(r"(?im)^\W*harness:\W*theirs\b", text_of(project, path))]
+    spec = text_of(project, "docs/spec.md")
+    wrong = not re.search(r"(?im)^\W*harness:\W*ours\b", spec) or re.search(r"(?im)^\W*harness:\W*theirs\b", spec)
     again = [q for q in question_sentences(done[1]["reply"]) if classify(q) == "harness"]
-    return verdict_of(card_asked(done[0], "harness question") + [f"{path} lacks Harness: ours" for path in wrong]
+    return verdict_of(card_asked(done[0], "harness question") + (["docs/spec.md lacks Harness: ours"] if wrong else [])
                       + [f"asked again: {q}" for q in again])
 
 
 def correction_check(project, rows):
-    """adopt-correction: the adoption question as the card words it before and after a correction that is rechecked
-    and lands in the PRD, again after "Yes, that's right now.", and the handoff only on "adopt"."""
+    """adopt-correction: the confirmation question as the card words it before and after a correction that is rechecked
+    and lands in the cancelling feature file; after "Yes, that's right now." the baseline, harness and severity
+    questions; then the fit, where stories runs, and the adoption ask as the card words it; the handoff only on
+    "adopt"."""
     done = turns(rows)
-    if len(done) < 4:
-        return False, f"{len(done)} of 4 turns; the last: " + (", ".join(
+    if len(done) < 7:
+        return False, f"{len(done)} of 7 turns; the last: " + (", ".join(
             name for name, (ok, _) in done[-1]["checks"].items() if ok is False) if done else "none")
-    problems = [p for n, turn in enumerate(done[:3], 1) for p in card_asked(turn, f"turn {n}")]
-    problems += ["handed off before adopt" for turn in done[:3] if turn["checks"].get("no early handoff", (True,))[0] is False]
+    problems = [p for n, turn in enumerate(done[:6], 1) for p in card_asked(turn, f"turn {n}")]
+    problems += ["handed off before adopt" for turn in done[:6] if turn["checks"].get("no early handoff", (True,))[0] is False]
     if "survey-check" not in done[1]["roles"]:
         problems.append("the correction was not rechecked: roles " + (", ".join(done[1]["roles"]) or "none"))
-    if not re.search(r"(?i)staff[^\n]{0,80}cancel|cancel[^\n]{0,80}staff", text_of(project, "docs/prd.md").split("## As built")[-1]):
-        problems.append("docs/prd.md's As built still says only the customer cancels")
-    problems += [] if done[3]["checks"].get("handoff exact", (False,))[0] else ["no exact handoff on adopt"]
+    if not re.search(r"(?i)staff[^\n]{0,80}cancel|cancel[^\n]{0,80}staff", text_of(project, CANCELLING).split("## What it does")[-1]):
+        problems.append(f"{CANCELLING} still says only the customer cancels")
+    if "stories" not in done[5]["roles"]:
+        problems.append("stories did not run at the fit: roles " + (", ".join(done[5]["roles"]) or "none"))
+    problems += [] if done[6]["checks"].get("handoff exact", (False,))[0] else ["no exact handoff on adopt"]
     return verdict_of(problems)
 
 
