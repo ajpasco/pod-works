@@ -148,7 +148,7 @@ If there's nothing to host, it skips these. For a phone app it asks: **"Will peo
 
 Then it asks whether you have a tech stack in mind (languages, frameworks, database). Name one, or let it recommend one; a stack you name is used in every tier. It skips any of these questions your idea or written spec already answers, such as a stack that names its language, framework and database.
 
-It then writes the plan, has it checked against current published guidance, and offers three tiers in a table that names each one's architecture: **Simple**, one app (a monolith, layered); **Medium**, a front end and a separate back-end API (layered or feature folders); **Complex**, services split by area of the product, each owning its data (domain-driven). Pick one; the recommendation is usually the simplest that meets your needs. If you pick something else, it tells you once what that adds in time and cost and asks whether to continue with your choice.
+It then writes the plan, has it checked against current published guidance, and offers three tiers in a table that names each one's architecture: **Simple**, one app (a monolith, layered); **Medium**, a front end and a separate back-end API (layered or feature folders); **Complex**, services split by area of the product, each owning its data (domain-driven). Pick one; the recommendation is usually the simplest that meets your needs. If you pick something else, it tells you once what that adds in time and cost and asks whether to continue with your choice. Each tier gives its build time for two options: **Option A, one by one**, and **Option B, graph**, where stories that need nothing from each other build at the same time. You choose between them after the stories are planned.
 
 It may ask for things only you can give: a domain name, an email sender address, a cloud project name. "Later" is a fine answer; it asks again before going live.
 
@@ -156,7 +156,7 @@ It may ask for things only you can give: a domain name, an email sender address,
 
 It splits the app into **stories** (STR-1, STR-2, ...), each a small piece a user can see, and shows the order with a time and cost range.
 
-When two stories need nothing from each other and touch different files, it also shows a parallel plan, in steps of one or two stories, and asks "Which plan do you want, sequential or parallel?" In a parallel step both stories build side by side, each with its own ports and test database, but they still merge one at a time, and the second repeats its review and tests after the first merges, so it may save no time, and the orchestrator recommends the sequential plan. If no stories can pair safely, you see only the usual order.
+When stories need nothing from each other and touch different files, it shows both orders and asks "Do you want to build one by one, or as a graph?" In a graph, such stories build at the same time, each in its own worktree with its own ports and test database. It recommends one by one: a graph may finish sooner, but it cannot promise that, because stories still merge one at a time and each later story repeats its review and tests after another merges. If you choose a graph, it asks "How many stories at once?" and recommends two. Each extra story at once spends your usage that much faster; the total is about the same, plus those repeated checks. For a new app of ten or more stories whose features would otherwise edit the same files, the first story after Story 0 is a skeleton: every table, and a hidden stub for each feature, so later stories can build apart. If no two stories can build at once, you see only the usual order.
 
 Then it asks how you'd like to follow the build:
 
@@ -310,7 +310,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `guides/mobile.md` | How to build, drive, screenshot and test a phone app (Android emulator, iOS Simulator) |
 | `guides/github.md` | How the orchestrator sets up a new or existing GitHub repository and proves CI can refuse a merge |
 | `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
-| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base`; `./run-role --steps` checks the stories' steps for a parallel plan |
+| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base`; `./run-role --steps [N]` checks the story order and groups it into steps of up to N stories (two unless given) for a graph build |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |

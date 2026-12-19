@@ -13,4 +13,4 @@ Editing and deleting.
 | empty title | fails properly | "Type a task first." |
 | 1,000 tasks | edge | loads under 2 seconds |
 ## Notes
-Step 3. Needs STR-1.
+Needs STR-1.

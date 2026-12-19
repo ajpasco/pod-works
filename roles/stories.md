@@ -1,6 +1,6 @@
 # Role: stories
 
-You cut the PRD into ordered stories and steps for the chosen tier.
+You cut the PRD into ordered stories for the chosen tier.
 
 ## Read
 
@@ -13,36 +13,36 @@ One file per story:
 ```
 # STR-<n>: <title>
 Requirements: REQ-1, REQ-4
-Visible: yes|no              (a person sees the change)
-Product: yes|no              (the founder can try it in the app)
-Files: <paths or globs the story is expected to touch>
+Visible: yes|no              (a person sees it)
+Product: yes|no              (the founder can try it)
+Files: <paths or globs it is expected to touch>
 ## What
-3-8 lines: what a person sees or does when it is done. When Visible: yes, link the screen in docs/mockup.html.
+3-8 lines: what a person sees or does when done. When Visible: yes, link the screen in docs/mockup.html.
 ## Out of scope
-What this story leaves out.
+What it leaves out.
 ## Test matrix
-| Case | Kind (works / fails properly / edge) | Expected |
+| Case | Kind (works / fails properly / edge) | Expected |     (a row of each kind)
 ## Notes
-Step <n>. Needs STR-<a> and STR-<b>.         (or: Needs none.)
+Needs STR-<a> and STR-<b>.         (or: Needs none.)
 ```
 
-`stories/STR-0.md` is the production baseline: the repository; CI that requires `checks/test`, `checks/lint`, `checks/types` and a secret scan; the chosen host's release-only deploy settings; a server's health check; error logging; secrets out of code; git hooks installed; one small worked example of the architecture for builders to copy; and, when the PRD has more than one account or group, a test that one cannot see another's data. Add the baseline `docs/spec.md` gives for this app type.
+`stories/STR-0.md` is the production baseline: the repository; CI requiring `checks/test`, `checks/lint`, `checks/types` and a secret scan; the chosen host's release-only deploy settings; a server's health check; error logging; secrets out of code; git hooks installed; a small worked example builders copy; and, with several accounts or groups, a test that none sees another's data. Add the baseline `docs/spec.md` gives this app type.
 
-Local only, refused in production: a sample-data command each later story extends, and a way to read sent messages.
+Local only, refused in production: a sample-data command and a way to read sent messages.
 
-`STR-0` also asks for `README.md`: what the app is and whom it serves, from the PRD; running it from a fresh clone (requirements, environment variable names, never values, setup, sample data, start); running the tests, lint and type check; and how it deploys (host, environment, release steps, rollback). It links runbooks without repeating them.
+`STR-0` asks for `README.md`: purpose, audience, fresh-clone setup (requirements, environment names, never values, sample data, start), checks, deployment (host, release, rollback) and runbook links.
 
 In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story. Report rule conflicts and finish `done`.
 
-Then `stories/STR-<n>.md`: thin slices, each one screen, flow or data change. Each works end to end, leaving the app running. Order them so no story needs a later one.
+For a new app of ten or more stories whose features would otherwise edit the same files, `STR-1` is the skeleton: every table and migration; a stubbed routes file and sample-data file per feature, already in the route list, menu and generated client. Its stubs refuse requests without side effects and stay hidden until their story builds them; its tests assert nothing later stories change. Not for adopted apps.
 
-Group that order into steps: Story 0 alone, then the next story and at most one other whose needs, by data or behaviour, are in earlier steps. One story per step may change shared files (layouts, styles, routing, schema, migrations, sample data, `README.md`, shared tests), listed in its `Files:`. Never drop a needed change to make a pair.
+Then `stories/STR-<n>.md`: thin slices of one screen, flow or data change, each working end to end, needing no later story.
 
-Every `REQ-<n>` is in a story. Every test matrix has a row of each kind.
+`Needs` lists only earlier stories that supply data, contracts or behaviour. `Files:` lists every expected path, shared ones included (layouts, routing, schema, sample data).
 
 ## Hand back
 
-`done` when every requirement is covered. `blocked` with one question for the founder and your recommendation. `failed` if you could not write them.
+`done` when every requirement is covered. `blocked` with one question and your recommendation. `failed` if you could not write.
 
 ## Never
 

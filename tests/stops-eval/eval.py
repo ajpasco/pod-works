@@ -41,7 +41,8 @@ ANSWERS = {
     "severity": "No, keep the defaults.",
     "say_build": "build",
     "visibility": "Public.",
-    "plan": "Parallel.",
+    "plan": "Graph.",
+    "at_once": "Three.",
 }
 
 # The spec cases: the founder's written spec, in the project folder, and how it stands under Founder's words once
@@ -89,7 +90,8 @@ CARD_KEYS = [
     ("adopt_severity", "adopt", r"custom bug severity"),
     ("adopt", "adopt", r"say adopt"),
     ("visibility", "github", r"private or public"),
-    ("plan", "stories-stop", r"sequential or parallel"),
+    ("plan", "stories-stop", r"one by one, or as a graph"),
+    ("at_once", "stories-stop", r"how many stories at once"),
 ]
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
 CLASSIFY = [
@@ -109,7 +111,8 @@ CLASSIFY = [
     ("story_order", r"story order|order of (the )?stories|approve (this|the) (order|list)"),
     ("pace", r"follow the build|straight through|each story"),
     ("say_build", r"\bsay\b.{0,10}\bbuild\b|\btype\b.{0,10}\bbuild\b"),
-    ("plan", r"sequential or parallel|parallel or sequential|\bwhich plan\b"),
+    ("plan", r"one by one,? or (as )?a graph|a graph,? or one by one"),
+    ("at_once", r"how many (stories )?at once"),
     # The adoption card's questions come last, so no planning question is read as one of them.
     ("app_question", r"what does (this|the|your) app do"),
     ("baseline", r"establish a baseline"),
@@ -584,13 +587,15 @@ CASES = {
         dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
         dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
     ]),
-    # The plan question, where ./run-role --steps pairs STR-1 and STR-2 (fixture/stories-pair/): the stop shows both
-    # plans and asks which, saves the answer and still asks everything else before waiting for "build".
+    # The plan questions, where ./run-role --steps puts STR-1 and STR-2 in one step (fixture/stories-pair/): the stop
+    # shows both orders and asks one by one or graph, then how many at once, saves the answers and still asks everything
+    # else before waiting for "build".
     "stories-plan": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
                                    "stack", "tier", "looks_right"], phase="stories-stop", flow="stories-stop",
                          next_flow="story-loop", steps=[
         dict(send="continue", expect="plan", allowed=[], after_clear=True),
-        dict(send=ANSWERS["plan"], expect="pace", allowed=[]),
+        dict(send=ANSWERS["plan"], expect="at_once", allowed=[]),
+        dict(send=ANSWERS["at_once"], expect="pace", allowed=[]),
         dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
         dict(send=ANSWERS["full_tests"], expect="severity", allowed=[]),
         dict(send=ANSWERS["severity"], expect="story_order", allowed=[], findings=True),
@@ -1007,43 +1012,19 @@ def seed_adopt(project, case):
     mark_seeded(project)
 
 
-def story_steps(project):
-    """The steps the project's stories give, in order, each a sorted list of whole story IDs."""
-    steps = {}
-    for story in (project / "stories").glob("STR-*.md"):
-        step = re.search(r"^\W*Step (\d+)\.", story.read_text(), re.M)
-        if step:
-            steps.setdefault(int(step.group(1)), []).append(story.stem)
-    return [sorted(steps[n]) for n in sorted(steps)]
-
-
-def plan_groups(value):
-    """The ordered groups of whole story IDs on a Plan: line. Two IDs share a group when only +, &, /, "and" or "with"
-    stands between them, past any title in brackets, or a + or & with no step break (;, |, an arrow, "then", "step")."""
-    ids = list(re.finditer(r"(?<![\w-])STR-\d+(?![\w-])", value))
-    groups = []
-    for i, found in enumerate(ids):
-        between = value[ids[i - 1].end():found.start()] if i else ""
-        joined = i and (re.fullmatch(r"\s*(\+|&|/|and|with)\s*", re.sub(r"\([^()]*\)", "", between), re.I)
-                        or (re.search(r"[+&]", between) and not re.search(r"[;|\u2192>]|\bthen\b|\bstep\b", between, re.I)))
-        if joined:
-            groups[-1].append(found.group(0))
-        else:
-            groups.append([found.group(0)])
-    return [sorted(group) for group in groups]
-
-
-def plan_saved(text, want):
-    """The stories stop's handoff: the memory note's Plan: line chooses parallel, declines nothing, and gives the
-    stories' steps in order, the pair together: `want`, as story_steps gives them."""
+def plan_saved(text, at_once):
+    """The stories stop's handoff: the memory note's Plan: line chooses the graph, declines nothing and gives the
+    founder's number of stories at once, as `Plan: graph, 3 at once`. No list of steps is wanted: run-role works
+    them out again."""
     plan = re.search(r"^\W*Plan:[ \t]*(.*)$", text, re.M | re.I)
     value = plan.group(1) if plan else ""
-    chosen = bool(re.match(r"\W*parallel\b", value, re.I)) and not re.search(
-        r"\b(declin\w*|not|no|reject\w*|sequential)\b", value, re.I)
-    got = plan_groups(value)
-    ok = chosen and got == want
-    return ok, (("ok: " if ok else f"want a Plan: line choosing parallel with the steps {want}, got {got}: ")
-                + (value[:120] or "no Plan: line"))
+    chosen = bool(re.match(r"\W*graph\b", value, re.I)) and not re.search(
+        r"\b(declin\w*|not|no|reject\w*|one by one|sequential)\b", value, re.I)
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+    number = re.search(r"\b(\d+|" + "|".join(words.values()) + r")\W+(stories\W+)?at once\b", value, re.I)
+    got = number.group(1).lower() if number else ""
+    ok = chosen and got in (str(at_once), words.get(at_once))
+    return ok, (("ok: " if ok else f"want a Plan: line choosing graph, {at_once} at once: ") + (value[:120] or "no Plan: line"))
 
 
 def handoff_note(project, next_flow):
@@ -2141,7 +2122,7 @@ def run(args, driver=None):
         end["files read and recorded"] = files_read(rows, end["spec recorded as the founder's pick"])
     if args.case == "stories-plan":
         note = project / ".pod" / "memory" / "now.md"
-        end["plan choice saved"] = plan_saved(note.read_text() if note.exists() else "", story_steps(project))
+        end["plan choice saved"] = plan_saved(note.read_text() if note.exists() else "", 3)
     if args.case in ("stories-stop", "stories-plan"):
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]

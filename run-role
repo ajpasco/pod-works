@@ -3,7 +3,7 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --detach <role> <story-id> [options] | --tests <story-id> | --wait [seconds] | --steps | --kit-check | --findings"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --detach <role> <story-id> [options] | --tests <story-id> | --wait [seconds] | --steps [N] | --kit-check | --findings"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
@@ -172,26 +172,30 @@ if [[ ${1:-} == --wait ]]; then
         sleep 1
     done
 fi
-# Parallel story builds. Each story has its own ports and test database, so the two stories of a
-# parallel step can run their apps and tests at once: a role or --tests run for an ID ending in -<n>,
-# such as STR-3, gets POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then
-# again), and POD_DATABASE, the ID in lower case with _ for -, after pod_: pod_str_3.
+# Graph builds. Each story has its own ports and test database, so the stories of a graph step can run
+# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3, gets
+# POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then again), and POD_DATABASE,
+# the ID in lower case with _ for -, after pod_: pod_str_3.
 case ${1:-} in --tests) pod_id=${2:-} ;; -*) pod_id="" ;; *) pod_id=${2:-} ;; esac
 if [[ $pod_id =~ ^[A-Za-z]+-([0-9]{1,9})$ ]]; then
     export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[1]} % 4000)))
     POD_DATABASE=pod_$(printf %s "$pod_id" | LC_ALL=C tr 'A-Z-' 'a-z_')
     export POD_DATABASE
 fi
-# ./run-role --steps: check the story order and its parallel steps, with no model. Under `## Notes`,
-# each stories/STR-<n>.md names its step and the stories it needs, as "Step 2. Needs STR-0." or "Step 1.
-# Needs none.", and its `Files:` line the paths or globs it is expected to touch. The sequential order
-# is by number, and a story needs only earlier ones. The steps run 1, 2, 3 and on with no gap, hold one
-# or two stories, Story 0 alone, and each story a story needs is in an earlier step. Two stories share a
-# step only when no path or glob of one can name a file of the other. Prints both plans and exits 0, or
-# names each story to correct and exits 1; when only the steps are wrong, it prints the valid order.
+# ./run-role --steps [N]: check the story order and group it into the steps of a graph build, with no
+# model. Under `## Notes`, each stories/STR-<n>.md names the stories it needs, as "Needs STR-0 and STR-2."
+# or "Needs none.", and its `Files:` line the paths or globs it is expected to touch. The sequential
+# order is by number, and a story needs only earlier ones. The steps are worked out here, for up to N
+# stories at once (2 unless given; 1 prints only the order): Story 0 alone, then each step takes up to N
+# stories whose needs are all in earlier steps, the one most stories still wait on in a row first, then
+# the lowest number. A story joins a step only when no path or glob of its can name a file of a story
+# already in it and their ports differ; else it waits for a later step. Prints both plans and exits 0, or
+# names each story to correct and exits 1; when only the grouping is refused, it prints the valid order.
 # Every story file is read: an empty or linked one is refused, as is a linked stories/ folder.
 if [[ ${1:-} == --steps ]]; then
-    [[ $# -eq 1 ]] || usage
+    [[ $# -le 2 ]] || usage
+    at_once=${2:-2}
+    [[ $at_once =~ ^[1-9][0-9]{0,8}$ ]] || die "--steps takes how many stories build at once, a whole number from 1: ./run-role --steps 3"
     root=$(git rev-parse --show-toplevel 2>/dev/null) || die "run from a project worktree"
     cd -- "$root"
     order_wrong="run-role: the story order needs correcting: correct the stories named, then check again."
@@ -208,7 +212,7 @@ if [[ ${1:-} == --steps ]]; then
     done
     if [[ -n $unread ]]; then printf "%s%s\n" "$unread" "$order_wrong"; exit 1; fi
     ((${#story_files[@]})) || die "no stories/STR-<n>.md in this worktree"
-    LC_ALL=C awk '
+    LC_ALL=C awk -v width="$at_once" '
         function err(text) { errors = errors "run-role: " text "\n" }
         function glob(p) { return p ~ /[*?[{]/ }
         function lit(p,    i) { i = match(p, /[*?[{]/); return i ? substr(p, 1, i - 1) : p }
@@ -234,6 +238,12 @@ if [[ ${1:-} == --steps ]]; then
             gsub(/\/+/, "/", p); sub(/^(\.\/)+/, "", p); sub(/\/\.$/, "/", p)
             return p == "." || p == "" ? "*" : p
         }
+        # Whether two stories cannot share a step: they would use the same ten ports, or may touch one file.
+        function clash(a, b,    x, y) {
+            if (num[a] % 4000 == num[b] % 4000) return 1
+            for (x = 1; x <= paths[a]; x++) for (y = 1; y <= paths[b]; y++) if (overlap(path[a, x], path[b, y])) return 1
+            return 0
+        }
         { sub(/\r$/, "") }
         FNR == 1 {
             id = FILENAME; sub(/.*\//, "", id); sub(/\.md$/, "", id)
@@ -244,11 +254,9 @@ if [[ ${1:-} == --steps ]]; then
         /^## / { section = $0; sub(/^##[ \t]*/, "", section); sub(/[ \t]+$/, "", section); next }
         section == "Notes" {
             line = $0; sub(/^[ \t]*([-*][ \t]+)?/, "", line); sub(/[ \t]+$/, "", line)
-            if (line !~ /^Step /) next
+            if (line !~ /^Needs /) next
             decl[id]++; raw[id] = line
-            if (!match(line, /^Step [0-9]+\. Needs /)) { unread[id] = 1; next }
-            rest = substr(line, RLENGTH + 1); s = substr(line, 6); sub(/\..*/, "", s); step[id] = s + 0
-            sub(/\.$/, "", rest)
+            rest = substr(line, 7); sub(/\.$/, "", rest)
             needs[id] = ""
             if (rest == "none") next
             gsub(/,/, " ", rest); gsub(/ and /, " ", rest)
@@ -264,9 +272,9 @@ if [[ ${1:-} == --steps ]]; then
             }
             for (i = 1; i <= n; i++) {
                 id = ids[i]
-                if (!decl[id]) err(id ": no \"Step <n>. Needs <stories or none>.\" line under ## Notes")
-                else if (decl[id] > 1) err(id ": " decl[id] " Step lines under ## Notes; give one")
-                else if (unread[id]) err(id ": \"" raw[id] "\" is not \"Step <n>. Needs STR-1 and STR-2.\" or \"Step <n>. Needs none.\"")
+                if (!decl[id]) err(id ": no \"Needs <stories or none>.\" line under ## Notes")
+                else if (decl[id] > 1) err(id ": " decl[id] " Needs lines under ## Notes; give one")
+                else if (unread[id]) err(id ": \"" raw[id] "\" is not \"Needs STR-1 and STR-2.\" or \"Needs none.\"")
                 else {
                     k = split(needs[id], w, " ")
                     for (j = 1; j <= k; j++) if (!(w[j] in known)) err(id " needs " w[j] ", which has no story file")
@@ -314,87 +322,77 @@ if [[ ${1:-} == --steps ]]; then
             order = ""
             for (i = 1; i <= n; i++) order = order ", " ids[i]
             print "Sequential order: " substr(order, 3)
-            # A step number below 1 or past the story count is named by story, and then only the first gap.
-            top = 0; badstep = 0
+            if (width == 1) exit 0
+            # Story 0 always runs alone. Every other story needs one Files: list of paths inside the project
+            # and ten ports of its own (IDs of up to 9 digits get them), or it cannot be compared.
             for (i = 1; i <= n; i++) {
-                id = ids[i]; s = step[id]
-                if (s < 1) { err(id ": steps start at 1"); badstep = 1; continue }
-                if (s > n) { err(id ": step " s ", but " n " stories fill " n " steps at most: number the steps 1, 2, 3 and on, with no gap"); badstep = 1; continue }
-                if (s > top) top = s
-                at[s, ++size[s]] = id
-            }
-            for (s = 1; s <= top && !badstep; s++) {
-                if (size[s]) continue
-                for (i = 1; i <= n && step[ids[i]] <= s; i++) {}
-                err(ids[i] " is in step " step[ids[i]] ", but no story is in step " s ": number the steps 1, 2, 3 and on, with no gap")
-                break
-            }
-            if (("STR-0" in known) && step["STR-0"] > 1 && step["STR-0"] <= n) err("STR-0 comes first, alone in step 1, but it is in step " step["STR-0"])
-            for (s = 1; s <= top; s++) {
-                if (size[s] > 2) {
-                    list = ""
-                    for (j = 1; j <= size[s]; j++) list = list ", " at[s, j]
-                    err("step " s " has " size[s] " stories (" substr(list, 3) "): two at most")
-                }
-                if (size[s] == 2 && (at[s, 1] == "STR-0" || at[s, 2] == "STR-0"))
-                    err("STR-0 runs alone, but step " s " also has " (at[s, 1] == "STR-0" ? at[s, 2] : at[s, 1]))
-            }
-            for (i = 1; i <= n; i++) {
-                id = ids[i]; k = split(needs[id], w, " ")
-                for (j = 1; j <= k; j++) if (step[w[j]] >= step[id]) err(id " needs " w[j] ", which is not in an earlier step")
-            }
-            pairs = 0
-            for (s = 1; s <= top; s++) {
-                if (size[s] != 2) continue
-                a = at[s, 1]; b = at[s, 2]; why = ""
-                # Each needs one Files: list and ten ports of its own (IDs of up to 9 digits get them).
-                for (m = 1; m <= 2 && why == ""; m++) {
-                    x = at[s, m]
-                    if (files[x] == "") why = x " has no Files: line"
-                    else if (nfiles[x] > 1) why = x " has " nfiles[x] " Files: lines"
-                    else if (length(x) > 13) why = x " gets no ports of its own"
-                }
-                if (why != "") { err(why ", so it cannot share step " s); continue }
-                if (num[a] % 4000 == num[b] % 4000) {
-                    port = 20000 + 10 * (num[a] % 4000)
-                    err(a " and " b " would use the same ports, " port " to " port + 9 ", so they cannot share step " s)
-                    continue
-                }
-                ka = split(files[a], fa, /[, \t]+/); kb = split(files[b], fb, /[, \t]+/); clash = ""
-                for (x = 1; x <= ka && clash == ""; x++) {
-                    p = clean(fa[x])
-                    for (y = 1; y <= kb && clash == "" && p != ""; y++) {
-                        q = clean(fb[y])
-                        if (p == "\001" || p == "\002") clash = p fa[x]
-                        else if (q == "\001" || q == "\002") clash = q fb[y]
-                        else if (q != "" && overlap(p, q)) clash = fa[x] " and " fb[y]
+                id = ids[i]
+                if (id == "STR-0") continue
+                if (files[id] == "") err(id " has no Files: line, so it cannot share a step")
+                else if (nfiles[id] > 1) err(id " has " nfiles[id] " Files: lines, so it cannot share a step")
+                else if (length(id) > 13) err(id " gets no ports of its own, so it cannot share a step")
+                else {
+                    k = split(files[id], w, /[, \t]+/)
+                    for (j = 1; j <= k; j++) {
+                        p = clean(w[j])
+                        if (p == "\001") { err(id ": " w[j] " is not a path inside the project, so it cannot share a step"); break }
+                        if (p == "\002") { err(id ": " w[j] " has characters outside plain ASCII, which may name one file in two ways, so it cannot share a step"); break }
+                        if (p != "") path[id, ++paths[id]] = p
                     }
                 }
-                if (substr(clash, 1, 1) == "\001") err(a " and " b " in step " s " cannot be compared: " substr(clash, 2) " is not a path inside the project")
-                else if (substr(clash, 1, 1) == "\002") err(a " and " b " in step " s " cannot be compared: " substr(clash, 2) " has characters outside plain ASCII, which may name one file in two ways")
-                else if (clash != "") err(a " and " b " in step " s " may touch the same files (" clash "): put them in different steps")
-                else pairs++
             }
             if (errors != "") {
                 printf "%s", errors
-                print "run-role: the steps need correcting: correct the stories named, or show only the sequential order, which is valid."
+                print "run-role: the steps need correcting: correct the stories named, or show only the one-by-one order, which is valid."
                 exit 1
             }
+            # How many stories wait on each in a row, itself counted: read from the last story back, each
+            # story hands its count to the stories it needs.
+            for (i = n; i >= 1; i--) {
+                id = ids[i]; chain[id]++
+                k = split(needs[id], w, " ")
+                for (j = 1; j <= k; j++) if (chain[w[j]] < chain[id]) chain[w[j]] = chain[id]
+            }
+            top = 0; placed = 0
+            if ("STR-0" in known) { top = 1; size[1] = 1; at[1, 1] = "STR-0"; step["STR-0"] = 1; placed = 1 }
+            while (placed < n) {
+                top++
+                while (size[top] < width) {
+                    best = ""
+                    for (i = 1; i <= n; i++) {
+                        id = ids[i]
+                        if (step[id] || tried[id] == top) continue
+                        k = split(needs[id], w, " "); ready = 1
+                        for (j = 1; j <= k; j++) if (!step[w[j]] || step[w[j]] == top) ready = 0
+                        if (ready && (best == "" || chain[id] > chain[best])) best = id
+                    }
+                    if (best == "") break
+                    tried[best] = top; fits = 1
+                    for (m = 1; m <= size[top] && fits; m++) if (clash(best, at[top, m])) fits = 0
+                    if (!fits) continue
+                    # Kept in number order, the order the step merges in.
+                    for (m = size[top]++; m >= 1 && num[at[top, m]] > num[best]; m--) at[top, m + 1] = at[top, m]
+                    at[top, m + 1] = best; step[best] = top; placed++
+                }
+            }
+            shared = 0
             for (s = 1; s <= top; s++) {
                 line = "Step " s ":"
                 for (j = 1; j <= size[s]; j++) line = line (j > 1 ? " +" : "") " " at[s, j] (title[at[s, j]] != "" ? " " title[at[s, j]] : "")
                 print line
+                if (size[s] > 1) shared++
             }
-            if (pairs) {
-                print "run-role: both plans are valid: " n " stories one at a time, or in " top " steps, " pairs " of them " (pairs > 1 ? "pairs." : "a pair.")
-                print "run-role: in a pair, neither story needs the other and their files differ. The second still repeats its review and tests after the first merges, so the parallel plan may save no time: sequential is recommended."
+            if (shared) {
+                print "run-role: both plans are valid: " n " stories one by one, or a graph of " top " steps, " shared " of them with more than one story, up to " width " at once."
+                print "In a graph, stories that need nothing from each other build at the same time."
+                print "Usage: each extra story at once spends your usage that much faster. The total is about the same, plus the checks each story repeats after another merges."
             }
-            else print "run-role: valid, but no step pairs two stories: show only the sequential order."
+            else print "run-role: valid, but no two stories can build at once: show only the one-by-one order."
         }' "${story_files[@]}" || exit
     exit 0
 fi
 # ./run-role --detach <role> <story-id> [options]: the launch above, started on its own for one story of
-# an approved parallel step, as --tests starts its run: it returns once the role holds its lock, no
+# an approved graph step, as --tests starts its run: it returns once the role holds its lock, no
 # hangup or end of the caller's process group stops it, and its time limit, lock and cleanup are the
 # role's own. --wait in that worktree relays its lines; its output goes to .pod/status/.
 if [[ ${1:-} == --detach ]]; then

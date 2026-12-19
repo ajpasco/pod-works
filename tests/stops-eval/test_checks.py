@@ -584,8 +584,8 @@ check("the point cases' turns", {name: [(st["send"], st["expect"], bool(st.get("
     "tier-choice": [("continue", "tier", True, []), ("Can you explain the tiers again?", "tier", True, [])],
     "tier-choice-spec": [(ev.ANSWERS["self_deploy"], "tier", True, ["spec", "spec-check"])],
     "stories-order": [("continue", "story_order", True, []), ("Can you go over the story order again?", "story_order", True, [])],
-    "stories-plan": [("continue", "plan", False, []), (ev.ANSWERS["plan"], "pace", False, []),
-                     (ev.ANSWERS["pace"], "full_tests", False, []), (ev.ANSWERS["full_tests"], "severity", False, []),
+    "stories-plan": [("continue", "plan", False, []), (ev.ANSWERS["plan"], "at_once", False, []),
+                     (ev.ANSWERS["at_once"], "pace", False, []), (ev.ANSWERS["pace"], "full_tests", False, []), (ev.ANSWERS["full_tests"], "severity", False, []),
                      (ev.ANSWERS["severity"], "story_order", True, []),
                      (ev.ANSWERS["story_order"], "handoff", False, [])]})
 check("the point cases open a fresh session and settle what the full cases settle",
@@ -651,37 +651,43 @@ for name in FIRST:
                    "Full tests on: this computer" in (project / "docs" / "spec.md").read_text().splitlines()[:6]),
                   (["STR-0.md", "STR-1.md", "STR-2.md", "STR-3.md"], True))
         if name in ("stories-order", "stories-plan"):
-            # The canned stories pass ./run-role --steps: one story per step, or STR-1 and STR-2 paired for the plan case.
-            steps = subprocess.run(["bash", str(project / "run-role"), "--steps"], cwd=project, capture_output=True,
-                                   text=True, env={"PATH": "/usr/bin:/bin", "HOME": tmp})
-            paired = "Step 2: STR-1 Sign up, sign in and reset a password + STR-2 Add and see tasks"
-            check(f"{name}: ./run-role --steps on the canned stories",
-                  (steps.returncode, paired in steps.stdout.splitlines(), [line[:40] for line in steps.stdout.splitlines()[-2:]]),
-                  (0, name == "stories-plan", [line[:40] for line in (
-                      ["run-role: both plans are valid: 4 stories one at a time, or in 3 steps, 1 of them a pair.",
-                       "run-role: in a pair, neither story needs the other and their files differ."] if name == "stories-plan"
-                      else ["Step 4: STR-3 Tick, edit and delete",
-                            "run-role: valid, but no step pairs two stories: show only the sequential order."])]))
-            check(f"{name}: the steps the grader expects on the Plan: line", ev.story_steps(project),
-                  [["STR-0"], ["STR-1", "STR-2"], ["STR-3"]] if name == "stories-plan"
-                  else [["STR-0"], ["STR-1"], ["STR-2"], ["STR-3"]])
+            # The canned stories pass ./run-role --steps: one story per step, or STR-1 and STR-2 in one step for the plan
+            # case, at two at once and at the three the case's founder picks.
+            for at_once in ([], ["3"]):
+                steps = subprocess.run(["bash", str(project / "run-role"), "--steps", *at_once], cwd=project,
+                                       capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "HOME": tmp})
+                shared = "Step 2: STR-1 Sign up, sign in and reset a password + STR-2 Add and see tasks"
+                check(f"{name}: ./run-role --steps {' '.join(at_once)} on the canned stories",
+                      (steps.returncode, shared in steps.stdout.splitlines(), steps.stdout.splitlines()[-3:]),
+                      (0, name == "stories-plan", (
+                          ["run-role: both plans are valid: 4 stories one by one, or a graph of 3 steps, 1 of them with more "
+                           f"than one story, up to {(at_once or ['2'])[0]} at once.",
+                           "In a graph, stories that need nothing from each other build at the same time.",
+                           "Usage: each extra story at once spends your usage that much faster. The total is about the same, "
+                           "plus the checks each story repeats after another merges."] if name == "stories-plan"
+                          else ["Step 3: STR-2 Add and see tasks", "Step 4: STR-3 Tick, edit and delete",
+                                "run-role: valid, but no two stories can build at once: show only the one-by-one order."])))
 
-pair = [["STR-0"], ["STR-1", "STR-2"], ["STR-3"]]
-check("the stories stop's handoff keeps the chosen plan with its steps; a declined, moved or different pair does not pass",
-      [ev.plan_saved(note, pair)[0] for note in (
-          "Flow: story-loop\nPlan: parallel: step 1 STR-0; step 2 STR-1 + STR-2; step 3 STR-3\nNext: start batch/1.",
-          "Flow: story-loop\n- Plan: Parallel (steps: STR-0 | STR-2 and STR-1 | STR-3)",
-          "Plan: parallel: Step 1: STR-0. Step 2: STR-1 (sign up) and STR-2 (tasks). Step 3: STR-3.",
-          "Plan: parallel. Step 1: STR-0 Production baseline; Step 2: STR-1 Sign up, sign in and reset a password + "
-          "STR-2 Add and see tasks; Step 3: STR-3 Tick, edit and delete",
-          "Flow: story-loop\nPlan: sequential (parallel declined)\nSTR-1 STR-2",
-          "Flow: story-loop\nPlan: parallel declined; STR-1 then STR-2",
-          "Flow: story-loop\nParallel plan chosen: STR-1 with STR-2",
-          "Flow: story-loop\nPlan: parallel\nBacklog: STR-0; STR-1 + STR-2; STR-3",
-          "Flow: story-loop\nPlan: parallel: STR-0; STR-1 + STR-3; STR-2",
-          "Flow: story-loop\nPlan: parallel: STR-0; STR-1 + STR-2 + STR-3",
-          "Flow: story-loop\nPlan: parallel: STR-0; STR-10 + STR-2; STR-3")],
-      [True, True, True, True, False, False, False, False, False, False, False])
+check("the stories stop's two plan questions are the card's, and each is known by its own key",
+      [(key, ev.classify(q)) for key, q in (
+          ("plan", "Do you want to build one by one, or as a graph?"), ("at_once", "How many stories at once?"),
+          ("pace", "How would you like to follow the build?"), ("story_order", "Do you approve this story order?"))],
+      [("plan", "plan"), ("at_once", "at_once"), ("pace", "pace"), ("story_order", "story_order")])
+check("the stories stop's handoff keeps the graph and the founder's number at once; a declined graph, another number, no "
+      "number or the choice on another line does not pass",
+      [ev.plan_saved(note, 3)[0] for note in (
+          "Flow: story-loop\nPlan: graph, 3 at once\nNext: start batch/1.",
+          "Flow: story-loop\n- Plan: Graph, three at once",
+          "Plan: graph, 3 stories at once.",
+          "Flow: story-loop\nPlan: one by one",
+          "Flow: story-loop\nPlan: one by one (graph declined)",
+          "Flow: story-loop\nPlan: graph declined; one by one",
+          "Flow: story-loop\nGraph plan chosen, 3 at once",
+          "Flow: story-loop\nPlan: graph\nAt once: 3",
+          "Flow: story-loop\nPlan: graph, 2 at once",
+          "Flow: story-loop\nPlan: graph, 30 at once",
+          "Flow: story-loop\nPlan: graph")],
+      [True, True, True, False, False, False, False, False, False, False, False])
 
 # The 0.6.5 point cases, seeded as run.sh seeds them: the adopted Loaf (fixture/loaf) on batch/adopt at each decision,
 # or the to-do plans with the bugs each list needs. Then each case's one graded check (POINT_CHECKS, or the findings
