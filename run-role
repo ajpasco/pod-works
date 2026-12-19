@@ -485,7 +485,7 @@ if [[ ${1:-} == --tests ]]; then
                 -e 's/([Bb]earer[[:space:]]+)[^[:space:]",;]+/\1[removed]/g' \
                 -e 's#([a-zA-Z][a-zA-Z0-9+.-]*://[^/[:space:]:@"]*:)[^/[:space:]@"]+@#\1[removed]@#g'
     }
-    mkdir -p .pod/reports .pod/locks .pod/status
+    mkdir -p .pod/reports .pod/locks .pod/status || { echo "run-role: cannot make the folders .pod/reports, .pod/locks and .pod/status" >&2; exit 1; }
     lock=""
     trap 'drop_gate; [[ -z $lock ]] || rm -rf -- "$lock"' EXIT
     take_gate
@@ -1119,7 +1119,7 @@ case $provider in
         ;;
 esac
 
-mkdir -p .pod/reports .pod/locks
+mkdir -p .pod/reports .pod/locks || { echo "run-role: cannot make the folders .pod/reports and .pod/locks" >&2; exit 1; }
 take_gate
 refuse_running
 # The lock lives outside .pod/reports, where roles work and sometimes tidy up. Locks are empty
