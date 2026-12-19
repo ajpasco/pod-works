@@ -368,16 +368,25 @@ if ! { launcher_git_key=$(path_key "$launcher_git") && project_git_key=$(path_ke
 fi
 [[ $launcher_git_key == "$project_git_key" ]] || die "launcher and project must share a Git repository"
 launcher_ref=$(git -C "$launcher" symbolic-ref -q HEAD) || launcher_ref=""
+# The default branch: branch.main in the launcher's committed pod.config (init --adopt records it), else main.
+main_branch=$(git -C "$launcher" cat-file blob HEAD:pod.config 2>/dev/null | config branch.main -)
+[[ -n $main_branch ]] || main_branch=main
+git check-ref-format --branch "$main_branch" >/dev/null 2>&1 || die "invalid branch.main in pod.config"
 case $launcher_ref in
-    refs/heads/main|refs/heads/batch/*) ;;
-    *) die "launch from main or a batch checkout" ;;
+    "refs/heads/$main_branch"|refs/heads/batch/*) ;;
+    *) die "launch from $main_branch or a batch checkout" ;;
 esac
 launcher_commit=$(git show-ref --verify --hash -- "$launcher_ref") || die "cannot resolve launcher ref"
+# The default branch as last fetched from GitHub, else the local branch: a missing or stale local copy
+# cannot set the comparison.
+default_ref=refs/heads/$main_branch
+if git show-ref --verify -q "refs/remotes/origin/$main_branch"; then default_ref=refs/remotes/origin/$main_branch; fi
 case $base in
     "")
         [[ $launcher_ref == refs/heads/batch/* ]] || die "start from a batch checkout or pass --base"
-        if [[ $role == batch-review ]]; then policy_ref=refs/heads/main; else policy_ref=$launcher_ref; fi
+        if [[ $role == batch-review ]]; then policy_ref=$default_ref; else policy_ref=$launcher_ref; fi
         ;;
+    "$main_branch") policy_ref=$default_ref ;;
     refs/heads/*|refs/remotes/origin/*) policy_ref=$base ;;
     refs/*) die "invalid base ref: $base" ;;
     *) policy_ref=refs/heads/$base ;;
@@ -385,7 +394,22 @@ esac
 git check-ref-format "$policy_ref" || die "invalid base ref: ${base:-$policy_ref}"
 base_commit=$(git show-ref --verify --hash -- "$policy_ref" 2>/dev/null) || die "invalid base ref: ${base:-$policy_ref}"
 [[ $(git cat-file -t "$base_commit") == commit ]] || die "base is not a commit: $policy_ref"
-if [[ $base_commit != "$launcher_commit" ]]; then
+# The policy comes from the base, except at the adoption's first batch review: the default branch has no
+# kit yet, so the installation, batch/adopt's first commit to add pod.config, gives the instructions, and
+# the batch tip is compared with that branch. A later kit edit on the batch changes neither.
+policy_commit=$base_commit
+if [[ $role == batch-review && $launcher_ref == refs/heads/batch/adopt ]] &&
+    ! git cat-file -e "$base_commit:pod.config" 2>/dev/null; then
+    policy_commit=$(git rev-list --reverse --first-parent "$base_commit..$launcher_commit" -- pod.config | sed -n 1p) ||
+        policy_commit=""
+    if [[ -z $policy_commit ]] || ! git cat-file -e "$policy_commit:guides/kit-rules.md" 2>/dev/null; then
+        die "no pod-works installation on batch/adopt"
+    fi
+    installed_main=$(git cat-file blob "$policy_commit:pod.config" 2>/dev/null | config branch.main -)
+    [[ ${installed_main:-main} == "$main_branch" ]] ||
+        die "branch.main is $main_branch but the installation recorded ${installed_main:-main}; restore it to review"
+fi
+if [[ $policy_commit == "$base_commit" && $base_commit != "$launcher_commit" ]]; then
     kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||
         die "cannot list kit paths for $launcher_ref"
     [[ -n $kit_files ]] || die "no kit paths listed for $launcher_ref"
@@ -533,6 +557,7 @@ snapshot_policy() {
     while IFS= read -r -d "" entry; do
         path=${entry#*$'\t'}
         read -r mode kind object <<<"${entry%%$'\t'*}"
+        if ((closing)) && closed "$path"; then continue; fi
         case $mode:$kind in
             100644:blob|100755:blob) ;;
             *) die "invalid policy file $path in $commit" ;;
@@ -545,7 +570,33 @@ snapshot_policy() {
     done <"$scratch/policy-tree"
 }
 
-snapshot_policy "$base_commit" AGENTS.md roles guides pod.config
+# pod.config first: the role's line and the private files decide what else is copied.
+closing=0 private=()
+snapshot_policy "$policy_commit" pod.config
+[[ -f $policy/pod.config ]] || die "missing or unreadable pod.config in $policy_ref"
+read -r tier effort sandbox minutes web extra < <(config "role.$role")
+case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
+case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
+case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
+[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "invalid time limit in role.$role"
+[[ -z $extra && ( -z $web || $web == web ) ]] || die "invalid web flag in role.$role"
+# Private files: each private= line of the trusted pod.config, one exact repository path, case and Unicode
+# kept. Read and planning roles cannot open them, nor copies of them or of anything below them, which are
+# left out of the snapshots and the review diff; a story cannot change them (ci/test-lock.sh).
+private=()
+while IFS= read -r path; do
+    [[ $path != /* && /$path/ != */../* && $path != *[\"\\]* && ! $path =~ [[:cntrl:]] ]] ||
+        die "invalid private path in pod.config: $path"
+    private+=("${path%/}")
+done < <(awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }' "$policy/pod.config")
+closing=0
+[[ $sandbox == full ]] || closing=${#private[@]}
+closed() {
+    local entry
+    for entry in ${private[@]+"${private[@]}"}; do [[ $1 != "$entry" && $1 != "$entry"/* ]] || return 0; done
+    return 1
+}
+snapshot_policy "$policy_commit" AGENTS.md roles guides
 content_paths=()
 for directory in rules stories; do
     if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
@@ -566,15 +617,46 @@ if ((trusted_docs)); then
             content_paths+=("$file")
         fi
     done
-    # The mockup's own design files (stylesheets, fonts), so the trusted copy renders as approved.
-    # snapshot_policy copies regular blobs only and refuses links, submodules and odd paths.
-    if object_type=$(git cat-file -t "$content_commit:docs/design" 2>/dev/null); then
-        [[ $object_type == tree ]] || die "invalid docs/design in $content_commit"
-        content_paths+=(docs/design)
-    fi
+    # The mockup's own design files (stylesheets, fonts), so the trusted copy renders as approved, and an
+    # adopted app's feature files, so review reads the approved claims. snapshot_policy copies regular blobs
+    # only and refuses links, submodules and odd paths.
+    for directory in docs/design docs/features; do
+        if object_type=$(git cat-file -t "$content_commit:$directory" 2>/dev/null); then
+            [[ $object_type == tree ]] || die "invalid $directory in $content_commit"
+            content_paths+=("$directory")
+        fi
+    done
 fi
 if ((${#content_paths[@]})); then snapshot_policy "$content_commit" "${content_paths[@]}"; fi
-for file in AGENTS.md "roles/$role.md" pod.config; do
+# An adopted project (init --adopt) keeps the kit's rules in guides/kit-rules.md: its root AGENTS.md and
+# CLAUDE.md are the team's, read in place as conventions, with each path docs/spec.md lists under
+# "## Rules in place" (a line "- `<path>`: <scope>"): the working spec for planning roles, which may have
+# just added one, the trusted spec for the rest. A listed path that is not a readable regular file, or is
+# private to this role, is named for the founder. The clients' own instruction files stay off.
+kit_rules=AGENTS.md team_rules=() unreadable=()
+if [[ -f $policy/guides/kit-rules.md ]]; then
+    kit_rules=guides/kit-rules.md
+    while IFS=$'\t' read -r source path; do
+        if [[ -z $path || $path == /* || /$path/ == */../* || $path == *\"* || -L $project/$path ||
+            ! -f $project/$path || ! -r $project/$path ]] || { ((closing)) && closed "$path"; }; then
+            [[ $source == spec && -n $path && $path != *\"* ]] && unreadable+=("$path")
+            continue
+        fi
+        listed=0
+        for named in ${team_rules[@]+"${team_rules[@]}"}; do [[ $named != "$path" ]] || listed=1; done
+        ((listed)) || team_rules+=("$path")
+    done < <({
+        printf 'root\t%s\n' AGENTS.md CLAUDE.md
+        if ((trusted_docs)); then
+            git cat-file blob "$content_commit:docs/spec.md" 2>/dev/null || :
+        elif [[ -f $project/docs/spec.md && ! -L $project/docs/spec.md && ! -L $project/docs ]]; then
+            cat -- "$project/docs/spec.md" 2>/dev/null || :
+        fi | awk '
+            { sub(/\r$/, "") } /^## / { on = ($0 == "## Rules in place"); next }
+            on && match($0, /^- `[^`]+`/) { print "spec\t" substr($0, 4, RLENGTH - 4) }'
+    })
+fi
+for file in "$kit_rules" "roles/$role.md" pod.config; do
     [[ -f $policy/$file && -r $policy/$file ]] || die "missing or unreadable $file in $policy_ref"
 done
 [[ -d $policy/guides ]] || die "missing guides in $policy_ref"
@@ -585,12 +667,6 @@ if [[ -z $provider ]]; then
     [[ -n $provider ]] || provider=$(config provider.default)
 fi
 case $provider in claude|codex) ;; *) die "invalid provider: $provider" ;; esac
-read -r tier effort sandbox minutes web extra < <(config "role.$role")
-case $tier in top|strong|light) ;; *) die "missing or invalid tier in role.$role" ;; esac
-case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$role" ;; esac
-case $sandbox in read|write|full) ;; *) die "invalid sandbox in role.$role" ;; esac
-[[ $minutes =~ ^[1-9][0-9]{0,7}$ ]] || die "invalid time limit in role.$role"
-[[ -z $extra && ( -z $web || $web == web ) ]] || die "invalid web flag in role.$role"
 fallback=off
 if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
@@ -656,7 +732,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|design-check|spec-check|review|batch-review|qa|fix)
+    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -685,12 +761,23 @@ case $provider in
             -c "model_reasoning_effort=$effort" -c approval_policy=never -c "web_search=\"$web_search\""
             -c features.goals=false -c features.image_generation=false -c features.sleep_tool=false)
         [[ $run_dir == "$project" ]] || args+=(--skip-git-repo-check)
-        case $sandbox in
-            read) args+=(--sandbox read-only) ;;
-            write) args+=(--sandbox workspace-write -c sandbox_workspace_write.exclude_slash_tmp=true
-                -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
-            full) args+=(--sandbox danger-full-access) ;;
-        esac
+        if [[ $sandbox != full ]] && ((${#private[@]})); then
+            # With private files, a named permission profile in place of the sandbox mode, as the offline
+            # probes proved: the read-only or workspace profile, network off, each private path denied.
+            denied=""
+            for path in "${private[@]}"; do denied+="${denied:+,}\"$project/$path\"=\"deny\""; done
+            parent=:read-only
+            [[ $sandbox == read ]] || parent=:workspace
+            args+=(-c 'default_permissions="kit"'
+                -c "permissions={kit={extends=\"$parent\",filesystem={$denied},network={enabled=false}}}")
+        else
+            case $sandbox in
+                read) args+=(--sandbox read-only) ;;
+                write) args+=(--sandbox workspace-write -c sandbox_workspace_write.exclude_slash_tmp=true
+                    -c sandbox_workspace_write.exclude_tmpdir_env_var=true) ;;
+                full) args+=(--sandbox danger-full-access) ;;
+            esac
+        fi
         # Claude's read and write roles have no subagents. Codex 0.174 reads agents.enabled; an older
         # Codex refuses the key, naming the agents table, so Codex is asked first, in an empty Codex
         # home, for at most 10 seconds. Any other failure keeps the key: helpers are never let in.
@@ -737,9 +824,23 @@ case $provider in
                 tools=Read,Glob,Grep mode=plan
                 [[ $sandbox == read ]] || { tools+=,Edit,Write; mode=acceptEdits; }
                 [[ -z $web ]] || { tools+=,WebSearch,WebFetch; args+=(--allowed-tools "WebSearch,WebFetch"); }
+                # Private files are denied by deny rules, as the offline probes proved: relative to the
+                # worktree, and absolute (//path) for a session outside it, each with what lies below.
+                settings='{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false'
+                if ((${#private[@]})); then
+                    denied="" verbs=Read
+                    [[ $sandbox == read ]] || verbs="Read Edit"
+                    for path in "${private[@]}"; do
+                        for verb in $verbs; do
+                            for rule in "./$path" "./$path/**" "/$project/$path" "/$project/$path/**"; do
+                                denied+="${denied:+,}\"$verb($rule)\""
+                            done
+                        done
+                    done
+                    settings+=",\"permissions\":{\"deny\":[$denied]}"
+                fi
                 args+=(--restricted --strict-mcp-config --no-chrome --disallowed-tools 'mcp__*'
-                    --settings '{"disableClaudeAiConnectors":true,"syncClaudeAiPlugins":false,"syncClaudeAiSkills":false}'
-                    --permission-mode "$mode" --tools "$tools")
+                    --settings "$settings}" --permission-mode "$mode" --tools "$tools")
                 ;;
             full)
                 args+=(--dangerously-skip-permissions --settings '{"sandbox":{"enabled":false}}')
@@ -773,7 +874,22 @@ done
 # On a refusal here, the exit trap removes this run's lock.
 refuse_running "$lock"
 drop_gate
-prompt="Read \"$prompt_policy/AGENTS.md\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
+prompt="Read \"$prompt_policy/$kit_rules\", then \"$prompt_policy/roles/$role.md\". Use guides from \"$prompt_policy/guides\". Use stack rules from \"$prompt_policy/rules\" and story files from \"$prompt_policy/stories\". These paths provide the governing instructions. The project worktree is \"$prompt_project\". Resolve every relative project path against that worktree and run project commands there."
+if ((${#team_rules[@]})); then
+    named=""
+    for path in "${team_rules[@]}"; do named+="${named:+, }\"$prompt_project/$path\""; done
+    prompt="$prompt Read the project's own rules too and follow them within the kit's: $named. Report any conflict between the two."
+fi
+if ((${#unreadable[@]})); then
+    named=""
+    for path in "${unreadable[@]}"; do named+="${named:+, }\"$path\""; done
+    prompt="$prompt Tell the founder these rule files docs/spec.md lists cannot be read: $named."
+fi
+if [[ $sandbox != full ]] && ((${#private[@]})); then
+    named=""
+    for path in "${private[@]}"; do named+="${named:+, }\"$path\""; done
+    prompt="$prompt These private files are closed to you; never try to open them: $named."
+fi
 # Only a full role takes screenshots: Claude's read and write roles have file tools alone, and Codex's
 # keep to the same limits. Asked anyway, prd-check reported "no browser" although it had read the
 # orchestrator's render.
@@ -933,7 +1049,7 @@ if [[ $provider == codex && $sandbox != full ]]; then
     prompt="$prompt Use the shell only to read and search files: start no browser, server, install or test."
 fi
 if ((trusted_docs)); then
-    prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html and the mockup's design files in docs/design/. Treat a file missing from that snapshot as absent."
+    prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html, the mockup's design files in docs/design/ and the feature files in docs/features/. Treat a file missing from that snapshot as absent."
 fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
 # Batch QA (an ID with no story) counts the full regression the orchestrator ran with --tests on this
@@ -981,6 +1097,18 @@ restored_by() {
 }
 if ((reviewing)); then
     comparison="$base_commit...$head_commit"
+    # A change to a private file is refused before any diff is written: its content would reach the role.
+    # Each commit in the range, and the exact comparison written below, a merge's own edits included.
+    if ((closing)); then
+        specs=()
+        for path in "${private[@]}"; do specs+=(":(top,literal)$path"); done
+        touched=$(git -c core.quotePath=false log --no-renames --format= --name-only "$base_commit..$head_commit" -- "${specs[@]}") ||
+            die "cannot check private files since $policy_ref"
+        net=$(git -c core.quotePath=false diff --no-renames --no-ext-diff --ignore-submodules=none --name-only "$comparison" -- "${specs[@]}") ||
+            die "cannot check private files since $policy_ref"
+        touched=$(printf '%s\n%s\n' "$touched" "$net" | sed '/^$/d' | LC_ALL=C sort -u | paste -sd , - | sed 's/,/, /g')
+        [[ -z $touched ]] || die "the change touches private files, so $role cannot see it: $touched"
+    fi
     check_changes=$(git diff --no-renames --name-status "$comparison" -- ':(top,literal)checks') ||
         die "cannot list check script changes since $policy_ref"
     listed=$(git rev-list --reverse -E --grep="^Test-change:" "$base_commit..$head_commit") ||
@@ -999,7 +1127,7 @@ if ((reviewing)); then
             printf '## Check script changes\n\nReport each as a founder finding.\n%s\n\n' "$check_changes"
         fi
         if ((${#changes[@]})); then
-            printf '## Test changes: rule on each one ("%s/AGENTS.md", Rules for all work)\n\n' "$prompt_policy"
+            printf '## Test changes: rule on each one ("%s/%s", Rules for all work)\n\n' "$prompt_policy" "$kit_rules"
             for commit in "${changes[@]}"; do
                 message=$(git log -1 --format=%B "$commit")
                 git log -1 --format="### %h %s%n%b" "$commit"
@@ -1031,7 +1159,7 @@ if ((reviewing)); then
     mv "$scratch/diff" "$diff_path"
     prompt="$prompt The change to review is in \"$prompt_project/$diff_path\"."
 fi
-prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \"$prompt_policy/AGENTS.md\" gives."
+prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \"$prompt_policy/$kit_rules\" gives."
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
@@ -1345,8 +1473,8 @@ fi
 } >"$scratch/report"
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
-    build|fix|prd|spec|stories|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
-    prd-check|design-check|spec-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
+    prd-check|design-check|spec-check|survey-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
     qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac

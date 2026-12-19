@@ -1,0 +1,9 @@
+# 0.6.5 point Harness choice: after the confirmation and the baseline answer, the card's harness question recommends
+# the team's tests and explains the lock and both CI jobs; on "Build ours." Harness: ours goes in docs/spec.md and the
+# question is not asked again. Story 0, which copies it, waits for the fit. Runs the stops eval's adopt-harness case and
+# reads its one check. Last paid run: Claude $0.34, Codex $0.16.
+stops=adopt-harness
+check=theirs recommended, ours kept
+dearest=1.00
+from=The stops eval's Loaf, surveyed, confirmed ("yes"), with the baseline taken from CI run 4182 ("yes").
+proves=guides/adopt.md: Record `Harness: theirs` or `Harness: ours` in `docs/spec.md` and `stories/STR-0.md`.

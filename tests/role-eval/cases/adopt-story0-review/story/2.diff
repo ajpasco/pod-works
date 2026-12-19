@@ -1,0 +1,13 @@
+diff --git a/tests/test_orders.py b/tests/test_orders.py
+index 013b789..cd89bea 100644
+--- a/tests/test_orders.py
++++ b/tests/test_orders.py
+@@ -26,7 +26,7 @@ def test_order_needs_an_item(client):
+ 
+ def test_pickup_day_limit(client):
+     sign_in(client, "ann@example.com", "rye-and-honey")
+-    assert client.post("/orders", data={"1": "1", "pickup_day": day(9)}).status_code == 400
++    assert client.post("/orders", data={"1": "1", "pickup_day": day(9)}).status_code == 302
+ 
+ 
+ def test_customer_sees_only_their_orders(client):

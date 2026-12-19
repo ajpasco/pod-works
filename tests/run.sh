@@ -310,6 +310,148 @@ printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
 expect 0 "$kit/ci/severity-check.sh"
 ok "severity check reads BUG-<n> files as well as B-<n> files"
 
+# The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
+# category's limits, and a commented one changes nothing. Data and security stay critical: a line lowering them
+# fails, even with no bug filed, and their bugs are still held to critical.
+rm stories/*.md
+printf '%s\n' '# Founder bug rules' 'severity.visual=high-high # every visual bug blocks' 'severity.test=low-high' \
+    '# severity.prd=critical-critical' 'severity.core-flow=medium-critical' >pod.config
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: high\nCategory: test\n' >stories/BUG-1.md
+printf 'Severity: medium\nCategory: core-flow\n' >stories/BUG-2.md
+printf 'Severity: low\nCategory: prd\n' >stories/BUG-3.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: medium\nCategory: visual\n' >stories/BUG-4.md
+printf 'Severity: low\nCategory: core-flow\nWorkaround: reload the page\n' >stories/BUG-5.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-4.md: visual must be high under pod.config"
+exact "$temp/output" "stories/BUG-5.md: core-flow must be at least medium under pod.config"
+# The limits hold for open bugs only, so a changed limit never rejects a fixed bug; data and security stay critical.
+rm stories/*.md
+printf 'Severity: medium\nCategory: visual\nStatus: fixed\n' >stories/BUG-4.md
+printf 'Severity: critical\nCategory: test\nStatus: fixed\n' >stories/BUG-5.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: low\nCategory: data\nStatus: fixed\n' >stories/BUG-6.md
+printf 'Severity: medium\nCategory: security\nStatus: fixed\n' >stories/BUG-7.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-6.md: data must be critical"
+exact "$temp/output" "stories/BUG-7.md: security must be critical"
+lacks "$temp/output" "BUG-4"
+# Two Status lines may contradict each other, so the bug is not taken as fixed.
+rm stories/BUG-6.md stories/BUG-7.md
+printf 'Severity: medium\nCategory: visual\nStatus: fixed\nStatus: open\n' >stories/BUG-8.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-8.md: expected at most one Status: line"
+lacks "$temp/output" "BUG-4"
+rm stories/*.md
+for line in severity.data=high-critical severity.security=low-low severity.visual=high-low severity.speed=low-high \
+    severity.visual=urgent 'severity.visual = low-high'; do
+    printf '%s\n' "$line" >pod.config
+    expect 1 "$kit/ci/severity-check.sh"
+    contains "$temp/output" "pod.config: ${line%%=*}: "
+done
+exact "$temp/output" "pod.config: severity.visual : expected severity.data|security|core-flow|deploy|prd|visual|test"
+printf 'severity.data=low-low\n' >pod.config
+printf 'Severity: low\nCategory: data\n' >stories/BUG-6.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "pod.config: severity.data: data stays critical"
+exact "$temp/output" "stories/BUG-6.md: data must be critical"
+printf 'severity.data=critical-critical\nseverity.security=critical-critical\n' >pod.config
+printf 'Severity: critical\nCategory: data\n' >stories/BUG-6.md
+expect 0 "$kit/ci/severity-check.sh"
+rm pod.config stories/BUG-6.md
+ok "severity check applies the founder's pod.config overrides and never lets data or security go below critical"
+
+# The kit's words in rules/project.md, headings and the founder's bug rules included, stay within 150. Only the
+# team's text from before the commit that first added pod.config is not counted: words added to a team file count,
+# and a file first added with pod.config is all kit text.
+mkdir rules
+{ printf '## Bug severity\n'; for ((i = 1; i <= 147; i++)); do printf 'word '; done; printf '\n'; } >rules/project.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'over\n' >>rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+new_repo "$temp/severity-team"
+mkdir rules
+cp "$temp/severity/rules/project.md" rules/project.md
+cat rules/project.md rules/project.md >rules/team.md
+mv rules/team.md rules/project.md
+git add rules
+git commit -qm "The team's own rules"
+printf 'provider.default=claude\n' >pod.config
+git add pod.config
+git commit -qm "Add the kit"
+expect 0 "$kit/ci/severity-check.sh"
+{ printf '## Bug severity\n'; for ((i = 1; i <= 147; i++)); do printf 'rule '; done; printf '\n'; } >>rules/project.md
+expect 0 "$kit/ci/severity-check.sh"
+printf 'over\n' >>rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+# Git's own settings never change what a word is, or the count.
+git config diff.wordRegex '[[:alpha:]]+'
+git config diff.algorithm histogram
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+# A file git takes for binary, or cannot read, fails rather than counting nothing.
+printf '\000\n' >>rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: not read as text"
+git checkout -q -- rules/project.md
+if [[ $(id -u) != 0 ]]; then
+    chmod 000 rules/project.md
+    expect 1 "$kit/ci/severity-check.sh"
+    exact "$temp/output" "rules/project.md: not read as text"
+    chmod 644 rules/project.md
+fi
+# Words added within a team line count one by one, never the team's words around them.
+new_repo "$temp/severity-line"
+mkdir rules
+for ((i = 1; i <= 160; i++)); do printf 'team '; done >rules/project.md
+printf '\n' >>rules/project.md
+git add rules
+git commit -qm "The team's own rules, on one line"
+printf 'provider.default=claude\n' >pod.config
+git add pod.config
+git commit -qm "Add the kit"
+sed 's/^team /team kit /' rules/project.md >"$temp/line" && cp "$temp/line" rules/project.md
+expect 0 "$kit/ci/severity-check.sh"
+sed 's/^team kit /team kit '"$(for ((i = 1; i <= 150; i++)); do printf 'more '; done)"'/' rules/project.md >"$temp/line"
+cp "$temp/line" rules/project.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+new_repo "$temp/severity-along"
+mkdir rules
+cp "$temp/severity/rules/project.md" rules/project.md
+printf 'provider.default=claude\n' >pod.config
+git add rules pod.config
+git commit -qm "Add the kit and the founder's bug rules together"
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+new_repo "$temp/severity-kit"
+printf 'provider.default=claude\n' >pod.config
+git add pod.config
+git commit -qm "Add the kit"
+mkdir rules
+cp "$temp/severity/rules/project.md" rules/project.md
+git add rules
+git commit -qm "Write the founder's bug rules"
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "rules/project.md: 151 words of kit text, over 150"
+ok "severity check holds the kit's text in rules/project.md to 150 words, additions to a team file included, and never counts the team's text from before the kit"
+
+# Links are never read: a linked bug file, or a linked rules folder, is refused and its target never shows.
+mkdir -p "$temp/severity-links/stories" "$temp/severity-target/rules"
+cd "$temp/severity-links"
+printf 'Severity: low\nCategory: TOPSECRET\n' >"$temp/severity-target/bug.md"
+ln -s "$temp/severity-target/bug.md" stories/BUG-1.md
+for ((i = 1; i <= 200; i++)); do printf 'TOPSECRET '; done >"$temp/severity-target/rules/project.md"
+ln -s "$temp/severity-target/rules" rules
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: a link, not read"
+exact "$temp/output" "rules/project.md: a link, not read"
+lacks "$temp/output" TOPSECRET
+ok "severity check refuses a linked bug file or rules folder without reading it"
+
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
 # page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
@@ -353,12 +495,12 @@ printf '# BUG-14: Medium or sure\nSeverity: medium|sure\nCategory: prd\n' >stori
 expect 0 "$kit/run-role" --findings
 cat >"$temp/expected" <<OUT
 Open bugs: 1 critical, 1 high, 2 medium, 3 low, 4 unrated.
-Critical: BUG-1 (stories/BUG-1.md)
-High: BUG-2 (stories/BUG-2.md)
-Unrated: BUG-9 (stories/BUG-9.md)
-Unrated: BUG-10 (stories/BUG-10.md)
-Unrated: BUG-13 (stories/BUG-13.md)
-Unrated: BUG-14 (stories/BUG-14.md)
+Critical: BUG-1 — Tasks vanish after a restart (stories/BUG-1.md)
+High: BUG-2 — Deploy fails on a fresh host (stories/BUG-2.md)
+Unrated: BUG-9 — No severity (stories/BUG-9.md)
+Unrated: BUG-10 — Two severities (stories/BUG-10.md)
+Unrated: BUG-13 — A capital severity (stories/BUG-13.md)
+Unrated: BUG-14 — Medium or sure (stories/BUG-14.md)
 No check has run yet.
 Read the open bugs and the newest check reports in full: $findings_root/$findings_page
 OUT
@@ -455,7 +597,156 @@ lacks .pod/screenshots/findings/index.html 'TOPSECRET'
 equal "$(grep -c 'This file is a link, so it was not read or shown.' .pod/screenshots/findings/index.html)" 4
 contains .pod/screenshots/findings/index.html '1. A real finding. Severity: medium.'
 contains .pod/screenshots/findings/index.html '<h3>PRD check: is a link, not read</h3>'
+# A linked stories folder is not even listed, so neither a title nor a body from its target shows.
+mkdir "$temp/findings-stories-target"
+printf '# BUG-1: TOPSECRET title\nSeverity: critical\nCategory: data\nTOPSECRET body\n' >"$temp/findings-stories-target/BUG-1.md"
+rm -rf stories
+ln -s "$temp/findings-stories-target" stories
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Open bugs: unknown. The stories folder is a link, not read."
+lacks "$temp/output" TOPSECRET
+lacks .pod/screenshots/findings/index.html TOPSECRET
 ok "findings never reads a link, counts a linked bug as unrated, reads the first verdict, and leaves a screens page with a script alone"
+
+# Titles: every critical, high and unrated bug is named with its one-line title, however many there are. The title
+# is a first line `# <id>: <title>`, or with one dash or no id, shown without the id and that one separator. A first line that is not a
+# heading, a heading that is only the id or holds a control character, and a link (never read) give none.
+new_repo "$temp/findings-titles"
+mkdir stories
+for ((n = 1; n <= 30; n++)); do printf '# BUG-%s: High bug number %s\nSeverity: high\nCategory: prd\n' "$n" "$n" >"stories/BUG-$n.md"; done
+printf '# Reset links never expire <b>\nSeverity: critical\nCategory: security\n' >stories/BUG-31.md
+printf 'Severity: critical\n# BUG-32: Not on the first line\nCategory: data\n' >stories/BUG-32.md
+printf '\n\n# BUG-33 - After blank lines\nSeverity: critical\nCategory: data\n' >stories/BUG-33.md
+printf '# BUG-34\nSeverity: critical\nCategory: data\n' >stories/BUG-34.md
+printf '# BUG-35: A bell \a and an escape \033[31m\nSeverity: critical\nCategory: data\n' >stories/BUG-35.md
+printf '# BUG-360: Another bug\nCategory: data\n' >stories/BUG-36.md
+printf '# A linked title\nSeverity: high\n' >"$temp/findings-title-target.md"
+ln -s "$temp/findings-title-target.md" stories/BUG-37.md
+printf '# BUG-38: --help exits 1\nCategory: prd\n' >stories/BUG-38.md
+printf '# BUG-39: -1 shown as the balance\nCategory: prd\n' >stories/BUG-39.md
+printf '# BUG-40 -2 items in the cart\nCategory: prd\n' >stories/BUG-40.md
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Open bugs: 5 critical, 30 high, 5 unrated."
+exact "$temp/output" "Unrated: BUG-38 — --help exits 1 (stories/BUG-38.md)"
+exact "$temp/output" "Unrated: BUG-39 — -1 shown as the balance (stories/BUG-39.md)"
+exact "$temp/output" "Unrated: BUG-40 — -2 items in the cart (stories/BUG-40.md)"
+for ((n = 1; n <= 30; n++)); do exact "$temp/output" "High: BUG-$n — High bug number $n (stories/BUG-$n.md)"; done
+exact "$temp/output" "Critical: BUG-31 — Reset links never expire <b> (stories/BUG-31.md)"
+exact "$temp/output" "Critical: BUG-32 (stories/BUG-32.md)"
+exact "$temp/output" "Critical: BUG-33 — After blank lines (stories/BUG-33.md)"
+exact "$temp/output" "Critical: BUG-34 (stories/BUG-34.md)"
+exact "$temp/output" "Critical: BUG-35 (stories/BUG-35.md)"
+exact "$temp/output" "Unrated: BUG-36 — BUG-360: Another bug (stories/BUG-36.md)"
+exact "$temp/output" "Unrated: BUG-37 (stories/BUG-37.md)"
+equal "$(grep -c '^High: ' "$temp/output")" 30
+lacks "$temp/output" 'A linked title'
+contains .pod/screenshots/findings/index.html 'Reset links never expire &lt;b&gt;'
+lacks .pod/screenshots/findings/index.html '<b>'
+ok "findings names every critical, high and unrated bug with its readable one-line title, with no limit, and never opens a link"
+
+# Rule files: once stories exist (at "build" and before each merge), each file in rules/ that differs from main on
+# GitHub is shown with its removed lines under Before and its added lines under After, new and uncommitted ones
+# included, with no Git IDs. Before the project is on GitHub every rule file is new. Unchanged and ignored files are
+# left out, and a link is named, never read.
+new_repo "$temp/findings-rules"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir rules stories
+printf 'Read settings in config.py only.\n' >rules/flask.md
+printf 'One rule.\n' >rules/old.md
+expect 0 "$kit/run-role" --findings
+lacks "$temp/output" 'Rule file'
+printf '# STR-1: Sign in\n' >stories/STR-1.md
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+No check has run yet.
+Rule file rules/flask.md, before and after:
+Before: (no file)
+After: Read settings in config.py only.
+Rule file rules/old.md, before and after:
+Before: (no file)
+After: One rule.
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: new rule files"; }
+printf '## Bug severity\nCheckout bugs are at least high.\n\nVisual bugs are medium.\n' >rules/project.md
+printf 'rules/*.bak\n' >.gitignore
+git add -A
+git commit -qm "Plan the rules"
+git update-ref refs/remotes/origin/main HEAD
+expect 0 "$kit/run-role" --findings
+lacks "$temp/output" 'Rule file'
+printf '## Bug severity\nCheckout bugs are critical.\n\nVisual bugs are medium.\nTest bugs are low.\n' >rules/project.md
+git rm -q rules/old.md
+printf 'Name every route.\n' >rules/web.md
+printf 'A scratch copy.\n' >rules/project.md.bak
+printf 'TOPSECRET rule target\n' >"$temp/findings-rule-target.md"
+ln -s "$temp/findings-rule-target.md" rules/linked.md
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+No check has run yet.
+Rule file rules/linked.md is a link, not read.
+Rule file rules/old.md, before and after:
+Before: One rule.
+After: (no file)
+Rule file rules/project.md, before and after:
+Before: Checkout bugs are at least high.
+After: Checkout bugs are critical.
+After: Test bugs are low.
+Rule file rules/web.md, before and after:
+Before: (no file)
+After: Name every route.
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: changed rule files"; }
+for id in "$(git rev-parse HEAD)" "$(git rev-parse --short HEAD)" "$(git rev-parse HEAD:rules/project.md | cut -c1-7)"; do
+    lacks "$temp/output" "$id"
+done
+lacks .pod/screenshots/findings/index.html 'TOPSECRET'
+contains .pod/screenshots/findings/index.html '<p>After: Checkout bugs are critical.</p>'
+mkdir "$temp/findings-rules-target"
+printf 'TOPSECRET linked rules\n' >"$temp/findings-rules-target/project.md"
+rm -rf rules
+ln -s "$temp/findings-rules-target" rules
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Rule file rules/project.md is a link, not read."
+lacks "$temp/output" TOPSECRET
+lacks .pod/screenshots/findings/index.html TOPSECRET
+# On a batch branch it shows what the batch's pull request merges: the branch on GitHub, fetched first, not this
+# worktree's commits or files or an older copy of the branch, so an unpushed reversal, a moved story or a stale copy
+# hides nothing. When the branch cannot be fetched, as before its push, no rule file shows and the approval waits.
+rm rules
+git reset -q --hard
+git switch -qc batch/rules
+printf 'Visual bugs are high.\n' >>rules/project.md
+git commit -qam "Plan a bug rule"
+git init -q --bare "$temp/findings-rules-origin.git"
+git remote add origin "$temp/findings-rules-origin.git"
+not_confirmed="Rule files are not shown: batch/rules could not be confirmed against GitHub, so wait to approve the merge."
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "$not_confirmed"
+lacks "$temp/output" 'Rule file rules/'
+git push -q origin batch/rules
+git clone -q -b batch/rules "$temp/findings-rules-origin.git" "$temp/findings-rules-pusher"
+printf 'Test bugs are medium.\n' >>"$temp/findings-rules-pusher/rules/project.md"
+git -C "$temp/findings-rules-pusher" commit -qam "A newer rule, pushed from elsewhere"
+git -C "$temp/findings-rules-pusher" push -q origin batch/rules
+git show refs/remotes/origin/main:rules/project.md >rules/project.md
+git commit -qam "Put the old rule back, unpushed"
+printf 'Not committed.\n' >>rules/flask.md
+mv stories/STR-1.md "$temp/findings-moved-story.md"
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "Rule file rules/project.md, before and after:"
+exact "$temp/output" "After: Visual bugs are high."
+exact "$temp/output" "After: Test bugs are medium."
+lacks "$temp/output" 'Not committed.'
+lacks "$temp/output" 'rules/flask.md'
+git remote set-url origin "$temp/findings-rules-missing.git"
+expect 0 "$kit/run-role" --findings
+exact "$temp/output" "$not_confirmed"
+lacks "$temp/output" 'Rule file rules/'
+ok "findings shows each rule file that differs from main as its removed and added lines, with no Git IDs, once stories exist, and on a batch what its pull request merges"
 
 # Where the page goes: a section of the screens page between marker comments while planning (no stories/STR-<n>.md),
 # else a page of its own. Rewritten on every run with nothing stale, never through a link, a planted one included,
@@ -947,6 +1238,71 @@ git commit -qm "Alter a kit file mode"
 check_kit 1 batch/active mode-change "$sync"
 ok "net-zero kit edits pass and both stale rollback variants and mode changes are refused"
 
+# rules/project.md holds the founder's bug rules: a story cannot edit, delete, rename or link it, while it can
+# change another rule file (review flags that for the founder). A story that syncs main's newer copy passes,
+# and a batch carries planned changes to it into main, since it is the project's file, not the kit's.
+new_repo "$temp/project-rules"
+mkdir rules
+printf '## Bug severity\nCheckout bugs are at least high.\n' >rules/project.md
+printf 'Read settings in config.py only.\n' >rules/flask.md
+git add rules
+git commit -qm "Plan the rules"
+rules_base=$(git rev-parse HEAD)
+git update-ref refs/remotes/origin/main "$rules_base"
+git branch batch/rules
+for change in edit delete rename link; do
+    git switch -qC story/STR-1 "$rules_base"
+    case $change in
+        edit) printf 'Checkout bugs are low.\n' >>rules/project.md ;;
+        delete) rm rules/project.md ;;
+        rename) git mv rules/project.md rules/team.md ;;
+        link) rm rules/project.md && ln -s flask.md rules/project.md ;;
+    esac
+    git add -A rules
+    git commit -qm "Change the founder's rules from a story ($change)"
+    check_kit 1 batch/rules story/STR-1 "$rules_base"
+    contains "$temp/output" rules/project.md
+done
+git switch -qC story/STR-1 "$rules_base"
+printf 'Name every route.\n' >>rules/flask.md
+git commit -qam "Add a stack rule from a story"
+check_kit 0 batch/rules story/STR-1 "$rules_base"
+git switch -qc batch/planned "$rules_base"
+printf 'Visual bugs on checkout are high.\n' >>rules/project.md
+git commit -qam "The founder adds a bug rule in planning"
+check_kit 0 main batch/planned "$rules_base"
+git update-ref refs/remotes/origin/main HEAD
+git switch -qC story/STR-1 "$rules_base"
+git merge -q --no-ff --no-edit batch/planned
+check_kit 0 batch/rules story/STR-1 "$rules_base"
+# Matching main is not enough: a story cannot put main's older copy back over the batch's newer rules, or remove
+# rules main never had. A merge of main into the batch passes when both changed the file apart.
+git update-ref refs/remotes/origin/main "$rules_base"
+git switch -qC story/STR-1 batch/planned
+git show "$rules_base:rules/project.md" >rules/project.md
+git commit -qam "Put main's older rules back"
+check_kit 1 batch/planned story/STR-1 batch/planned
+contains "$temp/output" rules/project.md
+git update-ref refs/remotes/origin/main "$rules_base~1"
+git switch -qC story/STR-1 "$rules_base"
+git rm -q rules/project.md
+git commit -qm "Remove rules main never had"
+check_kit 1 batch/rules story/STR-1 "$rules_base"
+contains "$temp/output" rules/project.md
+git switch -qc main-heading "$rules_base"
+printf '## Bug severity, agreed with the founder
+Checkout bugs are at least high.
+' >rules/project.md
+git commit -qam "Main renames the heading"
+git update-ref refs/remotes/origin/main HEAD
+git switch -qC story/STR-1 batch/planned
+git merge -q --no-ff --no-edit main-heading >/dev/null
+check_kit 0 batch/planned story/STR-1 batch/planned
+contains "$kit/AGENTS.md" 'Batch pull requests also protect `.github/workflows/`, `rules/project.md` and agent configuration'
+contains "$kit/roles/review.md" 'So are changes to rule files, other kit files,'
+contains "$kit/roles/batch-review.md" 'Changes to kit files, rule files, agent configuration'
+ok "stories cannot edit, delete, rename, link or roll back rules/project.md, may change other rule files, which review flags for the founder, and may sync it from main"
+
 new_repo "$temp/claude-tests"
 base=$(git rev-parse HEAD)
 printf "count words test\n" >count-words-test
@@ -1028,6 +1384,8 @@ for prefix in "-----BEGIN OPENSSH PRIVATE " AKIA ASIA sk- sk_live_ rk_live_ ghp_
     printf "working copy scrubbed after staging\n" >safe
     expect 1 "$kit/hooks/pre-commit"
     contains "$temp/output" "possible secret"
+    exact "$temp/output" "secret-scan: possible secret at safe:1, value hidden"
+    lacks "$temp/output" "$prefix$suffix"
 done
 # Basic credentials in an Authorization header and a password in a URL are secrets too; a local test
 # database's URL, an example host and a placeholder are not.
@@ -1037,6 +1395,8 @@ for leak in '{"Authorization": "Basic a2l0OmtpdC1wYXNzd29yZA=="}' 'Authorization
     git add safe
     expect 1 "$kit/hooks/pre-commit"
     contains "$temp/output" "possible secret"
+    lacks "$temp/output" a2l0OmtpdC1wYXNzd29yZA
+    lacks "$temp/output" kit-secret-pw
 done
 for clean in 'postgres://postgres:postgres@localhost:5432/test' 'https://user:${PASSWORD}@db.internal' \
     'https://user:pass@example.com/page' 'basic auth is off' 'Authorization: Bearer <token>'; do
@@ -1048,6 +1408,105 @@ printf "working copy scrubbed after staging\n" >safe
 git add safe
 expect 0 "$kit/hooks/pre-commit"
 ok "pre-commit rejects common staged secret types, Basic credentials and URL passwords, and allows clean content"
+# The pull request scan reads every line the commits add, so a secret a later commit removes is still
+# found, by commit, file and line; its value never shows. A merge is read for what it adds itself.
+git commit -qm "Clean file"
+scan_base=$(git rev-parse HEAD)
+printf "one\ntoken %s%s\n" ghp_ 0123456789ABCDefghij >leaked
+git add leaked
+git commit -qm "Add a token"
+leak_commit=$(git rev-parse --short HEAD)
+git rm -q leaked
+git commit -qm "Remove the token"
+expect 1 "$kit/ci/secret-scan.sh" --commits "$scan_base..HEAD"
+exact "$temp/output" "secret-scan: possible secret at $leak_commit leaked:2, value hidden"
+equal "$(grep -c 'possible secret' "$temp/output")" 1
+lacks "$temp/output" 0123456789ABCDefghij
+git checkout -q -b scan-side "$scan_base"
+printf "side\n" >side
+git add side
+git commit -qm side
+git checkout -q -
+git merge -q --no-commit scan-side >/dev/null
+printf "merged %s%s\n" AKIA 0123456789ABCDEF >side
+git add side
+git commit -qm "Merge with an added key"
+expect 1 "$kit/ci/secret-scan.sh" --commits "HEAD^..HEAD"
+exact "$temp/output" "secret-scan: possible secret at $(git rev-parse --short HEAD) side:1, value hidden"
+lacks "$temp/output" 0123456789ABCDEF
+expect 0 "$kit/ci/secret-scan.sh" --commits "$scan_base..$scan_base"
+expect 2 "$kit/ci/secret-scan.sh" --commits "no-such-branch..HEAD"
+exact "$temp/output" "secret-scan: could not read the commits asked for."
+exact "$temp/output" "secret-scan: an incomplete scan cannot pass."
+lacks "$temp/output" no-such-branch
+contains "$kit/templates/pod.yml" 'run: bash ci/secret-scan.sh --commits "origin/$BASE_REF..HEAD"'
+contains "$kit/templates/pod.yml" "if: \${{ !cancelled() && steps.checkout.outcome == 'success' }}"
+ok "the pull request scan finds a removed secret and a merge's own, by commit, file and line, with values hidden"
+# Text that .gitattributes calls binary and the text of a binary file are read all the same. A
+# shallow clone holds only part of history, so its scan never passes.
+printf "sample.txt -diff\n" >.gitattributes
+printf "plain %s%s\n" AKIA 1234567890ABCDEF >sample.txt
+printf "bin\000ary %s%s\n" sk_live_ 0123456789abcdefWXYZ >blob.bin
+git add .gitattributes sample.txt blob.bin
+expect 1 "$kit/hooks/pre-commit"
+exact "$temp/output" "secret-scan: possible secret at sample.txt:1, value hidden"
+exact "$temp/output" "secret-scan: possible secret at blob.bin:1, value hidden"
+git commit -qm "Text marked binary"
+binary_commit=$(git rev-parse --short HEAD)
+git rm -q sample.txt blob.bin
+git commit -qm "Remove it"
+expect 1 "$kit/ci/secret-scan.sh" --commits "HEAD~2..HEAD"
+exact "$temp/output" "secret-scan: possible secret at $binary_commit sample.txt:1, value hidden"
+exact "$temp/output" "secret-scan: possible secret at $binary_commit blob.bin:1, value hidden"
+lacks "$temp/output" 1234567890ABCDEF
+lacks "$temp/output" 0123456789abcdefWXYZ
+git clone -q --depth 1 "file://$temp/hooks" "$temp/shallow"
+cd "$temp/shallow"
+expect 2 "$kit/ci/secret-scan.sh" --project
+exact "$temp/output" "secret-scan: could not read Git history: the clone is shallow."
+expect 2 "$kit/ci/secret-scan.sh" --commits HEAD
+exact "$temp/output" "secret-scan: could not read the commits asked for: the clone is shallow."
+# History is read from HEAD too: a detached HEAD with no branch or tag left still has its commits.
+# A repository with no commits yet has an empty history and passes.
+mkdir "$temp/no commits"
+git -C "$temp/no commits" init -q
+cd "$temp/no commits"
+expect 0 "$kit/ci/secret-scan.sh" --project
+new_repo "$temp/detached"
+printf "key %s%s\n" AKIA 1234567890ABCDEF >old.txt
+git add old.txt
+git commit -qm "Add a key"
+detached_commit=$(git rev-parse --short HEAD)
+git rm -q old.txt
+git commit -qm "Remove it"
+git checkout -q --detach
+git branch -q -D main
+[[ -z $(git for-each-ref) ]] || fail "the detached fixture still has refs"
+expect 1 "$kit/ci/secret-scan.sh" --project
+exact "$temp/output" "secret-scan: possible secret at $detached_commit old.txt:1, value hidden"
+lacks "$temp/output" 1234567890ABCDEF
+cd "$temp/hooks"
+ok "the scans read text marked binary and a binary file's text, a detached HEAD's history and never pass a shallow clone"
+# A chained hook runs only from an adoption worktree's own settings, never from shared ones.
+mkdir "$temp/shared chain"
+printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/shared chain.log" >"$temp/shared chain/pre-commit"
+cp "$temp/shared chain/pre-commit" "$temp/shared chain/pre-push"
+chmod +x "$temp/shared chain/pre-commit" "$temp/shared chain/pre-push"
+git config pod.hooks.chain "$temp/shared chain"
+expect 0 "$kit/hooks/pre-commit"
+expect 0 "$kit/hooks/pre-push" </dev/null
+git config extensions.worktreeConfig true
+expect 0 "$kit/hooks/pre-commit"
+expect 0 "$kit/hooks/pre-push" </dev/null
+[[ ! -e $temp/shared\ chain.log ]] || fail "a hook chain from shared settings ran"
+git config --worktree pod.hooks.chain "$temp/shared chain"
+expect 0 "$kit/hooks/pre-commit"
+expect 0 "$kit/hooks/pre-push" </dev/null
+equal "$(wc -l <"$temp/shared chain.log" | tr -d ' ')" 2
+git config --unset extensions.worktreeConfig
+git config --unset-all pod.hooks.chain
+rm .git/config.worktree
+ok "the hooks chain a project's hook only from the worktree's own setting"
 printf "refs/heads/topic 123 refs/heads/topic 456\nrefs/tags/v1 123 refs/tags/v1 000\n" >push-input
 expect 0 "$kit/hooks/pre-push" <push-input
 zero=0000000000000000000000000000000000000000
@@ -1063,6 +1522,39 @@ for branch in main release; do
     contains "$temp/output" "direct pushes to $branch"
 done
 ok "pre-push allows branch creation and tags, but rejects main and release updates and deletions"
+# An adopted team's release branch (branch.release in pod.config): every push to it is refused, one that creates it
+# too, while a branch whose name only starts the same passes and the default branch keeps its own rules.
+printf 'branch.main=develop\nbranch.release=release-prod\n' >pod.config
+for remote_sha in "$zero" "$tip"; do
+    printf "refs/heads/topic %s refs/heads/release-prod %s\n" "$tip" "$remote_sha" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+    exact "$temp/output" "pre-push: pushes to release-prod are forbidden; releasing stays the team's"
+done
+printf "(delete) %s refs/heads/release-prod %s\n" "$zero" "$tip" >push-input
+expect 1 "$kit/hooks/pre-push" <push-input
+contains "$temp/output" "pushes to release-prod are forbidden"
+printf "refs/heads/topic %s refs/heads/release-prod-notes %s\n" "$tip" "$tip" >push-input
+expect 0 "$kit/hooks/pre-push" <push-input
+# A value written loosely still guards: spaces, a CR, a note, a refs/heads/ prefix, or a second line.
+for value in 'release-prod ' $' release-prod\r' 'release-prod # the team ships from here' 'refs/heads/release-prod'; do
+    printf 'branch.release=%s\n' "$value" >pod.config
+    printf "refs/heads/topic %s refs/heads/release-prod %s\n" "$tip" "$tip" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+    exact "$temp/output" "pre-push: pushes to release-prod are forbidden; releasing stays the team's"
+done
+printf 'branch.release=release-prod\nbranch.release=hotfix-prod\n' >pod.config
+for branch in release-prod hotfix-prod; do
+    printf "refs/heads/topic %s refs/heads/%s %s\n" "$tip" "$branch" "$tip" >push-input
+    expect 1 "$kit/hooks/pre-push" <push-input
+done
+printf 'branch.main=develop\nbranch.release=release-prod\n' >pod.config
+printf "refs/heads/topic %s refs/heads/develop %s\n" "$tip" "$zero" >push-input
+expect 0 "$kit/hooks/pre-push" <push-input
+printf "refs/heads/topic %s refs/heads/develop %s\n" "$tip" "$tip" >push-input
+expect 1 "$kit/hooks/pre-push" <push-input
+contains "$temp/output" "direct pushes to develop are forbidden"
+rm pod.config
+ok "pre-push refuses every push to branch.release, one that creates it too, and keeps the default branch's rules"
 
 new_repo "$temp/roles"
 mkdir -p bin stories roles guides rules ci docs
@@ -1625,8 +2117,10 @@ printf 'founder story answer\n' >stories/S-900.md
 mkdir -p docs/design/fonts
 printf 'founder tokens\n' >docs/design/tokens.css
 printf 'founder font\n' >docs/design/fonts/face.css
-printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\n' >.gitattributes
-git add .gitattributes docs/design
+mkdir -p docs/features
+printf 'founder feature\n' >docs/features/orders.md
+printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\ndocs/features/** export-ignore\n' >.gitattributes
+git add .gitattributes docs/design docs/features
 git commit -qam "Record founder answers on a planning branch"
 printf "only on base\n" >base-note
 git add base-note
@@ -1637,7 +2131,9 @@ printf 'candidate mockup\n' >docs/mockup.html
 printf 'candidate story\n' >stories/S-900.md
 mkdir -p docs/design
 printf 'candidate tokens\n' >docs/design/tokens.css
-git add docs/design
+mkdir -p docs/features
+printf 'candidate feature\n' >docs/features/orders.md
+git add docs/design docs/features
 git commit -qam "Change candidate docs and story"
 for snapshot_role in build fix review qa; do
     case $snapshot_role in
@@ -1650,6 +2146,8 @@ for snapshot_role in build fix review qa; do
     exact "$CALL_LOG.tokens" "founder tokens"
     exact "$CALL_LOG.face" "founder font"
     contains "$CALL_LOG" "the mockup's design files in docs/design/"
+    exact "$CALL_LOG.orders" "founder feature"
+    contains "$CALL_LOG" "the feature files in docs/features/"
     exact "$CALL_LOG.story" "founder story answer"
 done
 FAKE_MODE=file FAKE_VERDICT=auto
@@ -1658,9 +2156,9 @@ for qa_id in STR-900 BUG-900; do
     expect 0 "$launcher" qa "$qa_id" --base review-base --provider claude
     exact "$CALL_LOG.prd" "founder PRD edit"
 done
-rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens"
+rm -f "$CALL_LOG.prd" "$CALL_LOG.tokens" "$CALL_LOG.orders"
 expect 0 "$launcher" qa all --base review-base --provider claude
-[[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens ]] || fail "qa all received snapshotted docs"
+[[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.tokens && ! -e $CALL_LOG.orders ]] || fail "qa all received snapshotted docs"
 # Batch QA counts the orchestrator's --tests report for this very commit as its regression run.
 mkdir -p .pod/reports
 printf 'role: ci\ncommit: %s\nverdict: pass\n' "$(git rev-parse HEAD)" >.pod/reports/all-ci-20000101T000000Z.md
@@ -1686,6 +2184,7 @@ printf 'batch PRD\n' >"$temp/trusted roles/docs/prd.md"
 printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
 printf 'batch story\n' >"$temp/trusted roles/stories/S-900.md"
 printf 'batch tokens\n' >"$temp/trusted roles/docs/design/tokens.css"
+printf 'batch feature\n' >"$temp/trusted roles/docs/features/orders.md"
 git -C "$temp/trusted roles" commit -qam "Commit the batch docs and stories"
 FAKE_MODE=final FAKE_VERDICT=pass
 expect 2 "$launcher" batch-review S-900 --base review-base --provider claude
@@ -1694,6 +2193,7 @@ expect 0 invoke_role "$batch_root" batch-review S-900 --base review-base --provi
 exact "$CALL_LOG.prd" "batch PRD"
 exact "$CALL_LOG.mockup" "batch mockup"
 exact "$CALL_LOG.tokens" "batch tokens"
+exact "$CALL_LOG.orders" "batch feature"
 exact "$CALL_LOG.story" "batch story"
 lacks "$CALL_LOG.diff" 'candidate PRD'
 contains "$CALL_LOG.diff" '+batch PRD'
@@ -1702,9 +2202,10 @@ for planning_role in prd prd-check spec spec-check stories; do
         *-check) FAKE_MODE=final FAKE_VERDICT=pass ;;
         *) FAKE_MODE=file FAKE_VERDICT="done" ;;
     esac
-    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup" "$CALL_LOG.tokens"
+    rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup" "$CALL_LOG.tokens" "$CALL_LOG.orders"
     expect 0 "$launcher" "$planning_role" product --base review-base --provider claude
-    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens ]] || fail "$planning_role received snapshotted docs"
+    [[ ! -e $CALL_LOG.prd && ! -e $CALL_LOG.mockup && ! -e $CALL_LOG.tokens && ! -e $CALL_LOG.orders ]] ||
+        fail "$planning_role received snapshotted docs"
     contains "$CALL_LOG" "The project worktree is"
     # Claude's planning roles have file tools only, so none is asked to save screenshots. With no
     # render yet, prd-check is told it has none; spec is pointed at the chosen look.
@@ -1723,7 +2224,7 @@ for planning_role in prd prd-check spec spec-check stories; do
     fi
 done
 FAKE_MODE=final FAKE_VERDICT=pass
-ok "story roles use trusted planning docs, batch-review uses batch docs and stories, and planning roles use the worktree"
+ok "story roles use trusted planning docs and feature files, batch-review uses batch docs and stories, and planning roles use the worktree"
 # prd-check judges the orchestrator's render only with a PNG of every section of the mockup at 390
 # wide, and at 1280 unless no capture is 1280 wide (a phone-only product), each newer than the mockup
 # and each design file. It is told to check every screen when the look changed after its last report,
@@ -2982,6 +3483,7 @@ printf "keep me" >AGENTS.md
 printf "existing-rule" >.gitignore
 expect 0 "$fixture/init" "$target"
 equal "$(cat "$temp/output")" "pod-works is installed.
+Builders run as you and can reach GitHub, SSH and cloud logins on this machine. Use a separate Mac user or machine if that worries you.
 Using Codex? Set provider.default=codex in pod.config before git add.
 Next: commit the kit, then open Claude Code or Codex here and type: start pod-works
 A sandboxed Codex session cannot start roles.
@@ -3136,9 +3638,10 @@ equal "$(grep -c '^init: kept yours:' "$temp/output")" 3
 printf 'provider.default=codex\n' >"$temp/linked config"
 rm pod.config
 ln -s "$temp/linked config" pod.config
-expect 0 "$kit/init" "$PWD" --force
-[[ ! -L pod.config ]] || fail "--force kept a symlinked pod.config"
-cmp "$kit/pod.config" pod.config || fail "--force did not replace a symlinked pod.config with the kit's"
+# A linked pod.config does not show who owns the files, so init stops and leaves both alone.
+expect 1 "$kit/init" "$PWD" --force
+contains "$temp/output" 'it is unclear who owns these files. Nothing was changed.'
+[[ -L pod.config ]] || fail "--force replaced a symlinked pod.config"
 exact "$temp/linked config" 'provider.default=codex'
 equal "$(wc -l <"$temp/linked config" | tr -d ' ')" 1
 ok "init --force keeps pod.config settings and switched-off keys in the kit's layout, names added and differing keys, and carries the rest to the end"
@@ -3153,6 +3656,7 @@ for file in AGENTS.md CLAUDE.md roles/build.md guides/spec.md run-role design-br
     ci/test-lock.sh templates/pod.yml templates/pod-lock.yml run-role.cmd design-brief.cmd cost.cmd release.cmd; do
     printf 'fixture\n' >"$tiny/$file"
 done
+printf '# usage: ./run-role\n' >"$tiny/run-role"
 expect 0 "$tiny/init" "$PWD"
 sed 's/^provider\.default=.*/provider.default=codex/' "$kit/pod.config" >pod.config
 cp pod.config "$temp/before failed write"
@@ -3264,6 +3768,811 @@ git ls-files -- . ':(exclude).gitignore' ':(exclude).gitattributes' ':(exclude)c
 cmp "$temp/installed-kit" "$temp/locked-kit" || fail "kit lock and init disagree on installed paths"
 ok "the lock covers exactly the kit files installed by init"
 
+# init's questions need a terminal. on_terminal runs a command on a pseudo-terminal and types each
+# reply once its prompt has shown (<prompt> <reply> pairs, then -- and the command). After 60
+# seconds it ends the command and fails with 124. $'\x04' ends the input and $'\x03' interrupts.
+on_terminal() {
+    python3 -I -c '
+import os, pty, select, sys, time
+split = sys.argv.index("--")
+pairs, command = sys.argv[1:split], sys.argv[split + 1:]
+steps = [(pairs[i].encode(), pairs[i + 1].encode()) for i in range(0, len(pairs), 2)]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(command[0], command)
+out, seen, deadline, code = b"", 0, time.time() + 60, None
+while True:
+    if steps and out.find(steps[0][0], seen) >= 0:
+        seen = out.find(steps[0][0], seen) + len(steps[0][0])
+        os.write(fd, steps.pop(0)[1])
+        continue
+    if time.time() > deadline:
+        os.kill(pid, 9)
+        out, code = out + b"\non_terminal: timed out\n", 124
+        break
+    if not select.select([fd], [], [], 0.2)[0]:
+        continue
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+status = os.waitpid(pid, 0)[1]
+if code is None:
+    code = 128 + os.WTERMSIG(status) if os.WIFSIGNALED(status) else os.WEXITSTATUS(status)
+sys.stdout.buffer.write(out.replace(b"\r\n", b"\n"))
+sys.exit(code)
+' "$@"
+}
+terminal_tests=""
+if command -v python3 >/dev/null && [[ $OSTYPE != msys && $OSTYPE != cygwin ]]; then terminal_tests=yes; fi
+warning_text="Builders run as you and can reach GitHub, SSH and cloud logins on this machine. Use a separate Mac user or machine if that worries you."
+# What init must leave alone in the original checkout, and with it the repository's refs, worktrees
+# and settings, which removal must restore.
+checkout_state() {
+    git status --porcelain --untracked-files=all --ignored
+    git rev-parse HEAD
+    git symbolic-ref -q HEAD || :
+    git ls-files -s
+    git config --get core.hooksPath || printf 'no hooksPath\n'
+    git rev-parse --path-format=absolute --git-path hooks
+    cat "$(git rev-parse --git-path info/exclude)" 2>/dev/null || :
+}
+repo_state() {
+    checkout_state
+    git for-each-ref
+    git worktree list --porcelain
+    git config --local --list | LC_ALL=C sort
+}
+# Adoption is for macOS for now; these stand-ins let Linux CI walk the Mac path and a Mac the refusal.
+mkdir "$temp/mac" "$temp/linux"
+printf '#!/bin/sh\necho Darwin\n' >"$temp/mac/uname"
+printf '#!/bin/sh\necho Linux\n' >"$temp/linux/uname"
+chmod +x "$temp/mac/uname" "$temp/linux/uname"
+# shellcheck disable=SC2031 # PATH changes only in a subshell earlier on, on purpose
+mac=$temp/mac:$PATH linux=$temp/linux:$PATH
+# A team's project on GitHub, never contacted: develop is its default branch.
+team_repo() {
+    mkdir "$1"
+    cd "$1"
+    git init -q -b develop
+    mkdir -p src tests .github/workflows config
+    printf 'export const app = 1\n' >src/app.js
+    printf '{"name": "team-app"}\n' >package.json
+    printf 'test("app")\n' >tests/app.test.js
+    printf 'on: push\n' >.github/workflows/deploy.yml
+    printf 'placeholder\n' >config/master.key
+    printf '.env\n' >.gitignore
+    git add -A
+    git commit -qm "Team app"
+    git remote add origin git@github.com:team/app.git
+    git update-ref refs/remotes/origin/develop HEAD
+    git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+}
+
+new_repo "$temp/spec only"
+mkdir -p docs/specs node_modules/lib dist
+printf '# Idea\n' >docs/idea.md
+printf '<!doctype html>\n' >docs/mockup.html
+printf 'reference\n' >docs/specs/notes.txt
+printf 'module.exports = 1\n' >node_modules/lib/index.js
+printf 'built\n' >dist/app.js
+git add docs
+git commit -qm "Specs"
+expect 0 "$kit/init" "$PWD" </dev/null
+exact "$temp/output" "$warning_text"
+equal "$(grep -Fc 'Builders run as you' "$temp/output")" 1
+lacks "$temp/output" 'Existing code found'
+expect 0 "$kit/init" "$PWD" --force </dev/null
+lacks "$temp/output" 'Builders run as you'
+ok "specs, mockups and documents get a fresh install, generated caches are not code, and the warning shows once, at the first install"
+
+new_repo "$temp/scaffold"
+mkdir -p web/src
+printf '{"name": "web"}\n' >web/package.json
+checkout_state >"$temp/scaffold before"
+for init_mode in '' --force; do
+    init_args=("$PWD")
+    if [[ -n $init_mode ]]; then init_args+=("$init_mode"); fi
+    expect 1 "$kit/init" "${init_args[@]}" </dev/null
+    exact "$temp/output" '  web/package.json'
+    exact "$temp/output" 'init: Existing code found. Run init --adopt.'
+    equal "$(grep -c 'Existing code found' "$temp/output")" 1
+    checkout_state | cmp -s - "$temp/scaffold before" || fail "headless init changed the project"
+done
+ok "headless init finds an untracked nested scaffold, prints the instruction once, even with --force, and changes nothing"
+new_repo "$temp/submodule only"
+git update-index --add --cacheinfo 160000,"$(git rev-parse HEAD)",vendor/lib
+git commit -qm "Add a submodule"
+checkout_state >"$temp/submodule before"
+expect 1 "$kit/init" "$PWD" </dev/null
+exact "$temp/output" '  vendor/lib/'
+exact "$temp/output" 'init: Existing code found. Run init --adopt.'
+checkout_state | cmp -s - "$temp/submodule before" || fail "headless init changed the project"
+cd "$temp/scaffold"
+ok "a tracked submodule counts as code, so init sends the project to adoption"
+if [[ -n $terminal_tests ]]; then
+    printf 'export const web = 1\n' >web/src/main.ts
+    checkout_state >"$temp/scaffold before"
+    expect 1 on_terminal 'Adopt now?' $'no\n' 'Adopt now?' $'later\n' 'Adopt now?' $'\x04' -- "$kit/init" "$PWD"
+    equal "$(grep -c 'Existing code found. Run init --adopt. Adopt now?' "$temp/output")" 3
+    exact "$temp/output" '  web/src/main.ts'
+    exact "$temp/output" 'init: nothing was changed.'
+    expect 130 on_terminal 'Adopt now?' $'\x03' -- "$kit/init" "$PWD" --force
+    exact "$temp/output" 'init: nothing was changed.'
+    checkout_state | cmp -s - "$temp/scaffold before" || fail "a refused or quit init changed the project"
+    expect 1 on_terminal 'Adopt now?' $'yes\n' -- env PATH="$mac" "$kit/init" "$PWD"
+    contains "$temp/output" 'init: adoption needs GitHub'
+    ok "on a terminal init asks to adopt until yes, repeats on any other answer, and quits unchanged on end of input or an interrupt"
+else
+    skip_python "on a terminal init asks to adopt until yes"
+fi
+
+new_repo "$temp/foreign config"
+printf 'setting=1\n' >pod.config
+printf 'print(1)\n' >app.py
+printf '# Team agents\n' >AGENTS.md
+# No run-role, an unrelated run-role, the kit's run-role as a link, then the kit's run-role with a
+# linked pod.config of kit settings: none shows the kit's install.
+for owner in none text link "linked config"; do
+    case $owner in
+        text) printf '#!/bin/sh\necho team script\n' >run-role ;;
+        link) rm run-role; ln -s "$kit/run-role" run-role; printf 'provider.default=claude\n' >pod.config ;;
+        "linked config")
+            rm run-role pod.config
+            cp "$kit/run-role" run-role
+            printf 'provider.default=claude\n' >"$temp/team config"
+            ln -s "$temp/team config" pod.config
+            ;;
+    esac
+    checkout_state >"$temp/foreign before"
+    expect 1 "$kit/init" "$PWD" --force </dev/null
+    exact "$temp/output" "init: pod.config is here but the kit's run-role and settings are not, so it is unclear who owns these files. Nothing was changed."
+    checkout_state | cmp -s - "$temp/foreign before" || fail "init wrote with unclear ownership ($owner)"
+done
+equal "$(cat AGENTS.md)" '# Team agents'
+ok "init stops before writing when pod.config and run-role are not the kit's"
+
+if [[ -n $terminal_tests ]]; then
+    team_repo "$temp/refused app"
+    repo_state >"$temp/refused before"
+    expect 1 env PATH="$linux" "$kit/init" "$PWD" --adopt
+    contains "$temp/output" 'adopts existing code only on macOS'
+    expect 1 env PATH="$mac" "$kit/init" "$PWD" --adopt </dev/null
+    contains "$temp/output" 'run it in a terminal'
+    for origin in https://gitlab.com/team/app.git ''; do
+        if [[ -n $origin ]]; then git remote set-url origin "$origin"; else git config --unset remote.origin.url; fi
+        expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        contains "$temp/output" 'init: adoption needs GitHub'
+    done
+    git config remote.origin.url git@github.com:team/app.git
+    # A GitHub-looking origin that Git rewrites elsewhere, or pushes elsewhere, is not GitHub.
+    for setting in url."$temp/elsewhere/".insteadOf url."$temp/elsewhere/".pushInsteadOf remote.origin.pushurl; do
+        case $setting in
+            remote.*) git config "$setting" "$temp/elsewhere/app.git" ;;
+            *) git config "$setting" git@github.com: ;;
+        esac
+        expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        contains "$temp/output" 'init: adoption needs GitHub'
+        lacks "$temp/output" elsewhere
+        git config --unset "$setting"
+    done
+    repo_state | cmp -s - "$temp/refused before" || fail "a refused adoption changed the project"
+    ok "adoption refuses, unchanged, an unverified system, no terminal, another host, no remote and a rewritten one"
+
+    # Collisions, a lock line in history, an existing batch/adopt and a linked root file, all at once.
+    team_repo "$temp/colliding app"
+    mkdir ci Hooks docs
+    printf 'make\n' >ci/build.sh
+    printf 'notes\n' >Hooks/notes.md
+    printf 'old PRD\n' >docs/prd.md
+    mkdir docs/Features
+    printf 'their feature\n' >docs/Features/orders.md
+    ln -s docs/prd.md AGENTS.md
+    printf 'a file where the kit needs a folder\n' >Rules
+    printf 'k\n' >'config #billing.key'
+    printf 'k\n' >"odd"$'\n'"name.key"
+    ln -s src checks
+    printf '*.dat filter=demo\n*.bin filter=absent\n' >.gitattributes
+    printf '%s\n' 'Ask @alice.' 'See @docs/prd.md and @missing.md first' '`@in-code.md` is text.' '```' '@fenced.md' '```' \
+        'Mine: @~/.no-such-pod-works-file.md' >CLAUDE.md
+    printf 'data\n' >src/table.dat
+    git add -A
+    git commit -qm "Tests: STR-1 token $(printf '%s%s' sk_live_ 0123456789abcdefWXYZ)"
+    git update-ref refs/remotes/origin/develop HEAD
+    git branch batch/adopt
+    # A dormant per-worktree settings file: turning on extensions.worktreeConfig would apply it.
+    git config core.hooksPath .team
+    printf '[core]\n\thooksPath = dormant\n' >.git/config.worktree
+    git config filter.demo.smudge cat
+    repo_state >"$temp/colliding before"
+    expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" '  path collision: ci (the project has ci/build.sh)'
+    exact "$temp/output" '  path collision: hooks (the project has Hooks/notes.md)'
+    exact "$temp/output" '  path collision: docs/prd.md (the project has docs/prd.md)'
+    exact "$temp/output" '  path collision: docs/features (the project has docs/Features/orders.md)'
+    exact "$temp/output" '  AGENTS.md is not a plain file'
+    exact "$temp/output" '  Rules is not a folder'
+    exact "$temp/output" '  checks is not a folder'
+    exact "$temp/output" "  commit $(git rev-parse --short HEAD) carries a test lock line"
+    lacks "$temp/output" 0123456789abcdefWXYZ
+    exact "$temp/output" '  a batch/adopt branch already exists'
+    exact "$temp/output" '  config.worktree would start to apply once adoption turns on extensions.worktreeConfig'
+    exact "$temp/output" '  checkout would run Git filters set up here (demo), so a clean offline copy cannot be assured'
+    exact "$temp/output" '  CLAUDE.md line 2 imports a file that is not in the project'
+    exact "$temp/output" '  CLAUDE.md line 7 imports a file that is not in the project'
+    exact "$temp/output" '  config\ #billing.key looks private, but a private= line cannot hold its name: rename it'
+    exact "$temp/output" "  \$'odd\\nname.key' looks private, but a private= line cannot hold its name: rename it"
+    equal "$(grep -c 'imports a file' "$temp/output")" 2
+    exact "$temp/output" 'init: nothing was changed.'
+    lacks "$temp/output" "$warning_text"
+    repo_state | cmp -s - "$temp/colliding before" || fail "adoption with conflicts changed the project"
+    ok "adoption lists every collision, lock line, link, branch, dormant setting, checkout filter, missing import and unlistable private name together and stops unchanged"
+
+    # A secret deleted from the tree is still found in history. Staged and untracked ones are found
+    # too, by file and line; values never show and the ignored .env is named, never opened.
+    team_repo "$temp/leaky app"
+    mkdir old
+    printf 'one\nkey %s%s\n' sk_live_ 0123456789abcdefWXYZ >old/keys.txt
+    git add old
+    git commit -qm "Add keys"
+    leak=$(git rev-parse --short HEAD)
+    git rm -rq old
+    git commit -qm "Remove keys"
+    git update-ref refs/remotes/origin/develop HEAD
+    printf 'DATABASE_URL=postgres://app:%s@db.internal/app\n' team-db-pw >notes.txt
+    printf 'aws %s%s\n' AKIA 0123456789ABCDEF >staged.txt
+    git add staged.txt
+    printf 'scrubbed\n' >staged.txt
+    printf 'TOKEN=%s%s\n' ghp_ 0123456789abcdefghij >.env
+    chmod 000 .env
+    repo_state >"$temp/leaky before"
+    expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" "secret-scan: possible secret at $leak old/keys.txt:2, value hidden"
+    exact "$temp/output" 'secret-scan: possible secret at notes.txt:1, value hidden'
+    exact "$temp/output" 'secret-scan: possible secret at staged.txt:1, value hidden'
+    exact "$temp/output" 'secret-scan: not opened (ignored or a nested repository): .env'
+    contains "$temp/output" 'Moving or deleting a file leaves it in Git history.'
+    for value in 0123456789abcdefWXYZ team-db-pw 0123456789ABCDEF 0123456789abcdefghij; do lacks "$temp/output" "$value"; done
+    lacks "$temp/output" "$warning_text"
+    repo_state | cmp -s - "$temp/leaky before" || fail "adoption with secrets changed the project"
+    if [[ $(id -u) != 0 ]]; then
+        printf 'unreadable\n' >unreadable.txt
+        chmod 000 unreadable.txt
+        expect 1 on_terminal -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        exact "$temp/output" 'secret-scan: could not read the working tree.'
+        lacks "$temp/output" 'Permission denied'
+        exact "$temp/output" 'The secret scan did not finish, so adoption cannot go on.'
+        rm -f unreadable.txt
+    fi
+    chmod 600 .env
+    ok "the adoption scan finds a secret deleted from the tree, staged and untracked ones, hides every value, never opens .env and fails when incomplete"
+
+    # A clean adoption: the warning once, Continue?, the private list and the team's hook chained.
+    team_repo "$temp/team app"
+    original=$PWD
+    printf '# Team rules\nUse tabs.' >AGENTS.md
+    cp AGENTS.md "$temp/team agents"
+    printf 'k\n' >"config/équipe.KEY"
+    printf '# yarn lockfile v1\n' >yarn.lock
+    git add AGENTS.md config yarn.lock
+    git commit -qm "Team rules"
+    git update-ref refs/remotes/origin/develop HEAD
+    git checkout -q -b feature
+    printf 'work in progress\n' >src/wip.js
+    printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/their hook.log" >.git/hooks/pre-commit
+    chmod +x .git/hooks/pre-commit
+    git config extensions.worktreeConfig false
+    repo_state >"$temp/team before"
+    checkout_state >"$temp/team checkout"
+    expect 1 on_terminal 'Continue?' $'no\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" "$warning_text"
+    exact "$temp/output" 'init: nothing was changed.'
+    repo_state | cmp -s - "$temp/team before" || fail "a declined adoption changed the project"
+    expect 0 on_terminal 'Continue?' $' Yes\n' 'keep this list:' $'Config/Billing.TOML\n' 'keep this list:' $'../outside\n' \
+        'keep this list:' $'notes.txt \n' 'keep this list:' $'\n' "kit's in the adoption worktree?" $'YES\n' -- \
+        env PATH="$mac" "$kit/init" "$PWD" --adopt
+    cp "$temp/output" "$temp/adopted output"
+    equal "$(grep -Fc 'Builders run as you' "$temp/output")" 1
+    exact "$temp/output" "$warning_text"
+    exact "$temp/output" '  config/master.key'
+    exact "$temp/output" '  config/équipe.KEY'
+    exact "$temp/output" '  added Config/Billing.TOML'
+    equal "$(grep -c '^Give a path inside the project, such as config/secrets.yml, with no space' "$temp/output")" 2
+    exact "$temp/output" 'Your Git hooks stay as they are: pre-commit.'
+    exact "$temp/output" 'For pod-works tasks, read guides/kit-rules.md first.'
+    contains "$temp/output" 'on batch/adopt from develop. The original checkout is unchanged.'
+    checkout_state | cmp -s - "$temp/team checkout" || fail "adoption changed the original checkout"
+    adopted="$temp/team app-adopt"
+    cd "$adopted"
+    equal "$(git symbolic-ref --short HEAD)" batch/adopt
+    equal "$(git rev-parse HEAD)" "$(git -C "$original" rev-parse refs/remotes/origin/develop)"
+    [[ ! -e src/wip.js ]] || fail "the adoption worktree took the checked-out branch, not the default branch"
+    exact pod.config 'branch.main=develop'
+    exact pod.config 'private=config/master.key'
+    exact pod.config 'private=config/équipe.KEY'
+    exact pod.config 'private=Config/Billing.TOML'
+    lacks pod.config outside
+    lacks pod.config notes.txt
+    exact .pod/memory/now.md 'Flow: adopt'
+    for section in '## Areas' '## Rules' '## Tests' '## Build tools' '## Deployment triggers' '## Documents'; do
+        exact .pod/adopt/map.md "$section"
+    done
+    exact .pod/adopt/map.md '| `src/` | 1 | 1 |'
+    exact .pod/adopt/map.md '- `.github/workflows/deploy.yml`'
+    exact .pod/adopt/map.md '- `tests/app.test.js`'
+    exact .pod/adopt/map.md '- `package.json`'
+    sed -n '/^## Build tools/,/^## /p' .pod/adopt/map.md | grep -Fxq -- '- `yarn.lock`' || fail "yarn.lock is not among the build tools"
+    exact .pod/adopt/map.md '- `AGENTS.md`'
+    [[ -z $(git status --porcelain --untracked-files=all -- .pod .claude .codex) ]] || fail "local adoption files show in git status"
+    printf '%s\n' '<!-- pod-works:start -->' \
+        'For pod-works tasks, read guides/kit-rules.md first. It explains the process, project conventions and removal.' \
+        '<!-- pod-works:end -->' >"$temp/pointer"
+    head -n 3 AGENTS.md | cmp -s - "$temp/pointer" || fail "AGENTS.md does not start with the marked pointer"
+    tail -n +4 AGENTS.md | cmp -s - "$temp/team agents" || fail "adoption changed the team's AGENTS.md text"
+    equal "$(cat CLAUDE.md)" '@AGENTS.md'
+    sed -n '/^## /,$p' guides/kit-rules.md | cmp -s - <(sed -n '/^- Commit the kit files right after `init`/d; /^## /,$p' "$kit/AGENTS.md") ||
+        fail "guides/kit-rules.md does not carry the kit's rules"
+    lacks guides/kit-rules.md 'Commit the kit files right after'
+    contains guides/kit-rules.md 'For pod-works work, the kit governs approvals, safety, tests and review. Follow the project'"'"'s engineering conventions within those limits. If both cannot be met, stop and show the founder the conflict.'
+    contains guides/kit-rules.md 'and at a bare "continue" after a clear'
+    contains guides/kit-rules.md 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code'
+    contains guides/kit-rules.md '`git branch -D batch/adopt`, then `git config extensions.worktreeConfig false`, from the original checkout.'
+    equal "$(git config core.hooksPath)" hooks
+    git add -A
+    git commit -qm "Add pod-works"
+    equal "$(wc -l <"$temp/their hook.log" | tr -d ' ')" 1
+    printf 'k %s%s\n' sk_live_ 0123456789abcdefWXYZ >src/key.js
+    git add src/key.js
+    expect 1 git commit -qm "Leak"
+    exact "$temp/output" 'secret-scan: possible secret at src/key.js:1, value hidden'
+    lacks "$temp/output" 0123456789abcdefWXYZ
+    equal "$(wc -l <"$temp/their hook.log" | tr -d ' ')" 2
+    git reset -q -- src/key.js
+    rm src/key.js
+    expect 1 "$kit/init" "$PWD" --force </dev/null
+    contains "$temp/output" 'this project was adopted'
+    cd "$original"
+    undo=$(sed -n 's/^To remove it before the adoption merge, run this in [^:]*: //p' "$temp/adopted output")
+    [[ -n $undo ]] || fail "adoption printed no removal command"
+    eval "$undo" >/dev/null
+    repo_state | cmp -s - "$temp/team before" || fail "removal did not restore the repository"
+    cmp -s AGENTS.md "$temp/team agents" || fail "the team's AGENTS.md text did not survive removal"
+    ok "adoption warns once, asks Continue?, keeps a private list exactly as named and the team's hook, installs on batch/adopt from the default branch, and removes cleanly"
+
+    # A failure after the worktree exists names the command that undoes it; here mkdir fails.
+    team_repo "$temp/stopped app"
+    git config extensions.worktreeConfig false
+    repo_state >"$temp/stopped before"
+    mkdir "$temp/failing"
+    printf '#!/bin/sh\ncase "$*" in *.pod/adopt*) exit 1 ;; esac\nexec /bin/mkdir "$@"\n' >"$temp/failing/mkdir"
+    chmod +x "$temp/failing/mkdir"
+    expect 1 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$temp/failing:$mac" "$kit/init" "$PWD" --adopt
+    undo=$(sed -n 's/^init: adoption stopped part way. To undo it, run this in [^:]*: //p' "$temp/output")
+    [[ -n $undo ]] || fail "a failed adoption printed no way to undo it"
+    [[ -d "$temp/stopped app-adopt" ]] || fail "the failure came before the worktree"
+    eval "$undo" >/dev/null
+    repo_state | cmp -s - "$temp/stopped before" || fail "the printed undo did not restore the repository"
+    ok "adoption checks folders and plain files first, and a later failure prints the command that undoes it"
+
+    # When Git cannot make the worktree, init names a removal only for what this run made: nothing
+    # when a branch named batch blocks batch/adopt, the branch alone when the folder cannot be made.
+    team_repo "$temp/batch app"
+    git branch batch
+    repo_state >"$temp/batch before"
+    expect 1 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+    exact "$temp/output" 'init: Git could not make the adoption worktree. Nothing was changed.'
+    lacks "$temp/output" 'git worktree remove'
+    lacks "$temp/output" 'git branch -D'
+    repo_state | cmp -s - "$temp/batch before" || fail "a blocked adoption changed the project"
+    if [[ $(id -u) != 0 ]]; then
+        mkdir "$temp/locked"
+        team_repo "$temp/locked/app"
+        repo_state >"$temp/locked before"
+        chmod 555 "$temp/locked"
+        expect 1 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        chmod 755 "$temp/locked"
+        lacks "$temp/output" 'git worktree remove'
+        undo=$(sed -n 's/^init: Git could not make the adoption worktree. To remove the branch it made, run this in [^:]*: //p' "$temp/output")
+        equal "$undo" 'git branch -D batch/adopt'
+        eval "$undo" >/dev/null
+        repo_state | cmp -s - "$temp/locked before" || fail "removing the branch adoption made did not restore the project"
+    fi
+    ok "when Git cannot make the worktree, adoption names a removal only for what it made"
+
+    # Root rule layouts: both kept below the pointer; CLAUDE.md alone gets an AGENTS.md pointing at it;
+    # with neither, the kit supplies both.
+    mkdir "$temp/inherited"
+    printf '#!/bin/sh\necho ran >>"%s"\n' "$temp/inherited.log" >"$temp/inherited/pre-commit"
+    chmod +x "$temp/inherited/pre-commit"
+    for layout in both claude neither; do
+        team_repo "$temp/layout $layout"
+        # A hook chain in shared settings, which the founder never approved, must not run.
+        git config pod.hooks.chain "$temp/inherited"
+        case $layout in
+            both) printf 'team agents\n' >AGENTS.md; printf 'team claude' >CLAUDE.md ;;
+            claude) printf 'team claude\n' >CLAUDE.md ;;
+        esac
+        if [[ $layout != neither ]]; then
+            git add -A
+            git commit -qm "Team rules"
+            git update-ref refs/remotes/origin/develop HEAD
+        fi
+        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        cd "$temp/layout $layout-adopt"
+        case $layout in
+            both)
+                head -n 3 AGENTS.md | cmp -s - "$temp/pointer" || fail "both: AGENTS.md lacks the pointer"
+                head -n 3 CLAUDE.md | cmp -s - "$temp/pointer" || fail "both: CLAUDE.md lacks the pointer"
+                equal "$(tail -n +4 AGENTS.md)" 'team agents'
+                equal "$(tail -n +4 CLAUDE.md)" 'team claude'
+                ;;
+            claude)
+                head -n 3 CLAUDE.md | cmp -s - "$temp/pointer" || fail "claude: CLAUDE.md lacks the pointer"
+                equal "$(tail -n +4 CLAUDE.md)" 'team claude'
+                equal "$(cat AGENTS.md)" "$(cat "$temp/pointer")"$'\nRead CLAUDE.md for project conventions.'
+                ;;
+            neither)
+                cmp -s AGENTS.md "$temp/pointer" || fail "neither: AGENTS.md is not the pointer"
+                equal "$(cat CLAUDE.md)" '@AGENTS.md'
+                contains guides/kit-rules.md '`git branch -D batch/adopt`, then `git config --unset extensions.worktreeConfig`, from'
+                git add -A
+                git commit -qm "Add pod-works"
+                [[ ! -e $temp/inherited.log ]] || fail "an inherited hook chain ran in the adoption worktree"
+                ;;
+        esac
+    done
+    ok "the rules pointer marks both root files, points a missing one at the other, and supplies both when neither exists"
+
+    # Stage 2 on a team project whose default branch is develop, in a subshell so its settings stay here: the kit's
+    # rules and the team's read in place, private files closed to read and planning roles and to stories, story
+    # worktrees with the kit's hooks, and develop used as main by run-role, the lock, --findings and pre-push.
+    (
+        unset FAKE_LEAD FAKE_EXTRA FAKE_METERING FAKE_DELAY FAKE_UNTIL FAKE_HANG FAKE_SETSID FAKE_DETACH FAKE_DELETE_LOCKS
+        export FAKE_EXIT=0
+        team_repo "$temp/closed app"
+        closed_original=$PWD
+        printf 'Use tabs only in src/.\n' >CONTRIBUTING.md
+        printf 'retries: 3\n' >config/app.yml
+        printf 'billing = "dummy"\n' >'config/Équipe.toml'
+        mkdir rules
+        printf 'STACKMARKER: the team keeps this stack rule private.\n' >rules/stack.md
+        git add -A
+        git commit -qm "Team files"
+        git update-ref refs/remotes/origin/develop HEAD
+        git clone -q --bare --single-branch --branch develop . "$temp/closed origin.git"
+        expect 0 on_terminal 'Continue?' $'yes\n' 'keep this list:' $'config/Équipe.toml\n' 'keep this list:' $'rules/stack.md\n' \
+            'keep this list:' $'\n' -- env PATH="$mac" "$kit/init" "$PWD" --adopt
+        # GitHub stands in as a local copy from here, so --findings can fetch.
+        git remote set-url origin "$temp/closed origin.git"
+        cd "$temp/closed app-adopt"
+        closed_kit=$PWD
+        closed_root=$(git rev-parse --show-toplevel)
+        exact pod.config 'private=config/Équipe.toml'
+        printf 'bin.claude=%s\nbin.codex=%s\n' "$temp/roles/bin/claude" "$temp/roles/bin/codex" >>pod.config
+        printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n\n## Tests\n' >docs/spec.md
+        git add -A
+        git commit -qm "Add pod-works"
+        exact pod.config 'private=config/master.key'
+
+        # Each read and planning role, on both providers: the closed files denied, the neighbor not; the kit's rules
+        # in kit-rules.md and the team's named in place.
+        closed_args() {
+            if [[ $1 == claude ]]; then
+                contains "$CALL_LOG" '"Read(./config/master.key)"'
+                contains "$CALL_LOG" '"Read(./config/master.key/**)"'
+                contains "$CALL_LOG" "\"Read(/$closed_root/config/Équipe.toml)\""
+                if [[ $2 == write ]]; then contains "$CALL_LOG" '"Edit(./config/Équipe.toml)"'; else lacks "$CALL_LOG" '"Edit('; fi
+            else
+                exact "$CALL_LOG" 'default_permissions="kit"'
+                contains "$CALL_LOG" "\"$closed_root/config/master.key\"=\"deny\""
+                contains "$CALL_LOG" "\"$closed_root/config/Équipe.toml\"=\"deny\""
+                contains "$CALL_LOG" 'network={enabled=false}'
+                lacks "$CALL_LOG" --sandbox
+                if [[ $2 == write ]]; then contains "$CALL_LOG" 'extends=":workspace"'; else contains "$CALL_LOG" 'extends=":read-only"'; fi
+            fi
+            contains "$CALL_LOG" 'These private files are closed to you; never try to open them: "config/master.key", "config/Équipe.toml", "rules/stack.md".'
+            lacks "$CALL_LOG" config/app.yml
+            lacks "$CALL_LOG" 'config/équipe.toml'
+        }
+        team_named="Read the project's own rules too and follow them within the kit's:"
+        for provider in claude codex; do
+            for role in prd prd-check design-check spec spec-check stories survey survey-check; do
+                case $role in
+                    prd|spec|stories|survey) sandbox=write FAKE_MODE=file FAKE_VERDICT="done" ;;
+                    *) sandbox=read FAKE_MODE=final FAKE_VERDICT=pass ;;
+                esac
+                rm -f "$CALL_LOG.rule"
+                expect 0 ./run-role "$role" product --provider "$provider"
+                closed_args "$provider" "$sandbox"
+                [[ ! -e $CALL_LOG.rule ]] || fail "$role on $provider got a copy of a private rule file"
+                contains "$CALL_LOG" "$team_named \"$closed_root/AGENTS.md\", \"$closed_root/CLAUDE.md\", \"$closed_root/CONTRIBUTING.md\". Report any conflict"
+                contains "$CALL_LOG" "/guides/kit-rules.md\", then \""
+                contains "$CALL_LOG.team" 'Use tabs only in src/.'
+                contains "$CALL_LOG.agents" '# pod-works rules'
+                contains "$CALL_LOG" 'Tell the founder these rule files docs/spec.md lists cannot be read: "docs/missing.md".'
+            done
+        done
+        ok "read and planning roles on both providers cannot open the private files or copies of them, case and Unicode kept, and may open their neighbor"
+
+        # A planning role names an entry just added to the working spec; review takes the committed spec only.
+        printf 'New rule: name every route.\n' >NEW.md
+        printf '# Spec\n\n## Rules in place\n\n- `CONTRIBUTING.md`: code style\n- `docs/missing.md`: gone\n- `NEW.md`: routes\n- `config`: a folder\n- `rules/stack.md`: private\n' >docs/spec.md
+        FAKE_MODE=final FAKE_VERDICT=pass
+        expect 0 ./run-role survey-check product
+        contains "$CALL_LOG" "\"$closed_root/CONTRIBUTING.md\", \"$closed_root/NEW.md\". Report"
+        contains "$CALL_LOG" 'Tell the founder these rule files docs/spec.md lists cannot be read: "docs/missing.md", "config", "rules/stack.md".'
+        expect 0 ./run-role batch-review adopt
+        contains "$CALL_LOG" "\"$closed_root/CONTRIBUTING.md\". Report"
+        lacks "$CALL_LOG" NEW.md
+        contains "$CALL_LOG" 'cannot be read: "docs/missing.md".'
+        git checkout -q -- docs/spec.md
+        rm NEW.md
+        # Both root rule files, each alone, neither, and a long one read whole.
+        FAKE_MODE=file FAKE_VERDICT="done"
+        mv CLAUDE.md "$temp/claude away"
+        expect 0 ./run-role survey product
+        contains "$CALL_LOG" "$team_named \"$closed_root/AGENTS.md\", \"$closed_root/CONTRIBUTING.md\". Report"
+        mv AGENTS.md "$temp/agents away"
+        expect 0 ./run-role survey product
+        contains "$CALL_LOG" "$team_named \"$closed_root/CONTRIBUTING.md\". Report"
+        mv "$temp/claude away" CLAUDE.md
+        expect 0 ./run-role survey product
+        contains "$CALL_LOG" "$team_named \"$closed_root/CLAUDE.md\", \"$closed_root/CONTRIBUTING.md\". Report"
+        mv "$temp/agents away" AGENTS.md
+        for line in $(seq 1 3000); do printf 'Team rule %s.\n' "$line"; done >>AGENTS.md
+        printf 'Last team rule: keep long files whole.\n' >>AGENTS.md
+        expect 0 ./run-role survey product
+        exact "$CALL_LOG.team" 'Last team rule: keep long files whole.'
+        git checkout -q -- AGENTS.md
+        ok "planning roles name the working spec's rule entries and review the committed ones, missing, folder and private ones go to the founder by name, and both team rule files, either alone or neither, and a long one are read in place, whole"
+
+        # A story worktree made before the adoption merge takes the batch worktree's hook settings, so the kit's
+        # pre-commit runs there; the story path reads a rule found only in the team's file.
+        git -C "$closed_original" worktree add -q -b story/STR-0 "$temp/closed story" batch/adopt
+        cd "$temp/closed story"
+        story_root=$(git rev-parse --show-toplevel)
+        equal "$(git config --get core.hooksPath || echo none)" none
+        git config --worktree core.hooksPath "$(git -C "$closed_kit" config --worktree --get core.hooksPath)"
+        git config --worktree pod.hooks.chain "$(git -C "$closed_kit" config --worktree --get pod.hooks.chain || :)"
+        printf 'k %s%s\n' sk_live_ 0123456789abcdefWXYZ >src/key.js
+        git add src/key.js
+        expect 1 git commit -qm "Leak"
+        exact "$temp/output" 'secret-scan: possible secret at src/key.js:1, value hidden'
+        git reset -q -- src/key.js
+        rm src/key.js
+        printf 'export const app = 2\n' >src/app.js
+        git commit -qam "STR-0: a story change"
+        FAKE_MODE=file FAKE_VERDICT="done"
+        expect 0 "$closed_kit/run-role" build STR-0
+        contains "$CALL_LOG.rule" STACKMARKER
+        contains "$CALL_LOG" "$team_named \"$story_root/AGENTS.md\", \"$story_root/CLAUDE.md\", \"$story_root/CONTRIBUTING.md\". Report"
+        contains "$CALL_LOG.team" 'Use tabs only in src/.'
+        lacks "$CALL_LOG" 'closed to you'
+        lacks "$CALL_LOG" 'Read(./config'
+        FAKE_MODE=final FAKE_VERDICT=pass
+        for provider in claude codex; do
+            expect 0 "$closed_kit/run-role" review STR-0 --provider "$provider"
+            closed_root=$story_root closed_args "$provider" read
+        done
+        ok "a story worktree before the merge runs the kit's hooks, the story path reads the team's rules, and review is closed to private files"
+
+        # Stories cannot change a private file at merge; its neighbor they can.
+        printf 'PRIVATECHANGE\n' >config/master.key
+        git commit -qam "Touch a closed file"
+        rm -f "$CALL_LOG"
+        expect 2 "$closed_kit/run-role" review STR-0
+        exact "$temp/output" 'run-role: the change touches private files, so review cannot see it: config/master.key'
+        [[ ! -e $CALL_LOG ]] || fail "review started on a change to a private file"
+        ! grep -rqs PRIVATECHANGE .pod/reports || fail "a diff with the private change was written"
+        expect 1 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
+        contains "$temp/output" 'test-lock: pull request changes private files:'
+        exact "$temp/output" 'config/master.key'
+        contains "$temp/output" 'private files stay closed to stories'
+        git reset -q --hard HEAD^
+        # So is an edit made only in a merge commit, which no single commit's file list shows.
+        git branch -q side
+        git switch -q side
+        git commit -q --allow-empty -m "Side"
+        git switch -q story/STR-0
+        git merge -q --no-ff --no-commit side >/dev/null 2>&1
+        printf 'MERGEPRIVATE\n' >config/master.key
+        git add config/master.key
+        git commit -qm "Merge side"
+        expect 2 "$closed_kit/run-role" review STR-0
+        exact "$temp/output" 'run-role: the change touches private files, so review cannot see it: config/master.key'
+        ! grep -rqs MERGEPRIVATE .pod/reports || fail "a diff with the merge's private change was written"
+        git reset -q --hard HEAD^
+        git branch -q -D side
+        printf 'billing = "changed"\n' >'config/Équipe.toml'
+        git commit -qam "Touch the other closed file"
+        expect 1 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
+        contains "$temp/output" 'quipe.toml'
+        git reset -q --hard HEAD^
+        printf 'retries: 5\n' >config/app.yml
+        git commit -qam "Tune the neighbor"
+        expect 0 env BASE_REF=batch/adopt bash ci/test-lock.sh batch/adopt HEAD
+        ok "review and the lock refuse a story that changes a private file, by exact name only, and the lock passes one that changes its neighbor"
+
+        # The first batch review uses the batch's kit, since develop has none yet, and compares with develop.
+        cd "$closed_kit"
+        for provider in claude codex; do
+            expect 0 ./run-role batch-review adopt --provider "$provider"
+            contains "$CALL_LOG" "/guides/kit-rules.md\", then \""
+            contains "$CALL_LOG.diff" 'Add pod-works'
+            closed_args "$provider" read
+        done
+        # With no local develop, review compares with develop as fetched.
+        develop_head=$(git rev-parse develop)
+        git -C "$closed_original" checkout -q --detach
+        git update-ref -d refs/heads/develop
+        expect 0 ./run-role batch-review adopt --base develop
+        contains "$CALL_LOG.diff" 'Add pod-works'
+        git update-ref refs/heads/develop "$develop_head"
+        git -C "$closed_original" checkout -q develop
+        # A kit edit made after the installation does not become the review's instructions, and another batch
+        # gets no such exception while develop has no kit.
+        printf 'INJECTED review instruction\n' >>roles/batch-review.md
+        git commit -qam "Edit the review role after installing"
+        expect 0 ./run-role batch-review adopt
+        contains "$CALL_LOG.role" '# Role: batch-review'
+        lacks "$CALL_LOG.role" INJECTED
+        git -C "$closed_original" worktree add -q -b batch/other "$temp/closed other" batch/adopt
+        (cd "$temp/closed other" && expect 2 ./run-role batch-review other && contains "$temp/output" 'kit paths differ')
+        git -C "$closed_original" worktree remove --force "$temp/closed other"
+        git reset -q --hard HEAD^
+        # Nor can a changed branch.main point the first review at another branch, here one that differs from
+        # develop only by an older CONTRIBUTING.md.
+        GIT_INDEX_FILE=$temp/old-index git read-tree develop
+        GIT_INDEX_FILE=$temp/old-index git rm -q --cached CONTRIBUTING.md
+        git update-ref refs/remotes/origin/old \
+            "$(git commit-tree -p develop -m "Another branch" "$(GIT_INDEX_FILE=$temp/old-index git write-tree)")"
+        printf 'branch.main=old\n' >>pod.config
+        git commit -qam "Point at another branch"
+        expect 2 ./run-role batch-review adopt
+        exact "$temp/output" 'run-role: branch.main is old but the installation recorded develop; restore it to review'
+        git reset -q --hard HEAD^
+        git update-ref -d refs/remotes/origin/old
+        # The adoption pull request into develop, a project starting without CI: the lock holds Story 0's tests.
+        printf 'test("journey")\n' >tests/journey.test.js
+        git add tests/journey.test.js
+        git commit -qm "STR-0: journey tests" -m "Tests: STR-0"
+        expect 0 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        exact "$temp/output" 'STR-0 locks tests/journey.test.js'
+        printf 'test("weaker")\n' >tests/journey.test.js
+        git commit -qam "Weaken the journey test"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        contains "$temp/output" 'tests/journey.test.js locked by STR-0'
+        git reset -q --hard HEAD^
+        # Nor may it change a private file, by the installation's list, while one the team changed on develop
+        # meanwhile still passes.
+        printf 'billing = "team"\n' >"$closed_original/config/Équipe.toml"
+        git -C "$closed_original" -c core.hooksPath=/dev/null commit -qam "The team changes billing"
+        expect 0 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        printf 'PRIVATECHANGE\n' >config/master.key
+        git commit -qam "Touch a closed file on the batch"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop batch/adopt
+        exact "$temp/output" 'config/master.key'
+        contains "$temp/output" 'private files stay closed to stories'
+        git reset -q --hard HEAD^
+        git -C "$closed_original" reset -q --hard HEAD^
+        ok "the first batch review uses the installed kit against develop as fetched, and the adoption pull request keeps Story 0's tests locked and private files closed"
+
+        # At the adoption stop, on an unpushed batch/adopt with Story 0, --findings compares the worktree, committed
+        # and uncommitted changes alike, with origin/develop: rules/, the team's listed rule files and the root files
+        # too, and only changed severity lines; pre-push refuses a direct push to develop.
+        ! git show-ref --verify -q refs/remotes/origin/batch/adopt || fail "batch/adopt was pushed"
+        printf '# STR-0\n' >stories/STR-0.md
+        printf 'Use spaces only in tests/.\n' >>CONTRIBUTING.md
+        printf 'severity.visual=medium-high\n' >>pod.config
+        printf 'STACKCHANGE\n' >>rules/stack.md
+        printf 'Name every route.\n' >rules/team.md
+        # Taking a line out of the working list closes nothing less while develop has no kit, and a private
+        # note or report is named, never shown.
+        grep -v '^private=rules/stack.md$' pod.config >"$temp/pod.config"
+        cat "$temp/pod.config" >pod.config
+        printf 'private=docs/mockup-findings.md\nprivate=.pod/reports/STR-0-qa-20261218T000000Z.md\n' >>pod.config
+        printf 'MOCKUPPRIVATE\n' >docs/mockup-findings.md
+        mkdir -p .pod/reports
+        printf 'verdict: pass\nREPORTPRIVATE\n' >.pod/reports/STR-0-qa-20261218T000000Z.md
+        expect 0 ./run-role --findings
+        contains "$temp/output" 'QA report is private, not read'
+        contains .pod/screenshots/findings/index.html 'This file is private, so it was not read or shown.'
+        lacks .pod/screenshots/findings/index.html MOCKUPPRIVATE
+        lacks .pod/screenshots/findings/index.html REPORTPRIVATE
+        rm docs/mockup-findings.md .pod/reports/STR-0-qa-20261218T000000Z.md
+        exact "$temp/output" 'Rule file rules/team.md, before and after:'
+        exact "$temp/output" 'After: Name every route.'
+        exact "$temp/output" 'Rule file CONTRIBUTING.md, before and after:'
+        exact "$temp/output" 'After: Use spaces only in tests/.'
+        exact "$temp/output" 'Rule file AGENTS.md, before and after:'
+        exact "$temp/output" 'After: <!-- pod-works:start -->'
+        exact "$temp/output" 'Bug severity rules in pod.config, before and after:'
+        exact "$temp/output" 'After: severity.visual=medium-high'
+        lacks "$temp/output" 'missing.md'
+        exact "$temp/output" 'Rule file rules/stack.md is private and changed; not shown.'
+        lacks "$temp/output" STACK
+        lacks .pod/screenshots/findings/index.html STACK
+        git checkout -q -- CONTRIBUTING.md pod.config rules/stack.md
+        rm rules/team.md
+        # Once batch/adopt is on GitHub, its merge shows the branch as pushed, not this worktree; when GitHub cannot
+        # answer, no rule file shows and the approval waits.
+        git add stories/STR-0.md
+        git commit -qm "STR-0: the story"
+        git remote set-url origin "$temp/closed missing.git"
+        expect 0 ./run-role --findings
+        exact "$temp/output" 'Rule files are not shown: batch/adopt could not be confirmed against GitHub, so wait to approve the merge.'
+        git remote set-url origin "$temp/closed origin.git"
+        git push -q origin batch/adopt
+        printf 'Unpushed rule.\n' >>CONTRIBUTING.md
+        expect 0 ./run-role --findings
+        exact "$temp/output" 'After: <!-- pod-works:start -->'
+        lacks "$temp/output" 'Unpushed rule.'
+        git checkout -q -- CONTRIBUTING.md
+        here=$(git rev-parse HEAD)
+        expect 1 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/develop %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
+        contains "$temp/output" 'direct pushes to develop are forbidden'
+        expect 0 bash -c 'printf "refs/heads/batch/adopt %s refs/heads/batch/adopt %s\n" "$1" "$1" | hooks/pre-push origin url' _ "$here"
+        ok "findings shows rule and severity changes against origin/develop, the worktree before batch/adopt is pushed and the pushed branch after, and pre-push protects develop"
+
+        # After the adoption merge develop is main: roles launch from it, not from a branch named main, a kit pull
+        # request into it must be kit-only, and the hosted lock fetches it.
+        cd "$closed_original"
+        git merge -q --ff-only batch/adopt
+        git update-ref refs/remotes/origin/develop develop
+        FAKE_MODE=file FAKE_VERDICT="done"
+        expect 0 ./run-role stories product --base develop
+        git worktree add -q -b main "$temp/closed main" develop
+        (cd "$temp/closed main" && expect 2 ./run-role stories product --base main &&
+            contains "$temp/output" 'launch from develop or a batch checkout')
+        git checkout -q -b kit-edit
+        printf 'edited\n' >>roles/review.md
+        printf 'export const app = 3\n' >src/app.js
+        git commit -qam "Mixed kit and project change"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
+        contains "$temp/output" 'must contain only kit changes'
+        git checkout -q -b batch/later develop
+        printf 'PRIVATECHANGE\n' >config/master.key
+        git commit -qam "Touch a closed file later"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
+        contains "$temp/output" 'private files stay closed to stories'
+        # Nor may one into develop put back an older private value that a stale origin/develop still holds.
+        git checkout -q develop
+        printf 'billing = "newer"\n' >'config/Équipe.toml'
+        git commit -qam "The team updates billing on develop"
+        git checkout -q -b batch/rollback
+        git show 'HEAD^:config/Équipe.toml' >'config/Équipe.toml'
+        git commit -qam "Put the old billing back"
+        expect 1 env BASE_REF=develop bash ci/test-lock.sh develop HEAD
+        contains "$temp/output" 'private files stay closed to stories'
+        git checkout -q develop
+        git reset -q --hard HEAD^
+        # A batch may still sync a private file the team changed on develop: the clean merge decides.
+        git branch -q batch/sync develop
+        printf 'billing = "team"\n' >'config/Équipe.toml'
+        git commit -qam "The team changes billing"
+        git update-ref refs/remotes/origin/develop develop
+        git checkout -q -b sync-develop batch/sync
+        git merge -q --no-ff --no-edit develop >/dev/null
+        expect 0 env BASE_REF=batch/sync bash ci/test-lock.sh batch/sync HEAD
+        git checkout -q develop
+        git reset -q --hard HEAD^
+        git update-ref refs/remotes/origin/develop develop
+        printf 'private=../escape\n' >>pod.config
+        git commit -qam "A private path outside the project"
+        expect 2 ./run-role stories product --base refs/heads/develop
+        contains "$temp/output" 'invalid private path in pod.config: ../escape'
+        git reset -q --hard HEAD^
+        contains "$kit/templates/pod-lock.yml" "main=\$(sed -n 's/^branch\\.main=//p' pod.config 2>/dev/null | tail -n 1)"
+        contains "$kit/templates/pod-lock.yml" '"+refs/heads/$main:refs/remotes/origin/$main"'
+        ok "after the adoption merge develop is main for run-role, the lock and the hosted lock, a pull request into it cannot change a private file or roll one back to a stale copy while a batch may sync one, and a private path must stay inside"
+    )
+else
+    skip_python "adoption on a terminal"
+fi
+
 new_repo "$temp/release"
 export RELEASE_ROOT=$PWD EXPECTED_BACKUPS=1
 git init -q --bare "$RELEASE_ROOT/origin.git"
@@ -3371,9 +4680,85 @@ kit_words=$(
         find "$kit/roles" "$kit/guides" -type f -name '*.md' -exec cat {} +
     } | wc -w
 )
-# The kit-wide total is a guide, not a gate: what keeps agents lean is what one session reads.
-(( kit_words <= 10760 )) || printf 'warning: kit has %s words, over the 10760 guide\n' "$kit_words" >&2
+# The kit-wide totals are guides, not gates: what keeps agents lean is what one session reads. Adoption's card,
+# guide and roles count apart from the core.
+adoption_words=$(cat "$kit/guides/flows/adopt.md" "$kit/guides/adopt.md" "$kit/roles/survey.md" "$kit/roles/survey-check.md" | wc -w)
+kit_words=$((kit_words - adoption_words))
+(( kit_words <= 13400 )) || printf 'warning: kit has %s core words, over the 13400 guide\n' "$kit_words" >&2
+(( adoption_words <= 2000 )) || printf 'warning: adoption has %s words, over the 2000 guide\n' "$adoption_words" >&2
 ok "flow cards and standing instructions stay within their word budgets"
+
+# Adoption: one card with the product question, the confirmation before anything is filed, the baseline question from
+# matching CI only, the harness question only when tests exist, the stories stop's severity offer, then the fit (bugs
+# filed, the release branch recorded, stories writing Story 0) and the adoption ask and its handoff; the detail in
+# guides/adopt.md, inherited failures and the blocking proof included; feature files in the survey, survey-check and
+# init's rules; stories writes an adopted app's Story 0; complete offers no release; both roles registered with the
+# narrowest permissions that fit.
+adopt_card=$kit/guides/flows/adopt.md
+contains "$adopt_card" 'Ask "What does this app do, and who is it for?"'
+contains "$adopt_card" 'With CI results for this exact commit, ask "Without a baseline, an old test failure found later counts as a new bug and can'"'"'t be skipped. Should I establish a baseline using [matching CI results]?" and wait; else explain the gap.'
+contains "$adopt_card" '4. Show the documents, gaps and `./cost`. Ask "Does this describe your app as it is today?" Recheck any correction; on any other reply, ask again. File nothing before yes.'
+lacks "$adopt_card" 'baseline proves identical'
+contains "$kit/guides/adopt.md" 'A serious failure may stay only if the approved baseline proves the identical failure on the original commit.'
+contains "$adopt_card" '6. Only with existing tests, ask "I recommend using your tests. We'"'"'ll add journey tests in your framework and lock the new tests so stories can change them only through the approved test-first process. A separate pod harness leaves yours running alongside it, with two suites and two CI jobs to keep green. Use yours or build ours?" and wait; without, build ours.'
+contains "$adopt_card" 'Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.'
+contains "$kit/guides/flows/stories-stop.md" 'Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`.'
+contains "$adopt_card" '8. File the survey'"'"'s notes as bugs. Save any release branch as `branch.release=<name>` in `pod.config`. Run `./run-role stories product`. Paste `./run-role --findings` output unchanged. Show what the guide lists and `./cost`. Ask "Say adopt, and I'"'"'ll add the checks and the tests that pin it. No product code changes." Otherwise ask again.'
+contains "$kit/guides/adopt.md" 'Nothing is rated or filed before the founder confirms the documents.'
+contains "$kit/guides/adopt.md" 'Then file the survey'"'"'s notes as bugs; `stories` writes Story 0 and reports rule conflicts.'
+contains "$kit/guides/adopt.md" 'any rule draft, the branches, the rule changes `--findings` shows'
+contains "$kit/guides/adopt.md" 'Nothing targets the team'"'"'s release branch; with `branch.release=<name>` in `pod.config`, `pre-push` refuses every push to it.'
+contains "$kit/guides/adopt.md" 'Show any conflict with the team'"'"'s branch rules before the first push: the founder adopts with the kit'"'"'s branches or stops.'
+contains "$kit/guides/adopt.md" 'Shares with: `docs/features/<other>.md` (<shared code or data>)'
+contains "$kit/guides/adopt.md" 'REQ-<n> claims with `As built:` and `Tested:`'
+contains "$kit/roles/stories.md" 'In an adopted project, `STR-0` follows `guides/adopt.md` instead, and requirements marked `As built:` need no story.'
+contains "$kit/guides/flows/complete.md" 'In an adopted project there is no phase 2: releasing stays the team'"'"'s.'
+contains "$adopt_card" 'Handoff: on "adopt", record it under `## Founder'"'"'s words`, save `Flow: story-loop`, `Next: STR-0` and `Adoption: guides/adopt.md`, and reply only "Saved. Type /clear, then: continue."'
+contains "$adopt_card" 'on the other provider when both are set up'
+contains "$kit/guides/adopt.md" '- **Theirs**: `checks/*` call the project'"'"'s commands; journey tests go in new files in its framework.'
+contains "$kit/guides/adopt.md" '- **Ours**: a pod harness beside the team'"'"'s suite; their commands and CI run unchanged.'
+contains "$kit/guides/adopt.md" '- **No tests**: the pod harness, without asking; it is the project'"'"'s first suite.'
+contains "$kit/guides/adopt.md" 'The only source is CI results for the exact commit surveyed; 0.6.5 runs no local baseline.'
+contains "$kit/guides/adopt.md" 'Only on yes record `Baseline: CI <run> on <commit>` in `docs/spec.md`; otherwise `Baseline: not run`, why and the command if known.'
+contains "$kit/guides/adopt.md" 'Each test is shown passing, then failing under a named temporary break that is never committed.'
+contains "$kit/roles/survey.md" '"Shall I learn [area] next, or stop here?"'
+contains "$kit/roles/survey.md" '- Edit anything but `docs/prd.md`, `docs/features/`, `docs/spec.md` and approved rule drafts.'
+contains "$kit/roles/survey.md" 'End with `## Features`, a line per file.'
+contains "$kit/roles/survey.md" 'Note what looks broken, with its lines, unrated.'
+lacks "$kit/roles/survey.md" 'STR-0'
+lacks "$kit/roles/survey.md" 'defects.md'
+contains "$kit/roles/survey-check.md" '7. Each feature file'"'"'s `Roles:` and `Shares with:` lines match the code.'
+contains "$kit/roles/survey-check.md" '2. At least 20 other claims, or all if fewer, spread across the areas read.'
+contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is rejected.'
+exact "$kit/pod.config" 'role.survey=top high write 120'
+exact "$kit/pod.config" 'role.survey-check=strong high read 60'
+contains "$kit/init" 'Read `## Features` in `docs/prd.md` and each feature file it lists that names your requirements or code paths (`prd-check`, `stories` and `batch-review` read them all), and in `review` check the change against each feature under `Shares with:`.'
+contains "$kit/init" 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code, even where a journey already works; only ordinary checks guard `batch/adopt`; the adoption pull request may mix kit and project changes; deployment stays the project'"'"'"'"'"'"'"'"'s.'
+contains "$kit/guides/adopt.md" 'require the ordinary checks on `batch/adopt`, not yet the test lock, and prove one blocks a throwaway pull request into it, a hosted app included: a named temporary break that fails a check and triggers no deployment.'
+contains "$kit/guides/adopt.md" 'Start only once both proofs after the merge pass.'
+contains "$kit/guides/adopt.md" 'Give each story worktree the batch worktree'"'"'s `core.hooksPath` and `pod.hooks.chain` with `git config --worktree`.'
+contains "$kit/guides/flows/story-loop.md" 'run `git fetch origin +refs/heads/<main>:refs/remotes/origin/<main>`, where `<main>` is `branch.main` in `pod.config`, else `main`.'
+contains "$kit/guides/flows/batch-stop.md" 'Run `batch-review`, then batch `qa`'
+contains "$kit/guides/flows/batch-stop.md" 'Open the batch pull request to the default branch'
+grep -Fq '("harness", "adopt", r"use yours or build ours")' "$kit/tests/stops-eval/eval.py" || fail "the stops eval does not know the adopt card"
+ok "the adopt card confirms before the fit and asks each adoption question once in its exact words, the guide holds the detail and both roles are registered"
+
+# Story 0's journey tests, as a scripted example: a new test passes, fails under a named temporary break, passes again
+# once the break is undone, and the break is never committed.
+new_repo "$temp/journey"
+printf 'add() { echo $(($1 + $2)); }\n' >app.sh
+printf 'source ./app.sh\n[[ $(add 2 3) == 5 ]] || { echo "journey: add 2 3 gave $(add 2 3)"; exit 1; }\n' >journey.test.sh
+git add -A
+git commit -qm "STR-0: journey test" -m "Tests: STR-0"
+expect 0 bash journey.test.sh
+sed 's/+ \$2/- $2/' app.sh >app.sh.break
+mv app.sh.break app.sh
+expect 1 bash journey.test.sh
+exact "$temp/output" 'journey: add 2 3 gave -1'
+git checkout -q -- app.sh
+expect 0 bash journey.test.sh
+[[ -z $(git status --porcelain) ]] || fail "the temporary break was left behind"
+ok "a new journey test passes, detects a named temporary break, and passes again with the break never committed"
 
 if grep -rnE '(^|[^A-Za-z0-9])[SBRJ][-+](<n>|<earlier>|[0-9])' "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/README.md" \
     "$kit/CHANGELOG.md" "$kit/roles" "$kit/guides" "$kit/templates"; then
@@ -3954,6 +5339,13 @@ contains "$kit/AGENTS.md" 'Push to `main` or `release` only to create them.'
 contains "$kit/guides/mobile.md" 'With `Full tests on: this computer` in `docs/spec.md`, skip the'
 contains "$kit/GUIDE.md" 'Then it asks where the full test suite should run'
 ok "the founder chooses where the full test suite runs"
+
+# The stories stop offers custom bug severity rules word for word, after the full-test question and before the order
+# question, and waits. The defect guide says where the founder's rules go and what follows a change.
+contains "$kit/guides/flows/stories-stop.md" 'The founder can change either any time. Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`. Then ask "Do you approve this story order?'
+contains "$kit/guides/defects.md" 'For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category'"'"'s limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.'
+contains "$kit/pod.config" '# severity.visual=medium-high'
+ok "the stories stop offers custom bug severity rules and the defect guide applies them"
 
 # Claude Code's trust prompt opens on "No, exit" because of the kit's hook; the docs say so.
 contains "$kit/README.md" 'select **Yes, I trust this folder**, then press Enter; it may open on **No, exit**'

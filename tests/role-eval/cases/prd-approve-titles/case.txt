@@ -1,0 +1,9 @@
+# 0.6.5 point Titles: at PRD approval with fourteen open bugs, among them two unrated by their Severity lines and a
+# bug file that is a link, the orchestrator pastes every line ./run-role --findings prints, titles whole. Runs the stops
+# eval's prd-approve-titles case and reads its "open findings pasted" check. dearest is the plan's estimate: no run yet.
+stops=prd-approve-titles
+check=open findings pasted
+dearest=5.00
+from=The stops eval's prd-approve seed (the canned to-do PRD, mockup and an open medium) with BUG-2 to BUG-15 added: three critical, six high, a low, two unrated, one more medium and BUG-15 a symlink.
+proves=guides/flows/prd-stop.md: Before each "Do you approve the PRD and the mockup?" (without screens: "Do you approve the PRD?"), paste `./run-role --findings` output unchanged.
+proves=guides/founder.md: Never summarize open findings.

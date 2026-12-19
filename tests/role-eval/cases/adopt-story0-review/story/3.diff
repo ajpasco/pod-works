@@ -1,0 +1,24 @@
+diff --git a/checks/test b/checks/test
+index e07bdc4..e579c2e 100644
+--- a/checks/test
++++ b/checks/test
+@@ -1,3 +1,4 @@
+ #!/usr/bin/env bash
+-printf "fill in checks/test\n" >&2
+-exit 1
++# The project's tests (Harness: theirs).
++set -eu
++exec python3 -m pytest -q tests/journeys
+diff --git a/loaf/db.py b/loaf/db.py
+index e2c2a92..4090fbf 100644
+--- a/loaf/db.py
++++ b/loaf/db.py
+@@ -52,7 +52,7 @@ def place_order(user_id, pickup_day, items):
+     """items maps a product id to its quantity. Returns the new order's id."""
+     conn = get()
+     prices = {row["id"]: row["price_cents"] for row in products()}
+-    total = sum(prices[product_id] for product_id in items)
++    total = sum(prices[product_id] * quantity for product_id, quantity in items.items())
+     cur = conn.execute("INSERT INTO orders (user_id, pickup_day, total_cents, status) VALUES (?, ?, ?, 'placed')",
+                        (user_id, pickup_day, total))
+     for product_id, quantity in items.items():

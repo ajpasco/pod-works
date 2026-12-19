@@ -7,11 +7,21 @@ set -eu
 #
 # - Open bugs: every stories/BUG-<n>.md (and older stories/B-<n>.md) without a line that is exactly
 #   `Status: fixed`, counted by its one `Severity: critical|high|medium|low` line (the format
-#   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated.
+#   ci/severity-check.sh enforces). No such line, or more than one, counts as unrated. Each critical,
+#   high and unrated bug is named with its title: the text of a first line `# <id>: <title>` (or with
+#   one dash), unless it holds a control character. A file that cannot be read or is a link has none.
+#   A linked stories folder is never read: the bugs are then unknown.
 # - Checks: per checker role, the newest report whose `verdict:` is pass or changes, and any newer one
 #   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
 #   filed as bugs, so the bug files cover them. A passing check may still list findings.
 # - docs/mockup-findings.md, if present, is shown and not counted.
+# - Rule files: once stories exist, so at "build" and before each merge, each file in rules/ that differs
+#   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
+#   Before and its added lines under After, with no Git IDs. On a batch branch stories and rule files are
+#   read from the branch on GitHub, fetched first, which its pull request merges; if it cannot be fetched
+#   no rule file shows and the merge approval waits. Elsewhere, as in planning, the working files, and so on
+#   batch/adopt before GitHub has it. Main is branch.main in pod.config when set. They are shown, never
+#   interpreted. A link is named and never read.
 #
 # It prints the counts and verdicts and the path of a page, written on every run, holding them and
 # every open bug, the mockup findings and those check reports in full, escaped, with no script and
@@ -38,21 +48,44 @@ title() {
     esac
 }
 
-# Open bugs, most serious first: rank, number, severity, file. A file that cannot be read is unrated,
-# and so is a link, which is never read: its target could be anywhere.
+# Private files (private= lines in pod.config, here and on the default branch): a private bug or rule
+# file is named only, never shown.
+main_branch=$(awk 'index($0, "branch.main=") == 1 { v = substr($0, 13) } END { print v }' pod.config 2>/dev/null) || main_branch=""
+# During adoption the default branch has no kit yet, so the installation's committed list counts too:
+# removing a line here closes nothing less.
+private=()
+while IFS= read -r line; do private+=("${line%/}"); done < <({
+    cat pod.config 2>/dev/null || :
+    if ! git show "refs/remotes/origin/${main_branch:-main}:pod.config" 2>/dev/null; then
+        installed=$(git rev-list --reverse --first-parent HEAD -- pod.config 2>/dev/null | sed -n 1p) || installed=""
+        [[ -z $installed ]] || git show "$installed:pod.config" 2>/dev/null || :
+    fi
+} | awk 'index($0, "private=") == 1 { v = substr($0, 9); sub(/\r$/, "", v); if (v != "") print v }')
+closed() {
+    local entry
+    for entry in ${private[@]+"${private[@]}"}; do [[ $1 != "$entry" && $1 != "$entry"/* ]] || return 0; done
+    return 1
+}
+
+# Open bugs, most serious first: rank, number, severity, file, title. A file that cannot be read is
+# unrated and untitled, and so is a link, which is never read: its target could be anywhere, and so is a
+# private file. A linked stories folder is not even listed.
 : >"$work/bugs"
-for bug in stories/BUG-*.md stories/B-*.md; do
+bugs=()
+[[ -L stories ]] || bugs=(stories/BUG-*.md stories/B-*.md)
+for bug in ${bugs[@]+"${bugs[@]}"}; do
     [[ -L $bug || -f $bug ]] || continue
     number=${bug##*/}
     number=${number#*-}
     number=${number%.md}
     [[ $number =~ ^[0-9]+$ ]] || number=0
-    if [[ -L $bug ]]; then
+    if [[ -L $bug ]] || closed "$bug"; then
         printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
         continue
     fi
-    awk -v file="$bug" -v number="$number" '
+    awk -v file="$bug" -v number="$number" -v dashes=$'\342\200\224 \342\200\223' '
         { sub(/\r$/, "") }
+        !seen && /[^ \t]/ { seen = 1; if (substr($0, 1, 2) == "# ") heading = substr($0, 3) }
         /^Status: fixed[ \t]*$/ { fixed = 1 }
         /^Severity:/ { lines++; severity = $0 }
         END {
@@ -61,7 +94,21 @@ for bug in stories/BUG-*.md stories/B-*.md; do
                 severity = substr(severity, 11); sub(/[ \t]+$/, "", severity)
             } else severity = "unrated"
             rank = severity == "critical" ? 1 : severity == "high" ? 2 : severity == "unrated" ? 3 : severity == "medium" ? 4 : 5
-            printf "%d\t%d\t%s\t%s\n", rank, number, severity, file
+            # The title, without a leading id such as BUG-7 and the one separator after it: a colon, a
+            # spaced hyphen or a dash. A hyphen that starts a word, as in --help or -1, stays.
+            gsub(/\t/, " ", heading); sub(/^ +/, "", heading); sub(/ +$/, "", heading)
+            id = file; sub(/.*\//, "", id); sub(/\.md$/, "", id)
+            if (index(heading, id) == 1 && substr(heading, length(id) + 1, 1) !~ /[0-9A-Za-z_]/) {
+                heading = substr(heading, length(id) + 1); sub(/^ +/, "", heading)
+                if (substr(heading, 1, 1) == ":" || substr(heading, 1, 2) == "- ") heading = substr(heading, 2)
+                else {
+                    n = split(dashes, dash, " ")
+                    for (i = 1; i <= n; i++) if (index(heading, dash[i]) == 1) { heading = substr(heading, length(dash[i]) + 1); break }
+                }
+                sub(/^ +/, "", heading)
+            }
+            if (heading ~ /[[:cntrl:]]/) heading = ""
+            printf "%d\t%d\t%s\t%s\t%s\n", rank, number, severity, file, heading
         }
     ' "$bug" >>"$work/bugs" 2>/dev/null || printf '3\t%s\tunrated\t%s\n' "$number" "$bug" >>"$work/bugs"
 done
@@ -81,12 +128,22 @@ counts=""
 for pair in "critical $critical" "high $high" "medium $medium" "low $low" "unrated $unrated"; do
     [[ ${pair#* } == 0 ]] || counts="${counts:+$counts, }${pair#* } ${pair%% *}"
 done
-if [[ -n $counts ]]; then printf "Open bugs: %s.\n" "$counts" >"$work/lines"; else printf "No open bugs.\n" >"$work/lines"; fi
-# Critical, high and unrated bugs by name, one a line.
-while IFS=$'\t' read -r rank _ severity bug; do
+if [[ -L stories ]]; then
+    printf "Open bugs: unknown. The stories folder is a link, not read.\n" >"$work/lines"
+elif [[ -n $counts ]]; then
+    printf "Open bugs: %s.\n" "$counts" >"$work/lines"
+else
+    printf "No open bugs.\n" >"$work/lines"
+fi
+# Critical, high and unrated bugs by name and title, one a line, however many there are.
+while IFS=$'\t' read -r rank _ severity bug heading; do
     ((rank <= 3)) || continue
     name=${bug##*/}
-    printf "%s: %s (%s)\n" "$(title "$severity")" "${name%.md}" "$bug" >>"$work/lines"
+    if [[ -n $heading ]]; then
+        printf "%s: %s \342\200\224 %s (%s)\n" "$(title "$severity")" "${name%.md}" "$heading" "$bug" >>"$work/lines"
+    else
+        printf "%s: %s (%s)\n" "$(title "$severity")" "${name%.md}" "$bug" >>"$work/lines"
+    fi
 done <"$work/open"
 
 # The checks, as label, verdict and report, the newest finished one of each role followed by any newer
@@ -110,7 +167,7 @@ for role in prd-check design-check spec-check batch-review qa; do
     esac
     finished="" newer=()
     while IFS=$'\t' read -r _ report; do
-        if [[ -L $report ]]; then
+        if [[ -L $report ]] || closed "$report"; then
             newer+=("$report")
             continue
         fi
@@ -134,6 +191,7 @@ for role in prd-check design-check spec-check batch-review qa; do
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
         state="did not finish"
         [[ ! -L ${newer[i]} ]] || state="is a link, not read"
+        ! closed "${newer[i]}" || state="is private, not read"
         printf '%s\t%s\t%s\n' "$label" "$state" "${newer[i]}" >>"$work/checks"
         printf "%s %s report %s: %s/%s\n" "$a" "$label" "$state" "$root" "${newer[i]}" >>"$work/notes"
     done
@@ -192,11 +250,15 @@ without_section() {
 # The section: the chat lines, then each open bug, the mockup findings and each check report in full.
 section() {
     {
-        while IFS=$'\t' read -r _ _ severity bug; do
-            if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"; else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
+        while IFS=$'\t' read -r _ _ severity bug _; do
+            if [[ -L $bug ]]; then printf 'bug\t%s\tlink\t%s\n' "$severity" "$bug"
+            elif closed "$bug"; then printf 'bug\t%s\tprivate\t%s\n' "$severity" "$bug"
+            else printf 'bug\t%s\t\t%s\n' "$severity" "$bug"; fi
         done <"$work/open"
         if [[ -L docs/mockup-findings.md ]]; then
             printf 'notes\tMockup findings\tlink\tdocs/mockup-findings.md\n'
+        elif closed docs/mockup-findings.md; then
+            printf 'notes\tMockup findings\tprivate\tdocs/mockup-findings.md\n'
         elif [[ -f docs/mockup-findings.md ]]; then
             printf 'notes\tMockup findings\t\tdocs/mockup-findings.md\n'
         fi
@@ -213,6 +275,7 @@ section() {
         # A file in full, every line escaped.
         function whole(path, link,    l, n, got) {
             if (link == "link") { print "<p>This file is a link, so it was not read or shown.</p>"; return }
+            if (link == "private") { print "<p>This file is private, so it was not read or shown.</p>"; return }
             printf "<pre>"
             while ((got = (getline l < path)) > 0) printf "%s%s", (n++ ? "\n" : ""), esc(l)
             if (got < 0 && !n) printf "(this file could not be read)"
@@ -253,7 +316,7 @@ section() {
         $1 == "check" {
             print "<h3>" esc(cap($2)) ": " ($3 == "pass" ? "passed" : $3 == "changes" ? "found problems" : esc($3)) "</h3>"
             print "<p class=\"meta\">" esc($4 when($4)) "</p>"
-            whole($4, $3 == "is a link, not read" ? "link" : "")
+            whole($4, $3 == "is a link, not read" ? "link" : $3 == "is private, not read" ? "private" : "")
         }
         END {
             if (!bugs) print "<h3>Open bugs</h3>\n<p>None.</p>"
@@ -281,10 +344,117 @@ if no_links .pod .pod/screenshots .pod/screenshots/screens "$screens" && [[ -f $
 fi
 alone_ok=0
 if no_links .pod .pod/screenshots .pod/screenshots/findings "$alone"; then alone_ok=1; fi
-# Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops.
-stories=(stories/STR-*.md)
+# On a batch branch, what its pull request merges is the branch on GitHub, fetched now, so stories and rule
+# files come from there: an unpushed commit, a moved file or an older copy here cannot hide what merges.
+merging="" pushed=""
+case $(git symbolic-ref -q HEAD || :) in
+    refs/heads/batch/*)
+        merging=$(git symbolic-ref -q --short HEAD)
+        if GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags origin "+refs/heads/$merging:refs/remotes/origin/$merging" \
+            </dev/null >/dev/null 2>&1; then
+            pushed=$(git rev-parse -q --verify "refs/remotes/origin/$merging^{commit}") || pushed=""
+        elif [[ $merging == batch/adopt ]]; then
+            # Before the adoption pull request GitHub has no batch/adopt (ls-remote exits 2): the founder's
+            # "adopt" approves this worktree, so its working files show, against the default branch.
+            absent=0
+            GIT_TERMINAL_PROMPT=0 git ls-remote -q --exit-code origin refs/heads/batch/adopt </dev/null >/dev/null 2>&1 ||
+                absent=$?
+            [[ $absent != 2 ]] || merging=""
+        fi
+        ;;
+esac
+# Planning lasts until the stories stop writes stories/STR-<n>.md: the PRD and tier stops. A batch that
+# cannot be fetched is not taken for planning, so the founder is told its rule files are unconfirmed.
 planning=1
-((${#stories[@]} == 0)) || planning=0
+if [[ -n $merging ]]; then
+    planning=0
+    if [[ -n $pushed ]]; then
+        git ls-tree -z --name-only "$pushed" -- stories/ | tr '\0' '\n' | grep -q '^stories/STR-.*\.md$' || planning=1
+    fi
+else
+    stories=(stories/STR-*.md)
+    ((${#stories[@]} == 0)) || planning=0
+fi
+
+# True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
+linked() {
+    local part=$1
+    while :; do
+        [[ ! -L $part ]] || return 0
+        [[ $part == */* ]] || return 1
+        part=${part%/*}
+    done
+}
+# Rule file $1 against main on GitHub, or against nothing before the project is there.
+rule_change() {
+    local path=$1 had=0 has=0
+    : >"$work/rule-before"
+    : >"$work/rule-after"
+    if [[ -n $rules_base && $(git cat-file -t "$rules_base:$path" 2>/dev/null) == blob ]]; then
+        git cat-file blob "$rules_base:$path" >"$work/rule-before" && had=1
+    fi
+    if [[ -n $rules_head ]]; then
+        case $(git ls-tree --full-tree "$rules_head" -- "$path") in
+            120000\ *) printf "Rule file %s is a link, not read.\n" "$path"; return 0 ;;
+            100644\ blob\ * | 100755\ blob\ *) git cat-file blob "$rules_head:$path" >"$work/rule-after" && has=1 ;;
+        esac
+    elif linked "$path"; then
+        printf "Rule file %s is a link, not read.\n" "$path"
+        return 0
+    elif [[ -f $path ]]; then
+        cp -- "$path" "$work/rule-after" 2>/dev/null || { printf "Rule file %s could not be read.\n" "$path"; return 0; }
+        has=1
+    fi
+    ((had || has)) || return 0
+    if ((had && has)) && cmp -s "$work/rule-before" "$work/rule-after"; then return 0; fi
+    if closed "$path"; then printf "Rule file %s is private and changed; not shown.\n" "$path"; return 0; fi
+    printf "Rule file %s, before and after:\n" "$path"
+    ((had)) || printf "Before: (no file)\n"
+    diff -- "$work/rule-before" "$work/rule-after" | awk '
+        { sub(/\r$/, "") }
+        /^[<>][ \t]*$/ { next }
+        /^< / { print "Before: " substr($0, 3) }
+        /^> / { print "After: " substr($0, 3) }'
+    ((has)) || printf "After: (no file)\n"
+}
+if ((!planning)) && [[ -n $merging && -z $pushed ]]; then
+    printf "Rule files are not shown: %s could not be confirmed against GitHub, so wait to approve the merge.\n" \
+        "$merging" >>"$work/lines"
+elif ((!planning)); then
+    # The default branch is pod.config's branch.main (init --adopt records it), else main. An adopted
+    # project's own rule files count too: its root AGENTS.md and CLAUDE.md and each path docs/spec.md
+    # lists under "## Rules in place".
+    rules_base=$(git rev-parse -q --verify "refs/remotes/origin/${main_branch:-main}^{commit}") || rules_base=""
+    rules_head=$pushed
+    # A file as it merges: from the pushed batch, else the working copy, never through a link.
+    merged() { if [[ -n $rules_head ]]; then git cat-file blob "$rules_head:$1" 2>/dev/null; elif ! linked "$1"; then cat -- "$1" 2>/dev/null; fi; }
+    sources=(':(top,literal)rules')
+    if [[ -f guides/kit-rules.md ]]; then
+        sources+=(':(top,literal)AGENTS.md' ':(top,literal)CLAUDE.md')
+        while IFS= read -r path; do
+            [[ -z $path ]] || sources+=(":(top,literal)$path")
+        done < <(awk '{ sub(/\r$/, "") } /^## / { on = ($0 == "## Rules in place"); next }
+            on && match($0, /^- `[^`]+`/) { print substr($0, 4, RLENGTH - 4) }' < <(merged docs/spec.md || :))
+    fi
+    while IFS= read -r -d '' path; do
+        rule_change "$path" >>"$work/lines"
+    done < <({
+        [[ -z $rules_base ]] || git ls-tree -r -z --name-only "$rules_base" -- "${sources[@]}"
+        if [[ -n $rules_head ]]; then
+            git ls-tree -r -z --name-only "$rules_head" -- "${sources[@]}"
+        else
+            git ls-files -z --cached --others --exclude-standard -- "${sources[@]}"
+        fi
+    } | sort -z -u)
+    # The founder's severity.<category> lines in pod.config, only those that changed.
+    if [[ -n $rules_base ]]; then git show "$rules_base:pod.config" 2>/dev/null | grep '^severity\.' >"$work/rule-before" || :; fi
+    [[ -n $rules_base ]] || : >"$work/rule-before"
+    { merged pod.config || :; } | grep '^severity\.' >"$work/rule-after" || :
+    if ! cmp -s "$work/rule-before" "$work/rule-after"; then
+        printf "Bug severity rules in pod.config, before and after:\n" >>"$work/lines"
+        diff -- "$work/rule-before" "$work/rule-after" | awk '/^< / { print "Before: " substr($0, 3) } /^> / { print "After: " substr($0, 3) }' >>"$work/lines"
+    fi
+fi
 page="" trouble=""
 if ! section >"$work/section"; then
     trouble="the page could not be made"

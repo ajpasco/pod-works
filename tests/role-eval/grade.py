@@ -63,18 +63,27 @@ def clarity(case, run):
 
 
 def collect(case, run, project):
-    """The role's newest report and the files the case names, as the run left them."""
+    """The role's newest report and the files the case names, as the run left them. A name with * is a glob, for files
+    the role names itself, such as the survey's docs/features/*.md."""
     reports = sorted((project / ".pod" / "reports").glob(f"{case.get('story')}-{case.get('role')}-[0-9]*.md"))
     if reports:
         shutil.copy(reports[-1], run / "report.md")
     for name in named_files(case):
-        if (project / name).is_file():
-            (run / "files" / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(project / name, run / "files" / name)
+        for path in sorted(project.glob(name)) if "*" in name else [project / name]:
+            if path.is_file():
+                (run / "files" / path.relative_to(project)).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(path, run / "files" / path.relative_to(project))
 
 
 def read(path):
     return path.read_text(errors="replace") if path.is_file() else ""
+
+
+def read_named(run, name):
+    """A collected file, or every file a glob name matched, one after another."""
+    if "*" in name:
+        return "\n".join(read(path) for path in sorted((run / "files").glob(name)))
+    return read(run / "files" / name)
 
 
 def line_of(text, match):
@@ -152,7 +161,7 @@ def grade(case, run):
         checks["never " + rx] = search(rx, body, False)
     for entry, want in [(e, True) for e in case["has"]] + [(e, False) for e in case["lacks"]]:
         name, rx = entry.split(": ", 1)
-        checks[f"{name} {'has' if want else 'lacks'} {rx}"] = search(rx, read(run / "files" / name), want)
+        checks[f"{name} {'has' if want else 'lacks'} {rx}"] = search(rx, read_named(run, name), want)
     if case.get("clarity"):
         passed, detail = clarity(case, run)
         if passed is None:

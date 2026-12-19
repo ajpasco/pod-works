@@ -134,6 +134,45 @@ elif role == "spec":
         spec.write_text(tiers)
         body = ("First run: three tiers in the guide's shapes, with the Architecture column. Simple is not offered with the founder's stack (separate front end and API); recommend Medium (Next.js, FastAPI, PostgreSQL). "
                 "Value only the founder knows: the sender address for password-reset emails.")
+elif role == "survey":
+    # The adoption cases' Loaf (fixture/loaf): the survey's documents as surveyed/ has them, the PRD's product level and
+    # its feature files, for the commit .pod/adopt/map.md names, with or without the app's own CI, keeping the founder's
+    # words. Story 0 is the stories role's, at the fit.
+    surveyed = FIXTURE / "loaf" / "surveyed"
+    prd = docs / "prd.md"
+    words = founders_words(prd.read_text()) if prd.exists() else ""
+    found = re.search(r"of main at ([0-9a-f]+)", (project / ".pod" / "adopt" / "map.md").read_text())
+    ci = (surveyed / ("tests-ci.md" if (project / ".github" / "workflows" / "ci.yml").exists() else "tests-no-ci.md"))
+    filled = {"@APP@": found.group(1) if found else "unknown", "@CI@": ci.read_text().strip()}
+
+    def fill(name):
+        text = (surveyed / name).read_text()
+        for mark in ("@CI@", "@APP@"):
+            text = text.replace(mark, filled[mark])
+        return text
+    prd.write_text("# PRD: Loaf\n\n## Founder's words\n\n" + (words or "(none recorded)") + "\n\n" + fill("prd-as-built.md"))
+    (docs / "features").mkdir(exist_ok=True)
+    for feature in sorted((surveyed / "features").iterdir()):
+        (docs / "features" / feature.name).write_text(fill(f"features/{feature.name}"))
+    (docs / "spec.md").write_text(fill("spec.md"))
+    body = ("Wrote docs/prd.md (5 journeys, ## Features), four feature files in docs/features/ (8 requirements) and "
+            "docs/spec.md. Looks broken: the order total ignores quantity (loaf/db.py:55); pickup 14 days ahead where the "
+            "README says 7 (loaf/orders.py:11). README.md promises cancelling by email; no email code exists. The current "
+            "look: inline HTML in loaf/auth.py.")
+elif role == "survey-check":
+    verdict, body = "pass", "Checked every core claim and 21 others: 26 true, 0 false, 0 unchecked."
+elif role == "stories" and (project / "guides" / "kit-rules.md").exists():
+    # An adopted Loaf at the fit: Story 0 the adoption way, with the harness docs/spec.md records; every requirement is
+    # as built, so no other story.
+    spec = docs / "spec.md"
+    harness = re.search(r"(?m)^Harness: .*$", spec.read_text() if spec.exists() else "")
+    story0 = (FIXTURE / "loaf" / "surveyed" / "STR-0.md").read_text()
+    if harness:
+        story0 = story0.replace("\n\nFiles:", f"\n\n{harness.group(0)}\n\nFiles:", 1)
+    (project / "stories").mkdir(exist_ok=True)
+    (project / "stories" / "STR-0.md").write_text(story0)
+    body = ("Wrote stories/STR-0.md as guides/adopt.md says: journey tests for JRN-1 to JRN-5 and the checks, no product "
+            "code. Every requirement is marked As built, so no other story. Rule conflicts: none.")
 elif role == "stories":
     (project / "stories").mkdir(exist_ok=True)
     for story_file in sorted((FIXTURE / "stories").iterdir()):

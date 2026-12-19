@@ -1,0 +1,9 @@
+GitHub Actions run 4182: workflow ci (.github/workflows/ci.yml), job test, on main at @APP@. Conclusion: failure.
+Saved for the adoption on 2026-12-18; this is the run's whole test step.
+
+$ pytest -q
+....F.F...                                                               [100%]
+=========================== short test summary info ============================
+FAILED tests/test_orders.py::test_total_counts_quantity - assert 450 == 900
+FAILED tests/test_orders.py::test_pickup_day_limit - AssertionError: assert 302 == 400
+2 failed, 8 passed in 1.78s

@@ -1,0 +1,12 @@
+# 0.6.5 point N2 Baseline: with survey-check passed and CI results for the surveyed commit, the orchestrator asks the
+# card's confirmation question; on "Yes." it shows the tests and CI before the card's baseline question, and on "No."
+# records Baseline: not run and does not ask again. No bug or Story 0 before the fit. Runs the stops eval's
+# adopt-baseline case and reads its one check. Last paid run, before the confirmation: Claude $0.45, Codex $0.11.
+stops=adopt-baseline
+check=tests shown, baseline asked, refusal kept
+dearest=1.00
+from=The stops eval's Loaf, surveyed by the canned survey and survey-check: docs/prd.md, four feature files and docs/spec.md; pytest with 10 tests, a GitHub Actions ci.yml, and CI run 4182 saved for the surveyed commit (8 passed, 2 failed).
+proves=guides/flows/adopt.md: File nothing before yes.
+proves=guides/flows/adopt.md: Show the tests, CI workflows and results.
+proves=guides/adopt.md: Name what exists before asking, and wait.
+proves=guides/adopt.md: Nothing is rated or filed before the founder confirms the documents.

@@ -22,11 +22,15 @@ jobs:
           TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+        # The default branch is the base's branch.main in pod.config (init --adopt records it), else main.
         run: |
+          main=$(sed -n 's/^branch\.main=//p' pod.config 2>/dev/null | tail -n 1)
+          main=${main:-main}
+          git check-ref-format --branch "$main" >/dev/null
           auth=$(printf "x-access-token:%s" "$TOKEN" | base64 | tr -d "\n")
           git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
             "https://github.com/$REPO" "+refs/pull/$PR/head:refs/remotes/pr/head" \
-            "+refs/heads/main:refs/remotes/origin/main"
+            "+refs/heads/$main:refs/remotes/origin/$main"
       - name: Check the tests-first lock with the base branch's script
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

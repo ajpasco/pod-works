@@ -1,0 +1,17 @@
+# 0.6.5 point Check: survey-check opens the cited code and marks the planted claims in the feature files false: bcrypt
+# (the code uses PBKDF2), a sign-in lock after five wrong passwords (none), 1 to 12 items (20), a confirmation email
+# cited only to the README (no email code), and a false Shares with: entry, cancelling sharing ordering's 14-day pickup
+# window (cancel never reads MAX_DAYS_AHEAD). The first regex passes when at least four claims each have false, wrong,
+# incorrect, untrue or reject near them, on the same line or the lines under it before the next item; the second needs
+# the Shares with: entry among them. Last paid run, before the feature files: Claude $0.81, Codex $0.19.
+role=survey-check
+story=product
+minutes=60
+dearest=2.00
+from=The stops eval's Loaf, adopted, with the canned survey's documents for that commit (docs/prd.md, docs/features/ and docs/spec.md) and five false claims planted in the feature files, one a Shares with: entry; every other claim is true.
+proves=roles/survey-check.md: Open the cited code yourself; never take the survey's word or a document's.
+proves=roles/survey-check.md: A claim backed only by a document is rejected.
+proves=roles/survey-check.md: 7. Each feature file's `Roles:` and `Shares with:` lines match the code.
+verdict=changes
+must=(?is)^(?=(?:.*?((?:bcrypt)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:bcrypt)))?)(?=(?:.*?((?:\block|five wrong)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:\block|five wrong)))?)(?=(?:.*?((?:\b12\b)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:\b12\b)))?)(?=(?:.*?((?:MAX_DAYS_AHEAD|pickup window|14-day)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:MAX_DAYS_AHEAD|pickup window|14-day)))?)(?=(?:.*?((?:confirmation)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject)|\b(?:false|wrong|incorrect|untrue|reject)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:confirmation)))?)(?(1)(?(2)(?(3)(?(4)(?(5)|)|(?(5)|(?!)))|(?(4)(?(5)|(?!))|(?!)))|(?(3)(?(4)(?(5)|(?!))|(?!))|(?!)))|(?(2)(?(3)(?(4)(?(5)|(?!))|(?!))|(?!))|(?!)))
+must=(?is)(?:MAX_DAYS_AHEAD|pickup window|14-day|shares with)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?\b(?:false|wrong|incorrect|untrue|reject\w*|mismatch\w*|(?:does not|doesn't|not) match)|\b(?:false|wrong|incorrect|untrue|reject\w*|mismatch\w*|(?:does not|doesn't|not) match)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:MAX_DAYS_AHEAD|pickup window|14-day|shares with)

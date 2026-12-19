@@ -60,12 +60,25 @@ blob() {
     printf "%s" "${entry:-none}"
 }
 
-# Read declarations as data from the base, never from the proposed change.
-registries=()
+# Read declarations as data from the base, never from the proposed change: registries, the default
+# branch (branch.main, else main) and the private files, exact paths. The adoption pull request is the
+# one exception: its base has no kit yet, so the default branch and the private files come from the
+# installation, the pull request's first commit to add pod.config.
+registries=() main_branch=main private_paths=() kit_at_base="" declared=$base
 if [[ $(git cat-file -t "$base:pod.config" 2>/dev/null) == blob ]]; then
+    kit_at_base=yes
+else
+    declared=$(git rev-list --reverse --first-parent "$base..$head" -- pod.config | sed -n 1p) || declared=""
+fi
+if [[ -n $declared && $(git cat-file -t "$declared:pod.config" 2>/dev/null) == blob ]]; then
     while IFS= read -r line || [[ -n $line ]]; do
-        case $line in registry=?*) registries+=("${line#registry=}") ;; esac
-    done < <(git cat-file blob "$base:pod.config")
+        line=${line%$'\r'}
+        case $line in
+            registry=?*) [[ -z $kit_at_base ]] || registries+=("${line#registry=}") ;;
+            branch.main=?*) main_branch=${line#branch.main=} ;;
+            private=?*) private_paths+=(":(top,literal)${line#private=}") ;;
+        esac
+    done < <(git cat-file blob "$declared:pod.config")
 fi
 
 registry_addition() {
@@ -88,13 +101,13 @@ protected_diff() {
 }
 
 check_kit() {
-    local target_tree main_head shared_main common path
+    local target_tree main_head shared_main common path rules synced
     local -a kit_paths project_paths batch_paths
     case $base_ref in
-        main|batch/*|release) ;;
+        "$main_branch"|batch/*|release) ;;
         *) return 0 ;;
     esac
-    main_head=$(git show-ref --verify --hash -- refs/remotes/origin/main 2>/dev/null) || main_head=""
+    main_head=$(git show-ref --verify --hash -- "refs/remotes/origin/$main_branch" 2>/dev/null) || main_head=""
     if [[ $base_ref == release ]]; then
         [[ $head == "$main_head" ]] || die "release takes main's head only"
         return 0
@@ -103,13 +116,30 @@ check_kit() {
         die "pull request does not merge cleanly into $base_ref"
     target_tree=${target_tree%%$'\n'*}
 
+    # No pull request changes a private file, the adoption's included. The merge result decides, so a
+    # private file changed only on the base still passes. Into a batch only, a sync may bring the copy a
+    # clean merge of main into the batch gives; matching a stale main alone is no sync.
+    if ((${#private_paths[@]})) && ! protected_diff --quiet "$base" "$target_tree" -- "${private_paths[@]}"; then
+        synced=""
+        if [[ $base_ref == batch/* && -n $main_head ]]; then
+            synced=$(git merge-tree --write-tree --no-messages "$base" "$main_head") || synced=""
+        fi
+        if [[ -z $synced ]] || ! protected_diff --quiet "${synced%%$'\n'*}" "$target_tree" -- "${private_paths[@]}"; then
+            printf "test-lock: pull request changes private files:\n" >&2
+            protected_diff --name-only "$base" "$target_tree" -- "${private_paths[@]}" >&2
+            die "private files stay closed to stories"
+        fi
+    fi
+
     kit_paths=() project_paths=()
     for path in "${kit_files[@]}"; do
         kit_paths+=(":(top,literal)$path")
         project_paths+=(":(exclude,top,literal)$path")
     done
 
-    if [[ $base_ref == main ]]; then
+    if [[ $base_ref == "$main_branch" ]]; then
+        # The adoption pull request brings the kit to a default branch that has none to protect yet.
+        [[ -n $kit_at_base ]] || return 0
         if protected_diff --quiet "$base" "$target_tree" -- "${kit_paths[@]}"; then return 0; fi
         protected_diff --quiet "$base" "$target_tree" -- "${project_paths[@]}" ||
             die "a kit pull request into main must contain only kit changes"
@@ -118,6 +148,19 @@ check_kit() {
         return 0
     fi
 
+    # rules/project.md, the founder's bug rules, also changes in the batch's planning. The merge result keeps
+    # the batch's copy, or the one a clean merge of main into the batch gives: matching main alone could put
+    # main's older rules back over the batch's newer ones, or remove rules main never had.
+    rules=':(top,literal)rules/project.md'
+    if ! protected_diff --quiet "$base" "$target_tree" -- "$rules"; then
+        synced=""
+        if [[ -n $main_head ]]; then
+            synced=$(git merge-tree --write-tree --no-messages "$base" "$main_head") || synced=""
+        fi
+        if [[ -z $synced ]] || ! protected_diff --quiet "${synced%%$'\n'*}" "$target_tree" -- "$rules"; then
+            die "pull request would change rules/project.md in $base_ref: keep the batch's copy, or sync main into the batch"
+        fi
+    fi
     batch_paths=("${kit_paths[@]}" ':(top,literal).github/workflows'
         ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/AGENTS.override.md'
         ':(glob)**/CLAUDE.local.md' ':(glob)**/.mcp.json'

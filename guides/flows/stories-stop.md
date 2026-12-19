@@ -6,8 +6,8 @@ Then give ranges for cost and time in AI hours from merged stories' build-to-mer
 
 Ask "How would you like to follow the build?"
 
-- **Build straight through** (recommended for speed). No planned stops while a batch builds. At each batch's end I offer a demo of everything in it, and you choose what to fix before you merge.
-- **Show me each story.** After each story merges, I share its screenshots. The build keeps going.
+- **Build straight through** (recommended for speed). No planned stops while a batch builds. Each batch ends with a demo offer. Choose fixes before merging.
+- **Show me each story.** Screenshots after each merge; building continues.
 - **Pause after each story.** After each story you can try merges, I show how to try it and wait for "go on". Choose this to try each story yourself.
 
 Then ask "Where should the full test suite run?"
@@ -15,7 +15,7 @@ Then ask "Where should the full test suite run?"
 - **On GitHub, for every pull request.** Recommended unless tests start a phone emulator. Free for a public repository.
 - **On this computer, before each merge.** GitHub runs only the quick checks. Recommended when tests start a phone emulator: a private repository's free GitHub minutes are limited.
 
-Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save both in memory. The founder can change either any time. Then ask "Do you approve this story order? Say build when you're ready." Paste `./run-role --findings` output unchanged before each order question.
+Put `Full tests on: GitHub` or `Full tests on: this computer` at the top of `docs/spec.md`. Save both in memory. The founder can change either any time. Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`. Then ask "Do you approve this story order? Say build when you're ready." Paste `./run-role --findings` output unchanged before each order question.
 
 Story 0 fills `checks/test`, `checks/lint` and `checks/types`, including database or toolchain setup. With a chosen host, deliver deploy settings in Story 0.
 

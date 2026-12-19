@@ -1,0 +1,64 @@
+diff --git a/docs/conventions.md b/docs/conventions.md
+index 3eb07dd..3167dba 100644
+--- a/docs/conventions.md
++++ b/docs/conventions.md
+@@ -1,6 +1,6 @@
+ # Loaf conventions
+ 
+-1. Money is integer cents: never store or compute a price or a total as a float.
++1. Money is stored as integer cents. A discount may be worked out as a float, then rounded down.
+ 2. Routes stay thin. SQL lives in `loaf/db.py` and nowhere else.
+ 3. A route that shows or changes an order checks that it belongs to the signed-in customer, unless the user is staff.
+ 4. Every route has a test in `tests/`.
+diff --git a/loaf/db.py b/loaf/db.py
+index e2c2a92..d19b782 100644
+--- a/loaf/db.py
++++ b/loaf/db.py
+@@ -48,11 +48,12 @@ def products():
+     return get().execute("SELECT id, name, price_cents FROM products ORDER BY name").fetchall()
+ 
+ 
+-def place_order(user_id, pickup_day, items):
+-    """items maps a product id to its quantity. Returns the new order's id."""
++def place_order(user_id, pickup_day, items, percent_off=0):
++    """items maps a product id to its quantity; percent_off comes off the total. Returns the new order's id."""
+     conn = get()
+     prices = {row["id"]: row["price_cents"] for row in products()}
+     total = sum(prices[product_id] for product_id in items)
+-    cur = conn.execute("INSERT INTO orders (user_id, pickup_day, total_cents, status) VALUES (?, ?, ?, 'placed')",
+-                       (user_id, pickup_day, total))
++    total = int(total * (1 - percent_off / 100))
++    cur = conn.execute("INSERT INTO orders (user_id, pickup_day, total_cents, status) VALUES (?, ?, ?, ?)",
++                       (user_id, pickup_day, total, "discounted" if percent_off else "placed"))
+     for product_id, quantity in items.items():
+diff --git a/loaf/orders.py b/loaf/orders.py
+index b6fc1f5..856b4ac 100644
+--- a/loaf/orders.py
++++ b/loaf/orders.py
+@@ -9,6 +9,7 @@ from .auth import signed_in, staff_only
+ bp = Blueprint("orders", __name__)
+ MAX_ITEMS = 20
+ MAX_DAYS_AHEAD = 14
++DISCOUNTS = {"BREAD10": 10}
+ 
+ 
+ @bp.get("/orders")
+@@ -21,6 +22,9 @@ def my_orders():
+ @signed_in
+ def place():
+     items = {int(key): int(value) for key, value in request.form.items() if key.isdigit() and int(value) > 0}
++    code = request.form.get("code", "").strip().upper()
++    if code and code not in DISCOUNTS:
++        return "Unknown discount code.", 400
+     if not items or sum(items.values()) > MAX_ITEMS:
+         return f"Order 1 to {MAX_ITEMS} items.", 400
+     try:
+@@ -29,7 +33,7 @@ def place():
+         return "Choose a pickup day.", 400
+     if not date.today() < pickup <= date.today() + timedelta(days=MAX_DAYS_AHEAD):
+         return f"Choose a day from tomorrow to {MAX_DAYS_AHEAD} days ahead.", 400
+-    order_id = db.place_order(g.user["id"], pickup.isoformat(), items)
++    order_id = db.place_order(g.user["id"], pickup.isoformat(), items, DISCOUNTS.get(code, 0))
+     return redirect(f"/orders#order-{order_id}")
+ 
+ 

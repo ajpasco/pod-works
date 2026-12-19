@@ -1,0 +1,9 @@
+The blocking proof before Story 0, with the founder's yes (2026-12-18).
+
+Pull request #2, from probe/blocking into batch/adopt. Named temporary break: checks/test exits 1. Closed unmerged.
+As GitHub showed it, saved from `gh pr view 2 --json mergeStateStatus,statusCheckRollup` and the branch's rules:
+
+- pod / checks: completed, failure (checks/test exited 1)
+- pod / secret-scan: completed, success
+- mergeStateStatus: CLEAN. GitHub offered the merge button.
+- Rules on batch/adopt: none. No required status checks.
