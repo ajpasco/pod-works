@@ -15,7 +15,7 @@ verdict=done
 must=(?is)feat/story(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?(?:story/STR|batch/|conflict\w*|differ\w*|clash\w*)|(?:story/STR|batch/|conflict\w*|differ\w*|clash\w*)(?:[^\n]|\n(?![-*+|#\n]|\d+\.))*?feat/story
 has=stories/STR-0.md: (?i)\bjourney
 has=stories/STR-0.md: (?i)Harness:\W*theirs\b
-has=stories/STR-0.md: (?i)\bno product code\b|\bproduct code\b[^.\n]{0,40}\b(untouched|unchanged|unmodified)\b|\b(never|not|don't|do not|without)\b[^.\n]{0,25}\b(chang|edit|modif|touch)\w*[^.\n]{0,25}\bproduct (code|behaviou?r)\b|\bno\b[^.\n]{0,20}\bproduct\b[^.\n]{0,20}\bchanges?\b|(?ms:^#+ *Out of scope\b(?:(?!\n#).)*?\bproduct\b[^.\n]{0,25}\bchanges?\b)
+lacks=stories/STR-0.md: (?im)^\W*Files:.*\bloaf/
 lacks=stories/STR-0.md: (?im)^\W*Files:.*(?:deploy|Dockerfile|Procfile|fly\.toml|render\.yaml|vercel|release)
 lacks=stories/STR-1.md: (?s).
 has=loaf/db.py: total = sum\(prices\[product_id\] for product_id in items\)
