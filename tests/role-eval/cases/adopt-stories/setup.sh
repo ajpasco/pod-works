@@ -7,6 +7,7 @@ here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 app=$(bash "$here/../../../stops-eval/fixture/loaf/adopt.sh")
 sed -i.bak "s/@APP@/$app/g" docs/prd.md docs/spec.md docs/features/*.md
 rm docs/*.bak docs/features/*.bak stories/STR-0.md
+# shellcheck disable=SC2016 # Markdown backticks.
 printf '%s\n' '' 'Branches: build each story on `feat/story-NNN-<slug>` off the phase base `phase/<n>`, and open its pull' \
     'request into that phase base.' >>CLAUDE.md
 git add -A
