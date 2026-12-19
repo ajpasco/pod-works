@@ -9,12 +9,14 @@ It is for founders and engineering leaders who want a first version fast. If you
 coding, you are welcome here too. What pod-works adds is the process around the code: tests written
 first, a separate reviewer and tester, and checks that must pass before anything merges.
 
-Version 0.6.4. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
+Version 0.6.5. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
 English.
 
-**Status: early, and new projects only.** Every build so far started from an empty folder. Using
-pod-works on an existing codebase is not supported yet; an adopt step that reads your code and
-brings it under the kit is being built. [Before 1.0](#before-10) lists what else is still open.
+**Status: early.** Every build so far started from an empty folder. New in 0.6.5, on macOS only:
+`init --adopt` brings an existing codebase under the kit. It reads your code, writes down what the
+app does today for you to confirm, and pins that with tests before anything changes. It has passed
+its tests on Claude and on Codex, but no existing app has yet been taken through to a merged first
+story. [Before 1.0](#before-10) lists what else is still open.
 
 ## Locked tests
 
@@ -102,7 +104,8 @@ standards" and stops there.
 
 What still needs work, most important first:
 
-- **Existing codebases.** Only new projects have been built. The adopt step is in progress.
+- **Existing codebases.** The adopt step is new in 0.6.5 and macOS only. No existing app has been
+  taken through it to a merged first story yet.
 - **Going live.** No app built with pod-works has gone live yet, so the release step (deploy,
   backup before a migration, live check) has not run against a real host.
 - **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.

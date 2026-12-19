@@ -41,6 +41,71 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.5 - 2026-12-18
+
+What changed for you:
+
+- **You can adopt an app you already have. New, and macOS only.** In a folder that holds code,
+  `init` now asks to adopt it (or run `~/pod-works/init . --adopt`). It needs a terminal and a
+  GitHub `origin`. It installs into a new folder beside yours, on branch `batch/adopt`; your
+  checkout stays as it is, and `init` prints how to remove it. It has passed its tests on Claude and
+  Codex, but no existing app has yet been taken through to a merged first story.
+- **First it only learns your app.** It reads the code and writes what works today: a PRD, a
+  technical spec and a page per feature in `docs/features/`, naming who uses it and which features
+  share its code or data, each claim citing its lines of code. A second agent opens the code behind
+  every claim about the main journey, sign-in, access, payment and migrations, and at least 20
+  others. Then it asks "Does this describe your app as it is today?" and files nothing before your
+  yes. Only adopted apps get feature pages, and no story updates them yet.
+- **Then it adds a safety net and changes no product code.** After your yes it asks whether CI
+  results for that exact commit, if any, set the baseline, whether to use your tests or build ours,
+  and about bug severity rules. It files what looked broken as bugs and writes Story 0: tests that
+  pin today's behaviour. Before the first push you see the plan, the bugs and any clash between your
+  team's rules and the kit's. "Say adopt" starts it. The merge is yours.
+- **Your team's rules, hooks, release branch and private files stay yours.** Rule files are read
+  where they are, never copied. Your pre-commit and pre-push hooks run before the kit's only if you
+  say yes. With your release branch saved as `branch.release=<name>` in `pod.config`, the local push
+  hook refuses every push to it, even one that creates it; keep your GitHub protection.
+  `init --adopt` lists files that look private, and you can add more. Roles that read and plan never
+  open them, and no pull request may change one. Build, QA and fix roles still can.
+- **One secret scan, and it never shows the secret.** The same patterns run at every commit, on
+  every pull request beside Gitleaks, and over your files and all Git history before adoption. It
+  names the file and line; an unfinished scan fails. A possible secret anywhere in history stops
+  adoption, with no skip yet.
+- **You can set your own bug severity rules.** The stories stop asks "Data and security stay
+  critical. Want custom bug severity rules?" On yes, a category's lowest and highest rating becomes
+  a `pod.config` line such as `severity.visual=medium-high`, and other rules go in plain words under
+  `## Bug severity` in `rules/project.md`, which stories cannot change. It then offers to re-rate
+  open bugs.
+- **The open findings name each serious bug and show rule changes.** Each critical, high and unrated
+  bug has its title, as in `High: BUG-22 — Reset links never expire`, when its file starts
+  `# BUG-22: Reset links never expire`. Before build and each merge, each changed rule file is shown
+  as its lines before and after.
+- **After updating, keep only one `Status:` line in each bug file.** Two now fail the severity
+  check. `init` no longer installs fresh over existing code: it adopts or stops. A
+  `rules/project.md` you already keep is now closed to stories and limited to 150 words. An adopted
+  project cannot be upgraded yet.
+
+For kit maintainers: `init` counts source files, build manifests, framework scaffolds and submodules
+as code, not documents; a fresh install now shows the login warning once. `init --adopt` lists all
+conflicts (path collisions, lock lines in history, Git filters, missing rule imports), runs the
+scan, and gives the worktree its own `core.hooksPath` and `pod.hooks.chain`. It writes
+`.pod/adopt/map.md`, the `branch.main=` and `private=` lines, a marked pointer on the team's root
+`AGENTS.md` and `CLAUDE.md`, and the kit's rules as `guides/kit-rules.md`; `guides/adopt.md` wins
+until Story 1. New: the `survey` and `survey-check` roles, `guides/adopt.md` and the `adopt` card;
+in an adopted project `stories` writes `STR-0` from the guide. `run-role` reads `branch.main`, names
+the root files and each path under `## Rules in place` in `docs/spec.md` to every role, closes
+`private=` paths to read and write roles, and gives build, fix, review, batch review and story QA
+the base's copy of `docs/features/`. `ci/test-lock.sh` protects private files and
+`rules/project.md`, and lets the adoption pull request bring the kit to a default branch without
+one. `ci/secret-scan.sh` (`--staged`, `--commits`, `--project`) exits 2 when incomplete.
+`ci/severity-check.sh` holds only open bugs to the limits and counts the 150 words with Git's word
+diff. `ci/findings.sh` reads a batch's rule files from the branch as fetched from GitHub and never
+reads a link or a private file. The evals gain Loaf, a small Flask fixture, and 13 point cases, each
+proven offline with a right and a wrong ending. Each has passed on Claude and on Codex, the adoption
+ones again after the confirmation step was added.
+The survey read one real app in a lab run before it wrote feature pages; no full adoption build has
+run. Deferred: adoption on Windows and Linux, a local baseline, and feature pages for new apps.
+
 ## 0.6.4 - 2026-12-17
 
 What changed for you:
