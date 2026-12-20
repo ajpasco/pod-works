@@ -935,6 +935,14 @@ if [[ -z $provider ]]; then
     [[ -n $provider ]] || provider=$(config provider.default)
 fi
 case $provider in claude|codex) ;; *) die "invalid provider: $provider" ;; esac
+# role.<provider>.<role>=<tier> <effort> replaces the shared line's tier and effort for this provider.
+provider_role=$(config "role.$provider.$role")
+if [[ -n $provider_role ]]; then
+    read -r tier effort extra <<<"$provider_role"
+    case $tier in top|strong|light) ;; *) die "invalid tier in role.$provider.$role" ;; esac
+    case $effort in low|medium|high|xhigh|max) ;; *) die "invalid effort in role.$provider.$role" ;; esac
+    [[ -z $extra ]] || die "role.$provider.$role takes a tier and an effort only"
+fi
 fallback=off
 if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
@@ -944,7 +952,7 @@ if [[ $fallback == on && $tier == strong && $role != review && $role != batch-re
 model=$(config "tier.$provider.$tier")
 tier_effort=$(config "effort.$provider.$tier")
 if [[ -n $tier_effort ]]; then
-    case $tier_effort in low|medium|high|xhigh|max) effort=$tier_effort ;; *) die "invalid effort.$provider.$tier" ;; esac
+    case $tier_effort in low|medium|high|xhigh|max) [[ -n $provider_role ]] || effort=$tier_effort ;; *) die "invalid effort.$provider.$tier" ;; esac
 fi
 [[ -n $model ]] || die "set tier.$provider.$tier in pod.config before running $role"
 # A provider found first on PATH in a temporary or project directory could be a wrapper that

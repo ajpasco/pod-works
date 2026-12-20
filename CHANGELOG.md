@@ -57,9 +57,20 @@ What changed for you:
   you see only the usual order.
 - **Every technical plan shows both options.** Each tier gives its build time as Option A, one by
   one, and Option B, graph, so you know a graph is possible before the stories are planned.
+- **Codex picks a model for each role.** With Codex, the PRD, spec, review, batch review, release
+  and survey run on GPT-6.3 Astra; the checks, stories, build, QA and fix on GPT-6.2 Sol; the design
+  check on GPT-6.1 Terra, which reads the screenshots. Most run at high effort, and the spec, spec
+  check, batch review, survey and survey check at extra high. Claude projects are unchanged.
+  Upgrading a Codex project: `init --force` adds the new `role.codex.*` lines, but keeps your
+  `tier.codex.top` and any `effort.codex.strong`; set `tier.codex.top=gpt-6.3-astra` yourself.
 - **A skeleton story, only when needed.** For a new app of ten or more stories whose features would
   otherwise edit the same files, the first story after Story 0 lays down every table and a hidden
   stub for each feature, so later stories can build apart. An adopted app gets none.
+
+For kit maintainers: an optional `role.<provider>.<role>=<tier> <effort>` line replaces that role's
+tier and effort when that provider runs it, ahead of `effort.<provider>.<tier>`, which the kit no
+longer sets for Codex. `pod.config` prices GPT-6.3 Astra and GPT-6.1 Terra at today's short-context
+rates.
 
 For kit maintainers: the stories role no longer groups. Each story's `## Notes` carry one `Needs
 STR-<a> and STR-<b>.` or `Needs none.` line, and its `Files:` line lists every expected path, shared
