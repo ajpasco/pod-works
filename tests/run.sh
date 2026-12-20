@@ -4011,7 +4011,7 @@ ok "the step merges one story at a time in the plan's order on GitHub's batch; t
 # --detach, and it merges in order and rechecks each later story after a sync.
 contains "$kit/roles/stories.md" 'Needs STR-<a> and STR-<b>.         (or: Needs none.)'
 lacks "$kit/roles/stories.md" 'Step <n>.'
-contains "$kit/roles/stories.md" '`Needs` lists only earlier stories that supply data, contracts or behaviour.'
+contains "$kit/roles/stories.md" '`Needs` lists only earlier stories whose code it calls or tables it reads, never journey order; seed the rest as sample data.'
 contains "$kit/roles/stories.md" '`Files:` lists every expected path, shared ones included'
 contains "$kit/roles/stories.md" 'For a new app of ten or more stories whose features would otherwise edit the same files, `STR-1` is the skeleton: every table and migration; a stubbed routes file and sample-data file per feature, already in the route list, menu and generated client.'
 contains "$kit/roles/stories.md" 'Its stubs refuse requests without side effects and stay hidden until their story builds them; its tests assert nothing later stories change. Not for adopted apps.'
@@ -4026,7 +4026,7 @@ contains "$kit/guides/flows/graph-step.md" "Merge one at a time in the step's or
 contains "$kit/guides/flows/graph-step.md" "After each merge, let any role in the next story's worktree finish."
 contains "$kit/guides/flows/graph-step.md" 'git merge --ff-only origin/<batch>'
 contains "$kit/guides/flows/graph-step.md" '`git merge-base --is-ancestor <that merge commit> HEAD` must succeed'
-contains "$kit/guides/flows/graph-step.md" 'repeating review and QA after any repair'
+contains "$kit/guides/flows/graph-step.md" 'run review and QA again only after a repair'
 contains "$kit/guides/flows/graph-step.md" "read every worktree's newest report. A \`blocked\` one freezes the step"
 contains "$kit/guides/flows/graph-step.md" 'run `./run-role --steps <N>`, N from the `Plan:` line in `.pod/memory/now.md`. If it refuses, or its steps differ from the approved plan, show the change and ask as `mid-batch` does'
 contains "$kit/guides/flows/stories-stop.md" 'Put costs and recommendations in the message that asks.'
