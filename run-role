@@ -1168,9 +1168,10 @@ if [[ $sandbox != full ]] && ((${#private[@]})); then
 fi
 # Only a full role takes screenshots: Claude's read and write roles have file tools alone, and Codex's
 # keep to the same limits. Asked anyway, prd-check reported "no browser" although it had read the
-# orchestrator's render.
+# orchestrator's render. Only a full role starts servers too: one left running keeps its provider from
+# exiting, and on macOS run-role cannot find one whose starter exited within a second.
 if [[ $sandbox == full ]]; then
-    prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\"."
+    prompt="$prompt Save screenshots in \"$prompt_project/.pod/screenshots/$story/\". Before your final answer, end every command you left running, by process ID, its starting script included; never by name."
 fi
 # render_covers <folder> <widths>: a PNG there names each section[id] of docs/mockup.html at each
 # width (mockup-check puts both in the name). A PNG counts for the longest ID it names, so
@@ -1524,15 +1525,27 @@ if [[ $status_updates != off ]]; then
     ) &
     heartbeat_pid=$!
 fi
+# list_role: the role's processes but the provider, to $scratch/role-pids: those under it now and those
+# listed before that still run, so a command whose parent has exited still ends with the role. Written
+# whole, then renamed, as run-role may read it at any moment.
+list_role() {
+    local ids id kept=""
+    # shellcheck disable=SC2046 # one name per word
+    ids=$(role_tree "$agent_id" $(cat "$scratch/role-pids" 2>/dev/null)) || return 0
+    # shellcheck disable=SC2086 # one name per word
+    for id in $ids; do [[ $id == "$agent_pid@"* ]] || kept+="$id"$'\n'; done
+    { printf "%s" "$kept" >"$scratch/role-pids.next" && mv -f "$scratch/role-pids.next" "$scratch/role-pids"; } 2>/dev/null || :
+}
 # The watchdog ends the role at its time limit, and as soon as this run-role is gone: a launcher
 # killed outright runs no trap, and its role must not keep working unseen beside the next launch.
-# Its stderr would carry only Bash's notice that the poll was ended.
+# Each second it lists the role's processes. Its stderr would carry only Bash's notice that the poll
+# was ended.
 (
     set +m
     sleep "$((minutes * 60))" &
     nap=$!
     nap_id=$(proc_id "$nap")
-    { while pid_alive "$launcher_pid"; do /bin/sleep 1; done; signal TERM "$nap_id"; } </dev/null >/dev/null 2>&1 &
+    { while pid_alive "$launcher_pid"; do /bin/sleep 1; list_role; done; signal TERM "$nap_id"; } </dev/null >/dev/null 2>&1 &
     poll=$!
     poll_id=$(proc_id "$poll")
     if wait "$nap"; then
@@ -1540,7 +1553,7 @@ fi
         : >"$scratch/timeout"
         # The role's processes, listed before any can exit and leave its children with no known parent.
         # run-role ends the listed ones too, should the provider exit first.
-        role_tree "$agent_id" | grep -v "^$agent_pid@" >"$scratch/role-pids" || :
+        list_role
         # shellcheck disable=SC2046 # one name per word
         signal TERM $(<"$scratch/role-pids")
         kill -TERM -- "-$agent_pid" 2>/dev/null || :
@@ -1583,10 +1596,11 @@ if [[ -f $scratch/timeout ]]; then
         sleep .05
     done
 fi
-# A provider that exits on its own leaves nothing running in its process group either, nor on Linux
-# anything carrying its mark.
+# A provider that exits on its own leaves nothing running in its process group either, nor anything
+# the watchdog saw under it, nor on Linux anything carrying its mark.
 stop_group "$agent_pid"
-end_role
+# shellcheck disable=SC2046 # one name per word
+end_role $(cat "$scratch/role-pids" 2>/dev/null)
 agent_pid="" agent_id=""
 stop_group "$heartbeat_pid"
 wait "$heartbeat_pid" 2>/dev/null || :

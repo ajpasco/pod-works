@@ -2046,6 +2046,7 @@ for provider in claude codex; do
         contains "$CALL_LOG" "The project worktree is \"$project_root\"."
         contains "$CALL_LOG" "Resolve every relative project path against that worktree"
         contains "$CALL_LOG" "Save screenshots in \"$project_root/.pod/screenshots/$story_id/\"."
+        contains "$CALL_LOG" "Before your final answer, end every command you left running, by process ID, its starting script included; never by name."
         if [[ $provider == claude ]]; then
             exact "$CALL_LOG" --setting-sources
             exact "$CALL_LOG" user
@@ -2241,6 +2242,7 @@ for planning_role in prd prd-check spec spec-check stories; do
     # Claude's planning roles have file tools only, so none is asked to save screenshots. With no
     # render yet, prd-check is told it has none; spec is pointed at the chosen look.
     lacks "$CALL_LOG" "Save screenshots in"
+    lacks "$CALL_LOG" "end every command you left running"
     lacks "$CALL_LOG" "orchestrator's screenshots"
     lacks "$CALL_LOG" "changed after the last prd-check report"
     if [[ $planning_role == prd-check ]]; then
@@ -2843,6 +2845,31 @@ if [[ -n $setsid_child ]]; then
     else
         ok "a command the role detached ends with it (skipped: only Linux shows another process's environment)"
     fi
+    # A command seen under the provider that outlives it, as a dev server's starting script does, ends
+    # with a role that ends on its own, on macOS too. A process with the same command the role did not
+    # start runs on.
+    rm -f "$CALL_LOG.setsid"
+    perl -MPOSIX -e '$SIG{TERM} = "IGNORE"; POSIX::setsid() or exit 1;
+        open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+        "$CALL_LOG.setsid" </dev/null >/dev/null 2>&1 &
+    same_pid=$!
+    same_command=$(listed "$same_pid")
+    for ((tries = 0; tries < 100; tries++)); do [[ ! -s $CALL_LOG.setsid ]] || break; /bin/sleep .05; done
+    rm -f "$CALL_LOG.setsid"
+    FAKE_MODE=file FAKE_VERDICT="done" FAKE_SETSID=yes FAKE_DELAY=2 run_role 0 fix --base batch/roles
+    [[ -s $CALL_LOG.setsid ]] || fail "fake did not start its child in a session of its own"
+    left_child=$(listed "$(cat "$CALL_LOG.setsid")")
+    for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.setsid")" || break; /bin/sleep .05; done
+    left_running=0
+    none_running "$(cat "$CALL_LOG.setsid")" || left_running=1
+    same_running=0
+    none_running "${same_command%% *}" || same_running=1
+    kill_listed "$left_child"
+    kill_listed "$same_command"
+    { wait "$same_pid"; } 2>/dev/null || :
+    ((left_running == 0)) || fail "a command the role started outlived a role that ended on its own"
+    ((same_running == 1)) || fail "ending a role ended a process with the same command it did not start"
+    ok "a command seen under the role ends with a role that ends on its own; one with the same command the role did not start runs on"
 elif [[ -n $session_skip ]]; then
     ok "run-role ends a provider that ignores TERM and the commands it keeps starting (skipped: $session_reason)"
 fi
