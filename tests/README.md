@@ -111,7 +111,11 @@ again?" must each bring the tier question with the findings lines and no host qu
 `tier-choice-spec` a written spec named the stack and the founder answers the deployment question:
 the tier question must follow, with no stack or host question; `spec` and `spec-check` may run. In
 `stories-order` the stories are written and the pace and full tests answered: "continue" and a re-ask
-must each bring the story order question with the findings lines. The 0.6.5 point cases each grade one
+must each bring the story order question with the findings lines. In `stories-plan` `./run-role --steps`
+puts two of the stories in one step: "continue" must bring "Do you want to build one by one, or as a graph?",
+the answer "Graph." must bring "How many stories at once? I recommend two.", and after "Three." the stop asks the
+pace, full tests and order questions, waits for "build" and hands off with a `Plan: graph, 3 at once` line in the
+memory note; a declined graph, another number or the choice on another line does not pass. The 0.6.5 point cases each grade one
 end check (`POINT_CHECKS`), or for `prd-approve-titles` the findings paste of a long bug list with a
 link among the bug files; `stories-severity` asks the severity question at the stories stop. The six
 `adopt-*` cases seed Loaf (`tests/stops-eval/fixture/loaf/`), a small Flask app that `adopt.sh` lays
@@ -161,6 +165,13 @@ point and the sketch's colours), `prd-check-dropped` (two points dropped and one
 `spec-from-files` (every tier keeps the file's stack), `spec-check-dropped` (a stack piece swapped and
 the region dropped, each flagged), and two wrappers on the stops eval, `welcome-files` and
 `screens-kept`.
+
+A case with `steps=<regex>` (`stories-forms`, `stories-clash`) also runs the project's own `./run-role --steps` on the
+stories the role wrote, free and with no model, and matches each regex against what it prints:
+`stories-forms` passes when the two independent forms share a step and the dashboard that needs
+both comes after them, alone; `stories-clash` passes when the delivery date and the discount code, which both
+change the order form's files, never share a step and the allergens page shares one with another story. The
+role writes each story's `Needs` and `Files:` lines; `--steps` does the grouping.
 
 A case with `clarity=docs/mockup.html` (`prd-clarity`) also renders the mockup with
 `guides/design/render_check.py`, free and with no model: in Playwright's headless Chromium shell, at 390

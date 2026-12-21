@@ -1,0 +1,18 @@
+# The stories agent cuts a bakery ordering PRD and writes each story's needs and files. The delivery date and the
+# discount code need nothing from each other, but both change the order form's own files: with those files on both
+# Files: lines, the project's own ./run-role --steps, which reads the stories it wrote, never puts them in one step.
+# The allergens page has its own folder and shares a step with another story. An agent that leaves the order folder
+# off a story's Files: line fails, since the two order-form changes then share a step, and so does one whose needs
+# leave no two stories to build at once. Not run yet: dearest is the estimate for one run.
+role=stories
+story=product
+minutes=30
+dearest=3.00
+from=A PRD and spec written for this case: a bakery's order form, a delivery date and a discount code on that form, and an allergens page.
+proves=roles/stories.md: `Files:` lists every expected path, shared ones included (layouts, routing, schema, sample data).
+verdict=done
+steps=(?m)^One by one: STR-0, STR-1, STR-2, STR-3, STR-4$
+steps=(?m)^Step 1: STR-0 [^+\n]*$
+steps=(?im)^Step \d+: (?=.*allergen)STR-\d+ [^+\n]+ \+ STR-\d+ [^+\n]+$
+steps=(?ims)\A(?!.*^Step \d+: [^\n]*(?:delivery[^\n]*\+[^\n]*discount|discount[^\n]*\+[^\n]*delivery))
+steps=(?m)^run-role: both plans are valid: 5 stories one by one, or a graph of 4 steps, 1 of them with more than one story, up to 2 at once\.$

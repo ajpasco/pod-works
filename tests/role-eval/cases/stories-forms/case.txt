@@ -1,0 +1,17 @@
+# The stories agent cuts a three-screen PRD and writes what each story needs: the contact details form and the
+# opening hours form need nothing from each other, so the project's own ./run-role --steps, which reads the stories
+# it wrote, puts them in one step; the dashboard that shows both needs both and comes after them, alone. An agent
+# that makes one form need the other fails. Not run yet: dearest is the plan's estimate for one run.
+role=stories
+story=product
+minutes=30
+dearest=3.00
+from=A PRD and spec written for this case: a bakery's contact details form, opening hours form and a dashboard that shows both.
+proves=roles/stories.md: `Needs` lists only earlier stories that supply data, contracts or behaviour.
+verdict=done
+steps=(?m)^One by one: STR-0, STR-1, STR-2, STR-3$
+steps=(?m)^Step 1: STR-0 [^+\n]*$
+steps=(?im)^Step 2: (?=.*contact)(?=.*hours)STR-[12] [^+\n]+ \+ STR-[12] [^+\n]+$
+steps=(?im)^Step 3: STR-3 [^+\n]*dashboard[^+\n]*$
+steps=(?m)^run-role: both plans are valid: 4 stories one by one, or a graph of 3 steps, 1 of them with more than one story, up to 2 at once\.$
+has=stories/STR-3.md: (?m)^\W*Needs\b(?=.*\bSTR-1\b)(?=.*\bSTR-2\b)

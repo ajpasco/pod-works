@@ -6,7 +6,8 @@
     python3 -I grade.py verdict <before passes> <after passes>  PROVED, ALREADY HELD or NOT PROVED
 
 run exits 0 pass, 1 fail, 2 expected failure, 3 no result, 4 usage limit, 5 expected failure that passed.
-A case with clarity=<mockup> also renders that mockup with render_check.py (its report, JSON and section PNGs
+A case with steps=<regex> runs the project's own ./run-role --steps (no model) and matches its output, saved
+as steps.txt. A case with clarity=<mockup> also renders that mockup with render_check.py (its report, JSON and section PNGs
 go in the run directory); a checker that could not run (no Chromium) is no result, never a pass.
 """
 import importlib.util
@@ -18,7 +19,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-LISTS = ("proves", "must", "mustnot", "has", "lacks", "expected-fail")
+LISTS = ("proves", "must", "mustnot", "has", "lacks", "expected-fail", "steps")
 VERDICTS = {"pass", "changes", "done", "blocked", "failed"}
 LIMIT = re.compile(r"usage.limit|hit your limit|limit reached", re.I)
 EXIT = {"pass": 0, "fail": 1, "xfail": 2, "none": 3, "limit": 4, "xpass": 5}
@@ -68,6 +69,10 @@ def collect(case, run, project):
     reports = sorted((project / ".pod" / "reports").glob(f"{case.get('story')}-{case.get('role')}-[0-9]*.md"))
     if reports:
         shutil.copy(reports[-1], run / "report.md")
+    if case["steps"]:
+        out = subprocess.run(["bash", str(project / "run-role"), "--steps"], cwd=project, capture_output=True, text=True,
+                             timeout=60, stdin=subprocess.DEVNULL)
+        (run / "steps.txt").write_text(out.stdout + out.stderr)
     for name in named_files(case):
         for path in sorted(project.glob(name)) if "*" in name else [project / name]:
             if path.is_file():
@@ -162,6 +167,8 @@ def grade(case, run):
     for entry, want in [(e, True) for e in case["has"]] + [(e, False) for e in case["lacks"]]:
         name, rx = entry.split(": ", 1)
         checks[f"{name} {'has' if want else 'lacks'} {rx}"] = search(rx, read_named(run, name), want)
+    for rx in case["steps"]:
+        checks["--steps " + rx] = search(rx, read(run / "steps.txt"), True)
     if case.get("clarity"):
         passed, detail = clarity(case, run)
         if passed is None:

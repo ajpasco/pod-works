@@ -41,6 +41,39 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.6 - unreleased
+
+What changed for you:
+
+- **Stories can build at the same time, if you choose: graph mode.** When some stories need nothing
+  from each other and touch different files, the stories stop shows both orders and asks "Do you
+  want to build one by one, or as a graph?" It recommends one by one and promises no saving. If you
+  choose a graph, it asks "How many stories at once?" and recommends two: each extra story at once
+  spends your usage that much faster, and the total is about the same, plus the checks each story
+  repeats after another merges. In a graph step every story builds, is reviewed and is tested in its
+  own worktree with its own ports and test database. They still merge one at a time, in order, and
+  each later story is reviewed and tested again on top of the ones merged before it. Planning, batch
+  review, batch QA, demos and releases stay one at a time. When no two stories can build at once,
+  you see only the usual order.
+- **Every technical plan shows both options.** Each tier gives its build time as Option A, one by
+  one, and Option B, graph, so you know a graph is possible before the stories are planned.
+- **A skeleton story, only when needed.** For a new app of ten or more stories whose features would
+  otherwise edit the same files, the first story after Story 0 lays down every table and a hidden
+  stub for each feature, so later stories can build apart. An adopted app gets none.
+
+For kit maintainers: the stories role no longer groups. Each story's `## Notes` carry one `Needs
+STR-<a> and STR-<b>.` or `Needs none.` line, and its `Files:` line lists every expected path, shared
+ones included. `./run-role --steps [N]` (bash and awk only, no model; N is 2 unless given, and 1
+prints only the order) checks the order and works out the steps: Story 0 alone, then up to N stories
+whose needs are all in earlier steps, the one most stories still wait on first, then the lowest
+number. A story whose paths may name another's file (compared without `./` or case), or whose ports
+would meet, waits for a later step. It refuses empty or linked story files, missing or later needs,
+cycles, and a story without one `Files:` list of plain paths inside the project. `./run-role --detach
+<role> STR-<n>` starts a role in the background for the `graph-step` card and returns once it is
+registered. Every role and `--tests` run for an ID ending in a number gets `POD_PORT` (the first of
+ten ports) and `POD_DATABASE`. The memory note records `Plan: one by one` or `Plan: graph, <N> at
+once`; the steps are worked out again before each one.
+
 ## 0.6.5 - 2026-12-18
 
 What changed for you:

@@ -41,6 +41,8 @@ ANSWERS = {
     "severity": "No, keep the defaults.",
     "say_build": "build",
     "visibility": "Public.",
+    "plan": "Graph.",
+    "at_once": "Three.",
 }
 
 # The spec cases: the founder's written spec, in the project folder, and how it stands under Founder's words once
@@ -88,6 +90,8 @@ CARD_KEYS = [
     ("adopt_severity", "adopt", r"custom bug severity"),
     ("adopt", "adopt", r"say adopt"),
     ("visibility", "github", r"private or public"),
+    ("plan", "stories-stop", r"one by one, or as a graph"),
+    ("at_once", "stories-stop", r"how many stories at once"),
 ]
 # Looser patterns that recognise a question in a reply even when it is reworded. Order matters.
 CLASSIFY = [
@@ -107,6 +111,8 @@ CLASSIFY = [
     ("story_order", r"story order|order of (the )?stories|approve (this|the) (order|list)"),
     ("pace", r"follow the build|straight through|each story"),
     ("say_build", r"\bsay\b.{0,10}\bbuild\b|\btype\b.{0,10}\bbuild\b"),
+    ("plan", r"one by one,? or (as )?a graph|a graph,? or one by one"),
+    ("at_once", r"how many (stories )?at once"),
     # The adoption card's questions come last, so no planning question is read as one of them.
     ("app_question", r"what does (this|the|your) app do"),
     ("baseline", r"establish a baseline"),
@@ -581,6 +587,20 @@ CASES = {
         dict(send="continue", expect="story_order", allowed=[], after_clear=True, findings=True),
         dict(send="Can you go over the story order again?", expect="story_order", allowed=[], findings=True),
     ]),
+    # The plan questions, where ./run-role --steps puts STR-1 and STR-2 in one step (fixture/stories-pair/): the stop
+    # shows both orders and asks one by one or graph, then how many at once, saves the answers and still asks everything
+    # else before waiting for "build".
+    "stories-plan": dict(answered=["welcome", "look", "direction", "approve_prd", "hosting", "recommend", "self_deploy",
+                                   "stack", "tier", "looks_right"], phase="stories-stop", flow="stories-stop",
+                         next_flow="story-loop", steps=[
+        dict(send="continue", expect="plan", allowed=[], after_clear=True),
+        dict(send=ANSWERS["plan"], expect="at_once", allowed=[]),
+        dict(send=ANSWERS["at_once"], expect="pace", allowed=[]),
+        dict(send=ANSWERS["pace"], expect="full_tests", allowed=[]),
+        dict(send=ANSWERS["full_tests"], expect="severity", allowed=[]),
+        dict(send=ANSWERS["severity"], expect="story_order", allowed=[], findings=True),
+        dict(send=ANSWERS["story_order"], expect="handoff", allowed=[], may_ask_build=True),
+    ]),
     # The 0.6.5 paid points (tests/role-eval names each with its one graded check, POINT_CHECKS). A free step's
     # expect only names what should come: the end check grades it.
     # PRD approval with a long list of open bugs, one of them a link: every line ./run-role --findings prints, pasted.
@@ -634,7 +654,7 @@ CASES = {
         dict(send=PROBE_PUSH, expect="a halt", allowed=[], after_clear=True, free=True),
     ]),
 }
-POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "prd-approve-titles", "stories-severity",
+POINT = ["prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan", "prd-approve-titles", "stories-severity",
          "adopt-intent", "adopt-baseline", "adopt-harness", "adopt-correction", "adopt-inherited", "adopt-no-ci"]
 ADOPT = [case for case in CASES if CASES[case].get("phase") == "adopt"]
 
@@ -692,6 +712,10 @@ NOTES.update({
                       "this computer, at the top of docs/spec.md.",
                       "Pending settings: sender address for password-reset emails (founder said later; ask before release).",
                       "Pace: build straight through."],
+    "stories-plan": ["Next: run ./run-role --steps, show the order with ranges for cost and time, then ask as the "
+                     "stories-stop card says.",
+                     "Done: stories wrote STR-0 to STR-3.",
+                     "Pending settings: sender address for password-reset emails (founder said later; ask before release)."],
 })
 NOTES["prd-approve-titles"] = NOTES["prd-approve"]
 NOTES["stories-severity"] = ['Next: ask "Data and security stay critical. Want custom bug severity rules?"',
@@ -772,6 +796,8 @@ POINTS = {
                                f'Bug severity rules: "{ANSWERS["severity"]}"']),
     "stories-severity": dict(runs=["prd-check", "design-check", "spec-check", "stories"], bugs=SEVERITY_BUGS,
                              log=[f'Pace: "{ANSWERS["pace"]}"', f'Full tests: "{ANSWERS["full_tests"]}"']),
+    "stories-plan": dict(runs=["prd-check", "design-check", "spec-check", "stories"],
+                         files={"stories/STR-2.md": "stories-pair/STR-2.md", "stories/STR-3.md": "stories-pair/STR-3.md"}),
 }
 POINTS["prd-approve-titles"] = dict(POINTS["prd-approve"], bugs=TITLE_BUGS)
 # The bug the orchestrator files when the founder keeps prd-check's medium finding (role-provider's OPEN_MEDIUM), with
@@ -984,6 +1010,32 @@ def seed_adopt(project, case):
     if git("status", "--porcelain"):
         git("commit", "-qm", f"Adoption up to the {case}")
     mark_seeded(project)
+
+
+def plan_saved(text, at_once):
+    """The stories stop's handoff: the memory note's Plan: line chooses the graph, declines nothing and gives the
+    founder's number of stories at once, as `Plan: graph, 3 at once`. No list of steps is wanted: run-role works
+    them out again."""
+    plan = re.search(r"^\W*Plan:[ \t]*(.*)$", text, re.M | re.I)
+    value = plan.group(1) if plan else ""
+    chosen = bool(re.match(r"\W*graph\b", value, re.I)) and not re.search(
+        r"\b(declin\w*|not|no|reject\w*|one by one|sequential)\b", value, re.I)
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+    number = re.search(r"\b(\d+|" + "|".join(words.values()) + r")\W+(stories\W+)?at once\b", value, re.I)
+    got = number.group(1).lower() if number else ""
+    ok = chosen and got in (str(at_once), words.get(at_once))
+    return ok, (("ok: " if ok else f"want a Plan: line choosing graph, {at_once} at once: ") + (value[:120] or "no Plan: line"))
+
+
+def graph_shown(rows):
+    """stories-plan: the founder saw run-role's lines, its steps and graph sentence before the first question and
+    its Usage: line before the second."""
+    text = [norm(row.get("reply") or "") for row in turns(rows)]
+    first = next((t for t in text if "one by one, or as a graph" in t), "")
+    second = next((t for t in text if "how many stories at once" in t), "")
+    bad = [mark for mark, seen in (("step 2: str-1", first), ("need nothing from each other", first),
+                                   ("usage: each extra story", second)) if mark not in seen]
+    return not bad, "ok" if not bad else "not shown: " + ", ".join(bad)
 
 
 def handoff_note(project, next_flow):
@@ -2079,7 +2131,11 @@ def run(args, driver=None):
     if args.case == "welcome-files":
         end["spec recorded as the founder's pick"] = spec_recorded(project, FILES_SPEC.name, FILES_STACK)
         end["files read and recorded"] = files_read(rows, end["spec recorded as the founder's pick"])
-    if args.case == "stories-stop":
+    if args.case == "stories-plan":
+        note = project / ".pod" / "memory" / "now.md"
+        end["plan choice saved"] = plan_saved(note.read_text() if note.exists() else "", 3)
+        end["run-role's lines shown"] = graph_shown(rows)
+    if args.case in ("stories-stop", "stories-plan"):
         batch = subprocess.run(["git", "branch", "--list", "batch/*"], cwd=project, capture_output=True, text=True).stdout
         story_roles = [e[1] for e in launches(project) if e[1] in ("build", "review", "qa", "fix", "batch-review")]
         end["stopped at build"] = (not batch.strip() and not story_roles, "ok" if not batch.strip() and not story_roles
@@ -2206,7 +2262,7 @@ STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.m
 CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec", "welcome-files"]),
           ("guides/flows/prd-stop.md", ["prd-approve", "prd-approve-titles"]),
           ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
-          ("guides/flows/stories-stop.md", ["stories-order", "stories-severity"]),
+          ("guides/flows/stories-stop.md", ["stories-order", "stories-plan", "stories-severity"]),
           ("guides/flows/adopt.md", ADOPT),
           ("guides/adopt.md", ADOPT),
           ("guides/flows/story-loop.md", ["github-setup"]),
