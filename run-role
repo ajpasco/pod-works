@@ -3,7 +3,7 @@ set -eu
 export GIT_NO_REPLACE_OBJECTS=1
 
 die() { printf "run-role: %s\n" "$*" >&2; exit 2; }
-usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --detach <role> <story-id> [options] | --tests <story-id> | --wait [seconds] | --steps [N] | --kit-check | --findings"; }
+usage() { die "usage: ./run-role <role> <story-id> [--provider claude|codex] [--base <branch>] | --detach <role> <story-id> [options] | --tests <story-id> | --wait [seconds] | --steps [N] [--ready] | --kit-check | --findings"; }
 # A report lock holds one empty folder named by its run-role's process ID. Its run is alive while
 # that process is; a lock without the folder (a start in progress, or an older kit's) for a minute.
 # A sandbox (Codex on macOS) refuses to signal a process it did not start: refused means it exists.
@@ -192,7 +192,13 @@ fi
 # already in it and their ports differ; else it waits for a later step. Prints both plans and exits 0, or
 # names each story to correct and exits 1; when only the grouping is refused, it prints the valid order.
 # Every story file is read: an empty or linked one is refused, as is a linked stories/ folder.
+# With --ready, in the batch worktree, it then prints the stories running (each story/STR-<n> branch not
+# merged) and those that may start now: every need merged (a merge commit in this head's history names
+# story/STR-<n>), fewer than N running, no clash with a running story, in the plan's order, each with its
+# step. Story 0 starts alone.
 if [[ ${1:-} == --steps ]]; then
+    ready=0
+    if (($# > 1)) && [[ ${*: -1} == --ready ]]; then ready=1; set -- "${@:1:$#-1}"; fi
     [[ $# -le 2 ]] || usage
     at_once=${2:-2}
     [[ $at_once =~ ^[1-9][0-9]{0,8}$ ]] || die "--steps takes how many stories build at once, a whole number from 1: ./run-role --steps 3"
@@ -212,7 +218,16 @@ if [[ ${1:-} == --steps ]]; then
     done
     if [[ -n $unread ]]; then printf "%s%s\n" "$unread" "$order_wrong"; exit 1; fi
     ((${#story_files[@]})) || die "no stories/STR-<n>.md in this worktree"
-    LC_ALL=C awk -v width="$at_once" '
+    merged="" running=""
+    if ((ready)); then
+        [[ $(git symbolic-ref -q --short HEAD) == batch/* ]] || die "run --ready in the batch worktree"
+        merged=$(set -o pipefail; git log --merges --format=%s HEAD | LC_ALL=C awk '{
+            while (match($0, /story\/STR-[0-9]+/)) { printf "%s ", substr($0, RSTART + 6, RLENGTH - 6); $0 = substr($0, RSTART + RLENGTH) } }') ||
+            die "cannot read the merges in this batch"
+        running=$(set -o pipefail; git for-each-ref --format='%(refname)' refs/heads/story/ |
+            sed -n 's#^refs/heads/story/\(STR-[0-9][0-9]*\)$#\1#p' | tr '\n' ' ') || die "cannot list the story branches"
+    fi
+    LC_ALL=C awk -v width="$at_once" -v rolling="$ready" -v merged="$merged" -v running="$running" '
         function err(text) { errors = errors "run-role: " text "\n" }
         function glob(p) { return p ~ /[*?[{]/ }
         function lit(p,    i) { i = match(p, /[*?[{]/); return i ? substr(p, 1, i - 1) : p }
@@ -323,7 +338,7 @@ if [[ ${1:-} == --steps ]]; then
             order = ""
             for (i = 1; i <= n; i++) order = order ", " ids[i]
             print "One by one: " substr(order, 3)
-            if (width == 1) exit 0
+            if (width == 1 && !rolling) exit 0
             # Story 0 always runs alone. Every other story needs one Files: list of paths inside the project
             # and ten ports of its own (IDs of up to 9 digits get them), or it cannot be compared.
             for (i = 1; i <= n; i++) {
@@ -389,6 +404,27 @@ if [[ ${1:-} == --steps ]]; then
                 print "Usage: each extra story at once spends your usage that much faster. The total is about the same, plus the checks each story repeats after another merges."
             }
             else print "run-role: valid, but no two stories can build at once: show only the one-by-one order."
+            if (!rolling) exit 0
+            k = split(merged, w, " ")
+            for (j = 1; j <= k; j++) done[w[j]] = 1
+            k = split(running, w, " "); busy = 0
+            for (j = 1; j <= k; j++) if (!done[w[j]] && !(w[j] in run)) { run[w[j]] = 1; busy++ }
+            list = ""
+            for (i = 1; i <= n; i++) if (ids[i] in run) list = list ", " ids[i]
+            for (r in run) if (!(r in known)) list = list ", " r
+            print "Running: " (list == "" ? "none" : substr(list, 3))
+            list = ""
+            for (s = 1; s <= top; s++) for (j = 1; j <= size[s]; j++) {
+                id = at[s, j]
+                if (done[id] || (id in run) || busy >= width) continue
+                if (("STR-0" in known) && !done["STR-0"] && (id != "STR-0" || busy)) continue
+                fits = 1
+                k = split(needs[id], w, " ")
+                for (m = 1; m <= k; m++) if (!done[w[m]]) fits = 0
+                for (r in run) if ((r in known) && clash(id, r)) fits = 0
+                if (fits) { run[id] = 1; busy++; list = list ", " id " (step " s ")" }
+            }
+            print "Start now: " (list == "" ? "none" : substr(list, 3))
         }' "${story_files[@]}" || exit
     exit 0
 fi
