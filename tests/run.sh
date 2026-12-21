@@ -5653,7 +5653,8 @@ ok "four looks ship with a preview, Clarity is recommended by default, and a cho
 contains "$kit/guides/prd.md" 'Write and draw only what the founder'"'"'s words ask for and the basics below.'
 contains "$kit/guides/prd.md" 'as a question with your recommendation: "Editing a to-do is not included. Add it?" Add it only after the founder says yes.'
 lacks "$kit/guides/prd.md" 'can also change it and delete it, unless the founder said no'
-ok "the PRD keeps to the founder's words and offers anything more as a question"
+contains "$kit/guides/prd.md" 'For each thing the privacy list hides, check that nothing others can see (a screen, email, name, count or date), alone or put together, reveals it or whose it is.'
+ok "the PRD keeps to the founder's words, offers anything more as a question, and keeps hidden what the privacy list hides"
 
 contains "$kit/roles/orchestrator.md" "After two rounds, stop"
 contains "$kit/guides/flows/story-loop.md" "When both pass"
