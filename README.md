@@ -9,14 +9,16 @@ It is for founders and engineering leaders who want a first version fast. If you
 coding, you are welcome here too. What pod-works adds is the process around the code: tests written
 first, a separate reviewer and tester, and checks that must pass before anything merges.
 
-Version 0.6.5. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
+Version 0.6.6. New here? Start with [the guide](GUIDE.md). It walks through every step in plain
 English.
 
 **Status: early.** Every build so far started from an empty folder. New in 0.6.5, on macOS only:
 `init --adopt` brings an existing codebase under the kit. It reads your code, writes down what the
 app does today for you to confirm, and pins that with tests before anything changes. It has passed
 its tests on Claude and on Codex, but no existing app has yet been taken through to a merged first
-story. [Before 1.0](#before-10) lists what else is still open.
+story. New in 0.6.6, and your choice: graph mode builds stories that need nothing from each other
+side by side. Its first full build, a 58-story app, is still running. [Before 1.0](#before-10) lists
+what else is still open.
 
 ## Locked tests
 
