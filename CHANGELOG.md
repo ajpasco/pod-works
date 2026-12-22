@@ -49,6 +49,10 @@ What changed for you:
   pass, with the other failure cases of the same behaviour, so the builder fixes them in one round. In
   the auction test build, Codex reviews found one or two new edge cases per round, and three stories
   took 11 to 18 reviews each.
+- **One test row per outcome.** The story template now asks for every kind of test case, one row per
+  outcome, where it said "a row of each kind". Codex read that as exactly three rows: 43 of 46 stories
+  in the auction test build had three, often with several cases packed into one, against Claude's
+  median of eight. Stories already written keep their matrix.
 
 ## 0.6.6 - 2026-12-21
 
