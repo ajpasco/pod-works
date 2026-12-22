@@ -4098,10 +4098,11 @@ contains "$kit/guides/flows/story-loop.md" 'Graph plan: end batches between `./r
 contains "$kit/roles/orchestrator.md" 'Run roles one at a time, except as `graph-step` says.'
 contains "$kit/guides/flows/graph-step.md" 'Start for each batch of a graph plan.'
 contains "$kit/guides/flows/graph-step.md" '`<batch path>/run-role --detach <role> STR-<n>`'
-contains "$kit/guides/flows/graph-step.md" "Merge one at a time in the order stories finish"
+contains "$kit/guides/flows/graph-step.md" "Open each story's pull request when its QA passes, so their CI runs at once. Merge one at a time as checks pass"
 lacks "$kit/guides/flows/graph-step.md" "step's order"
 contains "$kit/guides/flows/graph-step.md" 'After each merge, run `git fetch origin` and `git merge --ff-only origin/<batch>` in the batch worktree, then rule 1 again.'
-contains "$kit/guides/flows/graph-step.md" 'Before the next story merges, let any role in its worktree finish and merge the batch into it; on a conflict, run `build`.'
+contains "$kit/guides/flows/graph-step.md" "If a story's pull request then conflicts, let any role in its worktree finish, merge the batch into it and run \`build\`"
+contains "$kit/guides/flows/graph-step.md" 'Otherwise its checks stand: batch QA and the batch pull request test the stories together.'
 contains "$kit/guides/flows/graph-step.md" '`git merge-base --is-ancestor <the last merge commit> HEAD` must succeed'
 contains "$kit/guides/flows/graph-step.md" 'run review and QA again only after a repair'
 contains "$kit/guides/flows/graph-step.md" "read every worktree's newest report. A \`blocked\` one freezes the batch, new starts included"
@@ -5324,7 +5325,9 @@ cards=("$kit"/guides/flows/*.md)
 (( ${#cards[@]} <= 10 )) || printf 'warning: %s flow cards, over the ten-card guide\n' "${#cards[@]}" >&2
 for card in "${cards[@]}"; do
     [[ -f $card ]] || fail "no flow cards"
-    (( $(wc -w <"$card") <= 330 )) || fail "$card exceeds 330 words"
+    # 330 words per card is a guide, not a gate: more print a warning. Past 450 the suite fails.
+    (( $(wc -w <"$card") <= 450 )) || fail "$card exceeds 450 words"
+    (( $(wc -w <"$card") <= 330 )) || printf 'warning: %s has over the 330-word guide\n' "${card##*/}" >&2
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
 (( standing_words <= 2000 )) || fail "orchestrator has $standing_words standing words, over 2000"

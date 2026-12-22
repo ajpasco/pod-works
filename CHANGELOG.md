@@ -66,6 +66,12 @@ What changed for you:
   what triggers it, the evidence and the harm, and a `Likely:` line with how likely it is in percent,
   so the 70% rule in `AGENTS.md` decides its label. In the auction test build, Codex reviews stated
   no likelihood for any finding.
+- **Graph stories wait for CI side by side.** Each story's pull request now opens as soon as its QA
+  passes, so several stories' checks run at once, and each merges when its own checks pass. The batch
+  is merged into a story only when its pull request conflicts; batch QA and the batch pull request
+  test the stories together. In the auction test build, story pull requests waited one after another
+  for a 33-minute test job, over two hours for a batch of four. Flow cards now aim for 330 words: the
+  tests warn past 330 and refuse past 450.
 - **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
   the options that apply, each with its rough cost and time: another round, a stronger model, a split
   story or a revised requirement. A stronger model then builds every later story too, until you switch
