@@ -664,7 +664,7 @@ for name in FIRST:
                            f"than one story, up to {(at_once or ['2'])[0]} at once.",
                            "In a graph, stories that need nothing from each other build at the same time.",
                            "Usage: each extra story at once spends your usage that much faster. The total is about the same, "
-                           "plus the checks each story repeats after another merges."] if name == "stories-plan"
+                           "plus the checks repeated when stories clash."] if name == "stories-plan"
                           else ["Step 3: STR-2 Add and see tasks", "Step 4: STR-3 Tick, edit and delete",
                                 "run-role: valid, but no two stories can build at once: show only the one-by-one order."])))
 

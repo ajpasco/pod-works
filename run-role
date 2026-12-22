@@ -401,7 +401,7 @@ if [[ ${1:-} == --steps ]]; then
             if (shared) {
                 print "run-role: both plans are valid: " n " stories one by one, or a graph of " top " steps, " shared " of them with more than one story, up to " width " at once."
                 print "In a graph, stories that need nothing from each other build at the same time."
-                print "Usage: each extra story at once spends your usage that much faster. The total is about the same, plus the checks each story repeats after another merges."
+                print "Usage: each extra story at once spends your usage that much faster. The total is about the same, plus the checks repeated when stories clash."
             }
             else print "run-role: valid, but no two stories can build at once: show only the one-by-one order."
             if (!rolling) exit 0
