@@ -49,6 +49,15 @@ What changed for you:
   pass, with the other failure cases of the same behaviour, so the builder fixes them in one round. In
   the auction test build, Codex reviews found one or two new edge cases per round, and three stories
   took 11 to 18 reviews each.
+- **Builders and fixers check their own work first.** Before handing back `done`, the builder checks
+  the result against each `## What` line, and the build and fix roles now run the test lock
+  (`ci/test-lock.sh`, with the base `run-role` gives them) and lint themselves, so a refused commit
+  line is caught before review and QA. A builder sent back by review or QA fixes every related case of
+  its story, such as other widths, inputs or screens, not only the one named, and fixes blocking
+  differences between its screenshots and the mockup. In the auction test build, four extra rounds
+  came from a commit line the lock refused or a skipped lint, and one error message took three rounds,
+  fixed one screen width at a time. Role files now aim for 450 words: the tests warn past 450 and
+  refuse past 600, where 400 was a hard limit.
 - **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
   the options that apply, each with its rough cost and time: another round, a stronger model, a split
   story or a revised requirement. A stronger model then builds every later story too, until you switch

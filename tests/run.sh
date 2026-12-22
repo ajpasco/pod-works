@@ -2496,11 +2496,13 @@ for role in build fix; do
     printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000002Z.md"
     run_role 0 "$role" --provider codex
     contains "$CALL_LOG" "/.pod/reports/$story_id-review-20000101T000002Z.md\", ruled test changes invalid. Its real code: lines are your solution"
+    grep -Eq "Your test lock check: bash ci/test-lock\.sh [0-9a-f]{40} HEAD\." "$CALL_LOG" || fail "$role was not given its test lock check"
 done
 run_role 0 prd --provider claude
+lacks "$CALL_LOG" "Your test lock check"
 lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
-ok "run-role hands the latest review's real code lines to build and fix"
+ok "run-role hands the latest review's real code lines and the test lock check to build and fix"
 
 # The render check after prd, with a stand-in for render_check.py (FAKE_RENDER: hang, fail, windows or pass); the
 # real checker has its own tests in test_render_check.py.
@@ -5309,13 +5311,13 @@ expect 0 "$kit/release" merge
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
 
-# The orchestrator has 10 more words, for starting roles in a way Codex keeps running.
+# 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
-    words=$(wc -w <"$role" | tr -d " ") cap=400
-    [[ ${role##*/} != orchestrator.md ]] || cap=410
-    (( words <= cap )) || fail "$role has $words words, over $cap"
+    words=$(wc -w <"$role" | tr -d " ")
+    (( words <= 600 )) || fail "$role has $words words, over 600"
+    (( words <= 450 )) || printf 'warning: %s has %s words, over the 450-word guide\n' "${role##*/}" "$words" >&2
 done
-ok "every role file is 400 words or fewer, the orchestrator 410"
+ok "every role file is 600 words or fewer"
 
 cards=("$kit"/guides/flows/*.md)
 # Ten flow cards is a guide, not a gate: more print a warning and the suite still passes.
@@ -5325,7 +5327,7 @@ for card in "${cards[@]}"; do
     (( $(wc -w <"$card") <= 330 )) || fail "$card exceeds 330 words"
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
-(( standing_words <= 1710 )) || fail "orchestrator has $standing_words standing words, over 1710"
+(( standing_words <= 2000 )) || fail "orchestrator has $standing_words standing words, over 2000"
 kit_words=$(
     {
         cat "$kit/AGENTS.md" "$kit/CLAUDE.md"
