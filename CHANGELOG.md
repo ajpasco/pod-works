@@ -49,6 +49,11 @@ What changed for you:
   pass, with the other failure cases of the same behaviour, so the builder fixes them in one round. In
   the auction test build, Codex reviews found one or two new edge cases per round, and three stories
   took 11 to 18 reviews each.
+- **Codex uses its top model only where Claude uses Fable.** GPT-6.3 Astra writes the spec and runs the
+  batch review and the survey; the PRD, review and release move to GPT-6.2 Sol, at the same effort.
+  Astra had run six roles to Fable's three.
+  Upgrading a Codex project: `init --force` keeps your `role.codex.*` lines, so set
+  `role.codex.prd`, `role.codex.review` and `role.codex.release` to `strong high` yourself.
 
 ## 0.6.6 - 2026-12-21
 
