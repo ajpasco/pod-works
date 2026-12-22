@@ -23,7 +23,7 @@ Code and tests, within the story's `Files:`; any other file goes in your report 
 
 ## Hand back
 
-`done` when every matrix row has a passing test and lint, types and your prompt's test lock check pass. `blocked` with one question for the founder and your recommendation. `failed` if you could not finish; say why.
+`done` when you have checked the result against each `## What` line, every matrix row has a passing test, and lint, types and your prompt's test lock check pass. `blocked` with one question for the founder and your recommendation. `failed` if you could not finish; say why.
 
 ## Never
 
