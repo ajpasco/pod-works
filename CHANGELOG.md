@@ -54,6 +54,13 @@ What changed for you:
   story or a revised requirement. A stronger model then builds every later story too, until you switch
   it back, and you merge that change. It still recommends one. Before, it recommended one path in a single question. In the auction test build,
   one error message failed its layout check three rounds running before anyone saw the choices.
+- **Codex uses its top model where Claude uses Fable, and for the architecture check.** GPT-6.3 Astra
+  writes the spec, now at high effort as Fable does, and runs the batch review and the survey. The
+  architecture check moves from GPT-6.2 Sol to Astra at extra-high effort: Sol is weaker than Opus at
+  architecture, and Opus runs Claude's check. The PRD, review and release move to Sol, at the same
+  effort. Upgrading a Codex project: `init --force` keeps your `role.codex.*` lines, so set them
+  yourself: `role.codex.prd`, `role.codex.review` and `role.codex.release` to `strong high`,
+  `role.codex.spec` to `top high` and `role.codex.spec-check` to `top xhigh`.
 
 ## 0.6.6 - 2026-12-21
 
