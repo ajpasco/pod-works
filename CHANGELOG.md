@@ -41,6 +41,15 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.7 - unreleased
+
+What changed for you:
+
+- **A first review lists everything it sees.** The reviewer now reports every finding on its first
+  pass, with the other failure cases of the same behaviour, so the builder fixes them in one round. In
+  the auction test build, Codex reviews found one or two new edge cases per round, and three stories
+  took 11 to 18 reviews each.
+
 ## 0.6.6 - 2026-12-21
 
 What changed for you:
