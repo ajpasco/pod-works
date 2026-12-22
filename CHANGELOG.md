@@ -53,8 +53,10 @@ What changed for you:
   roles now run the test lock (`ci/test-lock.sh`, with the base `run-role` gives them) and lint
   themselves, so a refused commit line is caught before review and QA. A builder sent back by review
   or QA fixes every related case of its story, such as other widths, inputs or screens, not only the
-  one named, and fixes blocking differences between its screenshots and the mockup. In the auction test build, four extra rounds came from a commit line the lock refused or
-  a skipped lint, and one error message took three rounds, fixed one screen width at a time.
+  one named, and fixes blocking differences between its screenshots and the mockup. In the auction
+  test build, four extra rounds came from a commit line the lock refused or a skipped lint, and one
+  error message took three rounds, fixed one screen width at a time. Role files may now run to 450
+  words, up from 400.
 
 ## 0.6.6 - 2026-12-21
 

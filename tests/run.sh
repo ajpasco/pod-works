@@ -5313,11 +5313,11 @@ ok "release with deploy=no merges and tags without waiting for a deploy"
 
 # The orchestrator has 10 more words, for starting roles in a way Codex keeps running.
 for role in "$kit"/roles/*.md; do
-    words=$(wc -w <"$role" | tr -d " ") cap=400
-    [[ ${role##*/} != orchestrator.md ]] || cap=410
+    words=$(wc -w <"$role" | tr -d " ") cap=450
+    [[ ${role##*/} != orchestrator.md ]] || cap=460
     (( words <= cap )) || fail "$role has $words words, over $cap"
 done
-ok "every role file is 400 words or fewer, the orchestrator 410"
+ok "every role file is 450 words or fewer, the orchestrator 460"
 
 cards=("$kit"/guides/flows/*.md)
 # Ten flow cards is a guide, not a gate: more print a warning and the suite still passes.
