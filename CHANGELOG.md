@@ -55,8 +55,8 @@ What changed for you:
   or QA fixes every related case of its story, such as other widths, inputs or screens, not only the
   one named, and fixes blocking differences between its screenshots and the mockup. In the auction
   test build, four extra rounds came from a commit line the lock refused or a skipped lint, and one
-  error message took three rounds, fixed one screen width at a time. Role files may now run to 450
-  words, up from 400.
+  error message took three rounds, fixed one screen width at a time. Role files now aim for 450 words:
+  the tests warn past 450 and refuse past 600, where 400 was a hard limit.
 
 ## 0.6.6 - 2026-12-21
 

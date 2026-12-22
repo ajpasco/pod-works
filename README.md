@@ -60,7 +60,7 @@ we have been on this forever." Sixteen stories took 17 days, and the app was nev
 that kit.
 
 So I started over with the opposite idea: lean requirements, short prompts and clear goals. Each
-role's instructions fit on about a page; for now we aim for 450 words or fewer. That number is a
+role's instructions fit on about a page; for now we aim for 450 words or fewer, and the tests refuse more than 600. That number is a
 judgement from the first kit, not a measurement. It's short enough that an agent holds all of it
 in mind, and a firm limit means every new rule has to earn its place by replacing an old one.
 That's the habit the first version lost. We'll move the number if testing shows a better one.

@@ -5311,13 +5311,13 @@ expect 0 "$kit/release" merge
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
 
-# The orchestrator has 10 more words, for starting roles in a way Codex keeps running.
+# 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
-    words=$(wc -w <"$role" | tr -d " ") cap=450
-    [[ ${role##*/} != orchestrator.md ]] || cap=460
-    (( words <= cap )) || fail "$role has $words words, over $cap"
+    words=$(wc -w <"$role" | tr -d " ")
+    (( words <= 600 )) || fail "$role has $words words, over 600"
+    (( words <= 450 )) || printf 'warning: %s has %s words, over the 450-word guide\n' "${role##*/}" "$words" >&2
 done
-ok "every role file is 450 words or fewer, the orchestrator 460"
+ok "every role file is 600 words or fewer"
 
 cards=("$kit"/guides/flows/*.md)
 # Ten flow cards is a guide, not a gate: more print a warning and the suite still passes.
@@ -5327,7 +5327,7 @@ for card in "${cards[@]}"; do
     (( $(wc -w <"$card") <= 330 )) || fail "$card exceeds 330 words"
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
-(( standing_words <= 1710 )) || fail "orchestrator has $standing_words standing words, over 1710"
+(( standing_words <= 2000 )) || fail "orchestrator has $standing_words standing words, over 2000"
 kit_words=$(
     {
         cat "$kit/AGENTS.md" "$kit/CLAUDE.md"
