@@ -1581,7 +1581,7 @@ if command -v perl >/dev/null; then
         session_skip=" (own-session part skipped: $session_reason)"
     fi
 fi
-grep -v -e "^tier\.codex\." -e "^effort\." "$kit/pod.config" >pod.config
+grep -v -e "^tier\.codex\." -e "^effort\." -e "^role\.codex\." -e "^price\.gpt-6\.1-terra=" "$kit/pod.config" >pod.config
 printf "tier.codex.top=\ntier.codex.strong=\ntier.codex.light=\n" >>pod.config
 # The fakes live in a temporary directory, which run-role refuses unless pod.config names them.
 printf "bin.claude=%s/bin/claude\nbin.codex=%s/bin/codex\n" "$PWD" "$PWD" >>pod.config
@@ -1883,6 +1883,37 @@ contains "$temp/output" "invalid effort.codex.strong"
 printf "effort.codex.strong=\n" >>pod.config
 trust_config
 ok "run-role applies a provider's tier effort in place of the role's"
+
+# Same tier as the tier effort, so only precedence decides: the provider's role line wins.
+printf "effort.codex.strong=high\nrole.codex.review=strong medium\n" >>pod.config
+trust_config
+run_role 0 review --provider codex
+exact "$CALL_LOG" "model_reasoning_effort=medium"
+exact "$report_path" "model: codex-strong"
+exact "$report_path" "effort: medium"
+printf "role.codex.review=light medium\n" >>pod.config
+trust_config
+run_role 0 review --provider codex
+exact "$report_path" "model: codex-light"
+exact "$report_path" "effort: medium"
+run_role 0 review --provider claude
+exact "$report_path" "model: claude-opus-5-5"
+exact "$report_path" "effort: xhigh"
+printf "role.codex.review=huge medium\n" >>pod.config
+trust_config
+run_role 2 review --provider codex
+contains "$temp/output" "invalid tier in role.codex.review"
+printf "role.codex.review=light extreme\n" >>pod.config
+trust_config
+run_role 2 review --provider codex
+contains "$temp/output" "invalid effort in role.codex.review"
+printf "role.codex.review=light medium full\n" >>pod.config
+trust_config
+run_role 2 review --provider codex
+contains "$temp/output" "role.codex.review takes a tier and an effort only"
+printf "role.codex.review=\neffort.codex.strong=\n" >>pod.config
+trust_config
+ok "run-role applies a provider's own role line ahead of the tier effort, for that provider only"
 
 mkdir -p "$temp/trusted roles/.pod"
 printf "fallback.claude=on\nfallback.codex=on\n" >"$temp/trusted roles/.pod/fallback"
@@ -4111,7 +4142,7 @@ exact "$temp/output" "init: kept $kit_settings settings from the project's pod.c
 {
     printf '# A project comment the kit does not have\n'
     grep -v -e '^status\.' -e '^provider\.default=' -e '^tier\.codex\.strong=' "$kit/pod.config" |
-        sed 's/^effort\.codex\.strong=/# &/'
+        sed 's/^tests\.minutes=/# &/'
     printf 'provider.default=codex\n'
     printf 'tier.codex.strong=custom=model  # kept with its note\n'
     printf 'release.deploy=yes\nregistry=tests/a.txt\nregistry=tests/b.txt\n'
@@ -4124,7 +4155,7 @@ while IFS= read -r line; do
     case $line in
         provider.default=*) printf 'provider.default=codex\n' ;;
         tier.codex.strong=*) printf 'tier.codex.strong=custom=model  # kept with its note\n' ;;
-        effort.codex.strong=*) printf '# %s\n' "$line" ;;
+        tests.minutes=*) printf '# %s\n' "$line" ;;
         *) printf '%s\n' "$line" ;;
     esac
 done <"$kit/pod.config" >"$temp/expected config"
@@ -4135,15 +4166,15 @@ done <"$kit/pod.config" >"$temp/expected config"
 expect 0 "$kit/init" "$PWD" --force
 cmp "$temp/expected config" pod.config || fail "--force did not keep the project's settings in the kit's layout"
 exact "$temp/output" "init: kept $((kit_settings + 1)) settings from the project's pod.config (3 at its end, which the kit does not set) and added 2 new keys from the kit: status.updates status.interval."
-kit_effort=$(grep '^effort\.codex\.strong=' "$kit/pod.config")
+kit_off=$(grep '^tests\.minutes=' "$kit/pod.config")
 kit_provider=$(grep '^provider\.default=' "$kit/pod.config")
 kit_codex=$(grep '^tier\.codex\.strong=' "$kit/pod.config")
-exact "$temp/output" "init: kept yours: # $kit_effort (kit now: $kit_effort)"
+exact "$temp/output" "init: kept yours: # $kit_off (kit now: $kit_off)"
 exact "$temp/output" "init: kept yours: provider.default=codex (kit now: $kit_provider)"
 exact "$temp/output" "init: kept yours: tier.codex.strong=custom=model  # kept with its note (kit now: $kit_codex)"
 equal "$(grep -c '^init: kept yours:' "$temp/output")" 3
-exact pod.config "# $kit_effort"
-if grep -Fxq -- "$kit_effort" pod.config; then fail "--force switched $kit_effort back on"; fi
+exact pod.config "# $kit_off"
+if grep -Fxq -- "$kit_off" pod.config; then fail "--force switched $kit_off back on"; fi
 exact pod.config 'status.updates=on'
 exact pod.config 'status.interval=300'
 lacks pod.config 'A project comment the kit does not have'
