@@ -276,7 +276,7 @@ done
 
 # 2. Every commit after base: each locked file it changes from any parent.
 check_paths() {
-    local path index exception parent holders kept merged auto id previous only_additions
+    local path index exception parent holders kept merged auto id previous only_additions where
     local -a ids
     while IFS= read -r -d "" path; do
         merged=$(blob "$commit" "$path") auto=none
@@ -311,8 +311,10 @@ check_paths() {
         for exception in "${allowed[@]+${allowed[@]}}"; do
             for id in "${ids[@]}"; do canon "$id"; [[ $exception != "$id_canon" ]] || continue 3; done
         done
-        printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
-            "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2
+        where=""
+        ((${#parents[@]} < 2)) || where=" in that merge's own message"
+        printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>%s\n" \
+            "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" "$where" >&2
         status=1
     done <"$paths"
 }

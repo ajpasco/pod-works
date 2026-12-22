@@ -974,7 +974,7 @@ git merge -q --no-ff --no-edit story-a
 merged=$(git rev-parse HEAD)
 expect 0 "$kit/ci/test-lock.sh" batch/x story-b
 expect 1 "$kit/ci/test-lock.sh" --merge batch/x story-b
-contains "$temp/output" "modified t locked by STR-1, STR-2"
+contains "$temp/output" "modified t locked by STR-1, STR-2; requires Test-change: <one of them> <reason> in that merge's own message"
 equal "$(git rev-parse batch/x)" "$merged"
 git merge -q --no-ff --no-edit story-b
 expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
@@ -4132,14 +4132,14 @@ contains "$kit/roles/orchestrator.md" 'Run roles one at a time, except as `graph
 contains "$kit/guides/flows/graph-step.md" 'Start for each batch of a graph plan.'
 contains "$kit/guides/flows/graph-step.md" '`<batch path>/run-role --detach <role> STR-<n>`'
 contains "$kit/guides/flows/graph-step.md" "Open each story's pull request when its QA passes, so their CI runs at once. Merge one at a time as checks pass"
-contains "$kit/guides/flows/graph-step.md" 'Just before each merge, run `BASE_REF=<batch> <batch path>/ci/test-lock.sh --merge <batch> story/STR-<n>` from its worktree; a refusal counts as a conflict.'
+contains "$kit/guides/flows/graph-step.md" 'Just before each merge, run `git fetch origin`, then `BASE_REF=<batch> <batch path>/ci/test-lock.sh --merge origin/<batch> story/STR-<n>` from its worktree; a refusal counts as a conflict.'
 lacks "$kit/guides/flows/graph-step.md" "step's order"
 contains "$kit/guides/flows/graph-step.md" 'After each merge, run `git fetch origin` and `git merge --ff-only origin/<batch>` in the batch worktree, then rule 1 again.'
 contains "$kit/guides/flows/graph-step.md" "If a story's pull request conflicts, as it opens or after a merge, let any role in its worktree finish, merge the batch into it and run its \`build\` or \`fix\`"
 contains "$kit/guides/flows/graph-step.md" 'Otherwise its checks on its unchanged head stand, as `story-loop` rule 4 requires; batch QA and the batch pull request test the stories together.'
 contains "$kit/guides/flows/graph-step.md" "If a story's CI fails on code it did not change, go to \`mid-batch\`; do not rerun its \`build\` or \`fix\`."
 contains "$kit/guides/flows/graph-step.md" '`git merge-base --is-ancestor <the last merge commit> HEAD` must succeed'
-contains "$kit/guides/flows/graph-step.md" 'run review and QA again only after a repair'
+contains "$kit/guides/flows/graph-step.md" 'run review and QA again only after a repair or a new `Test-change:` line.'
 contains "$kit/guides/flows/graph-step.md" "read every worktree's newest report. A \`blocked\` one freezes the batch, new starts included"
 contains "$kit/guides/flows/graph-step.md" 'run `./run-role --steps <N> --ready`, N from the `Plan:` line in `.pod/memory/now.md`. If it refuses, or its steps differ from the approved plan, show the change and ask as `mid-batch` does. Start each `Start now:` story whose step is in this batch, its worktree from the batch head.'
 contains "$kit/guides/flows/graph-step.md" 'Next: `batch-stop` once all this batch'"'"'s stories merge.'
