@@ -53,6 +53,27 @@ What changed for you:
   outcome, where it said "a row of each kind". Codex read that as exactly three rows: 43 of 46 stories
   in the auction test build had three, often with several cases packed into one, against Claude's
   median of eight. Stories already written keep their matrix.
+- **Builders and fixers check their own work first.** Before handing back `done`, the builder checks
+  the result against each `## What` line, and the build and fix roles now run the test lock
+  (`ci/test-lock.sh`, with the base `run-role` gives them) and lint themselves, so a refused commit
+  line is caught before review and QA. A builder sent back by review or QA fixes every related case of
+  its story, such as other widths, inputs or screens, not only the one named, and fixes blocking
+  differences between its screenshots and the mockup. In the auction test build, four extra rounds
+  came from a commit line the lock refused or a skipped lint, and one error message took three rounds,
+  fixed one screen width at a time. Role files now aim for 450 words: the tests warn past 450 and
+  refuse past 600, where 400 was a hard limit.
+- **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
+  the options that apply, each with its rough cost and time: another round, a stronger model, a split
+  story or a revised requirement. A stronger model then builds every later story too, until you switch
+  it back, and you merge that change. It still recommends one. Before, it recommended one path in a single question. In the auction test build,
+  one error message failed its layout check three rounds running before anyone saw the choices.
+- **Codex uses its top model where Claude uses Fable, and for the architecture check.** GPT-6.3 Astra
+  writes the spec, now at high effort as Fable does, and runs the batch review and the survey. The
+  architecture check moves from GPT-6.2 Sol to Astra at extra-high effort: Sol is weaker than Opus at
+  architecture, and Opus runs Claude's check. The PRD, review and release move to Sol, at the same
+  effort. Upgrading a Codex project: `init --force` keeps your `role.codex.*` lines, so set them
+  yourself: `role.codex.prd`, `role.codex.review` and `role.codex.release` to `strong high`,
+  `role.codex.spec` to `top high` and `role.codex.spec-check` to `top xhigh`.
 
 ## 0.6.6 - 2026-12-21
 
