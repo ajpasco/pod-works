@@ -2496,11 +2496,13 @@ for role in build fix; do
     printf "verdict: changes\n---\nreal code: abc1234 print the line once\n" >".pod/reports/$next_story-review-20000101T000002Z.md"
     run_role 0 "$role" --provider codex
     contains "$CALL_LOG" "/.pod/reports/$story_id-review-20000101T000002Z.md\", ruled test changes invalid. Its real code: lines are your solution"
+    grep -Eq "Your test lock check: bash ci/test-lock\.sh [0-9a-f]{40} HEAD\." "$CALL_LOG" || fail "$role was not given its test lock check"
 done
 run_role 0 prd --provider claude
+lacks "$CALL_LOG" "Your test lock check"
 lacks "$CALL_LOG" "real code: lines are your solution"
 rm .pod/reports/S-*-review-2000*.md
-ok "run-role hands the latest review's real code lines to build and fix"
+ok "run-role hands the latest review's real code lines and the test lock check to build and fix"
 
 # The render check after prd, with a stand-in for render_check.py (FAKE_RENDER: hang, fail, windows or pass); the
 # real checker has its own tests in test_render_check.py.
