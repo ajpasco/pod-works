@@ -27,7 +27,7 @@ Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a sec
 
 ## Report
 
-Your final answer is your report. Give each finding's file, line, problem, label (`fix`, `founder` or `set aside`), reason, Severity and Category. On a second pass, say which earlier `fix` findings are fixed.
+Your final answer is your report. Give each finding's file, line, problem, label (`fix`, `founder` or `set aside`), reason, Severity and Category. On a first pass, report every finding you can see at once, including the other failure cases of the same behaviour (two tabs or devices, a retry, a lost or late reply), so the author fixes them in one round. On a second pass, say which earlier `fix` findings are fixed.
 
 ## Hand back
 
