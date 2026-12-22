@@ -63,9 +63,9 @@ What changed for you:
   fixed one screen width at a time. Role files now aim for 450 words: the tests warn past 450 and
   refuse past 600, where 400 was a hard limit.
 - **Each review finding says how likely it is.** The reviewer now gives each finding's reason as
-  what triggers it, the evidence, the harm and how likely it is in percent, so the 70% rule in
-  `AGENTS.md` decides its label. In a test on the auction build, Codex reviews stated no likelihood
-  for any finding.
+  what triggers it, the evidence and the harm, and a `Likely:` line with how likely it is in percent,
+  so the 70% rule in `AGENTS.md` decides its label. In the auction test build, Codex reviews stated
+  no likelihood for any finding.
 - **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
   the options that apply, each with its rough cost and time: another round, a stronger model, a split
   story or a revised requirement. A stronger model then builds every later story too, until you switch
