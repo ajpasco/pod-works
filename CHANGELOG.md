@@ -49,6 +49,11 @@ What changed for you:
   pass, with the other failure cases of the same behaviour, so the builder fixes them in one round. In
   the auction test build, Codex reviews found one or two new edge cases per round, and three stories
   took 11 to 18 reviews each.
+- **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
+  the options that apply, each with its rough cost and time: another round, a stronger model, a split
+  story or a revised requirement. A stronger model then builds every later story too, until you switch
+  it back, and you merge that change. It still recommends one. Before, it recommended one path in a single question. In the auction test build,
+  one error message failed its layout check three rounds running before anyone saw the choices.
 
 ## 0.6.6 - 2026-12-21
 
