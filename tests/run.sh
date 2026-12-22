@@ -2046,6 +2046,7 @@ for provider in claude codex; do
         contains "$CALL_LOG" "The project worktree is \"$project_root\"."
         contains "$CALL_LOG" "Resolve every relative project path against that worktree"
         contains "$CALL_LOG" "Save screenshots in \"$project_root/.pod/screenshots/$story_id/\"."
+        contains "$CALL_LOG" "Before your final answer, end every command you left running, by process ID, its starting script included; never by name."
         if [[ $provider == claude ]]; then
             exact "$CALL_LOG" --setting-sources
             exact "$CALL_LOG" user
@@ -2241,6 +2242,7 @@ for planning_role in prd prd-check spec spec-check stories; do
     # Claude's planning roles have file tools only, so none is asked to save screenshots. With no
     # render yet, prd-check is told it has none; spec is pointed at the chosen look.
     lacks "$CALL_LOG" "Save screenshots in"
+    lacks "$CALL_LOG" "end every command you left running"
     lacks "$CALL_LOG" "orchestrator's screenshots"
     lacks "$CALL_LOG" "changed after the last prd-check report"
     if [[ $planning_role == prd-check ]]; then
@@ -2843,6 +2845,31 @@ if [[ -n $setsid_child ]]; then
     else
         ok "a command the role detached ends with it (skipped: only Linux shows another process's environment)"
     fi
+    # A command seen under the provider that outlives it, as a dev server's starting script does, ends
+    # with a role that ends on its own, on macOS too. A process with the same command the role did not
+    # start runs on.
+    rm -f "$CALL_LOG.setsid"
+    perl -MPOSIX -e '$SIG{TERM} = "IGNORE"; POSIX::setsid() or exit 1;
+        open(my $f, ">", $ARGV[0]) or exit 1; print $f "$$\n"; close $f; sleep 30' \
+        "$CALL_LOG.setsid" </dev/null >/dev/null 2>&1 &
+    same_pid=$!
+    same_command=$(listed "$same_pid")
+    for ((tries = 0; tries < 100; tries++)); do [[ ! -s $CALL_LOG.setsid ]] || break; /bin/sleep .05; done
+    rm -f "$CALL_LOG.setsid"
+    FAKE_MODE=file FAKE_VERDICT="done" FAKE_SETSID=yes FAKE_DELAY=2 run_role 0 fix --base batch/roles
+    [[ -s $CALL_LOG.setsid ]] || fail "fake did not start its child in a session of its own"
+    left_child=$(listed "$(cat "$CALL_LOG.setsid")")
+    for ((tries = 0; tries < 100; tries++)); do ! none_running "$(cat "$CALL_LOG.setsid")" || break; /bin/sleep .05; done
+    left_running=0
+    none_running "$(cat "$CALL_LOG.setsid")" || left_running=1
+    same_running=0
+    none_running "${same_command%% *}" || same_running=1
+    kill_listed "$left_child"
+    kill_listed "$same_command"
+    { wait "$same_pid"; } 2>/dev/null || :
+    ((left_running == 0)) || fail "a command the role started outlived a role that ended on its own"
+    ((same_running == 1)) || fail "ending a role ended a process with the same command it did not start"
+    ok "a command seen under the role ends with a role that ends on its own; one with the same command the role did not start runs on"
 elif [[ -n $session_skip ]]; then
     ok "run-role ends a provider that ignores TERM and the commands it keeps starting (skipped: $session_reason)"
 fi
@@ -3718,6 +3745,60 @@ expect 1 "$kit/run-role" --steps
 exact "$temp/output" "run-role: STR-1234567890 gets no ports of its own, so it cannot share a step"
 ok "--steps keeps apart two stories whose expected files are, or may be, the same, or whose ports would meet, groups paths that only look alike, and refuses a path it cannot compare"
 
+# --steps N --ready, in the batch worktree, prints the steps unchanged, then the stories running (story/STR-<n>
+# branches not merged) and those that may start now: every need merged into this head, fewer than N running, no
+# clash with a running story, in the plan's order, each with its step. Story 0 starts alone. Merges are read from
+# their commits, as GitHub and git merge word them; a story branch with no commit of its own is not merged.
+new_repo "$temp/ready"
+mkdir stories
+story 0 "Baseline" 'README.md' "Needs none."
+story 1 "Contacts" 'app/contacts/*' "Needs none."
+story 2 "Hours" 'app/hours/*' "Needs STR-0."
+story 3 "Contact hours" 'app/contacts/hours.py, app/hours/badge.py' "Needs STR-1."
+story 4 "Prices" 'app/prices/*' "Needs STR-2."
+story 5 "Reminders" 'app/reminders/*' "Needs STR-0."
+git add stories && git commit -qm "Plan the stories"
+expect 2 "$kit/run-role" --steps 2 --ready
+exact "$temp/output" "run-role: run --ready in the batch worktree"
+git switch -qc batch/first
+expect 0 "$kit/run-role" --steps 2
+exact "$temp/output" "Step 2: STR-1 Contacts + STR-2 Hours"
+exact "$temp/output" "Step 3: STR-3 Contact hours + STR-4 Prices"
+exact "$temp/output" "Step 4: STR-5 Reminders"
+cp "$temp/output" "$temp/ready-steps"
+# ready_is <running> <start now>: --steps 2 --ready prints the steps, then these two lines.
+ready_is() {
+    expect 0 "$kit/run-role" --steps 2 --ready
+    equal "$(cat "$temp/output")" "$(cat "$temp/ready-steps"; printf 'Running: %s\nStart now: %s\n' "$1" "$2")"
+}
+# story_merge <n> <message>: STR-<n> commits its work, and the batch merges it with that message.
+story_merge() {
+    git switch -q "story/STR-$1"
+    printf '%s\n' "$1" >"work-$1.txt"
+    git add "work-$1.txt" && git commit -qm "STR-$1"
+    git switch -q batch/first
+    git merge -q --no-ff -m "$2" "story/STR-$1"
+}
+# Nothing merged: Story 0 alone, though STR-1 needs nothing.
+ready_is none "STR-0 (step 1)"
+git branch story/STR-0
+ready_is STR-0 none
+# One merged: two start, in the plan's order, though STR-5 could too.
+story_merge 0 "Merge pull request #1 from founder/story/STR-0"
+ready_is none "STR-1 (step 2), STR-2 (step 2)"
+# N reached: STR-1 and STR-2 run, so STR-5 waits.
+git branch story/STR-1
+git branch story/STR-2
+ready_is "STR-1, STR-2" none
+# STR-1 merged, STR-2 still running: STR-3 may touch a file of STR-2's and STR-4 needs STR-2, so STR-5 starts
+# ahead of its step.
+story_merge 1 "Merge branch 'story/STR-1' into batch/first"
+ready_is STR-2 "STR-5 (step 4)"
+git branch story/STR-5
+story_merge 2 "Merge pull request #3 from founder/story/STR-2"
+ready_is STR-5 "STR-3 (step 3)"
+ok "--ready in the batch worktree starts Story 0 alone, then each story whose needs have merged, up to N running, holding one that may touch a running story's file, in the plan's order, with its step"
+
 # Each story's own ports and test database: every role and --tests run for an ID ending in -<n> gets
 # POD_PORT, the first of ten from 20000 + 10 x n, and POD_DATABASE; planning gets neither.
 cd "$round_project"
@@ -3735,8 +3816,8 @@ ok "each story's roles get its own POD_PORT and POD_DATABASE, and planning gets 
 
 # A graph step, replayed with the kit's commands: both stories start from one batch commit, each in
 # its own worktree; their roles run at once, apart from the caller; each tree sees only its own lines,
-# reports, server and database; the merges go one at a time in the plan's order, and the second merges
-# only on a pass for its head after it syncs with the first.
+# reports, server and database; the merges go one at a time in the order the stories finish, and the
+# second merges only on a pass for its head after it syncs with each merge before it.
 new_repo "$temp/step project"
 cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
 grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
@@ -3903,7 +3984,8 @@ ok "both stories' full tests run at once, and each tree sees only its own server
 
 # merge_on_pass <story> <tree> <tests report> <review report> <QA report>: the merge rule as the step card
 # gives it. The test lock passes; the story holds the batch as GitHub has it; its newest --tests report
-# passed on its head, and review and QA passed after that head was made. Then GitHub merges it.
+# passed on its head, and review and QA passed after the story's own last change, its last repair: a
+# clean sync with the batch keeps them. Then GitHub merges it.
 merge_on_pass() {
     local head made started report
     (cd "$2" && BASE_REF=batch/forms expect 0 "$step_batch/ci/test-lock.sh" batch/forms "story/$1")
@@ -3911,7 +3993,7 @@ merge_on_pass() {
     git -C "$2" fetch -q origin
     git -C "$2" merge-base --is-ancestor origin/batch/forms "$head" || return 1
     if ! grep -Fxq "verdict: pass" "$2/$3" || ! grep -Fxq "commit: $head" "$2/$3"; then return 1; fi
-    made=$(TZ=UTC git -C "$2" log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$head")
+    made=$(TZ=UTC git -C "$2" log -1 --no-merges --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$head" ^origin/batch/forms)
     for report in "$2/$4" "$2/$5"; do
         started=$(sed -n 's/^started: *//p' "$report")
         if ! grep -Fxq "verdict: pass" "$report" || [[ $started < $made ]]; then return 1; fi
@@ -3931,77 +4013,98 @@ step_check() {
     (cd "$1" && drain_wait)
     printf '%s\n' "$report"
 }
-one_review=$(step_check "$one" review STR-1)
-one_qa=$(step_check "$one" qa STR-1)
+# STR-2 finishes first, so it merges first; STR-1's review and QA run on meanwhile, then it waits for a sync.
 two_review=$(step_check "$two" review STR-2)
 two_qa=$(step_check "$two" qa STR-2)
-# STR-2's build finished first, but STR-1 merges first, in the plan's order. STR-2 then waits for a sync.
-merge_on_pass STR-1 "$one" "$one_tests" "$one_review" "$one_qa"
-merged STR-1 || fail "the first story did not merge"
+merge_on_pass STR-2 "$two" "$two_tests" "$two_review" "$two_qa"
+merged STR-2 || fail "the story that finished first did not merge"
 first_merge=$(git -C "$step_hub" rev-parse HEAD)
-if merge_on_pass STR-2 "$two" "$two_tests" "$two_review" "$two_qa"; then fail "the second story merged without syncing with the first"; fi
+one_review=$(step_check "$one" review STR-1)
+one_qa=$(step_check "$one" qa STR-1)
+if merge_on_pass STR-1 "$one" "$one_tests" "$one_review" "$one_qa"; then fail "the second story merged without syncing with the first"; fi
 # The local batch knows nothing of a merge on GitHub: syncing with it alone leaves the first story out.
-git -C "$two" merge -q --no-edit batch/forms
-git -C "$two" merge-base --is-ancestor "$first_merge" HEAD && fail "a stale batch brought the first story's merge"
+git -C "$one" merge -q --no-edit batch/forms
+git -C "$one" merge-base --is-ancestor "$first_merge" HEAD && fail "a stale batch brought the first story's merge"
 # The card's sync: the batch worktree takes the merge from GitHub, then the second worktree takes the batch.
 git -C "$step_batch" fetch -q origin
 git -C "$step_batch" merge -q --ff-only origin/batch/forms
-git -C "$two" merge -q --no-edit batch/forms
+git -C "$one" merge -q --no-edit batch/forms
 git -C "$step_batch" merge-base --is-ancestor "$first_merge" HEAD || fail "the batch worktree lacks the first story's merge"
-git -C "$two" merge-base --is-ancestor "$first_merge" HEAD || fail "the second story lacks the first story's merge"
-if merge_on_pass STR-2 "$two" "$two_tests" "$two_review" "$two_qa"; then fail "the second story merged on its pass from before the sync"; fi
-cd "$two"
-expect 0 "$step_launcher" --tests STR-2
+git -C "$one" merge-base --is-ancestor "$first_merge" HEAD || fail "the second story lacks the first story's merge"
+if merge_on_pass STR-1 "$one" "$one_tests" "$one_review" "$one_qa"; then fail "the second story merged on its pass from before the sync"; fi
+cd "$one"
+expect 0 "$step_launcher" --tests STR-1
 synced_tests=$(tests_path "$temp/output")
 drain_wait
 exact "$synced_tests" "verdict: failed"
 exact "$synced_tests" "commit: $(git rev-parse HEAD)"
 exact "$synced_tests" "the two forms fail together"
 failed_marker=$(sed -n 's/.*this tree wrote //p' "$synced_tests")
-if merge_on_pass STR-2 "$two" "$synced_tests" "$two_review" "$two_qa"; then fail "the second story merged after its tests failed on the synced code"; fi
-merged STR-2 && fail "the second story reached the batch"
+if merge_on_pass STR-1 "$one" "$synced_tests" "$one_review" "$one_qa"; then fail "the second story merged after its tests failed on the synced code"; fi
+merged STR-1 && fail "the second story reached the batch"
 # The repair is a new head: the tests pass again, on fresh data, but review and QA must run again too.
 /bin/sleep 1
 printf 'fixed\n' >app/fixed.txt
 git add app && git commit -qm "Contact details and opening hours work together"
-expect 0 "$step_launcher" --tests STR-2
+expect 0 "$step_launcher" --tests STR-1
 fixed_tests=$(tests_path "$temp/output")
 drain_wait
 exact "$fixed_tests" "verdict: pass"
 lacks "$fixed_tests" "$failed_marker"
-if merge_on_pass STR-2 "$two" "$fixed_tests" "$two_review" "$two_qa"; then fail "the repair merged without a fresh review and QA"; fi
-two_review=$(step_check "$two" review STR-2)
-two_qa=$(step_check "$two" qa STR-2)
-merge_on_pass STR-2 "$two" "$fixed_tests" "$two_review" "$two_qa"
-merged STR-2 || fail "the second story did not merge"
-equal "$(git -C "$step_hub" log --first-parent --merges --format=%s | tr '\n' ' ')" "Merge story/STR-2 Merge story/STR-1 "
+if merge_on_pass STR-1 "$one" "$fixed_tests" "$one_review" "$one_qa"; then fail "the repair merged without a fresh review and QA"; fi
+one_review=$(step_check "$one" review STR-1)
+one_qa=$(step_check "$one" qa STR-1)
+# Another change reaches GitHub's batch first. A clean sync with it needs the tests again on the new head, and
+# keeps the review and QA from after the repair.
+printf 'A note on the batch\n' >"$step_hub/batch-note.md"
+git -C "$step_hub" add batch-note.md
+git -C "$step_hub" commit -qm "A note on the batch"
+git -C "$step_hub" push -q origin batch/forms
+note=$(git -C "$step_hub" rev-parse HEAD)
+if merge_on_pass STR-1 "$one" "$fixed_tests" "$one_review" "$one_qa"; then fail "the second story merged on a head without the batch's newest change"; fi
+git -C "$step_batch" fetch -q origin
+git -C "$step_batch" merge -q --ff-only origin/batch/forms
+git -C "$one" merge -q --no-edit batch/forms
+git -C "$one" merge-base --is-ancestor "$note" HEAD || fail "the second story lacks the batch's newest change"
+if merge_on_pass STR-1 "$one" "$fixed_tests" "$one_review" "$one_qa"; then fail "the second story merged on tests from before its clean sync"; fi
+expect 0 "$step_launcher" --tests STR-1
+clean_tests=$(tests_path "$temp/output")
+drain_wait
+exact "$clean_tests" "verdict: pass"
+exact "$clean_tests" "commit: $(git rev-parse HEAD)"
+merge_on_pass STR-1 "$one" "$clean_tests" "$one_review" "$one_qa"
+merged STR-1 || fail "the second story did not merge after a clean sync"
+equal "$(git -C "$step_hub" log --first-parent --merges --format=%s | tr '\n' ' ')" "Merge story/STR-1 Merge story/STR-2 "
 unset STEP_SHARED
-ok "the step merges one story at a time in the plan's order on GitHub's batch; the second syncs with that merge, and merges only on a pass for its synced head and a review and QA after its last repair"
+ok "the step merges one story at a time on GitHub's batch, the first to finish first; the second syncs with each merge, and merges only on a pass for its synced head and a review and QA after its last repair, which a clean sync keeps"
 
 # The words that carry it: the stories role writes each story's needs and every expected file, and a skeleton only
 # when needed; run-role groups them; the stories stop shows both orders only when a step holds two stories, asks one
 # by one or graph, then how many at once; the spec gives both options; only the graph-step card launches with
-# --detach, and it merges in order and rechecks each later story after a sync.
+# --detach, starts each story once --ready lists it, merges in the order stories finish, and rechecks each later
+# story after a sync.
 contains "$kit/roles/stories.md" 'Needs STR-<a> and STR-<b>.         (or: Needs none.)'
 lacks "$kit/roles/stories.md" 'Step <n>.'
-contains "$kit/roles/stories.md" '`Needs` lists only earlier stories that supply data, contracts or behaviour.'
+contains "$kit/roles/stories.md" '`Needs` lists only earlier stories whose code it calls or tables it reads, never journey order; seed the rest as sample data.'
 contains "$kit/roles/stories.md" '`Files:` lists every expected path, shared ones included'
 contains "$kit/roles/stories.md" 'For a new app of ten or more stories whose features would otherwise edit the same files, `STR-1` is the skeleton: every table and migration; a stubbed routes file and sample-data file per feature, already in the route list, menu and generated client.'
 contains "$kit/roles/stories.md" 'Its stubs refuse requests without side effects and stay hidden until their story builds them; its tests assert nothing later stories change. Not for adopted apps.'
 contains "$kit/guides/flows/stories-stop.md" 'then `./run-role --steps`'
 contains "$kit/guides/flows/stories-stop.md" 'If a step holds two stories, paste run-role'"'"'s lines unchanged; ask "Do you want to build one by one, or as a graph? I recommend one by one. A graph may finish sooner, but I can'"'"'t promise it."'
 contains "$kit/guides/flows/stories-stop.md" 'On graph, paste its `Usage:` line, ask "How many stories at once? I recommend two." then show `./run-role --steps <N>` and revised ranges.'
-contains "$kit/guides/flows/story-loop.md" 'Graph plan: end batches between `./run-role --steps <N>` steps; run multi-story ones by `graph-step`.'
+contains "$kit/guides/flows/story-loop.md" 'Graph plan: end batches between `./run-role --steps <N>` steps; run each batch by `graph-step`.'
 contains "$kit/roles/orchestrator.md" 'Run roles one at a time, except as `graph-step` says.'
-contains "$kit/guides/flows/graph-step.md" 'Start for a graph-plan step of two or more stories, once the step before has merged.'
+contains "$kit/guides/flows/graph-step.md" 'Start for each batch of a graph plan.'
 contains "$kit/guides/flows/graph-step.md" '`<batch path>/run-role --detach <role> STR-<n>`'
-contains "$kit/guides/flows/graph-step.md" "Merge one at a time in the step's order, even when a later story finishes first"
-contains "$kit/guides/flows/graph-step.md" "After each merge, let any role in the next story's worktree finish."
-contains "$kit/guides/flows/graph-step.md" 'git merge --ff-only origin/<batch>'
-contains "$kit/guides/flows/graph-step.md" '`git merge-base --is-ancestor <that merge commit> HEAD` must succeed'
-contains "$kit/guides/flows/graph-step.md" 'repeating review and QA after any repair'
-contains "$kit/guides/flows/graph-step.md" "read every worktree's newest report. A \`blocked\` one freezes the step"
-contains "$kit/guides/flows/graph-step.md" 'run `./run-role --steps <N>`, N from the `Plan:` line in `.pod/memory/now.md`. If it refuses, or its steps differ from the approved plan, show the change and ask as `mid-batch` does'
+contains "$kit/guides/flows/graph-step.md" "Merge one at a time in the order stories finish"
+lacks "$kit/guides/flows/graph-step.md" "step's order"
+contains "$kit/guides/flows/graph-step.md" 'After each merge, run `git fetch origin` and `git merge --ff-only origin/<batch>` in the batch worktree, then rule 1 again.'
+contains "$kit/guides/flows/graph-step.md" 'Before the next story merges, let any role in its worktree finish and merge the batch into it; on a conflict, run `build`.'
+contains "$kit/guides/flows/graph-step.md" '`git merge-base --is-ancestor <the last merge commit> HEAD` must succeed'
+contains "$kit/guides/flows/graph-step.md" 'run review and QA again only after a repair'
+contains "$kit/guides/flows/graph-step.md" "read every worktree's newest report. A \`blocked\` one freezes the batch, new starts included"
+contains "$kit/guides/flows/graph-step.md" 'run `./run-role --steps <N> --ready`, N from the `Plan:` line in `.pod/memory/now.md`. If it refuses, or its steps differ from the approved plan, show the change and ask as `mid-batch` does. Start each `Start now:` story whose step is in this batch, its worktree from the batch head.'
+contains "$kit/guides/flows/graph-step.md" 'Next: `batch-stop` once all this batch'"'"'s stories merge.'
 contains "$kit/guides/flows/stories-stop.md" 'Put costs and recommendations in the message that asks.'
 contains "$kit/guides/flows/stories-stop.md" '`Plan: one by one` or `Plan: graph, <N> at once`'
 contains "$kit/guides/spec.md" '**Option A, one by one:** each story builds after the last merges. **Option B, graph:** stories that need nothing from each other build at the same time, two at once unless the founder picks more.'
@@ -5626,7 +5729,8 @@ ok "four looks ship with a preview, Clarity is recommended by default, and a cho
 contains "$kit/guides/prd.md" 'Write and draw only what the founder'"'"'s words ask for and the basics below.'
 contains "$kit/guides/prd.md" 'as a question with your recommendation: "Editing a to-do is not included. Add it?" Add it only after the founder says yes.'
 lacks "$kit/guides/prd.md" 'can also change it and delete it, unless the founder said no'
-ok "the PRD keeps to the founder's words and offers anything more as a question"
+contains "$kit/guides/prd.md" 'For each thing the privacy list hides, check that nothing others can see (a screen, email, name, count or date), alone or put together, reveals it or whose it is.'
+ok "the PRD keeps to the founder's words, offers anything more as a question, and keeps hidden what the privacy list hides"
 
 contains "$kit/roles/orchestrator.md" "After two rounds, stop"
 contains "$kit/guides/flows/story-loop.md" "When both pass"

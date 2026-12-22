@@ -41,7 +41,7 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
-## 0.6.6 - unreleased
+## 0.6.6 - 2026-12-21
 
 What changed for you:
 
@@ -51,8 +51,8 @@ What changed for you:
   choose a graph, it asks "How many stories at once?" and recommends two: each extra story at once
   spends your usage that much faster, and the total is about the same, plus the checks each story
   repeats after another merges. In a graph step every story builds, is reviewed and is tested in its
-  own worktree with its own ports and test database. They still merge one at a time, in order, and
-  each later story is reviewed and tested again on top of the ones merged before it. Planning, batch
+  own worktree with its own ports and test database. They still merge one at a time, and each later
+  story is tested again on top of the ones merged before it. Planning, batch
   review, batch QA, demos and releases stay one at a time. When no two stories can build at once,
   you see only the usual order.
 - **Every technical plan shows both options.** Each tier gives its build time as Option A, one by
@@ -63,6 +63,15 @@ What changed for you:
   check, batch review, survey and survey check at extra high. Claude projects are unchanged.
   Upgrading a Codex project: `init --force` adds the new `role.codex.*` lines, but keeps your
   `tier.codex.top` and any `effort.codex.strong`; set `tier.codex.top=gpt-6.3-astra` yourself.
+- **Fixes from the auction test build.** A server that a build, QA or fix role starts no longer runs
+  on after the role ends, on macOS too: the role is asked to stop what it started, by process ID,
+  before it answers, and run-role ends any command it saw running under the role. The PRD guide gains
+  a privacy basic: nothing others can see, alone or put together, may give away what the privacy list
+  hides, or whose it is. In a graph build, a story starts as soon as every story it needs has merged
+  and fewer than your number are building, without waiting for the rest of its step, and stories merge
+  in the order they finish; `./run-role --steps <N> --ready` lists the ones that may start. After a
+  merge that needed no repair, the next story reruns only its tests and CI. A story now needs only the
+  stories whose code it calls or whose tables it reads.
 - **A skeleton story, only when needed.** For a new app of ten or more stories whose features would
   otherwise edit the same files, the first story after Story 0 lays down every table and a hidden
   stub for each feature, so later stories can build apart. An adopted app gets none.
