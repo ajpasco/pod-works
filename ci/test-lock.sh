@@ -23,9 +23,19 @@ if [[ $# == 1 && $1 == --kit-paths ]]; then
     printf "%s\n" "${kit_files[@]}"
     exit 0
 fi
-[[ $# == 2 ]] || die "usage: ci/test-lock.sh <base> <head> | --kit-paths"
+trial=""
+if [[ ${1:-} == --merge ]]; then trial=yes; shift; fi
+[[ $# == 2 ]] || die "usage: ci/test-lock.sh [--merge] <base> <head> | --kit-paths"
 base=$(git rev-parse --verify --end-of-options "$1^{commit}") || die "invalid base: $1"
 head=$(git rev-parse --verify --end-of-options "$2^{commit}") || die "invalid head: $2"
+# --merge judges the merge commit GitHub would make of <head> into <base>, before it exists: two stories
+# that each pass on their own can still merge into a change to a test one of them locked.
+if [[ -n $trial ]]; then
+    tree=$(git merge-tree --write-tree --no-messages "$base" "$head") || die "$2 does not merge cleanly into $1"
+    head=$(GIT_AUTHOR_NAME=test-lock GIT_AUTHOR_EMAIL=test-lock@localhost GIT_COMMITTER_NAME=test-lock \
+        GIT_COMMITTER_EMAIL=test-lock@localhost git commit-tree --no-gpg-sign "${tree%%$'\n'*}" \
+        -p "$base" -p "$head" -m "Merge $2 into $1") || die "cannot make the trial merge"
+fi
 base_ref=${BASE_REF:-}
 paths=$(mktemp)
 trap 'rm -f "$paths"' EXIT

@@ -957,6 +957,41 @@ git commit --amend -qm "Merge, undoing both changes" -m "Test-change: S-1 both c
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock refuses a merge that undoes an announced test change, once, unless it is announced"
 
+new_repo "$temp/merge-trial"
+printf "a\nb\nc\nd\ne\nf\ng\n" >t
+git add t
+git commit -qm "Add a test file"
+git switch -qc batch/x
+batch=$(git rev-parse HEAD)
+git switch -qc story-a
+printf "A\nb\nc\nd\ne\nf\ng\n" >t
+git commit -qam "Story 1 extends the test" -m "Tests: STR-1"
+git switch -qc story-b "$batch"
+printf "a\nb\nc\nd\ne\nf\nG\n" >t
+git commit -qam "Story 2 extends the test" -m "Tests: STR-2"
+git switch -q batch/x
+git merge -q --no-ff --no-edit story-a
+merged=$(git rev-parse HEAD)
+expect 0 "$kit/ci/test-lock.sh" batch/x story-b
+expect 1 "$kit/ci/test-lock.sh" --merge batch/x story-b
+contains "$temp/output" "modified t locked by STR-1, STR-2"
+equal "$(git rev-parse batch/x)" "$merged"
+git merge -q --no-ff --no-edit story-b
+expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
+git reset -q --hard "$merged"
+git switch -q story-b
+git merge -q --no-ff --no-commit batch/x
+git commit -qm "Merge batch/x" -m "Test-change: STR-1 story 2 adds its case beside story 1's" -m "Why: both stories extend one test"
+expect 0 "$kit/ci/test-lock.sh" --merge batch/x story-b
+ok "test lock --merge refuses the merge of two stories that each pass but changed one test, until a sync names the change"
+git switch -qc story-c "$batch"
+printf "Z\nb\nc\nd\ne\nf\ng\n" >t
+git commit -qam "Story 3 rewrites the top"
+expect 1 "$kit/ci/test-lock.sh" --merge batch/x story-c
+contains "$temp/output" "story-c does not merge cleanly into batch/x"
+equal "$(git rev-parse batch/x)" "$merged"
+ok "test lock --merge refuses a merge that conflicts and moves no branch"
+
 new_repo "$temp/late-lock"
 printf "a\nb\nc\nd\ne\nf\ng\n" >t
 git add t
@@ -4097,6 +4132,7 @@ contains "$kit/roles/orchestrator.md" 'Run roles one at a time, except as `graph
 contains "$kit/guides/flows/graph-step.md" 'Start for each batch of a graph plan.'
 contains "$kit/guides/flows/graph-step.md" '`<batch path>/run-role --detach <role> STR-<n>`'
 contains "$kit/guides/flows/graph-step.md" "Open each story's pull request when its QA passes, so their CI runs at once. Merge one at a time as checks pass"
+contains "$kit/guides/flows/graph-step.md" 'Just before each merge, run `BASE_REF=<batch> <batch path>/ci/test-lock.sh --merge <batch> story/STR-<n>` from its worktree; a refusal counts as a conflict.'
 lacks "$kit/guides/flows/graph-step.md" "step's order"
 contains "$kit/guides/flows/graph-step.md" 'After each merge, run `git fetch origin` and `git merge --ff-only origin/<batch>` in the batch worktree, then rule 1 again.'
 contains "$kit/guides/flows/graph-step.md" "If a story's pull request conflicts, as it opens or after a merge, let any role in its worktree finish, merge the batch into it and run its \`build\` or \`fix\`"
