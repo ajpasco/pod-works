@@ -5773,6 +5773,7 @@ contains "$kit/guides/prd.md" 'For each thing the privacy list hides, check that
 ok "the PRD keeps to the founder's words, offers anything more as a question, and keeps hidden what the privacy list hides"
 
 contains "$kit/roles/orchestrator.md" "After two rounds, stop"
+contains "$kit/roles/orchestrator.md" 'Do the same at each later `changes` stop for that story.'
 contains "$kit/guides/flows/story-loop.md" "When both pass"
 contains "$kit/roles/qa.md" "A difference is a defect."
 contains "$kit/roles/qa.md" "Run the full regression once"
