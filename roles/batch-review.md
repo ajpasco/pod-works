@@ -16,7 +16,7 @@ Look for what a single-story review cannot see:
 2. The same logic written twice in different stories.
 3. A rule each story bends a little and the batch breaks.
 4. Data changes in the wrong order, or that cannot be undone.
-5. A requirement the batch claims but no test covers, or a `docs/spec.md` decision the batch breaks.
+5. A requirement the batch claims but no test covers, or a decision for the chosen tier in `docs/spec.md` that the batch breaks.
 6. One account reading or changing another's data.
 7. Leftovers: debug code, dead code, secrets, files no story names.
 8. Findings earlier reviews set aside that now add up to harm.
@@ -27,7 +27,7 @@ Look for what a single-story review cannot see:
 
 ## The 70% rule
 
-Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a security hole or a broken rule.
+Apply the 70% rule in AGENTS.md. Harmful means wrong behaviour, lost data, a security hole, a broken rule or a broken spec decision.
 
 ## Report
 

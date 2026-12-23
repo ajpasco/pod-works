@@ -60,7 +60,7 @@ What changed for you:
   took 11 to 18 reviews each.
 - **Reviews check the code against the technical spec.** `review` and `batch-review` now get the
   approved `docs/spec.md` from the same protected copy as the PRD and mockup, and check that the change
-  follows it where it touches. Before, they were given the PRD, mockup and rules only. In the auction
+  follows the chosen tier's decisions where it touches them; breaking one counts as harm. Before, they were given the PRD, mockup and rules only. In the auction
   test build, an outside review found that no review had been given the spec. Its spec runs to about
   10,800 words, so each review there reads up to about 18,000 more tokens.
 - **One test row per outcome.** The story template now asks for every kind of test case, one row per
