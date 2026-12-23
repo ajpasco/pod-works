@@ -62,6 +62,13 @@ What changed for you:
   came from a commit line the lock refused or a skipped lint, and one error message took three rounds,
   fixed one screen width at a time. Role files now aim for 450 words: the tests warn past 450 and
   refuse past 600, where 400 was a hard limit.
+- **A fix removes the cause on every path it reaches.** Before writing code, the fixer finds the
+  design decision or line behind the bug and traces every path that shares it, writes enough tests to
+  cover each way the bug occurs, and fixes them all together. Where the design cannot be fixed
+  reliably, it stops with `blocked` and recommends the smallest design change. Before, it fixed the
+  one case named and only listed the others. In the auction test build, one leak took four Claude
+  rounds and another bug four Codex reviews, each round finding a new path to the same cause. The
+  Codex build ran this wording first, without the `blocked` stop.
 - **Each review finding says how likely it is.** The reviewer now gives each finding's reason as
   what triggers it, the evidence and the harm, and a `Likely:` line with how likely it is in percent,
   so the 70% rule in `AGENTS.md` decides its label. In the auction test build, Codex reviews stated
