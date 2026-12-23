@@ -2186,8 +2186,9 @@ printf 'founder tokens\n' >docs/design/tokens.css
 printf 'founder font\n' >docs/design/fonts/face.css
 mkdir -p docs/features
 printf 'founder feature\n' >docs/features/orders.md
+printf 'founder spec\n' >docs/spec.md
 printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\ndocs/features/** export-ignore\n' >.gitattributes
-git add .gitattributes docs/design docs/features
+git add .gitattributes docs/design docs/features docs/spec.md
 git commit -qam "Record founder answers on a planning branch"
 printf "only on base\n" >base-note
 git add base-note
@@ -2200,14 +2201,26 @@ mkdir -p docs/design
 printf 'candidate tokens\n' >docs/design/tokens.css
 mkdir -p docs/features
 printf 'candidate feature\n' >docs/features/orders.md
-git add docs/design docs/features
+printf 'candidate spec\n' >docs/spec.md
+git add docs/design docs/features docs/spec.md
 git commit -qam "Change candidate docs and story"
-for snapshot_role in build fix review qa; do
+for snapshot_case in build fix review review/codex qa; do
+    snapshot_role=${snapshot_case%/*} snapshot_provider=claude
+    if [[ $snapshot_case == */codex ]]; then snapshot_provider=codex; fi
     case $snapshot_role in
         review) FAKE_MODE=final FAKE_VERDICT=pass ;;
         *) FAKE_MODE=file FAKE_VERDICT=auto ;;
     esac
-    expect 0 "$launcher" "$snapshot_role" S-900 --base review-base --provider claude
+    rm -f "$CALL_LOG.spec"
+    expect 0 "$launcher" "$snapshot_role" S-900 --base review-base --provider "$snapshot_provider"
+    # Only review gets the approved technical spec; build, fix and QA do not.
+    if [[ $snapshot_role == review ]]; then
+        exact "$CALL_LOG.spec" "founder spec"
+        contains "$CALL_LOG" "for docs/prd.md, docs/mockup.html, docs/spec.md, the mockup's design files"
+    else
+        [[ ! -e $CALL_LOG.spec ]] || fail "$snapshot_role received the trusted spec"
+        contains "$CALL_LOG" "for docs/prd.md, docs/mockup.html, the mockup's design files"
+    fi
     exact "$CALL_LOG.prd" "founder PRD edit"
     exact "$CALL_LOG.mockup" "founder mockup edit"
     exact "$CALL_LOG.tokens" "founder tokens"
@@ -2252,15 +2265,22 @@ printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
 printf 'batch story\n' >"$temp/trusted roles/stories/S-900.md"
 printf 'batch tokens\n' >"$temp/trusted roles/docs/design/tokens.css"
 printf 'batch feature\n' >"$temp/trusted roles/docs/features/orders.md"
+printf 'batch spec\n' >"$temp/trusted roles/docs/spec.md"
 git -C "$temp/trusted roles" commit -qam "Commit the batch docs and stories"
 FAKE_MODE=final FAKE_VERDICT=pass
 expect 2 "$launcher" batch-review S-900 --base review-base --provider claude
 contains "$temp/output" "start batch-review in the batch worktree"
-expect 0 invoke_role "$batch_root" batch-review S-900 --base review-base --provider claude
+for batch_provider in claude codex; do
+    rm -f "$CALL_LOG.spec"
+    expect 0 invoke_role "$batch_root" batch-review S-900 --base review-base --provider "$batch_provider"
+    exact "$CALL_LOG.spec" "batch spec"
+    contains "$CALL_LOG" "for docs/prd.md, docs/mockup.html, docs/spec.md, the mockup's design files"
+done
 exact "$CALL_LOG.prd" "batch PRD"
 exact "$CALL_LOG.mockup" "batch mockup"
 exact "$CALL_LOG.tokens" "batch tokens"
 exact "$CALL_LOG.orders" "batch feature"
+exact "$CALL_LOG.spec" "batch spec"
 exact "$CALL_LOG.story" "batch story"
 lacks "$CALL_LOG.diff" 'candidate PRD'
 contains "$CALL_LOG.diff" '+batch PRD'
@@ -5931,7 +5951,7 @@ ok "the PRD loop renders before the check, fixes both files, rechecks earlier fi
 contains "$kit/guides/flows/prd-stop.md" 'Run `./design-brief` only for a design search, with a quoted two- to five-word query'
 contains "$kit/roles/prd-check.md" 'Check contrast, alt text, keyboard focus, accessible names, 44px touch targets'
 contains "$kit/roles/prd-check.md" 'With a brief or design files, also check'
-contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`.'
+contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`; review and batch review also get the approved `docs/spec.md`.'
 ok "only a design search runs the design brief, and accessibility is checked with or without one"
 
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
