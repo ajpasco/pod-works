@@ -2186,8 +2186,9 @@ printf 'founder tokens\n' >docs/design/tokens.css
 printf 'founder font\n' >docs/design/fonts/face.css
 mkdir -p docs/features
 printf 'founder feature\n' >docs/features/orders.md
+printf 'founder spec\n' >docs/spec.md
 printf 'docs/prd.md export-ignore\nroles/review.md export-ignore\ndocs/design/** export-ignore\ndocs/features/** export-ignore\n' >.gitattributes
-git add .gitattributes docs/design docs/features
+git add .gitattributes docs/design docs/features docs/spec.md
 git commit -qam "Record founder answers on a planning branch"
 printf "only on base\n" >base-note
 git add base-note
@@ -2200,14 +2201,24 @@ mkdir -p docs/design
 printf 'candidate tokens\n' >docs/design/tokens.css
 mkdir -p docs/features
 printf 'candidate feature\n' >docs/features/orders.md
-git add docs/design docs/features
+printf 'candidate spec\n' >docs/spec.md
+git add docs/design docs/features docs/spec.md
 git commit -qam "Change candidate docs and story"
 for snapshot_role in build fix review qa; do
     case $snapshot_role in
         review) FAKE_MODE=final FAKE_VERDICT=pass ;;
         *) FAKE_MODE=file FAKE_VERDICT=auto ;;
     esac
+    rm -f "$CALL_LOG.spec"
     expect 0 "$launcher" "$snapshot_role" S-900 --base review-base --provider claude
+    # Only review checks the code against the approved technical spec; build and fix read the working one.
+    if [[ $snapshot_role == review ]]; then
+        exact "$CALL_LOG.spec" "founder spec"
+        contains "$CALL_LOG" "for docs/prd.md, docs/mockup.html, docs/spec.md, the mockup's design files"
+    else
+        [[ ! -e $CALL_LOG.spec ]] || fail "$snapshot_role received the trusted spec"
+        contains "$CALL_LOG" "for docs/prd.md, docs/mockup.html, the mockup's design files"
+    fi
     exact "$CALL_LOG.prd" "founder PRD edit"
     exact "$CALL_LOG.mockup" "founder mockup edit"
     exact "$CALL_LOG.tokens" "founder tokens"
@@ -2252,6 +2263,7 @@ printf 'batch mockup\n' >"$temp/trusted roles/docs/mockup.html"
 printf 'batch story\n' >"$temp/trusted roles/stories/S-900.md"
 printf 'batch tokens\n' >"$temp/trusted roles/docs/design/tokens.css"
 printf 'batch feature\n' >"$temp/trusted roles/docs/features/orders.md"
+printf 'batch spec\n' >"$temp/trusted roles/docs/spec.md"
 git -C "$temp/trusted roles" commit -qam "Commit the batch docs and stories"
 FAKE_MODE=final FAKE_VERDICT=pass
 expect 2 "$launcher" batch-review S-900 --base review-base --provider claude
@@ -2261,6 +2273,7 @@ exact "$CALL_LOG.prd" "batch PRD"
 exact "$CALL_LOG.mockup" "batch mockup"
 exact "$CALL_LOG.tokens" "batch tokens"
 exact "$CALL_LOG.orders" "batch feature"
+exact "$CALL_LOG.spec" "batch spec"
 exact "$CALL_LOG.story" "batch story"
 lacks "$CALL_LOG.diff" 'candidate PRD'
 contains "$CALL_LOG.diff" '+batch PRD'
