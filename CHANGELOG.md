@@ -45,6 +45,15 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
+  changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
+  or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be
+  reversed, such as an unauthorized charge. A screen that lags for a moment, the last person's page left
+  showing on the same device or a rollback edge case is rated by what it does to a person, so it still
+  gets fixed but no longer blocks every round. A test that has failed CI by chance more than once is a
+  high deploy bug. In the auction test build, 29 of 33 critical review findings were cases like these,
+  and one bug took 13 runs. A project already building re-rates its open bugs after taking this, as
+  `guides/defects.md` says.
 - **A first review lists everything it sees.** The reviewer now reports every finding on its first
   pass, with the other failure cases of the same behaviour, so the builder fixes them in one round. In
   the auction test build, Codex reviews found one or two new edge cases per round, and three stories
