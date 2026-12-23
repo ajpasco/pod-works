@@ -213,6 +213,7 @@ lock=$(git rev-parse HEAD)
 printf "implementation\n" >app
 git add app
 git commit -qm "Build without editing tests"
+built=$(git rev-parse HEAD)
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 exact "$temp/output" "S-7 locks test\ file.txt"
 ok "test lock passes with unchanged tests"
@@ -228,7 +229,7 @@ expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 git commit --amend -qm "Test-change: S-7 Replace obsolete coverage"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 contains "$temp/output" "in the subject; use the commit body"
-git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -m "Why: Replace obsolete coverage"
+git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -m "Why: Replace obsolete coverage" -m "To pass as written: an app that prints test, which S-9 replaced"
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock requires a reason and allows matching Test-change in any body paragraph"
 git commit --amend -qm "Delete tests" -m "Test-change: S-7 Replace obsolete coverage"
@@ -237,6 +238,27 @@ contains "$temp/output" "requires a Why: line"
 git commit --amend -qm "Delete tests" -m "Why:   " -m "Test-change: S-7 Replace obsolete coverage"
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock requires a non-empty Why line in the body"
+git reset -q --hard "$built"
+printf "test\nmore\n" >"$locked_file"
+git commit -qam "Add a check" -m "Why: it covers the second line" -m "Test-change: S-7 more coverage"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock takes additions to a locked file with only a Why line"
+printf "changed\nmore\n" >"$locked_file"
+git commit -qam "Rewrite a check" -m "Why: it reads better" -m "Test-change: S-7 rewrite"
+changed=$(git rev-parse HEAD)
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+contains "$temp/output" "$changed removes or changes lines of test\ file.txt locked by S-7; requires a To pass as written: line"
+git commit --amend -qm "Rewrite a check" -m "Why: it reads better" -m "To pass as written:   " -m "Test-change: S-7 rewrite"
+expect 1 "$kit/ci/test-lock.sh" "$base" HEAD
+git commit --amend -qm "Rewrite a check" -m "Why: it reads better" -m "To pass as written: an app that prints test, which S-9 replaced" -m "Test-change: S-7 rewrite"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock requires a To pass as written: line when a locked line is removed or changed"
+git commit --amend -qm "Rewrite a check" -m "Why: it reads better" -m "Test-change: S-7 rewrite"
+changed=$(git rev-parse HEAD)
+git revert --no-edit HEAD >/dev/null
+git commit --amend -qm "Put the check back" -m "Test-change: S-7 put back ${changed:0:12}" -m "Restores: ${changed:0:12}"
+expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
+ok "test lock passes an unexplained change that a later commit puts back exactly"
 
 new_repo "$temp/registry"
 printf 'registry=test registry.txt\n' >pod.config
@@ -267,6 +289,9 @@ printf 'second row\n' >"test registry.txt"
 git commit -qam "Replace a registry row"
 expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
 git commit --amend -qm "Replace a registry row" -m "Why: the first row used the wrong case" -m "Test-change: S-7 correct registry"
+expect 1 "$kit/ci/test-lock.sh" "$registry_base" HEAD
+contains "$temp/output" "requires a To pass as written: line"
+git commit --amend -qm "Replace a registry row" -m "Why: the first row used the wrong case" -m "To pass as written: a lookup that ignores case, which REQ-2 forbids" -m "Test-change: S-7 correct registry"
 expect 0 "$kit/ci/test-lock.sh" "$registry_base" HEAD
 registry_edit=$(git rev-parse --short HEAD)
 printf 'first row\n' >"test registry.txt"
@@ -838,7 +863,7 @@ expect 1 "$kit/ci/test-lock.sh" "$lock" HEAD
 contains "$temp/output" "locked by S-7"
 git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-8 wrong story" -m "Why: wrong story"
 expect 1 "$kit/ci/test-lock.sh" "$lock" HEAD
-git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-7 the rename keeps the lock" -m "Why: the rename keeps the lock"
+git commit --amend -qm "Edit an S-7 test" -m "Test-change: STR-7 the rename keeps the lock" -m "Why: the rename keeps the lock" -m "To pass as written: w"
 expect 0 "$kit/ci/test-lock.sh" "$lock" HEAD
 printf "story test\n" >str-test
 git add str-test
@@ -911,7 +936,7 @@ expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
 ok "test lock reads locks from history before base"
 git reset -q --hard "$batch"
 printf "story 1 test, extended\n" >s1-test
-git commit -qam "Extend story 1's test" -m "Test-change: S-1 the new route joins the list" -m "Why: the new route joins the list"
+git commit -qam "Extend story 1's test" -m "Test-change: S-1 the new route joins the list" -m "Why: the new route joins the list" -m "To pass as written: w"
 printf "story 2 test\n" >s2-test
 git add s2-test
 git commit -qm "Test story 2" -m "Tests: S-2"
@@ -922,10 +947,10 @@ expect 0 "$kit/ci/test-lock.sh" "$(git rev-list --max-parents=0 HEAD)" HEAD
 ok "test lock passes a merge that brings in announced test changes"
 git switch -qc story-3
 printf "story 3 extends it again\n" >s1-test
-git commit -qam "Extend story 1's test for story 3" -m "Tests: S-3" -m "Test-change: S-1 story 3 adds a case" -m "Why: story 3 adds a case"
+git commit -qam "Extend story 1's test for story 3" -m "Tests: S-3" -m "Test-change: S-1 story 3 adds a case" -m "Why: story 3 adds a case" -m "To pass as written: w"
 git switch -qc story-4
 printf "story 4 changes it\n" >s1-test
-git commit -qam "Change the shared test for story 4" -m "Test-change: S-1 story 4 renames the route" -m "Why: story 4 renames the route"
+git commit -qam "Change the shared test for story 4" -m "Test-change: S-1 story 4 renames the route" -m "Why: story 4 renames the route" -m "To pass as written: w"
 expect 0 "$kit/ci/test-lock.sh" "$batch" HEAD
 git commit --amend -qm "Change the shared test for story 4"
 expect 1 "$kit/ci/test-lock.sh" "$batch" HEAD
@@ -939,10 +964,10 @@ git commit -qm "Lock the test" -m "Tests: S-1"
 base=$(git rev-parse HEAD)
 git switch -qc side
 printf "A\nb\nc\nd\ne\nf\ng\n" >"two sides test"
-git commit -qam "Change the top" -m "Test-change: S-1 top case" -m "Why: top case"
+git commit -qam "Change the top" -m "Test-change: S-1 top case" -m "Why: top case" -m "To pass as written: w"
 git switch -q main
 printf "a\nb\nc\nd\ne\nf\nG\n" >"two sides test"
-git commit -qam "Change the bottom" -m "Test-change: S-1 bottom case" -m "Why: bottom case"
+git commit -qam "Change the bottom" -m "Test-change: S-1 bottom case" -m "Why: bottom case" -m "To pass as written: w"
 git merge -q --no-ff --no-edit side
 expect 0 "$kit/ci/test-lock.sh" "$base" HEAD
 ok "test lock passes a clean merge of two announced changes to one test"
@@ -1009,7 +1034,7 @@ git commit -qm "Lock" -m "Tests: S-1"
 base=$(git rev-parse HEAD)
 git switch -qc story
 printf "y\n" >t
-git commit -qam "Change it" -m "Test-change: S-1 stronger case" -m "Why: stronger case"
+git commit -qam "Change it" -m "Test-change: S-1 stronger case" -m "Why: stronger case" -m "To pass as written: w"
 git switch -q main
 git merge -q --no-ff --no-edit -s ours story old
 expect 1 "$kit/ci/test-lock.sh" "$base" HEAD

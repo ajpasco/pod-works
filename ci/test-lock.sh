@@ -3,7 +3,9 @@ set -eu
 
 # The tests-first lock. A commit whose body has `Tests: STR-<n>` (or BUG-<n>) locks the files it adds
 # or changes, except for project check scripts under checks/. A later commit in <base>..<head> that changes or deletes a locked file needs
-# `Test-change: <id> <reason>` naming one of the stories that locked it, plus a Why: line.
+# `Test-change: <id> <reason>` naming one of the stories that locked it, plus a Why: line. A commit
+# that removes or changes a locked line also needs a To pass as written: line, unless it puts back a
+# change exactly or a later commit in the range puts it back exactly.
 # Pure additions to registries declared in the base commit are exempt. Locks are read from
 # all of <head>'s history, so a story cannot change an earlier story's tests unannounced.
 # A merge commit answers only for what it changes itself. When every side held the lock, a locked
@@ -35,6 +37,7 @@ id_pattern="(STR|BUG|S|B)-[0-9]+"
 tests_pattern="^Tests: ($id_pattern)$"
 change_pattern="^Test-change: ($id_pattern)[[:blank:]]+[^[:space:]]"
 why_pattern='^Why:[[:blank:]]*[^[:space:]]'
+written_pattern='^To pass as written:[[:blank:]]*[^[:space:]]'
 restore_pattern='^Restores: ([0-9a-f]{7,40})$'
 put_back_pattern="^Test-change: $id_pattern put back ([0-9a-f]{7,40})\$"
 kit_pattern="^Kit-change:[[:blank:]]+[^[:space:]]"
@@ -204,11 +207,11 @@ exact_put_back() {
     [[ $original == "$reversed" ]]
 }
 
-# Reads one commit's message into `locking` and `allowed`. Malformed lines are refused only in
-# commits after base; older history is read as it is.
+# Reads one commit's message into `locking`, `allowed`, `pass_written` and, for an exact put-back,
+# `put_back_target`. Malformed lines are refused only in commits after base; older history is read as it is.
 read_message() {
     local commit=$1 strict=$2 subject line why=0 restore="" put_back=""
-    locking=() allowed=()
+    locking=() allowed=() pass_written=0 put_back_target=""
     {
         IFS= read -r subject
         case $subject in
@@ -227,16 +230,19 @@ read_message() {
                 ((strict == 0)) || die "$commit has an invalid Test-change: line: $line"
             elif [[ $line =~ $why_pattern ]]; then
                 why=1
+            elif [[ $line =~ $written_pattern ]]; then
+                pass_written=1
             elif [[ $line =~ $restore_pattern ]]; then
                 restore=${BASH_REMATCH[1]}
             fi
         done
     } < <(git show -s --format="%s%n%b" "$commit")
+    if ((strict)) && [[ ${#allowed[@]} == 1 && -n $restore && $restore == "$put_back" ]] &&
+        exact_put_back "$commit" "$restore"; then
+        put_back_target=$(git rev-parse --verify "$restore^{commit}")
+        return 0
+    fi
     if ((strict && !why)) && [[ -n ${allowed[0]:-} ]]; then
-        if [[ ${#allowed[@]} == 1 && -n $restore && $restore == "$put_back" ]] &&
-            exact_put_back "$commit" "$restore"; then
-            return 0
-        fi
         die "$commit has Test-change: and requires a Why: line"
     fi
 }
@@ -265,6 +271,24 @@ for commit in $(git rev-list --reverse --topo-order -E --grep="^Tests:" "$head")
 done
 
 # 2. Every commit after base: each locked file it changes from any parent.
+# Changes that a later commit in the range puts back exactly: review ruled them invalid and the fix undid them.
+put_back_targets=" "
+for commit in $(git rev-list --reverse -E --grep="^Restores: " "$base..$head"); do
+    read_message "$commit" 1
+    [[ -z $put_back_target ]] || put_back_targets+="$put_back_target "
+done
+
+# True when a one-parent commit removes or changes a line of the locked file $1 without a
+# To pass as written: line (AGENTS.md). Only additions need just Why:. Merges keep the rules below.
+needs_written() {
+    local removed
+    ((${#parents[@]} == 1 && !pass_written)) || return 1
+    [[ -z $put_back_target && $put_back_targets != *" $commit "* ]] || return 1
+    removed=$(git --literal-pathspecs diff --no-renames --no-ext-diff --no-textconv --numstat "${parents[0]}" "$commit" -- "$1" |
+        awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
+    ((removed > 0))
+}
+
 check_paths() {
     local path index exception parent holders kept merged auto id previous only_additions
     local -a ids
@@ -299,7 +323,16 @@ check_paths() {
         done
         [[ -n ${ids[0]:-} ]] || continue
         for exception in "${allowed[@]+${allowed[@]}}"; do
-            for id in "${ids[@]}"; do canon "$id"; [[ $exception != "$id_canon" ]] || continue 3; done
+            for id in "${ids[@]}"; do
+                canon "$id"
+                [[ $exception == "$id_canon" ]] || continue
+                if needs_written "$path"; then
+                    printf "test-lock: %s removes or changes lines of %q locked by %s; requires a To pass as written: line, or keep those lines and add checks beside them\n" \
+                        "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2
+                    status=1
+                fi
+                continue 3
+            done
         done
         printf "test-lock: %s modified %q locked by %s; requires Test-change: <one of them> <reason>\n" \
             "$commit" "$path" "$(printf "%s\n" "${ids[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')" >&2

@@ -62,6 +62,12 @@ What changed for you:
   came from a commit line the lock refused or a skipped lint, and one error message took three rounds,
   fixed one screen width at a time. Role files now aim for 450 words: the tests warn past 450 and
   refuse past 600, where 400 was a hard limit.
+- **The lock refuses a rewritten test line without its explanation.** A commit that removes or changes
+  a line of a locked test now needs the `To pass as written:` line `AGENTS.md` already asked for; a
+  commit that only adds lines still needs just `Why:`, and a change a later commit puts back exactly
+  passes. Before, only the review noticed the missing line. In the auction test build, a Codex fixer
+  rewrote a locked check while adding coverage, wrote that existing checks stayed in place, and lost a
+  review round.
 - **Each review finding says how likely it is.** The reviewer now gives each finding's reason as
   what triggers it, the evidence and the harm, and a `Likely:` line with how likely it is in percent,
   so the 70% rule in `AGENTS.md` decides its label. In the auction test build, Codex reviews stated

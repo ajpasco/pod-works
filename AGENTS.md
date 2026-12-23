@@ -23,7 +23,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   If correct code could pass the test as written, the test is right: write that code instead. A story review rules on every test change; an invalid one is put back.
   - Only adding tests to a locked file, with no line removed or changed, needs just the `Why:` line.
   - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
-  - The lock refuses `Test-change:` without `Why:`, except a put-back with `Restores:`.
+  - The lock refuses `Test-change:` without `Why:`, and a removed or changed line without `To pass as written:`, except a put-back with `Restores:`.
   - Pure additions to a registry declared as `registry=path` in the trusted base's `pod.config` need no trailer. Removed or changed lines still do.
   - A weakened or invalid locked-test change is never a backlog bug.
   - A test that contradicts the PRD or another story is not a test change: hand back `blocked`; the founder decides.
