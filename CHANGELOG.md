@@ -49,10 +49,12 @@ What changed for you:
   runs on (`pull_request_target`) in new public repositories, so the lock never started and the
   protection proof's pull request sat blocked with no checks. The GitHub setup now says so before
   you choose public, then creates a repository Actions policy that allows that trigger for the lock
-  alone, with the exact command in `guides/github.md`. The proof now reads the lock's runs: one that
-  ended `startup_failure` means the policy is missing or wrong, so it is fixed and the pull request
-  closed and reopened, since such a run cannot be re-run; no run at all means asking you to switch
-  Actions off and on in the repository's settings. In the auction test builds this blocked a batch
+  alone, with the exact command in `guides/github.md`. The proof now counts only the lock's own
+  refusal on its pull request plus GitHub blocking the merge; another failing check proves nothing,
+  and the pull request stays open until both are shown. A lock that never ran is diagnosed first:
+  a run that ended `startup_failure` sends the orchestrator to compare the repository's policies
+  with the guide and fix them, then close and reopen the pull request; no run at all, with the policy
+  right, means asking you to switch Actions off and on. In the auction test builds this blocked a batch
   on 2026-12-20 and cost about 50 minutes on 2026-12-23. A public project already set up: ask the
   orchestrator to add the policy as the guide says.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or

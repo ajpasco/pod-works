@@ -6009,11 +6009,20 @@ grep -Fq "$(printf '%s' '{"name":"allow-pod-test-lock","enforcement":"active","c
 grep -q 'pull_request_target:' "$kit/templates/pod-lock.yml" || fail "the policy allows a trigger the test lock does not use"
 contains "$kit/guides/github.md" 'Keep `workflow_path` inside `conditions`: GitHub silently ignores it at the top level, and the policy then limits every workflow'
 contains "$kit/guides/github.md" 'so for public the setup also adds a repository Actions policy that allows it for the lock alone'
-contains "$kit/guides/github.md" 'A pull request blocked with no checks proves nothing'
-contains "$kit/guides/github.md" 'Fix it, then close and reopen the pull request, since such a run cannot be re-run.'
-contains "$kit/guides/github.md" 'switch Actions off and on'
 contains "$kit/guides/github.md" 'and for a public repository the Actions policy in step 3'
-ok "a public repository gets the Actions policy that lets the test lock run, and the proof explains a lock that failed to start or never ran"
+# The proof is the lock's own refusal on that pull request, in words ci/test-lock.sh really prints, and GitHub's
+# block; the cause of a lock that never ran is found before any setting is suggested or the branch is closed.
+refusal='a kit pull request into main needs Kit-change: <reason> in a commit body'
+contains "$kit/ci/test-lock.sh" "$refusal"
+contains "$kit/guides/github.md" "its \`test-lock\` job ran and failed with \`$refusal\`"
+contains "$kit/guides/github.md" '`gh pr view <number> --json mergeStateStatus` says `BLOCKED`. Another job'"'"'s failure, or the workflow'"'"'s latest runs, prove nothing.'
+contains "$kit/guides/github.md" 'Close it and delete its branch only once both are shown.'
+contains "$kit/guides/github.md" 'If the lock did not run on it, find out why before suggesting any setting: `gh run list --workflow pod-lock.yml --branch <branch>`.'
+contains "$kit/guides/github.md" 'compare them with step 3, fix a missing or wrong one, then close and reopen the pull request, since such a run cannot be re-run.'
+contains "$kit/guides/github.md" 'and the policy matches step 3, ask the founder'
+contains "$kit/guides/github.md" 'switch Actions off and on'
+lacks "$kit/guides/github.md" 'Then close it and delete its branch. A pull request'
+ok "a public repository gets the Actions policy that lets the test lock run; the proof is the lock's refusal and GitHub's block on that pull request, and a lock that never ran is diagnosed before any setting"
 
 # Where the full tests run: asked at the stories stop between the pace and the order, recorded in
 # docs/spec.md, honoured by checks/test on GitHub and by the merge step on this computer.
