@@ -58,6 +58,12 @@ What changed for you:
   that changes kit files only passes it with "placeholder: Story 0 fills this in". Every other pull
   request, and every check Story 0 has filled in, runs as before. Upgrading copies the new
   `ci/project-check.sh` and workflow.
+- **Reports no longer carry your computer's paths.** Role reports are committed with the project,
+  and models often copy the absolute paths they were given, home folder and all, into them;
+  one auction test build had them in 41 reports on its public main. Before any report is saved,
+  a role's, a `--tests` run's with its traceback, or the render check's line, `run-role` now
+  writes the project's own paths relative to it, and any other path in your home folder starting
+  with `~`. Reports already committed are unchanged.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be

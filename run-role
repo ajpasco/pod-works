@@ -83,6 +83,34 @@ config() {
         sub(/^[[:space:]]+/, \"\", value); sub(/[[:space:]]+$/, \"\", value); found = value
     } END { print found }" "${2:-$policy/pod.config}"
 }
+# Reports are committed with the project, so none keeps this computer's paths. local_paths <file> <root>...
+# rewrites the file in place: a path under a root (the project's own, as each spelling names it) becomes relative
+# to it and a root alone becomes "."; a path under the home folder starts with ~/ and the folder alone is ~. A
+# longer name that only begins like a root, such as a sibling folder, stays as it is.
+local_paths() {
+    local file=$1
+    shift
+    POD_ROOTS=$(printf '%s\n' "$@") POD_HOME=${HOME:-} LC_ALL=C awk '
+        function swap(s, root, under, alone,    out, at, c, d) {
+            sub(/\/+$/, "", root)
+            if (length(root) < 3) return s
+            out = ""
+            while ((at = index(s, root)) > 0) {
+                out = out substr(s, 1, at - 1); s = substr(s, at + length(root))
+                c = substr(s, 1, 1); d = substr(s, 2, 1)
+                if (c == "/") { out = out under; s = substr(s, 2) }
+                else if (c ~ /[A-Za-z0-9_-]/ || (c == "." && d ~ /[A-Za-z0-9_-]/)) out = out root
+                else out = out alone
+            }
+            return out s
+        }
+        BEGIN { n = split(ENVIRON["POD_ROOTS"], roots, "\n") }
+        {
+            line = $0
+            for (i = 1; i <= n; i++) line = swap(line, roots[i], "", ".")
+            print swap(line, ENVIRON["POD_HOME"], "~/", "~")
+        }' "$file" >"$file.paths" && mv -f "$file.paths" "$file"
+}
 # ./run-role --findings: what is still open in this worktree, counted with no model by the kit's
 # ci/findings.sh beside this launcher, for the orchestrator to paste unchanged before every approval
 # question (guides/founder.md).
@@ -597,7 +625,7 @@ if [[ ${1:-} == --tests ]]; then
                 { [[ -z $note ]] || printf "%s\n" "$note"; } &&
                 printf "Output: the last 200 of its %s lines at most, likely secrets removed. All of it: %s\n\n" "$total" "$output" &&
                 tail -n 200 "$output" | LC_ALL=C cut -c 1-400 | LC_ALL=C redact
-        } >"$report.part" && mv -f "$report.part" "$report"; then
+        } >"$report.part" && local_paths "$report.part" "$root" "$(pwd -P)" "$PWD" && mv -f "$report.part" "$report"; then
             if ((timed_out)); then
                 tests_line "tests for $2 stopped at its $minutes-min time limit: failed (exit 124). Report: $report"
             else
@@ -1876,6 +1904,7 @@ if [[ $role == prd ]]; then
     ((!render_told)) || notes+=("run-role: told to fix the render check's failures first")
 fi
 if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
+local_paths "$scratch/report" "$project" "$prompt_project" "$(pwd -P)" "$PWD" || :
 mv -f "$scratch/report" "$report"
 # The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
 # renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
@@ -1938,6 +1967,7 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
     fi
     printf "%s\n" "$render_note" >>"$report"
     [[ -z $screens_note ]] || printf "%s\n" "$screens_note" >>"$report"
+    local_paths "$report" "$project" "$prompt_project" "$(pwd -P)" "$PWD" || :
     status_line "$render_note"
 fi
 status_line "$status_name finished in $(minutes_since "$start_seconds") min: $(verdict_of "$report"), $(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1) USD. Report: $report"
