@@ -714,8 +714,9 @@ if [[ $role == batch-review && $launcher_ref == refs/heads/batch/adopt ]] &&
         die "branch.main is $main_branch but the installation recorded ${installed_main:-main}; restore it to review"
 fi
 if [[ $policy_commit == "$base_commit" && $base_commit != "$launcher_commit" ]]; then
-    kit_files=$(set -o pipefail; git show "$launcher_commit:ci/test-lock.sh" | bash -s -- --kit-paths) ||
-        die "cannot list kit paths for $launcher_ref"
+    # Read the whole script before running it: piped in, it can exit before git has sent it all.
+    lock_script=$(git show "$launcher_commit:ci/test-lock.sh") || die "cannot list kit paths for $launcher_ref"
+    kit_files=$(bash -c "$lock_script" test-lock --kit-paths) || die "cannot list kit paths for $launcher_ref"
     [[ -n $kit_files ]] || die "no kit paths listed for $launcher_ref"
     kit_paths=()
     while IFS= read -r path; do kit_paths+=(":(top,literal)$path"); done <<<"$kit_files"

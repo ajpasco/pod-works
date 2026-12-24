@@ -45,6 +45,11 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **A review no longer fails at random with "cannot list kit paths".** When a review checked a kit
+  change, `run-role` piped the lock script from git straight into `bash`. The script answers from its
+  first lines and exits, so git could still be sending the rest and fail with a broken pipe; a pull
+  request run failed this way on 2026-12-24 while the same commit passed on push. `run-role` now reads
+  the whole script first, then runs it.
 - **A kit change can reach main before Story 0.** The test, lint and types checks run the starter
   scripts `init` puts in `checks/`, which fail until Story 0 fills them in, and GitHub requires all
   three on main with no bypass. So a pull request that changed only kit files, such as removing one
