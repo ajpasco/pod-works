@@ -156,9 +156,11 @@ verdict_of() {
 }
 # The design check, counted per screenshot from the kit's own records: each PNG in .pod/screenshots/prd as it is now
 # is judged by the newest finished design-check report whose run-role line saw it reach the model as it is now, and
-# stays open while that report holds a sure medium finding on it. A later report about other screenshots resolves
-# nothing; a redrawn one is judged again. Prints the screenshots opened, all of them and those still with a finding,
-# then each report holding one. Fails when there are no screenshots.
+# stays open while that report holds a sure medium finding on it ("Sure" and a path in backticks read too). A later
+# report about other screenshots resolves nothing; a redrawn one is judged again. A changes report still judging a
+# screenshot with no sure medium finding that can be read is shown for inspection, never passed. Prints the screenshots
+# opened, all of them, those still with a finding and the reports that cannot be read, then each report holding one or
+# unread. Fails when there are no screenshots.
 design_state() {
     local names=() name hash report i=0
     local -a reports=()
@@ -179,24 +181,28 @@ design_state() {
     awk -v shots="$work/shots" '
         FNR == 1 { body = 0; rep[++r] = FILENAME }
         /^---[[:space:]]*$/ { body = 1; next }
-        !body { next }
+        !body { if (/^verdict:[[:blank:]]*[Cc]hanges/ && !(FILENAME in verdict)) changes[FILENAME] = 1; if (/^verdict:/) verdict[FILENAME] = 1; next }
         /^run-role: screenshots opened: / { seen[FILENAME] = substr($0, 31) }
         /^- / && split($0, f, "|") >= 6 {
-            shot = f[3]; sub(/^[ \t]+/, "", shot); sub(/[ \t]+$/, "", shot); sub(/.*\//, "", shot)
-            sure = f[6]; gsub(/[ \t]/, "", sure)
-            if (f[5] ~ /[Mm]edium/ && sure == "sure") open[FILENAME, shot] = 1
+            shot = f[3]; sub(/^[ \t`]+/, "", shot); sub(/[ \t`]+$/, "", shot); sub(/.*\//, "", shot)
+            sure = tolower(f[6]); gsub(/[ \t`]/, "", sure)
+            if (tolower(f[5]) ~ /medium/ && sure == "sure") { open[FILENAME, shot] = 1; rows[FILENAME] = 1 }
         }
         END {
             for (i = 1; i <= r; i++) { n = split(seen[rep[i]], w, " "); for (j = 1; j <= n; j++) judge[w[j]] = rep[i] }
             while ((getline s < shots) > 0) {
                 total++
                 if (!(s in judge)) continue
-                opened++; name = s; sub(/@[^@]*$/, "", name)
+                opened++; name = s; sub(/@[^@]*$/, "", name); current[judge[s]] = 1
                 if (!((judge[s], name) in open)) continue
                 bad++
                 if (!(judge[s] in listed)) { listed[judge[s]] = 1; list[++k] = judge[s] }
             }
-            printf "%d %d %d\n", opened, total, bad
+            for (i = 1; i <= r; i++) if ((rep[i] in current) && (rep[i] in changes) && !(rep[i] in rows)) {
+                unread++
+                if (!(rep[i] in listed)) { listed[rep[i]] = 1; list[++k] = rep[i] }
+            }
+            printf "%d %d %d %d\n", opened, total, bad, unread
             for (i = 1; i <= k; i++) print list[i]
         }' ${reports[@]+"${reports[@]}"} </dev/null
 }
@@ -230,13 +236,15 @@ for role in prd-check design-check spec-check batch-review qa; do
     done | sort -r)
     a="A"
     if [[ $role == design-check ]] && design_state >"$work/design"; then
-        read -r opened total bad <"$work/design"
+        read -r opened total bad unread <"$work/design"
         if ((opened < total)); then said="${said:+$said; }$label incomplete, opened $opened of $total screenshots"
         elif ((bad)); then said="${said:+$said; }$label found problems on $bad of $total screenshots"
+        elif ((unread == 1)); then said="${said:+$said; }$label has a changes report the kit cannot read, shown for inspection"
+        elif ((unread)); then said="${said:+$said; }$label has $unread changes reports the kit cannot read, shown for inspection"
         else said="${said:+$said; }$label passed"; fi
-        # The page shows each report still holding a finding, else the newest finished one.
+        # The page shows each report still holding a finding or unread, else the newest finished one.
         while IFS= read -r report; do printf '%s\tchanges\t%s\n' "$label" "$report" >>"$work/checks"; done < <(sed 1d "$work/design")
-        if ((!bad)) && [[ -n $finished ]]; then printf '%s\t%s\t%s\n' "$label" "$(verdict_of "$finished")" "$finished" >>"$work/checks"; fi
+        if ((!bad && !unread)) && [[ -n $finished ]]; then printf '%s\t%s\t%s\n' "$label" "$(verdict_of "$finished")" "$finished" >>"$work/checks"; fi
         [[ -z $finished ]] || a="A newer"
     elif [[ -n $finished ]]; then
         verdict=$(verdict_of "$finished")

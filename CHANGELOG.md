@@ -54,12 +54,18 @@ What changed for you:
   recorded view is not enough, as Codex records one even when the image never reaches the model;
   contact sheets and images of screenshots the run was not given never count. The first run is
   given every screenshot; one that misses some is `incomplete`, names them, and keeps the credit for
-  those it opened, and each retry gets at most 40 of those left. A run that opens none, or whose
-  record the kit cannot read, stops the check until the screenshots change, so the orchestrator
-  shows you what is left instead of looping. Each screenshot is counted by its content, so one
+  those it opened. Every later run on the same screenshots gets at most 40 of those left, after a
+  run stopped at its time limit too. The check stops after three runs on the same screenshots, or
+  sooner when a run opens none or the kit cannot read its record, and you are shown how many were
+  opened, what the runs cost and what is left, never "passed". A run you approve after a stop,
+  recorded under `## Founder's words`, on another provider or the same one, goes ahead and counts
+  as one more, so the check stops again after it. The model may fetch several screenshots in one
+  tool call but judges each one separately. Each screenshot is counted by its content, so one
   redrawn at the same path is checked again. The findings summary counts per screenshot: "design
   check incomplete, opened 40 of 380 screenshots", or problems still open from any batch, so a
-  passing last batch no longer hides an earlier one's findings. The PRD revision is told of the
+  passing last batch no longer hides an earlier one's findings; a finding marked "Sure" or with its
+  path in backticks counts, and a `changes` report with no finding the kit can read is shown to you,
+  never passed. The PRD revision is told of the
   latest PRD check's problems, and of design findings only once every screenshot was opened, and
   only those on screenshots the kit saw opened. The kit counts opening; whether the model judged
   what it opened is the report's to show. Codex runs the design check on Sol at xhigh. Reports from

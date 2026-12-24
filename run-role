@@ -1277,14 +1277,18 @@ fi
 # runs on one state of the founder's words, then the loop stops for the founder; a change they ask for is
 # recorded there and starts a new budget. Each prd report names the state it drew from.
 render_told=0 render_tried=0 words_id=""
-if [[ $role == prd ]]; then
-    # The section's words, not its spacing: each line trimmed, runs of spaces and tabs as one, blank lines dropped.
-    # Its heading may have a straight or a curly apostrophe (U+2019 or U+02BC), compared as bytes in any locale.
-    words_id=$(LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
+# founder_words: one hash of docs/prd.md's ## Founder's words, by its words, not its spacing: each line trimmed, runs
+# of spaces and tabs as one, blank lines dropped. Its heading may have a straight or a curly apostrophe (U+2019 or
+# U+02BC), compared as bytes in any locale.
+founder_words() {
+    LC_ALL=C awk -v q1="'" -v q2="$(printf '\342\200\231')" -v q3="$(printf '\312\274')" '
         /^## / { p = index($0, "## Founder" q1 "s words") == 1 || index($0, "## Founder" q2 "s words") == 1 ||
                      index($0, "## Founder" q3 "s words") == 1; next }
         p { gsub(/[ \t\r]+/, " "); sub(/^ /, ""); sub(/ $/, ""); if ($0 != "") print }' docs/prd.md 2>/dev/null |
-        git hash-object --stdin)
+        git hash-object --stdin
+}
+if [[ $role == prd ]]; then
+    words_id=$(founder_words)
     drawn=0
     while IFS= read -r past; do
         grep -qxF "run-role: founder's words $words_id" "$past" || break
@@ -1331,28 +1335,31 @@ design_coverage() {
     done
     capture_set=$(printf '%s' "$capture_set" | git hash-object --stdin | cut -c1-12)
 }
-# design-check is given every screenshot no design-check opened as it is now, so the first run covers them all. A
-# retry, after an incomplete run on the same capture (every name and content as then), gets at most 40 of those left.
-# After a run that opened none it was given, or whose provider record could not be read, the kit stops until the
-# capture changes.
-shot_names=() shot_hashes=() shots_left=() given=() shots_done=0 credited=" " capture_set=""
+# design-check is given every screenshot no design-check opened as it is now. The first run on a capture set (every
+# name and content as then) gets them all; each later run on it, whatever the last verdict, a time limit included,
+# gets at most 40 of those left. The kit stops after the third run on one capture set, or sooner after a run that
+# opened none it was given or whose provider record could not be read. A stop holds until the capture changes or the
+# founder's words do: a run the founder approves, recorded there, a change of provider included, goes ahead and counts
+# as one more, so the next stop follows it.
+shot_names=() shot_hashes=() shots_left=() given=() shots_done=0 credited=" " capture_set="" same_runs=()
 if [[ $role == design-check && -n ${fresh:-} ]]; then
     design_coverage
-    last_design="" same_capture=0
-    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do [[ ! -f $past || -L $past ]] || last_design=$past; done
-    if [[ -n $last_design && $(sed -n 's/^run-role: capture set //p' "$last_design" | tail -n 1) == "$capture_set" ]]; then
-        same_capture=1
+    words_id=$(founder_words)
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
+        [[ -f $past && ! -L $past && $(sed -n 's/^run-role: capture set //p' "$past" | tail -n 1) == "$capture_set" ]] || continue
+        same_runs+=("$past")
+    done
+    if ((${#same_runs[@]})); then
+        last_design=${same_runs[${#same_runs[@]} - 1]}
         halted=$(sed -n 's/^run-role: design check stopped: //p' "$last_design" | tail -n 1)
-        [[ -z $halted ]] || die "the last design-check stopped: $halted No screenshot changed since: show the founder what is left."
+        if [[ -n $halted ]] && grep -qxF "run-role: founder's words $words_id" "$last_design"; then
+            die "the last design-check stopped: $halted Neither a screenshot nor the founder's words changed since: show the founder its coverage, cost and what is left ($last_design). A run they approve, recorded under ## Founder's words, goes ahead and counts as one more."
+        fi
     fi
     ((${#shots_left[@]})) || die "design-check has opened each screenshot in .pod/screenshots/prd as it is now: nothing is left until prd or the render check changes one."
-    if ((same_capture)) && [[ $(verdict_of "$last_design") == incomplete* ]]; then
-        given=("${shots_left[@]:0:40}")
-    else
-        given=("${shots_left[@]}")
-    fi
+    if ((${#same_runs[@]})); then given=("${shots_left[@]:0:40}"); else given=("${shots_left[@]}"); fi
     list=$(printf ', %s' "${given[@]}")
-    prompt="$prompt Open each screenshot named here with your image tool, one at a time, and judge it fully, besides rechecking earlier findings: ${list#, }. The kit counts the images that reach you: a run that misses one is incomplete."
+    prompt="$prompt Open each screenshot named here with your image tool and judge it fully, besides rechecking earlier findings: ${list#, }. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts the images that reach you: a run that misses one is incomplete."
     later=$((${#shots_left[@]} - ${#given[@]}))
     ((later == 0)) || prompt="$prompt Later runs get the other $later."
 fi
@@ -1492,8 +1499,9 @@ if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
 # The next prd run is told of prd-check's findings on these words, then, once design-check has opened every screenshot
-# as it is now, of each sure medium finding it made on a screenshot the kit saw it open, in reports since the mockup.
-# A report with no record of what it opened tells it nothing.
+# as it is now, of each sure medium finding it made on a screenshot the kit saw it open, in reports since the mockup,
+# and of a changes report in which no sure medium finding can be read ("Sure" and a path in backticks are read). A
+# report with no record of what it opened tells it nothing.
 if [[ $role == prd ]]; then
     checked=""
     for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || checked=$past; done
@@ -1507,13 +1515,14 @@ if [[ $role == prd && -f docs/mockup.html ]]; then
     for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
         ((${#shot_names[@]} && !${#shots_left[@]})) || break
         [[ -f $past && ! -L $past && $past -nt docs/mockup.html ]] || continue
-        case $(verdict_of "$past") in pass*|changes*|incomplete*) ;; *) continue ;; esac
+        past_verdict=$(verdict_of "$past")
+        case $past_verdict in pass*|changes*|incomplete*) ;; *) continue ;; esac
         seen=$(sed -n 's/^run-role: screenshots opened: //p' "$past" | tail -n 1)
-        if [[ -n $seen ]] && awk -v seen=" $seen" '/^- / && split($0, f, "|") >= 6 {
-                shot = f[3]; sub(/^[ \t]+/, "", shot); sub(/[ \t]+$/, "", shot); sub(/.*\//, "", shot)
-                sure = f[6]; gsub(/[ \t]/, "", sure)
-                if (f[5] ~ /[Mm]edium/ && sure == "sure" && index(seen, " " shot "@")) found = 1
-            } END { exit !found }' "$past"; then
+        if [[ -n $seen ]] && awk -v seen=" $seen" -v changes="${past_verdict%%[!a-z]*}" '/^- / && split($0, f, "|") >= 6 {
+                shot = f[3]; sub(/^[ \t`]+/, "", shot); sub(/[ \t`]+$/, "", shot); sub(/.*\//, "", shot)
+                sure = tolower(f[6]); gsub(/[ \t`]/, "", sure)
+                if (tolower(f[5]) ~ /medium/ && sure == "sure") { rows++; if (index(seen, " " shot "@")) found = 1 }
+            } END { exit !(found || (changes == "changes" && !rows)) }' "$past"; then
             looked="$looked, \"$prompt_project/$past\""
         fi
     done
@@ -2013,23 +2022,29 @@ if [[ $role == design-check && -n ${fresh:-} ]]; then
     for ((i = 0; i < ${#shot_names[@]}; i++)); do
         [[ $opened != *" ${shot_names[i]} "* ]] || record="$record ${shot_names[i]}@${shot_hashes[i]}"
     done
-    notes+=("run-role: screenshots opened: ${record# }" "run-role: capture set $capture_set")
+    notes+=("run-role: screenshots opened: ${record# }" "run-role: capture set $capture_set" "run-role: founder's words $words_id")
+    halt="" counted=0
     case $verdict in
         pass*|changes*|incomplete*)
-            so_far=$((shots_done + credit))
-            if ((!evidence)); then
-                notes+=("run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts.")
-            elif ((!credit)); then
-                notes+=("run-role: design check stopped: it opened none of the ${#given[@]} screenshots it was given.")
-            fi ;;
+            so_far=$((shots_done + credit)) counted=1
+            if ((!evidence)); then halt="the provider's record of the images that reached the model could not be read, so none counts."
+            elif ((!credit)); then halt="it opened none of the ${#given[@]} screenshots it was given."; fi ;;
         *) so_far=$shots_done ;;
     esac
+    runs=$((${#same_runs[@]} + 1))
+    if [[ -z $halt ]] && ((runs >= 3 && so_far < ${#shot_names[@]})); then halt="$runs runs on these screenshots, the most before the founder decides."; fi
     if ((so_far == ${#shot_names[@]})); then
         coverage="design check opened all ${#shot_names[@]} screenshots."
-    elif ((evidence && credit)) || [[ $verdict != pass* && $verdict != changes* && $verdict != incomplete* ]]; then
+    elif [[ -z $halt ]]; then
         coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots; run it again for the other $((${#shot_names[@]} - so_far))."
     else
-        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots, and stopped: show the founder what is left."
+        # What these runs cost, a run with no recorded cost making it a floor, and the screenshots left.
+        spent=$(for past in ${same_runs[@]+"${same_runs[@]}"} "$scratch/usage"; do sed -n 's/^cost_usd: *//p' "$past" | head -n 1; done |
+            awk '$1 ~ /^[0-9]+([.][0-9]+)?$/ && NF == 1 { s += $1; next } { u = 1 } END { printf "%s%.2f USD", u ? "at least " : "", s }')
+        left=""
+        for name in "${shots_left[@]}"; do ((counted)) && [[ $opened == *" $name "* ]] || left="$left $name"; done
+        notes+=("run-role: design check stopped: $halt" "run-role: screenshots left:$left")
+        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots, and stopped after $runs runs on these, $spent in all: show the founder what is left."
     fi
     notes+=("run-role: $coverage")
 fi

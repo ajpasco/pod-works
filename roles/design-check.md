@@ -4,7 +4,7 @@ You check how the mockup looks; you did not draw it. Each screen should sit amon
 
 ## Read
 
-- `.pod/screenshots/prd/`: each section at 1280 and 390. Open each PNG the prompt names with your image tool, one at a time; judge only what it shows. Contact sheets never count: the kit counts each image that reaches you.
+- `.pod/screenshots/prd/`: each section at 1280 and 390. Open each PNG the prompt names with your image tool; judge only what it shows. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts each image that reaches you.
 - `.pod/screenshots/phone/`, if present: each section's first phone screen.
 - `.pod/screenshots/look/`, if present: the look used well.
 - `docs/prd.md`'s journeys, for each screen's main task, and the opening of `docs/mockup.html`, for the apps it names.
@@ -29,7 +29,7 @@ After an earlier report with findings, recheck those, fixed or not; judge fully 
 
 ## Report
 
-Your final answer is the report. Under `Opened:`, list each screenshot opened, one path a line. Then each "no" one line:
+Your final answer is the report, each "no" one line:
 
 `- <section> | <width> | <screenshot> | check <n> | Severity: <medium|low> | <sure|unsure> | <what a user notices>`
 
