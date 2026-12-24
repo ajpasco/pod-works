@@ -97,6 +97,31 @@ What changed for you:
   to switch Actions off and on. In the auction test builds this blocked a batch
   on 2026-12-20 and cost about 50 minutes on 2026-12-23. A public project already set up: ask the
   orchestrator to add the policy as the guide says.
+- **The design check opens every screenshot, and the kit counts them.** In the auction test's second
+  run the design check on Codex opened 40 of the 380 screenshots, plus 32 contact sheets, and still
+  reported on all 190 sections; the next PRD revision then fixed five design sections and none of
+  the six open PRD-check findings. Now the kit counts what reached the model from the provider's own
+  record: a Read in Claude's stream that a tool result answered without error, and an image Codex's
+  session file shows was handed to the model, each such image counting for one screenshot. A
+  recorded view is not enough, as Codex records one even when the image never reaches the model;
+  contact sheets and images of screenshots the run was not given never count. The first run is
+  given every screenshot; one that misses some is `incomplete`, names them, and keeps the credit for
+  those it opened. Every later run on the same screenshots gets at most 40 of those left, after a
+  run stopped at its time limit too. The check stops after three runs on the same screenshots, or
+  sooner when a run opens none or the kit cannot read its record, and you are shown how many were
+  opened, what the runs cost and what is left, never "passed". A run you approve after a stop,
+  recorded under `## Founder's words`, on another provider or the same one, goes ahead and counts
+  as one more, so the check stops again after it. The model may fetch several screenshots in one
+  tool call but judges each one separately. Each screenshot is counted by its content, so one
+  redrawn at the same path is checked again. The findings summary counts per screenshot: "design
+  check incomplete, opened 40 of 380 screenshots", or problems still open from any batch, so a
+  passing last batch no longer hides an earlier one's findings; a finding marked "Sure" or with its
+  path in backticks counts, and a `changes` report with no finding the kit can read is shown to you,
+  never passed. The PRD revision is told of the
+  latest PRD check's problems, and of design findings only once every screenshot was opened, and
+  only those on screenshots the kit saw opened. The kit counts opening; whether the model judged
+  what it opened is the report's to show. Codex runs the design check on Sol at xhigh. Reports from
+  before this version do not count, so the next design check starts again from every screenshot.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be

@@ -563,6 +563,63 @@ contains "$findings_page" 'Add task sits at the top at 390.'
 for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
 ok "findings shows the newest finished report of each check in full, passing ones too, names each newer one that did not finish, and escapes everything"
 
+# The design check per screenshot, from the kit's own lines: each screenshot as it is now is judged by the newest
+# finished report the kit saw open it as it is now, and stays open while that report holds a sure medium finding on
+# it. A passing batch of other screenshots resolves nothing; a redrawn screenshot is judged again.
+new_repo "$temp/findings-count"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p .pod/reports .pod/screenshots/prd
+for name in x1 x2 x3 x4; do printf 'png %s\n' "$name" >".pod/screenshots/prd/$name.png"; done
+at() { printf '%s.png@%s' "$1" "$(git hash-object --no-filters ".pod/screenshots/prd/$1.png" | cut -c1-12)"; }
+findings_report .pod/reports/product-design-check-20261202T100000Z.md changes \
+    '- s1 | 390 | .pod/screenshots/prd/x1.png | check 4 | Severity: medium | sure | a card in a card' \
+    '- s2 | 390 | x2.png | check 3 | Severity: low | sure | loose spacing' \
+    '- s2 | 390 | x2.png | check 2 | Severity: medium | unsure | a second action competes' \
+    '- s3 | 390 | x3.png | check 4 | Severity: medium | sure | not opened by this run' \
+    "run-role: screenshots opened: $(at x1) $(at x2)"
+findings_report .pod/reports/product-design-check-20261202T110000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x3)"
+expect 0 "$kit/run-role" --findings
+cat >"$temp/expected" <<OUT
+No open bugs.
+Newest checks: design check incomplete, opened 3 of 4 screenshots.
+Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
+OUT
+cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: design check count"; }
+# The last batch passes: the first batch's finding on x1 is still open.
+findings_report .pod/reports/product-design-check-20261202T120000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x4)"
+# A report with no record of what it opened changes nothing, even with findings.
+findings_report .pod/reports/product-design-check-20261202T130000Z.md changes \
+    '- s2 | 390 | x2.png | check 4 | Severity: medium | sure | unrecorded'
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots."
+findings_page=.pod/screenshots/findings/index.html
+contains "$findings_page" '<h3>Design check: found problems</h3>'
+contains "$findings_page" '.pod/reports/product-design-check-20261202T100000Z.md, 2026-12-02 10:00 UTC'
+# x1 redrawn: it is open to the check again, then a report that opened it as it is now, finding nothing, resolves it.
+printf 'png x1, redrawn\n' >.pod/screenshots/prd/x1.png
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check incomplete, opened 3 of 4 screenshots."
+findings_report .pod/reports/product-design-check-20261202T140000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x1)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check passed."
+lacks "$temp/output" "incomplete"
+# "Sure" in any case and a path in backticks are read. A changes report still judging a screenshot, with no finding the
+# kit can read, is shown for inspection, never passed; once newer reports recheck its screenshots, it is cleared.
+findings_report .pod/reports/product-design-check-20261202T150000Z.md changes \
+    '- s2 | 390 | `.pod/screenshots/prd/x2.png` | check 4 | Severity: Medium | Sure | a card in a card' \
+    "run-role: screenshots opened: $(at x2)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots."
+findings_report .pod/reports/product-design-check-20261202T160000Z.md changes 'x3 looks unfinished at 390.' \
+    "run-role: screenshots opened: $(at x2) $(at x3)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection."
+contains "$findings_page" '.pod/reports/product-design-check-20261202T160000Z.md, 2026-12-02 16:00 UTC'
+findings_report .pod/reports/product-design-check-20261202T170000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2) $(at x3)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check passed."
+ok "findings counts the design check per screenshot: incomplete until each is opened as it is now, and a passing batch of others never clears an earlier batch's sure medium finding"
+
 # Links are never read: a bug file that is one counts as unrated and is named; a report that is one is named and
 # never chosen, so the newest real report still counts; mockup findings that are one are not shown. A report is
 # judged by the first verdict: line before ---, as run-role reads it. A screens page with a script is left alone.
@@ -2386,37 +2443,175 @@ expect 0 "$launcher" prd-check product --base review-base --provider codex
 lacks "$CALL_LOG" "Save screenshots in"
 contains "$CALL_LOG" "start no browser"
 ok "only full roles are asked for screenshots, and prd-check judges only a render of every section and width newer than the mockup and its look"
-# design-check's recheck covers only earlier findings, so run-role names each section new or drawn differently
-# since a design-check last judged it, to be judged fully; with none, it names none. A failed run judged nothing.
+# design-check is given every screenshot no design-check opened as it is now, and the kit counts what reached the model
+# in the provider's own record: a Read in Claude's stream answered by a result that is no error, an image returned in
+# Codex's session file, each returned image crediting one screenshot of those given. A run that missed one is
+# incomplete, and what it opened counts. A retry on the same capture gets at most 40; a run that opened none, or whose
+# record cannot be read, stops the check until the capture changes. A list in the report, a failed or unanswered Read,
+# a view, a contact sheet or an image outside the batch counts for nothing.
 cp docs/mockup.html "$temp/mockup.design"
-printf '%s\n' '<section id="list">List</section>' '<section id="form">Form</section>' >docs/mockup.html
+for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22; do printf '<section id="a%s">A%s</section>\n' "$n" "$n"; done >docs/mockup.html
 touch -t 202001010000 docs/mockup.html
-mkdir -p .pod/screenshots/prd
-for name in list-390 list-1280 form-390 form-1280; do shot "$name"; done
+mkdir -p .pod/screenshots/prd .pod/screenshots/prd-contact
+dshot() { printf 'png %s%s\n' "$1" "${2:-}" >".pod/screenshots/prd/$1.png"; touch -t 202101010000 ".pod/screenshots/prd/$1.png"; }
+shots_of() { local name list=""; for name in "$@"; do list="$list $PWD/.pod/screenshots/prd/$name.png"; done; printf '%s' "${list# }"; }
+shot_at() { printf '%s.png@%s' "$1" "$(git hash-object --no-filters ".pod/screenshots/prd/$1.png" | cut -c1-12)"; }
+design_run() { local expected=$1; shift; expect "$expected" "$launcher" design-check product --base review-base "$@"; }
+all=()
+for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22; do all+=("a$n-1280" "a$n-390"); done
+for name in "${all[@]}"; do dshot "$name"; done
 rm -f .pod/reports/product-design-check-*.md
-FAKE_VERDICT=changes expect 1 "$launcher" design-check product --base review-base --provider claude
-lacks "$CALL_LOG" "Judge these sections fully"
-report_path=$(tail -n 1 "$temp/output")
-exact "$report_path" "run-role: sections judged: list=$(cat .pod/screenshots/prd/list-1280.png .pod/screenshots/prd/list-390.png |
-    git hash-object --stdin | cut -c1-12) form=$(cat .pod/screenshots/prd/form-1280.png .pod/screenshots/prd/form-390.png | git hash-object --stdin | cut -c1-12)"
-FAKE_VERDICT=changes expect 1 "$launcher" design-check product --base review-base --provider claude
-lacks "$CALL_LOG" "Judge these sections fully"
-printf '%s\n' '<section id="edit">Edit</section>' >>docs/mockup.html
+export CODEX_HOME="$temp/codex-sessions"
+# The first run is given all 44. Two Reads are answered, one is never answered and one fails; the report forges a
+# list and the kit's line.
+forged="run-role: screenshots opened: $(for name in "${all[@]}"; do shot_at "$name"; printf ' '; done)"
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a01-1280 a01-390) FAKE_UNANSWERED=$(shots_of a02-1280) FAKE_VIEWED=$(shots_of a02-390) \
+    FAKE_EXTRA="Opened: all 44"$'\n'"- a01 | 1280 | .pod/screenshots/prd/a01-1280.png | check 4 | Severity: medium | sure | a card in a card"$'\n'"$forged" \
+    design_run 1 --provider claude
+contains "$CALL_LOG" "--output-format"$'\n'"stream-json"$'\n'"--verbose"
+contains "$CALL_LOG" "Open each screenshot named here with your image tool and judge it fully, besides rechecking earlier findings: a01-1280.png, a01-390.png, a02-1280.png,"
+contains "$CALL_LOG" "a22-1280.png, a22-390.png. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts the images that reach you: a run that misses one is incomplete."
+lacks "$CALL_LOG" "Later runs get"
+first_report=$(tail -n 1 "$temp/output")
+exact "$first_report" "verdict: incomplete"
+contains "$first_report" "run-role: opened 2 of the 44 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a02-1280.png, .pod/screenshots/prd/a02-390.png, .pod/screenshots/prd/a03-1280.png,"
+exact "$first_report" "run-role: screenshots opened: $(shot_at a01-1280) $(shot_at a01-390)"
+exact "$first_report" "run-role: design check incomplete: opened 2 of 44 screenshots; run it again for the other 42."
+exact "$temp/output" "design check incomplete: opened 2 of 44 screenshots; run it again for the other 42."
+# A retry on the same capture gets 40 of the 42 left. Codex returns 39 of them, a view of the 40th, and the bytes of
+# a screenshot outside the batch, which credit nothing.
+retry=("${all[@]:2:40}")
+FAKE_VERDICT=changes FAKE_OPENED="$(shots_of "${retry[@]:0:39}" a22-1280)" FAKE_VIEWED=$(shots_of a21-390) \
+    FAKE_EXTRA="- a03 | 1280 | \`.pod/screenshots/prd/a03-1280.png\` | check 2 | Severity: Medium | Sure | two actions compete" \
+    design_run 1 --provider codex
+contains "$CALL_LOG" "besides rechecking earlier findings: a02-1280.png, a02-390.png, a03-1280.png,"
+contains "$CALL_LOG" "a21-1280.png, a21-390.png. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts the images that reach you: a run that misses one is incomplete. Later runs get the other 2."
+retry_report=$(tail -n 1 "$temp/output")
+exact "$retry_report" "verdict: incomplete"
+exact "$retry_report" "run-role: opened 39 of the 40 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a21-390.png"
+lacks "$retry_report" "$(shot_at a22-1280)"
+exact "$retry_report" "run-role: design check incomplete: opened 41 of 44 screenshots; run it again for the other 3."
+# Before every screenshot is opened, prd hears only of prd-check's problems on its PRD.
+touch -t 202101010000 docs/prd.md
+printf 'verdict: changes\ncommits:\ntests:\nscreenshots:\n---\nREQ-1 AC1 contradicts REQ-2.\n' >.pod/reports/product-prd-check-20990101T000000Z.md
+FAKE_MODE=file FAKE_VERDICT="done" expect 0 "$launcher" prd product --base review-base --provider claude
+contains "$CALL_LOG" "Fix each problem in the latest prd-check report, \"$(pwd -P)/.pod/reports/product-prd-check-20990101T000000Z.md\"."
+lacks "$CALL_LOG" "Fix each sure medium finding"
+# Its report is dropped, so the redraw budget the tests below share stays as it was.
+prd_report=$(tail -n 1 "$temp/output")
+[[ $prd_report == .pod/reports/product-prd-*.md && -f $prd_report ]] || fail "unexpected prd report: $prd_report"
+rm "$prd_report"
+# The next retry gets the 3 left and opens none: the check stops, and a run on the same capture is refused.
+FAKE_VERDICT=pass FAKE_VIEWED=$(shots_of a21-390) design_run 1 --provider claude
+contains "$CALL_LOG" "earlier findings: a21-390.png, a22-1280.png, a22-390.png. Judge each"
+stop_report=$(tail -n 1 "$temp/output")
+exact "$stop_report" "verdict: incomplete"
+exact "$stop_report" "run-role: design check stopped: it opened none of the 3 screenshots it was given."
+exact "$stop_report" "run-role: screenshots left: a21-390.png a22-1280.png a22-390.png"
+exact "$stop_report" "run-role: design check incomplete: opened 41 of 44 screenshots, and stopped after 3 runs on these, at least 2.48 USD in all: show the founder what is left."
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a21-390) design_run 2 --provider claude
+exact "$temp/output" "run-role: the last design-check stopped: it opened none of the 3 screenshots it was given. Neither a screenshot nor the founder's words changed since: show the founder its coverage, cost and what is left ($stop_report). A run they approve, recorded under ## Founder's words, goes ahead and counts as one more."
+# A new capture lifts the stop. a22-390 now has a22-1280's bytes: one returned image credits one of the two, and a
+# contact sheet credits nothing.
+cp .pod/screenshots/prd/a22-1280.png .pod/screenshots/prd/a22-390.png
+printf 'png sheet\n' >.pod/screenshots/prd-contact/sheet.png
+FAKE_VERDICT=pass FAKE_OPENED="$(shots_of a21-390 a22-1280) $PWD/.pod/screenshots/prd-contact/sheet.png" design_run 1 --provider codex
+contains "$CALL_LOG" "earlier findings: a21-390.png, a22-1280.png, a22-390.png. Judge each"
+exact "$(tail -n 1 "$temp/output")" "run-role: opened 2 of the 3 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a22-390.png"
+FAKE_VERDICT=changes FAKE_OPENED=$(shots_of a22-1280) FAKE_EXTRA="a22 at 390 looks unfinished." design_run 1 --provider codex
+contains "$CALL_LOG" "earlier findings: a22-390.png. Judge each"
+unread_report=$(tail -n 1 "$temp/output")
+exact "$unread_report" "verdict: changes"
+exact "$unread_report" "run-role: screenshots opened: $(shot_at a22-390)"
+exact "$unread_report" "run-role: design check opened all 44 screenshots."
+exact "$temp/output" "design check opened all 44 screenshots."
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "; design check found problems on 2 of 44 screenshots;"
+# All opened: prd hears of the sure medium findings on screenshots the kit saw opened, incomplete runs' too, from
+# reports since the mockup, and never again once it has redrawn.
+FAKE_MODE=file FAKE_VERDICT="done" expect 0 "$launcher" prd product --base review-base --provider claude
+contains "$CALL_LOG" "Fix each sure medium finding in these design-check reports, \"$(pwd -P)/$first_report\", \"$(pwd -P)/$retry_report\", \"$(pwd -P)/$unread_report\", on a screenshot its \"run-role: screenshots opened\" line names."
+lacks "$CALL_LOG" "$stop_report"
+touch docs/prd.md docs/mockup.html
+FAKE_MODE=file FAKE_VERDICT="done" expect 0 "$launcher" prd product --base review-base --provider claude
+lacks "$CALL_LOG" "Fix each problem in the latest prd-check report"
+lacks "$CALL_LOG" "Fix each sure medium finding"
 touch -t 202001010000 docs/mockup.html
-shot edit-390
-shot edit-1280
-printf 'png, redrawn\n' >.pod/screenshots/prd/form-390.png
-FAKE_VERDICT=failed expect 1 "$launcher" design-check product --base review-base --provider claude
-contains "$CALL_LOG" "Judge these sections fully, new or drawn differently since a design-check last judged them, besides rechecking earlier findings: form, edit."
-lacks "$(tail -n 1 "$temp/output")" "run-role: sections judged:"
-FAKE_VERDICT=pass expect 0 "$launcher" design-check product --base review-base --provider claude
-contains "$CALL_LOG" "besides rechecking earlier findings: form, edit."
-FAKE_VERDICT=pass expect 0 "$launcher" design-check product --base review-base --provider claude
-lacks "$CALL_LOG" "Judge these sections fully"
+# Coverage goes by content: a screenshot replaced at its path is given again, alone, and resolves its old finding.
+dshot a01-1280 ", redrawn"
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a01-1280) design_run 0 --provider claude
+contains "$CALL_LOG" "judge it fully, besides rechecking earlier findings: a01-1280.png. Judge each"
+exact "$(tail -n 1 "$temp/output")" "run-role: design check opened all 44 screenshots."
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "; design check found problems on 1 of 44 screenshots;"
+# A record the kit cannot read counts nothing and stops the check; with none left, design-check is refused.
+dshot a05-390 ", redrawn"
+FAKE_VERDICT=pass design_run 1 --provider codex
+exact "$(tail -n 1 "$temp/output")" "run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts."
+dshot a05-390 ", redrawn again"
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a05-390) design_run 0 --provider claude
+design_run 2 --provider claude
+exact "$temp/output" "run-role: design-check has opened each screenshot in .pod/screenshots/prd as it is now: nothing is left until prd or the render check changes one."
+FAKE_MODE=final FAKE_VERDICT=pass
+unset CODEX_HOME
 cp "$temp/mockup.design" docs/mockup.html
 touch -t 202001010000 docs/mockup.html
+rm -r .pod/screenshots/prd .pod/screenshots/prd-contact .pod/reports/product-design-check-*.md .pod/reports/product-prd-check-20990101T000000Z.md
+ok "design-check covers every screenshot first, then retries up to 40 of those left, crediting only images of its batch that the provider's record shows reached the model, one image to one screenshot; it stops when a run opens none or its record is unreadable; prd hears of verified findings once all are opened"
+# Each later run on one capture gets at most 40 of the screenshots left, whatever the last verdict, a time limit
+# included. The kit stops after the third run on one capture and shows the coverage, the cost and what is left. A run
+# the founder approves, recorded under ## Founder's words, a change of provider included, goes ahead and counts as one
+# more, so the next stop follows it.
+cp docs/mockup.html "$temp/mockup.design"
+cp docs/prd.md "$temp/prd.design"
+all=()
+for ((n = 1; n <= 50; n++)); do printf '<section id="b%02d">B</section>\n' "$n"; all+=("$(printf 'b%02d-1280' "$n")" "$(printf 'b%02d-390' "$n")"); done >docs/mockup.html
+touch -t 202001010000 docs/mockup.html
+mkdir -p .pod/screenshots/prd
+for name in "${all[@]}"; do dshot "$name"; done
+export CODEX_HOME="$temp/codex-sessions"
+# Exit 124 is how run-role sees its time limit end a provider; what such a run opened earns no credit.
+FAKE_EXIT=124 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:0:5}") design_run 1 --provider claude
+lacks "$CALL_LOG" "Later runs get"
+timed_out=$(tail -n 1 "$temp/output")
+exact "$timed_out" "exit: 124"
+exact "$timed_out" "verdict: failed"
+exact "$timed_out" "run-role: design check incomplete: opened 0 of 100 screenshots; run it again for the other 100."
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:0:40}") design_run 0 --provider claude
+contains "$CALL_LOG" "Later runs get the other 60."
+contains "$CALL_LOG" "earlier findings: b01-1280.png, b01-390.png,"
+contains "$CALL_LOG" "b20-1280.png, b20-390.png. Judge each original PNG separately."
+exact "$(tail -n 1 "$temp/output")" "run-role: design check incomplete: opened 40 of 100 screenshots; run it again for the other 60."
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:40:40}") design_run 0 --provider claude
+contains "$CALL_LOG" "earlier findings: b21-1280.png, b21-390.png,"
+contains "$CALL_LOG" "b40-1280.png, b40-390.png. Judge each original PNG separately."
+contains "$CALL_LOG" "Later runs get the other 20."
+third=$(tail -n 1 "$temp/output")
+exact "$third" "run-role: design check stopped: 3 runs on these screenshots, the most before the founder decides."
+exact "$third" "run-role: screenshots left: $(printf '%s.png ' "${all[@]:80}" | sed 's/ $//')"
+exact "$third" "run-role: design check incomplete: opened 80 of 100 screenshots, and stopped after 3 runs on these, 3.72 USD in all: show the founder what is left."
+exact "$temp/output" "design check incomplete: opened 80 of 100 screenshots, and stopped after 3 runs on these, 3.72 USD in all: show the founder what is left."
+design_run 2 --provider claude
+exact "$temp/output" "run-role: the last design-check stopped: 3 runs on these screenshots, the most before the founder decides. Neither a screenshot nor the founder's words changed since: show the founder its coverage, cost and what is left ($third). A run they approve, recorded under ## Founder's words, goes ahead and counts as one more."
+printf "\n## Founder's words\n\nRun the design check once more, on Codex.\n" >>docs/prd.md
+FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:80:10}") design_run 1 --provider codex
+contains "$CALL_LOG" "earlier findings: b41-1280.png, b41-390.png,"
+lacks "$CALL_LOG" "Later runs get"
+fourth=$(tail -n 1 "$temp/output")
+exact "$fourth" "verdict: incomplete"
+exact "$fourth" "run-role: design check stopped: 4 runs on these screenshots, the most before the founder decides."
+design_run 2 --provider claude
+contains "$temp/output" "run-role: the last design-check stopped: 4 runs on these screenshots, the most before the founder decides. Neither a screenshot nor the founder's words changed since"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "design check incomplete, opened 90 of 100 screenshots"
+FAKE_MODE=final FAKE_VERDICT=pass
+unset CODEX_HOME
+cp "$temp/mockup.design" docs/mockup.html
+cp "$temp/prd.design" docs/prd.md
+touch -t 202001010000 docs/mockup.html
+touch -t 202101010000 docs/prd.md
 rm -r .pod/screenshots/prd .pod/reports/product-design-check-*.md
-ok "design-check is told to judge fully each section new or drawn differently since a design-check last judged it, and no other"
+ok "every later design-check on one capture gets at most 40 screenshots, after a time limit too; the kit stops after the third run with the coverage, cost and screenshots left, and a run the founder approves under their words, on another provider, goes ahead and counts as one more"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.
@@ -6233,7 +6428,14 @@ contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
 contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
 contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
 # A clean design-check pass does not narrow the next review: only a report with findings does.
-contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck those, fixed or not; judge fully only sections the prompt names.'
+contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck those, fixed or not; judge fully only the screenshots the prompt names.'
+contains "$kit/roles/design-check.md" 'Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts each image that reaches you.'
+lacks "$kit/roles/design-check.md" 'one at a time'
+lacks "$kit/roles/design-check.md" 'Opened:'
+contains "$kit/roles/design-check.md" '`incomplete`: you could not open every screenshot the prompt names; say how many you opened and which remain.'
+contains "$kit/guides/flows/mockup-check.md" 'contact sheets count.'
+contains "$kit/guides/flows/mockup-check.md" 'run `design-check` likewise until it opened all screenshots or the kit stops for the founder (three runs at most). On design problems in `--findings`, rerun `prd` once, then `design-check`.'
+exact "$kit/pod.config" 'role.codex.design-check=strong xhigh'
 lacks "$kit/roles/design-check.md" 'nothing new'
 lacks "$kit/roles/design-check.md" 'After an earlier report, recheck only its findings'
 # A screenshot reviewer cannot see a missing screen: prd-check walks each journey step and named state to the mockup.

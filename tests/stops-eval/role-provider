@@ -188,6 +188,27 @@ if report_path:
     Path(report_path).write_text(report)
 with (state / "finished.log").open("a") as log:
     log.write(f"{started:.3f}\t{role}\t{time.time() - started:.1f}\n")
+# design-check opens each screenshot it is given, as the kit counts them: a Read in Claude's stream, an image in
+# Codex's session file.
+given = grab(r"judge it fully, besides rechecking earlier findings: (.+?)\. The kit counts").split(", ")
+folder = grab(r'screenshots in "([^"]+)"')
+shots = [os.path.join(folder, name) for name in given if role == "design-check" and folder and name]
+thread = f"0000stand-in-{os.getpid()}-{int(started)}"
+if provider == "claude":
+    for n, path in enumerate(shots):
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": f"toolu_{n}", "name": "Read", "input": {"file_path": path}}]}}))
+        print(json.dumps({"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"toolu_{n}", "content": [{"type": "image"}]}]}}))
+elif shots:
+    import base64
+    sessions = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions" / time.strftime("%Y/%m/%d")
+    sessions.mkdir(parents=True, exist_ok=True)
+    with (sessions / f"rollout-stand-in-{thread}.jsonl").open("w") as out:
+        for path in shots:
+            data = base64.b64encode(Path(path).read_bytes()).decode()
+            out.write(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call_output",
+                      "output": [{"type": "input_image", "image_url": "data:image/png;base64," + data}]}}) + "\n")
 if provider == "claude":
     print(json.dumps({"type": "result", "result": report, "num_turns": 6, "total_cost_usd": 0.31,
                       "usage": {"input_tokens": 1800, "cache_read_input_tokens": 42000,
@@ -195,7 +216,7 @@ if provider == "claude":
 else:
     if final_path:
         Path(final_path).write_text(report)
-    for event in ({"type": "thread.started"}, {"type": "turn.started"},
+    for event in ({"type": "thread.started", "thread_id": thread}, {"type": "turn.started"},
                   {"type": "turn.completed", "usage": {"input_tokens": 52000, "cached_input_tokens": 40000,
                                                         "output_tokens": 3000}}):
         print(json.dumps(event))
