@@ -45,6 +45,14 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **A kit change can reach main before Story 0.** The test, lint and types checks run the starter
+  scripts `init` puts in `checks/`, which fail until Story 0 fills them in, and GitHub requires all
+  three on main with no bypass. So a pull request that changed only kit files, such as removing one
+  line from `pod.config`, could not merge until the first batch did; it happened in both auction test
+  builds (2026-12-20 and 2026-12-23). Now, while `checks/<name>` is still that starter, a pull request
+  that changes kit files only passes it with "placeholder: Story 0 fills this in". Every other pull
+  request, and every check Story 0 has filled in, runs as before. Upgrading copies the new
+  `ci/project-check.sh` and workflow.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be
