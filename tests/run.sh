@@ -1856,6 +1856,26 @@ EOF
     exact "$report_path" 'cost_usd: unknown (malformed Claude JSON)'
     ok "a plain Claude final report survives a missing JSON envelope"
 
+    # Reports are committed with the project, so run-role keeps no computer's paths in them: the project's own
+    # become relative, any other under the home folder starts with ~, and other paths stay.
+    mkdir -p "$temp/fake home/notes"
+    paths_said="Saw $(pwd -P)/.pod/screenshots/prd/list-390.png, notes in $temp/fake home/notes/x.md, and /opt/tool/bin."
+    roots_said="Ran in $(pwd -P), beside $(pwd -P)-old/x and $(pwd -P).git, from $temp/fake home."
+    for said in "$paths_said" "$roots_said"; do
+        HOME="$temp/fake home" FAKE_MODE=final FAKE_VERDICT=pass FAKE_EXTRA=$said run_role 0 review --provider codex
+        cp "$report_path" "$temp/codex-paths"
+        HOME="$temp/fake home" FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXTRA=$said run_role 0 build --provider claude
+        for saved in "$temp/codex-paths" "$report_path"; do
+            if [[ $said == "$paths_said" ]]; then
+                exact "$saved" "Saw .pod/screenshots/prd/list-390.png, notes in ~/notes/x.md, and /opt/tool/bin."
+            else
+                exact "$saved" "Ran in ., beside $(pwd -P)-old/x and $(pwd -P).git, from ~."
+            fi
+            lacks "$saved" "$temp/fake home"
+        done
+    done
+    ok "a report keeps no computer's paths: the project's own are relative, the home folder's start with ~, each root alone too"
+
     cp "$temp/role-config-before-metering" pod.config
     printf 'tier.codex.strong=gpt-6.1-terra\n' >>pod.config
     trust_config
@@ -2579,6 +2599,8 @@ for arg; do
             hang) page; trap '' TERM; while :; do /bin/sleep 1; done ;;
             windows) printf 'render-check: FAIL (not checked) docs/mockup.html: Windows: the checker hands Chromium a pipe that only macOS and Linux can open\n'
                 exit 2 ;;
+            nobrowser) printf 'render-check: FAIL (not checked) docs/mockup.html: no Chromium in %s/.cache, from %s\n' "$HOME" "$PWD"
+                exit 2 ;;
             fail) page
                 printf 'render-check: FAIL docs/mockup.html: 1 failures; 1 sections; renders: 390 light\n'
                 printf 'FAIL colour: .title: color #123456; allowed a look light colour [390 light]\n'
@@ -2675,11 +2697,14 @@ EOF
     FAKE_RENDER=windows prd_run 0
     contains "$report_path" "render check: not run: Windows: the checker hands Chromium a pipe that only macOS and Linux can open"
     lacks "$report_path" "screens page:"
+    mkdir -p "$temp/fake home"
+    HOME="$temp/fake home" FAKE_RENDER=nobrowser prd_run 0
+    exact "$report_path" "render check: not run: no Chromium in ~/.cache, from ."
     rm -f docs/design/tokens.json "$CALL_LOG.render"
     FAKE_RENDER=pass prd_run 0
     [[ ! -e $CALL_LOG.render ]] || fail "the render check ran without docs/design/tokens.json"
     contains "$report_path" "render check: not run: no docs/design/tokens.json, the chosen look it measures the mockup against"
-    ok "the render check says when it cannot run: on Windows, or without the look's tokens"
+    ok "the render check says when it cannot run: on Windows, or without the look's tokens, with no computer's paths"
     rm -rf docs .pod "$CALL_LOG.render"
     cp -pR "$temp/render-docs" docs
     cp -pR "$temp/render-pod" .pod
@@ -3363,6 +3388,7 @@ printf '%s\n' 'echo "suite output"' "echo \$\$ >$(printf %q "$temp/tests-pid")" 
     'key=ghp_; [[ -z ${TEST_KEY:-} ]] || echo "token ${key}0123456789abcdefghij0123 and Authorization: Bearer abc.def"' \
     '[[ -z ${TEST_AUTH:-} ]] || echo "{\"Authorization\": \"Basic a2l0OmtpdC1wYXNzd29yZA==\", \"url\": \"postgres://kit:kit-secret-pw@db.internal/app\"}"' \
     '[[ -z ${TEST_BYTES:-} ]] || printf "bad \377 byte\nafter the byte\n"' \
+    '[[ -z ${TEST_PATHS:-} ]] || printf "%s\n" "Traceback (most recent call last):" "  File \"$PWD/app/x.py\", line 3" "in $PWD, cache $HOME/.cache and $HOME"' \
     "until [[ -e $(printf %q "$temp/tests-go") ]]; do /bin/sleep .05; done" \
     '[[ -z ${TEST_SKIP:-} ]] || echo "Slow tests skipped on GitHub; they run on this computer before each merge."' \
     'exit "${TEST_EXIT:-0}"' >checks/test
@@ -3508,6 +3534,16 @@ log=$(sed -n 's/.*All of it: //p' "$tests_report")
 exact "$log" "line 1"
 contains "$log" "0123456789abcdefghij0123"
 (($(wc -l <"$tests_report") < 220)) || fail "the report is not bounded"
+# Nor does a traceback keep this computer's paths: the worktree's become relative, the home folder's start with ~.
+mkdir -p "$temp/fake home"
+HOME="$temp/fake home" TEST_PATHS=1 expect 0 ./run-role --tests STR-30
+tests_report=$(tests_path "$temp/output")
+drain_wait
+exact "$tests_report" '  File "app/x.py", line 3'
+exact "$tests_report" 'in ., cache ~/.cache and ~'
+lacks "$tests_report" "$temp/fake home"
+lacks "$tests_report" "$(pwd -P)"
+ok "a --tests report keeps no computer's paths from a traceback"
 # A JSON-quoted Authorization value and a password in a URL are removed too.
 TEST_AUTH=1 expect 0 ./run-role --tests STR-30
 tests_report=$(tests_path "$temp/output")
@@ -4442,7 +4478,7 @@ for file in guides/design/preview.html guides/design/{clarity,minimal,steel,volt
 done
 cmp "$kit/templates/pod.yml" .github/workflows/pod.yml
 for check in test lint types; do
-    contains .github/workflows/pod.yml "run: bash checks/$check"
+    contains .github/workflows/pod.yml "run: bash ci/project-check.sh $check"
     expect 1 bash "checks/$check"
     exact "$temp/output" "fill in checks/$check"
 done
@@ -4457,6 +4493,51 @@ expect 0 "$kit/init" "$PWD"
 expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the four looks and the three failing check starters, and force leaves project scripts alone"
+
+# Before Story 0 the project checks are init's starters, which fail. A pull request that changes kit files only
+# passes them, saying why, so a Kit-change can reach main; one that changes anything else, or a project's real
+# check, runs as before. The check runs in the pull request's merge commit, as GitHub checks it out.
+new_repo "$temp/kit-before-story0"
+expect 0 "$kit/init" "$PWD"
+git add -A
+git commit -qm "Kit installed"
+kit_pr() {
+    git switch -qc "pr-$1" main
+    printf '%s\n' "$2" >>"$3"
+    git add -A
+    git commit -qm "Change $3" -m "Kit-change: test"
+    git switch -q --detach main
+    git merge -q --no-ff --no-edit "pr-$1"
+}
+kit_pr 1 "# a founder's setting" pod.config
+for check in test lint types; do
+    expect 0 bash ci/project-check.sh "$check"
+    exact "$temp/output" "placeholder: Story 0 fills this in"
+done
+git switch -q main
+kit_pr 2 "console.log(1)" app.js
+expect 1 bash ci/project-check.sh test
+exact "$temp/output" "fill in checks/test"
+git switch -q main
+kit_pr 3 "# also a project file" pod.config
+printf 'more\n' >>README.md
+git add README.md
+git commit -qm "And a project file" --amend --no-edit
+expect 1 bash ci/project-check.sh lint
+exact "$temp/output" "fill in checks/lint"
+git switch -q main
+printf '#!/usr/bin/env bash\nprintf "real tests\\n"\nexit 3\n' >checks/test
+git add checks/test
+git commit -qm "Story 0 tests"
+kit_pr 4 "# later setting" pod.config
+expect 3 bash ci/project-check.sh test
+exact "$temp/output" "real tests"
+git switch -q main
+expect 1 bash ci/project-check.sh lint
+exact "$temp/output" "fill in checks/lint"
+expect 2 bash ci/project-check.sh deploy
+contains "$kit/templates/pod.yml" 'fetch-depth: 2'
+ok "a kit-only pull request passes init's starter checks before Story 0; any other change or a real check runs as before"
 
 for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json \
     .codex/config.toml .pod/render-check.txt .pod/render-check.json; do
