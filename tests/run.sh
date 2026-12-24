@@ -3847,7 +3847,7 @@ row_story() {
         printf '## Notes\n%s\n' "$needs"
     } >"stories/STR-$n.md"
 }
-rows_wrong="run-role: start a row of a story's ## Test matrix with each criterion named, in a story not yet built, then check again."
+rows_wrong="run-role: in a story not yet built, give each criterion named a ## Test matrix row with its case, kind and expected result, then check again."
 # rows_refused <criterion>...: --steps refuses, naming these criteria in order, and shows no plan.
 rows_refused() {
     expect 1 "$kit/run-role" --steps
@@ -3859,9 +3859,28 @@ bids="| REQ-1 AC1: a bid on an open lot | works | accepted |"
 logs=("| REQ-2 AC1: the bid is logged | works | in the log |" "|REQ-2 AC2: save the log | works | saved |")
 row_story 1 "Needs STR-0." "$bids" "${logs[@]}"
 rows_refused "REQ-1 AC2"
+# A row counts only with a case, a kind the matrix allows and an expected result: in the auction run, a bare
+# "| REQ-11 AC3" row took a criterion off the missing list.
+partly="run-role: REQ-1 AC2 has no test row in a story not yet built (STR-1 names it in a row without a case, a kind of works, fails properly or edge, and an expected result)"
+for row in "| REQ-1 AC2" "| REQ-1 AC2 |" "| REQ-1 AC2: | fails properly | refused |" "| REQ-1 AC2: an admin bids | maybe | refused |" \
+    "| REQ-1 AC2: an admin bids | fails properly |  |" "| REQ-1 AC2: an admin bids | fails properly |"; do
+    row_story 1 "Needs STR-0." "$bids" "$row" "${logs[@]}"
+    expect 1 "$kit/run-role" --steps
+    equal "$(cat "$temp/output")" "$partly
+$rows_wrong"
+done
 row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: an admin bids | fails properly | refused |" "${logs[@]}"
 expect 0 "$kit/run-role" --steps
 exact "$temp/output" "One by one: STR-0, STR-1"
+# It links ids, nothing more: a complete row about something else passes, as an audit-log row did for a ban on
+# admin bids, and so does a criterion with one distinct outcome left without a row (the watchlist's detail
+# control, in the auction run). Each distinct outcome is the stories role's and the review's to judge.
+row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: the attempt is in the audit log | works | logged |" "${logs[@]}"
+expect 0 "$kit/run-role" --steps
+contains "$kit/roles/stories.md" 'Give each distinct outcome, and each open bug'"'"'s `## Acceptance` bullet, its own row; `--steps` only links ids.'
+contains "$kit/roles/review.md" 'tests every matrix row, and each distinct outcome of the story'"'"'s criteria, and each `## Acceptance` bullet of a bug it fixes, has a row.'
+contains "$kit/run-role" 'It only links ids: whether'
+row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: an admin bids | fails properly | refused |" "${logs[@]}"
 printf '%s\n' "${lots/ As built: lots.py:1-9./}" >docs/prd.md
 rows_refused "REQ-3 AC1"
 printf '%s\n' "$lots" >docs/prd.md
@@ -3871,7 +3890,7 @@ expect 1 "$kit/run-role" --steps
 equal "$(cat "$temp/output")" "run-role: docs/prd.md is a link or not a regular file: keep the PRD in this worktree"
 rm docs/prd.md
 mv docs/real.md docs/prd.md
-ok "--steps refuses a criterion with no test row in a story's matrix, naming it, on a first build, skips one marked As built:, and reads only docs/prd.md's requirements"
+ok "--steps refuses a criterion with no complete test row (case, kind, expected) in a story's matrix, naming it, on a first build, skips one marked As built:, reads only docs/prd.md's requirements, and says it only links ids"
 
 # Main merges STR-0 and STR-1. Unchanged criteria need nothing more, however their lines wrap; a criterion changed or
 # added since is refused while only built STR-1 tests it. Merged main is origin's when there is one.
@@ -3900,7 +3919,7 @@ row_story 2 "Needs STR-1." "| REQ-1 AC2: an admin never bids | fails properly | 
 expect 0 "$kit/run-role" --steps
 exact "$temp/output" "One by one: STR-0, STR-1, STR-2"
 contains "$kit/roles/stories.md" 'Start each row with the criterion it proves, as `REQ-11 AC2: an admin bids`, or `Baseline:` in Story 0.'
-contains "$kit/roles/stories.md" 'Each criterion new or changed since merged `main`, every one on a first build, needs a row in an unbuilt story: change that story, or add one if it is built.'
+contains "$kit/roles/stories.md" 'Rows for criteria new or changed since merged `main`, all on a first build, go in unbuilt stories: change one, or add one.'
 ok "--steps refuses a criterion changed or added since main merged its stories until a story not yet built has its row, ignores a rewrap, and reads merged main from origin; the stories role is told"
 
 # --steps N --ready, in the batch worktree, prints the steps unchanged, then the stories running (story/STR-<n>

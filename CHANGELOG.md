@@ -49,7 +49,11 @@ What changed for you:
   now starts with the criterion it proves, such as `REQ-11 AC2: an admin bids`, or with `Baseline:`
   in Story 0. At the stories stop, `./run-role --steps` refuses the plan, naming each criterion,
   while one that is new or changed since the stories already merged into `main` has no row in a
-  story still to build. On a first build that is every criterion; one marked `As built:` needs
+  story still to build. A row counts only with a case, a kind (works, fails properly or edge) and
+  an expected result, so a bare `| REQ-11 AC3` no longer clears a criterion. The check only links
+  ids: a complete row about something else still passes it, so the stories role and the review now
+  give each distinct outcome of a criterion, and each `## Acceptance` bullet of an open bug, its own
+  row. On a first build that is every criterion; one marked `As built:` needs
   none. A changed criterion whose story is already built needs a new story. In the auction test
   build, twelve stories listed REQ-11, but none named its AC2, "No admin can create, change or
   delete a bid", so no test checked it and admins could bid through 42 stories. Stories already

@@ -197,7 +197,9 @@ fi
 # story/STR-<n>), fewer than N running, no clash with a running story, in the plan's order, each with its
 # step. Story 0 starts alone.
 # Before the order, it refuses, naming each, any criterion of docs/prd.md without a test row: a row of a
-# story's `## Test matrix` that starts with it, as "| REQ-11 AC2: an admin bids |". A criterion is an AC<m>
+# story's `## Test matrix` that starts with it, then a case, a kind (works, fails properly or edge) and an
+# expected result, as "| REQ-11 AC2: an admin bids | fails properly | refused |". It only links ids: whether
+# the rows test each distinct outcome is for the stories role and the review to judge. A criterion is an AC<m>
 # ending in ":", or opening a bullet, under a REQ-<n> that opens a heading, a bullet or an unindented line,
 # up to the next one or a heading. Each criterion new or changed against merged main (origin's branch.main,
 # else the local one), spacing aside, needs a row in a story not yet built: one whose story/STR-<n> branch
@@ -253,7 +255,13 @@ if [[ ${1:-} == --steps ]]; then
                 if ($0 ~ /^## /) { matrix = ($0 ~ /^##[ \t]+Test matrix/); next }
                 if (matrix && match($0, /^[ \t]*\|[ \t]*REQ-[0-9]+[ \t]+AC[0-9]+/) && !index(built, " " id " ")) {
                     row = substr($0, RSTART, RLENGTH); sub(/^[^R]*REQ-/, "", row); split(row, w, /[ \t]+AC/)
-                    owned["REQ-" (w[1] + 0) " AC" (w[2] + 0)] = 1
+                    c = "REQ-" (w[1] + 0) " AC" (w[2] + 0)
+                    # A row counts with a case after the criterion, a kind the matrix allows and an expected result.
+                    cells = split($0, cell, "|"); kind = tolower(spaced(cell[3])); named = spaced(cell[2])
+                    sub(/^REQ-[0-9]+ AC[0-9]+ ?:?/, "", named)
+                    if (cells >= 4 && spaced(cell[2]) ~ /^REQ-[0-9]+ AC[0-9]+ ?:/ && spaced(named) != "" && spaced(cell[4]) != "" &&
+                        (kind == "works" || kind == "fails properly" || kind == "edge")) owned[c] = 1
+                    else if (!index(", " partial[c] ", ", ", " id ", ")) partial[c] = partial[c] (partial[c] == "" ? "" : ", ") id
                 }
                 next
             }
@@ -283,11 +291,14 @@ if [[ ${1:-} == --steps ]]; then
                     c = order[i]; r = c; sub(/ .*/, "", r)
                     if (index(text["new", c], "As built:") || index(lead["new", r], "As built:")) continue
                     if ((c in had) && spaced(text["old", c]) == spaced(text["new", c])) continue
-                    if (!(c in owned)) print "run-role: " c " has no test row in a story not yet built"
+                    if (c in owned) continue
+                    printf "run-role: %s has no test row in a story not yet built", c
+                    if (c in partial) printf " (%s names it in a row without a case, a kind of works, fails properly or edge, and an expected result)", partial[c]
+                    printf "\n"
                 }
             }' - docs/prd.md "${story_files[@]}")
         if [[ -n $uncovered ]]; then
-            printf "%s\nrun-role: start a row of a story's ## Test matrix with each criterion named, in a story not yet built, then check again.\n" "$uncovered"
+            printf "%s\nrun-role: in a story not yet built, give each criterion named a ## Test matrix row with its case, kind and expected result, then check again.\n" "$uncovered"
             exit 1
         fi
     fi
