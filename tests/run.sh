@@ -1856,6 +1856,17 @@ EOF
     exact "$report_path" 'cost_usd: unknown (malformed Claude JSON)'
     ok "a plain Claude final report survives a missing JSON envelope"
 
+    # Reports are committed with the project, so run-role keeps no computer's paths in them: the project's own
+    # become relative, any other under the home folder starts with ~, and other paths stay.
+    mkdir -p "$temp/fake home/notes"
+    paths_said="Saw $(pwd -P)/.pod/screenshots/prd/list-390.png, notes in $temp/fake home/notes/x.md, and /opt/tool/bin."
+    HOME="$temp/fake home" FAKE_MODE=final FAKE_VERDICT=pass FAKE_EXTRA=$paths_said run_role 0 review --provider codex
+    exact "$report_path" "Saw .pod/screenshots/prd/list-390.png, notes in ~/notes/x.md, and /opt/tool/bin."
+    HOME="$temp/fake home" FAKE_MODE=file FAKE_VERDICT="done" FAKE_EXTRA=$paths_said run_role 0 build --provider claude
+    exact "$report_path" "Saw .pod/screenshots/prd/list-390.png, notes in ~/notes/x.md, and /opt/tool/bin."
+    lacks "$report_path" "$temp/fake home"
+    ok "a report keeps no computer's paths: the project's own are relative, the home folder's start with ~"
+
     cp "$temp/role-config-before-metering" pod.config
     printf 'tier.codex.strong=gpt-6.1-terra\n' >>pod.config
     trust_config

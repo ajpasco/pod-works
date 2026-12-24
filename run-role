@@ -1804,6 +1804,17 @@ fi
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
+# Reports are committed with the project, so none keeps this computer's paths: the project's own become relative to it,
+# and any other under the home folder starts with ~.
+POD_PROJECT="$project/" POD_PROMPT="$prompt_project/" POD_HOME="${HOME%/}/" LC_ALL=C awk '
+    function swap(s, from, to,    out, at) {
+        if (length(from) < 3) return s
+        out = ""
+        while ((at = index(s, from)) > 0) { out = out substr(s, 1, at - 1) to; s = substr(s, at + length(from)) }
+        return out s
+    }
+    { print swap(swap(swap($0, ENVIRON["POD_PROJECT"], ""), ENVIRON["POD_PROMPT"], ""), ENVIRON["POD_HOME"], "~/") }' \
+    "$scratch/report" >"$scratch/relative" && mv -f "$scratch/relative" "$scratch/report"
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
     build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
