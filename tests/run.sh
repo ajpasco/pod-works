@@ -3919,8 +3919,103 @@ row_story 2 "Needs STR-1." "| REQ-1 AC2: an admin never bids | fails properly | 
 expect 0 "$kit/run-role" --steps
 exact "$temp/output" "One by one: STR-0, STR-1, STR-2"
 contains "$kit/roles/stories.md" 'Start each row with the criterion it proves, as `REQ-11 AC2: an admin bids`, or `Baseline:` in Story 0.'
-contains "$kit/roles/stories.md" 'Rows for criteria new or changed since merged `main`, all on a first build, go in unbuilt stories: change one, or add one.'
+contains "$kit/roles/stories.md" 'Every criterion needs a row, in an unbuilt story if new or changed since merged `main`, all on a first build: change or add one.'
 ok "--steps refuses a criterion changed or added since main merged its stories until a story not yet built has its row, ignores a rewrap, and reads merged main from origin; the stories role is told"
+
+# An unchanged criterion passes with a row in any story, built or not. Without one it is refused, unless a built story's
+# Requirements: line names its requirement: then it is listed by name, without blocking. In the auction run, every
+# criterion passed unchecked once one story was merged.
+row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: an admin bids | fails properly | refused |" "${logs[0]}"
+story=$(cat stories/STR-2.md)
+printf '%s\n' "${story/Requirements: REQ-1/Requirements: REQ-1, REQ-2}" >stories/STR-2.md
+rows_refused "REQ-2 AC2"
+story=$(cat stories/STR-1.md)
+printf '%s\n' "${story/Requirements: REQ-1/**Requirements:** REQ-1, REQ-2}" >stories/STR-1.md
+expect 0 "$kit/run-role" --steps
+exact "$temp/output" "run-role: listed, not refused: 1 criterion has no test row in any story, but a built story names the requirement: REQ-2 AC2"
+exact "$temp/output" "One by one: STR-0, STR-1, STR-2"
+row_story 2 "Needs STR-1." "| REQ-1 AC2: an admin never bids | fails properly | refused |" "| REQ-1 AC3: over the limit | fails properly | refused |" "${logs[1]}"
+expect 0 "$kit/run-role" --steps
+lacks "$temp/output" "listed"
+exact "$temp/output" "One by one: STR-0, STR-1, STR-2"
+contains "$kit/roles/stories.md" 'Every criterion needs a row'
+ok "--steps passes an unchanged criterion with a row in any story, refuses one with none when no built story names its requirement, and lists it by name, without refusing, when one does"
+
+# A requirement opens at a heading, or at a bullet or line starting with it in bold or with a colon, dash or middle dot
+# after it: in the auction run, "REQ-5 AC1 already requires this." under REQ-21 opened REQ-5, and REQ-21's criteria
+# went unchecked. A deeper heading keeps its requirement open, a criterion may open a deeper heading or a table row's
+# cell, and a requirement with no criterion read is refused, its criteria written some other way.
+new_repo "$temp/criteria-layout"
+mkdir docs stories
+cat >docs/prd.md <<'PRD'
+# PRD: Lots
+
+## Requirements
+
+### REQ-1 · Bids
+
+- AC1: a bidder bids.
+
+### REQ-2 · Live prices
+
+REQ-1 AC1 already requires this.
+
+- AC1: a profile's prices update.
+REQ-1 promises a receipt.
+- AC2: the receipt follows the lot.
+
+### REQ-3 · Watchlist
+
+#### Acceptance criteria
+
+- AC1: a bidder watches a lot.
+
+#### AC2 · Unwatch
+
+A bidder unwatches a lot.
+
+### REQ-4 · Emails
+
+| Criterion | Says |
+|---|---|
+| AC1 | an outbid email goes out |
+| **AC2**: | a won email goes out, as AC1 does |
+
+**REQ-5: Ratings**
+
+| Id | Criterion |
+|---|---|
+| REQ-5 AC1 | the buyer rates the seller |
+
+- REQ-6 — Removal
+
+  Given a removed listing, every bidder is told.
+
+## Out of scope
+
+- AC3: nothing here is a criterion.
+PRD
+row_story 0 "Needs none." "| REQ-1 AC1: a bid | works | accepted |"
+unread="run-role: REQ-5 has no criterion this check can read: write each as \"- AC1: ...\" under it
+run-role: REQ-6 has no criterion this check can read: write each as \"- AC1: ...\" under it"
+expect 1 "$kit/run-role" --steps
+equal "$(cat "$temp/output")" "$unread
+$(printf 'run-role: %s has no test row in a story not yet built\n' "REQ-2 AC1" "REQ-2 AC2" "REQ-3 AC1" "REQ-3 AC2" "REQ-4 AC1" "REQ-4 AC2")
+$rows_wrong"
+row_story 1 "Needs STR-0." "| REQ-2 AC1: profile | works | updates |" "| REQ-2 AC2: receipt | works | follows |" \
+    "| REQ-3 AC1: watch | works | watched |" "| REQ-3 AC2: unwatch | works | gone |" "| REQ-4 AC1: outbid | works | sent |" "| REQ-4 AC2: won | works | sent |"
+expect 1 "$kit/run-role" --steps
+equal "$(cat "$temp/output")" "$unread"
+layout=$(cat docs/prd.md)
+layout=${layout/| REQ-5 AC1 | the buyer rates the seller |/- AC1: the buyer rates the seller.}
+printf '%s\n' "${layout/  Given a removed listing, every bidder is told./  - AC1: every bidder is told.}" >docs/prd.md
+expect 1 "$kit/run-role" --steps
+equal "$(cat "$temp/output")" "$(printf 'run-role: %s has no test row in a story not yet built\n' "REQ-5 AC1" "REQ-6 AC1")
+$rows_wrong"
+row_story 2 "Needs STR-0." "| REQ-5 AC1: rate | works | rated |" "| REQ-6 AC1: told | works | emailed |"
+expect 0 "$kit/run-role" --steps
+exact "$temp/output" "One by one: STR-0, STR-1, STR-2"
+ok "--steps opens a requirement only at a heading, or a line or bullet that starts with it as a title, never at a sentence about it, keeps it open past a deeper heading, reads a criterion opening a deeper heading or a table cell, and refuses a requirement with no criterion it can read"
 
 # --steps N --ready, in the batch worktree, prints the steps unchanged, then the stories running (story/STR-<n>
 # branches not merged) and those that may start now: every need merged into this head, fewer than N running, no

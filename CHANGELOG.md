@@ -54,11 +54,17 @@ What changed for you:
   ids: a complete row about something else still passes it, so the stories role and the review now
   give each distinct outcome of a criterion, and each `## Acceptance` bullet of an open bug, its own
   row. On a first build that is every criterion; one marked `As built:` needs
-  none. A changed criterion whose story is already built needs a new story. In the auction test
-  build, twelve stories listed REQ-11, but none named its AC2, "No admin can create, change or
+  none. A changed criterion whose story is already built needs a new story. Once stories are
+  merged, an unchanged criterion passes with a row in any story; without one, it is refused when no
+  built story lists its requirement, and otherwise listed by name without blocking. In the auction
+  test build, twelve stories listed REQ-11, but none named its AC2, "No admin can create, change or
   delete a bid", so no test checked it and admins could bid through 42 stories. Stories already
-  built keep their tables; a project that upgrades before its first batch merges gives its stories
-  still to build their rows first.
+  built keep their tables; a project that upgrades mid-build gives its stories still to build the
+  rows the check asks for first. A requirement starts only at a heading, or a line that starts with
+  it as a title, never at a sentence that mentions it: the auction's "REQ-5 AC1 already requires
+  this." hid REQ-21's five criteria. A sub-heading such as `#### Acceptance criteria` keeps its
+  requirement, criteria in a table are read, and a requirement whose criteria the check cannot read
+  is refused by name.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be
