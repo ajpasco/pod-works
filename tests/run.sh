@@ -6002,6 +6002,19 @@ contains "$kit/guides/github.md" 'Name the branches and protection that are miss
 contains "$kit/GUIDE.md" 'it does not ask again'
 ok "a new repository is set up from one answer; a taken name or an existing one is asked about; the founder is told the refusal proof may email them"
 
+# A public repository: GitHub refuses pull_request_target, the lock's trigger, until an Actions policy allows it.
+grep -Fq 'X-GitHub-Api-Version: 2026-03-10' "$kit/guides/github.md" || fail "the guide gives no Actions policy API version"
+grep -Fq "$(printf '%s' '{"name":"allow-pod-test-lock","enforcement":"active","conditions":{"workflow_path":{"include":[".github/workflows/pod-lock.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}')" "$kit/guides/github.md" ||
+    fail "the guide's Actions policy body is not the one that allows the lock alone"
+grep -q 'pull_request_target:' "$kit/templates/pod-lock.yml" || fail "the policy allows a trigger the test lock does not use"
+contains "$kit/guides/github.md" 'Keep `workflow_path` inside `conditions`: GitHub silently ignores it at the top level, and the policy then limits every workflow'
+contains "$kit/guides/github.md" 'so for public the setup also adds a repository Actions policy that allows it for the lock alone'
+contains "$kit/guides/github.md" 'A pull request blocked with no checks proves nothing'
+contains "$kit/guides/github.md" 'Fix it, then close and reopen the pull request, since such a run cannot be re-run.'
+contains "$kit/guides/github.md" 'switch Actions off and on'
+contains "$kit/guides/github.md" 'and for a public repository the Actions policy in step 3'
+ok "a public repository gets the Actions policy that lets the test lock run, and the proof explains a lock that failed to start or never ran"
+
 # Where the full tests run: asked at the stories stop between the pace and the order, recorded in
 # docs/spec.md, honoured by checks/test on GitHub and by the merge step on this computer.
 tests_at=$(grep -n 'Where should the full test suite run?' "$kit/guides/flows/stories-stop.md" | cut -d: -f1)

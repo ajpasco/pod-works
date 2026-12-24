@@ -45,6 +45,16 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **A public repository no longer blocks the test lock.** GitHub refuses the trigger the test lock
+  runs on (`pull_request_target`) in new public repositories, so the lock never started and the
+  protection proof's pull request sat blocked with no checks. The GitHub setup now says so before
+  you choose public, then creates a repository Actions policy that allows that trigger for the lock
+  alone, with the exact command in `guides/github.md`. The proof now reads the lock's runs: one that
+  ended `startup_failure` means the policy is missing or wrong, so it is fixed and the pull request
+  closed and reopened, since such a run cannot be re-run; no run at all means asking you to switch
+  Actions off and on in the repository's settings. In the auction test builds this blocked a batch
+  on 2026-12-20 and cost about 50 minutes on 2026-12-23. A public project already set up: ask the
+  orchestrator to add the policy as the guide says.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be
