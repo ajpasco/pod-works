@@ -224,6 +224,20 @@ fi
 # merged) and those that may start now: every need merged (a merge commit in this head's history names
 # story/STR-<n>), fewer than N running, no clash with a running story, in the plan's order, each with its
 # step. Story 0 starts alone.
+# Before the order, it refuses, naming each, any criterion of docs/prd.md without a test row: a row of a
+# story's `## Test matrix` that starts with it, then a case, a kind (works, fails properly or edge) and an
+# expected result, as "| REQ-11 AC2: an admin bids | fails properly | refused |". It only links ids: whether
+# the rows test each distinct outcome is for the stories role and the review to judge. A requirement opens at
+# a heading that starts with REQ-<n>, or at a bullet or unindented line that starts with it in bold or with a
+# colon, dash or middle dot after it: "REQ-3 promises a receipt." is a sentence. It ends at a heading no
+# deeper than its own, or than the one it sits under: "#### Acceptance criteria" under "### REQ-1" keeps it.
+# A criterion is an AC<m> in it ending in ":", or opening a bullet, a deeper heading or a table row's cell
+# (one a row), up to the next one or a heading. A requirement with no criterion read is refused, its criteria
+# written some other way. Each criterion new or changed against merged main (origin's branch.main, else the
+# local one), spacing aside, needs a row in a story not yet built: one whose story/STR-<n> branch no merge in
+# main names. On a first build, with no story built, that is every criterion. An unchanged one passes with a
+# row in any story; without one, it is refused unless a built story's Requirements: line names its
+# requirement, and then listed by name without blocking. One marked As built: needs none.
 if [[ ${1:-} == --steps ]]; then
     ready=0
     if (($# > 1)) && [[ ${*: -1} == --ready ]]; then ready=1; set -- "${@:1:$#-1}"; fi
@@ -254,6 +268,93 @@ if [[ ${1:-} == --steps ]]; then
             die "cannot read the merges in this batch"
         running=$(set -o pipefail; git for-each-ref --format='%(refname)' refs/heads/story/ |
             sed -n 's#^refs/heads/story/\(STR-[0-9][0-9]*\)$#\1#p' | tr '\n' ' ') || die "cannot list the story branches"
+    fi
+    if [[ -e docs/prd.md || -L docs/prd.md ]]; then
+        if [[ -L docs/prd.md || ! -f docs/prd.md ]]; then
+            printf "run-role: docs/prd.md is a link or not a regular file: keep the PRD in this worktree\n"; exit 1
+        fi
+        main_branch=$(git cat-file blob HEAD:pod.config 2>/dev/null | config branch.main -)
+        main_ref=refs/heads/${main_branch:-main}
+        if git show-ref --verify -q "refs/remotes/origin/${main_branch:-main}"; then main_ref=refs/remotes/origin/${main_branch:-main}; fi
+        built=$(git log --merges --format=%s "$main_ref" -- 2>/dev/null | LC_ALL=C awk '{
+            while (match($0, /story\/STR-[0-9]+/)) { printf "STR-%d ", substr($0, RSTART + 10, RLENGTH - 10); $0 = substr($0, RSTART + RLENGTH) } }')
+        # Merged main's PRD, once a story is built, then this one, then the stories. Exits 1 on a refusal.
+        refused=0
+        report=$({ if [[ -n $built ]]; then git cat-file blob "$main_ref:docs/prd.md" 2>/dev/null || :; fi; } | LC_ALL=C awk -v built=" $built" '
+            function add(piece) { if (cur != "") text[side, cur] = text[side, cur] " " piece; else lead[side, req] = lead[side, req] " " piece }
+            function spaced(s) { gsub(/[ \t]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s); return s }
+            { sub(/\r$/, "") }
+            FNR == 1 { req = ""; cur = ""; depth = 0; deep = 0; matrix = 0; id = FILENAME; sub(/.*\//, "", id); sub(/\.md$/, "", id) }
+            FILENAME ~ /^stories\// {
+                done = index(built, " " id " ") > 0
+                if (done && $0 ~ /^(\*\*|__)?Requirements(\*\*|__)?:/) {
+                    s = $0; while (match(s, /REQ-[0-9]+/)) { named["REQ-" (substr(s, RSTART + 4, RLENGTH - 4) + 0)] = 1; s = substr(s, RSTART + RLENGTH) }
+                }
+                if ($0 ~ /^## /) { matrix = ($0 ~ /^##[ \t]+Test matrix/); next }
+                if (matrix && match($0, /^[ \t]*\|[ \t]*REQ-[0-9]+[ \t]+AC[0-9]+/)) {
+                    row = substr($0, RSTART, RLENGTH); sub(/^[^R]*REQ-/, "", row); split(row, w, /[ \t]+AC/)
+                    c = "REQ-" (w[1] + 0) " AC" (w[2] + 0)
+                    # A row counts with a case after the criterion, a kind the matrix allows and an expected result.
+                    cells = split($0, cell, "|"); kind = tolower(spaced(cell[3])); named_case = spaced(cell[2])
+                    sub(/^REQ-[0-9]+ AC[0-9]+ ?:?/, "", named_case)
+                    if (cells >= 4 && spaced(cell[2]) ~ /^REQ-[0-9]+ AC[0-9]+ ?:/ && spaced(named_case) != "" && spaced(cell[4]) != "" &&
+                        (kind == "works" || kind == "fails properly" || kind == "edge")) { anyrow[c] = 1; if (!done) owned[c] = 1 }
+                    else if (!done && !index(", " partial[c] ", ", ", " id ", ")) partial[c] = partial[c] (partial[c] == "" ? "" : ", ") id
+                }
+                next
+            }
+            {
+                side = FILENAME == "docs/prd.md" ? "new" : "old"; line = $0; fresh = 1; level = match(line, /^#+/) ? RLENGTH : 0
+                opens = match(line, /^#+[ \t]*(\*\*|__)?REQ-[0-9]+/) || match(line, /^([ \t]*[-*+][ \t]+|[ \t]*[0-9]+[.)][ \t]+)?(\*\*|__)REQ-[0-9]+/)
+                if (!opens && match(line, /^([ \t]*[-*+][ \t]+|[ \t]*[0-9]+[.)][ \t]+)?REQ-[0-9]+/)) {
+                    after = substr(line, RSTART + RLENGTH); opens = after ~ /^[ \t]*(:|-|·|—|–)/ || after ~ /^[ \t]*$/
+                }
+                if (opens) {
+                    t = substr(line, RSTART, RLENGTH); sub(/.*REQ-/, "", t)
+                    req = "REQ-" (t + 0); cur = ""; line = substr(line, RSTART + RLENGTH); fresh = 0
+                    deep = level ? level : (depth ? depth : 99)
+                    if (side == "new" && !(req in opened)) { opened[req] = 1; reqs[++m] = req }
+                } else if (level) { cur = ""; if (level <= deep) req = "" }
+                if (level) depth = level
+                if (req == "") next
+                # An AC<m> right after REQ-<n> or inside a word is a mention, not a criterion.
+                piece = ""; seen = ""; taken = 0
+                while (match(line, /AC[0-9]+/)) {
+                    before = substr(line, 1, RSTART - 1); token = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH)
+                    prior = seen before; seen = prior token
+                    if (prior !~ /[A-Za-z0-9_]$/ && prior !~ /REQ-[0-9]+[ \t]+$/ && (line ~ /^(\*\*|__)?:/ ||
+                        (fresh && prior ~ /^([ \t]*([-*+]|[0-9]+[.)])[ \t]+|#+[ \t]*)(\*\*|__)?$/) ||
+                        (fresh && !taken && prior ~ /^[ \t]*\|/ && prior ~ /\|[ \t]*(\*\*|__)?$/))) {
+                        add(piece before); piece = ""; cur = req " AC" (substr(token, 3) + 0); taken = 1
+                        if (side == "old") had[cur] = 1
+                        else { read[req] = 1; if (!(cur in known)) { known[cur] = 1; order[++n] = cur } }
+                    } else piece = piece before token
+                }
+                add(piece line)
+            }
+            END {
+                for (i = 1; i <= n; i++) {
+                    c = order[i]; r = c; sub(/ .*/, "", r)
+                    if (index(text["new", c], "As built:") || index(lead["new", r], "As built:")) continue
+                    if ((c in had) && spaced(text["old", c]) == spaced(text["new", c])) {
+                        # Unchanged since main merged its stories: a row in any story will do. Without one, it is
+                        # listed when a built story names its requirement, and refused when none does.
+                        if (c in anyrow) continue
+                        if (r in named) { listed = listed (listed == "" ? "" : ", ") c; count++; continue }
+                    } else if (c in owned) continue
+                    missing = missing "run-role: " c " has no test row in a story not yet built"
+                    if (c in partial) missing = missing " (" partial[c] " names it in a row without a case, a kind of works, fails properly or edge, and an expected result)"
+                    missing = missing "\n"
+                }
+                if (listed != "") printf "run-role: listed, not refused: %d %s no test row in any story, but a built story names the requirement: %s\n", count, (count == 1 ? "criterion has" : "criteria have"), listed
+                for (i = 1; i <= m; i++) if (!(reqs[i] in read) && !index(lead["new", reqs[i]], "As built:")) {
+                    printf "run-role: %s has no criterion this check can read: write each as \"- AC1: ...\" under it\n", reqs[i]; bad = 1
+                }
+                if (missing != "") printf "%srun-role: in a story not yet built, give each criterion named a ## Test matrix row with its case, kind and expected result, then check again.\n", missing
+                exit (bad || missing != "")
+            }' - docs/prd.md "${story_files[@]}") || refused=1
+        [[ -z $report ]] || printf "%s\n" "$report"
+        ((!refused)) || exit 1
     fi
     LC_ALL=C awk -v width="$at_once" -v rolling="$ready" -v merged="$merged" -v running="$running" '
         function err(text) { errors = errors "run-role: " text "\n" }
