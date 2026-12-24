@@ -83,6 +83,48 @@ write_report() {
     printf "verdict: %s\ncommits: abc123\ntests:\nscreenshots:\n---\nexit: body is unchanged\n" "$verdict"
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
+# Images the role opens (FAKE_OPENED) and views that never reach it (FAKE_VIEWED), absolute paths, as each
+# provider records them: Claude's stream has a Read of each, failed for a view; Codex's session file under
+# CODEX_HOME, if set, has a view of each, as code mode records one, and the bytes of each image opened.
+fake_events() {
+    python3 -I - "$1" <<'PY'
+import base64, json, os, sys, uuid
+provider = sys.argv[1]
+opened, viewed = os.environ.get("FAKE_OPENED", "").split(), os.environ.get("FAKE_VIEWED", "").split()
+
+
+def image(path):
+    try:
+        with open(path, "rb") as source:
+            return [{"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(source.read()).decode()}]
+    except OSError:
+        return []
+
+
+if provider == "claude":
+    print(json.dumps({"type": "system", "subtype": "init"}))
+    for n, path in enumerate(opened + viewed):
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": f"toolu_{n}", "name": "Read", "input": {"file_path": path}}]}}))
+        failed = n >= len(opened)
+        print(json.dumps({"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"toolu_{n}", "is_error": failed,
+             "content": "File could not be read" if failed else [{"type": "image", "source": {"type": "base64"}}]}]}}))
+else:
+    thread = str(uuid.uuid4())
+    print(json.dumps({"type": "thread.started", "thread_id": thread}))
+    if os.environ.get("CODEX_HOME"):
+        folder = os.path.join(os.environ["CODEX_HOME"], "sessions", "2026", "12", "23")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f"rollout-2026-12-23T00-00-00-{thread}.jsonl"), "w") as out:
+            for path in opened + viewed:
+                out.write(json.dumps({"type": "event_msg", "payload": {"type": "item_completed",
+                          "item": {"type": "ImageView", "path": "file://" + path}}}) + "\n")
+            for path in opened:
+                out.write(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call_output",
+                          "call_id": "call_1", "output": image(path)}}) + "\n")
+PY
+}
 # A child in a session of its own, as Codex starts each shell command, out of reach of a group kill.
 # It ignores TERM, so only a kill ends it.
 if [[ -n ${FAKE_SETSID:-} ]]; then
@@ -140,7 +182,8 @@ case $FAKE_MODE in
 esac
 if [[ $FAKE_MODE == file || $FAKE_MODE == final ]]; then
     case $format in
-        json)
+        json | stream-json)
+            [[ $format != stream-json ]] || fake_events claude
             if [[ ${FAKE_METERING:-} == plain ]]; then
                 write_report
                 exit "$FAKE_EXIT"
@@ -159,7 +202,8 @@ if os.environ.get("FAKE_METERING") != "missing":
 print(json.dumps(result))'
             ;;
         jsonl)
-            printf '%s\n' '{"type":"thread.started"}' '{"type":"turn.started"}'
+            if [[ -n ${FAKE_OPENED:-}${FAKE_VIEWED:-} ]]; then fake_events codex; else printf '%s\n' '{"type":"thread.started"}'; fi
+            printf '%s\n' '{"type":"turn.started"}'
             case ${FAKE_METERING:-} in
                 missing) ;;
                 malformed) printf '%s\n' '{"type":"unfinished' ;;

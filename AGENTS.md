@@ -64,7 +64,7 @@ tokens: input=1200 cached=480000 cache_write=9000 output=3100
 turns: 4
 cost_usd: 0.21
 verdict: done          (build, fix, prd, spec, stories, release: done | blocked | failed)
-                       (prd-check, design-check, spec-check, review, qa, batch-review: pass | changes | failed; qa: or blocked)
+                       (prd-check, design-check, spec-check, review, qa, batch-review: pass | changes | failed; qa: or blocked; design-check: or incomplete)
 commits: 3f2a1bc 9d0e7aa
 tests: passed=41 failed=0 command="npm test"
 screenshots: .pod/screenshots/STR-3/before-desktop.png .pod/screenshots/STR-3/after-phone.png

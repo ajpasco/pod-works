@@ -165,11 +165,15 @@ for role in prd-check design-check spec-check batch-review qa; do
         batch-review) label="batch review" ;;
         qa) label="QA" ;;
     esac
-    finished="" newer=()
+    finished="" newer=() left=""
     while IFS=$'\t' read -r _ report; do
         if [[ -L $report ]] || closed "$report"; then
             newer+=("$report")
             continue
+        fi
+        # The kit's count of the screenshots design-check opened, from the newest report it can read.
+        if [[ $role == design-check && -z $finished && ${#newer[@]} -eq 0 ]]; then
+            left=$(sed -n 's/^run-role: design check incomplete: opened \([0-9]* of [0-9]*\) screenshots.*/\1/p' "$report" | tail -n 1)
         fi
         case $(verdict_of "$report") in
             pass | changes) finished=$report; break ;;
@@ -184,14 +188,17 @@ for role in prd-check design-check spec-check batch-review qa; do
     a="A"
     if [[ -n $finished ]]; then
         verdict=$(verdict_of "$finished")
-        if [[ $verdict == pass ]]; then said="${said:+$said; }$label passed"; else said="${said:+$said; }$label found problems"; fi
+        if [[ -n $left ]]; then said="${said:+$said; }$label incomplete, opened $left screenshots"
+        elif [[ $verdict == pass ]]; then said="${said:+$said; }$label passed"; else said="${said:+$said; }$label found problems"; fi
         printf '%s\t%s\t%s\n' "$label" "$verdict" "$finished" >>"$work/checks"
         a="A newer"
     fi
+    if [[ -n $left && -z $finished ]]; then said="${said:+$said; }$label incomplete, opened $left screenshots"; fi
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
         state="did not finish"
         [[ ! -L ${newer[i]} ]] || state="is a link, not read"
         ! closed "${newer[i]}" || state="is private, not read"
+        if [[ $state == "did not finish" && $(verdict_of "${newer[i]}") == incomplete ]]; then state="is incomplete"; fi
         printf '%s\t%s\t%s\n' "$label" "$state" "${newer[i]}" >>"$work/checks"
         printf "%s %s report %s: %s/%s\n" "$a" "$label" "$state" "$root" "${newer[i]}" >>"$work/notes"
     done
