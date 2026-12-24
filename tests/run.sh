@@ -4263,7 +4263,7 @@ for file in guides/design/preview.html guides/design/{clarity,minimal,steel,volt
 done
 cmp "$kit/templates/pod.yml" .github/workflows/pod.yml
 for check in test lint types; do
-    contains .github/workflows/pod.yml "run: bash checks/$check"
+    contains .github/workflows/pod.yml "run: bash ci/project-check.sh $check"
     expect 1 bash "checks/$check"
     exact "$temp/output" "fill in checks/$check"
 done
@@ -4278,6 +4278,51 @@ expect 0 "$kit/init" "$PWD"
 expect 1 bash checks/lint
 exact "$temp/output" "fill in checks/lint"
 ok "init installs the four looks and the three failing check starters, and force leaves project scripts alone"
+
+# Before Story 0 the project checks are init's starters, which fail. A pull request that changes kit files only
+# passes them, saying why, so a Kit-change can reach main; one that changes anything else, or a project's real
+# check, runs as before. The check runs in the pull request's merge commit, as GitHub checks it out.
+new_repo "$temp/kit-before-story0"
+expect 0 "$kit/init" "$PWD"
+git add -A
+git commit -qm "Kit installed"
+kit_pr() {
+    git switch -qc "pr-$1" main
+    printf '%s\n' "$2" >>"$3"
+    git add -A
+    git commit -qm "Change $3" -m "Kit-change: test"
+    git switch -q --detach main
+    git merge -q --no-ff --no-edit "pr-$1"
+}
+kit_pr 1 "# a founder's setting" pod.config
+for check in test lint types; do
+    expect 0 bash ci/project-check.sh "$check"
+    exact "$temp/output" "placeholder: Story 0 fills this in"
+done
+git switch -q main
+kit_pr 2 "console.log(1)" app.js
+expect 1 bash ci/project-check.sh test
+exact "$temp/output" "fill in checks/test"
+git switch -q main
+kit_pr 3 "# also a project file" pod.config
+printf 'more\n' >>README.md
+git add README.md
+git commit -qm "And a project file" --amend --no-edit
+expect 1 bash ci/project-check.sh lint
+exact "$temp/output" "fill in checks/lint"
+git switch -q main
+printf '#!/usr/bin/env bash\nprintf "real tests\\n"\nexit 3\n' >checks/test
+git add checks/test
+git commit -qm "Story 0 tests"
+kit_pr 4 "# later setting" pod.config
+expect 3 bash ci/project-check.sh test
+exact "$temp/output" "real tests"
+git switch -q main
+expect 1 bash ci/project-check.sh lint
+exact "$temp/output" "fill in checks/lint"
+expect 2 bash ci/project-check.sh deploy
+contains "$kit/templates/pod.yml" 'fetch-depth: 2'
+ok "a kit-only pull request passes init's starter checks before Story 0; any other change or a real check runs as before"
 
 for local_path in .pod/memory/now.md .pod/memory/log.md .pod/demo/S-1.mp4 .claude/settings.local.json .codex/hooks.json \
     .codex/config.toml .pod/render-check.txt .pod/render-check.json; do
