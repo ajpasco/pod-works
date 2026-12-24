@@ -9,8 +9,8 @@ Repository, CI with tests, lint, types and a secret scan, a health check, migrat
 Any task screen.
 ## Test matrix
 | Case | Kind | Expected |
-| health check | works | 200 |
-| missing DATABASE_URL in production | fails properly | refuses to start |
-| empty database | edge | migrations run |
+| Baseline: health check | works | 200 |
+| Baseline: missing DATABASE_URL in production | fails properly | refuses to start |
+| Baseline: empty database | edge | migrations run |
 ## Notes
 Needs none.

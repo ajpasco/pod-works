@@ -45,6 +45,16 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Every PRD criterion gets its own test row before building.** Each row of a story's test table
+  now starts with the criterion it proves, such as `REQ-11 AC2: an admin bids`, or with `Baseline:`
+  in Story 0. At the stories stop, `./run-role --steps` refuses the plan, naming each criterion,
+  while one that is new or changed since the stories already merged into `main` has no row in a
+  story still to build. On a first build that is every criterion; one marked `As built:` needs
+  none. A changed criterion whose story is already built needs a new story. In the auction test
+  build, twelve stories listed REQ-11, but none named its AC2, "No admin can create, change or
+  delete a bid", so no test checked it and admins could bid through 42 stories. Stories already
+  built keep their tables; a project that upgrades before its first batch merges gives its stories
+  still to build their rows first.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be

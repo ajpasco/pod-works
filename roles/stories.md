@@ -26,6 +26,8 @@ What it leaves out.
 Needs STR-<a> and STR-<b>.         (or: Needs none.)
 ```
 
+Start each row with the criterion it proves, as `REQ-11 AC2: an admin bids`, or `Baseline:` in Story 0. Each criterion new or changed since merged `main`, every one on a first build, needs a row in an unbuilt story: change that story, or add one if it is built.
+
 `stories/STR-0.md` is the production baseline: the repository; CI requiring `checks/test`, `checks/lint`, `checks/types` and a secret scan; the chosen host's release-only deploy settings; a server's health check; error logging; secrets out of code; git hooks installed; a small worked example builders copy; and, with several accounts or groups, a test that none sees another's data. Add the baseline `docs/spec.md` gives this app type.
 
 Local only, refused in production: a sample-data command and a way to read sent messages.
