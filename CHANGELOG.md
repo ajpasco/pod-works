@@ -45,6 +45,45 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **A review no longer fails at random with "cannot list kit paths".** When a review checked a kit
+  change, `run-role` piped the lock script from git straight into `bash`. The script answers from its
+  first lines and exits, so git could still be sending the rest and fail with a broken pipe; a pull
+  request run failed this way on 2026-12-24 while the same commit passed on push. `run-role` now reads
+  the whole script first, then runs it.
+- **A kit change can reach main before Story 0.** The test, lint and types checks run the starter
+  scripts `init` puts in `checks/`, which fail until Story 0 fills them in, and GitHub requires all
+  three on main with no bypass. So a pull request that changed only kit files, such as removing one
+  line from `pod.config`, could not merge until the first batch did; it happened in both auction test
+  builds (2026-12-20 and 2026-12-23). Now, while `checks/<name>` is still that starter, a pull request
+  that changes kit files only passes it with "placeholder: Story 0 fills this in". Every other pull
+  request, and every check Story 0 has filled in, runs as before. Upgrading copies the new
+  `ci/project-check.sh` and workflow.
+- **Reports no longer carry your computer's paths.** Role reports are committed with the project,
+  and models often copy the absolute paths they were given, home folder and all, into them;
+  one auction test build had them in 41 reports on its public main. Before any report is saved,
+  a role's, a `--tests` run's with its traceback, or the render check's line, `run-role` now
+  writes the project's own paths relative to it, and any other path in your home folder starting
+  with `~`. Reports already committed are unchanged.
+- **Every PRD criterion gets its own test row before building.** Each row of a story's test table
+  now starts with the criterion it proves, such as `REQ-11 AC2: an admin bids`, or with `Baseline:`
+  in Story 0. At the stories stop, `./run-role --steps` refuses the plan, naming each criterion,
+  while one that is new or changed since the stories already merged into `main` has no row in a
+  story still to build. A row counts only with a case, a kind (works, fails properly or edge) and
+  an expected result, so a bare `| REQ-11 AC3` no longer clears a criterion. The check only links
+  ids: a complete row about something else still passes it, so the stories role and the review now
+  give each distinct outcome of a criterion, and each `## Acceptance` bullet of an open bug, its own
+  row. On a first build that is every criterion; one marked `As built:` needs
+  none. A changed criterion whose story is already built needs a new story. Once stories are
+  merged, an unchanged criterion passes with a row in any story; without one, it is refused when no
+  built story lists its requirement, and otherwise listed by name without blocking. In the auction
+  test build, twelve stories listed REQ-11, but none named its AC2, "No admin can create, change or
+  delete a bid", so no test checked it and admins could bid through 42 stories. Stories already
+  built keep their tables; a project that upgrades mid-build gives its stories still to build the
+  rows the check asks for first. A requirement starts only at a heading, or a line that starts with
+  it as a title, never at a sentence that mentions it: the auction's "REQ-5 AC1 already requires
+  this." hid REQ-21's five criteria. A sub-heading such as `#### Acceptance criteria` keeps its
+  requirement, criteria in a table are read, and a requirement whose criteria the check cannot read
+  is refused by name.
 - **A public repository no longer blocks the test lock.** GitHub refuses the trigger the test lock
   runs on (`pull_request_target`) in new public repositories, so the lock never started and the
   protection proof's pull request sat blocked with no checks. The GitHub setup now says so before
