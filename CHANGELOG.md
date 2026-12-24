@@ -48,17 +48,22 @@ What changed for you:
 - **The design check opens every screenshot, and the kit counts them.** In the auction test's second
   run the design check on Codex opened 40 of the 380 screenshots, plus 32 contact sheets, and still
   reported on all 190 sections; the next PRD revision then fixed five design sections and none of
-  the six open PRD-check findings. Now the design check is given the screenshots 40 at a time, by
-  name, and the kit counts what reached the model from the provider's own record: each Read in
-  Claude's stream, and each image Codex's session file shows was handed to the model. A recorded
-  view is not enough, as Codex records one even when the image never reaches the model. A run that
-  misses one it was given is `incomplete` and names the missing ones; contact sheets never count.
-  The orchestrator runs the design check again until it says it opened all screenshots, and the
-  findings summary says "design check incomplete, opened 40 of 380 screenshots" until then. A later
-  run gets only the screenshots not yet opened as they are now. The PRD revision is told of the
-  latest PRD check's problems, and of design findings only from reports the kit verified. Codex
-  runs the design check on Sol at xhigh. Reports from before this version do not count, so the next
-  design check starts from the first 40.
+  the six open PRD-check findings. Now the kit counts what reached the model from the provider's own
+  record: a Read in Claude's stream that a tool result answered without error, and an image Codex's
+  session file shows was handed to the model, each such image counting for one screenshot. A
+  recorded view is not enough, as Codex records one even when the image never reaches the model;
+  contact sheets and images of screenshots the run was not given never count. The first run is
+  given every screenshot; one that misses some is `incomplete`, names them, and keeps the credit for
+  those it opened, and each retry gets at most 40 of those left. A run that opens none, or whose
+  record the kit cannot read, stops the check until the screenshots change, so the orchestrator
+  shows you what is left instead of looping. Each screenshot is counted by its content, so one
+  redrawn at the same path is checked again. The findings summary counts per screenshot: "design
+  check incomplete, opened 40 of 380 screenshots", or problems still open from any batch, so a
+  passing last batch no longer hides an earlier one's findings. The PRD revision is told of the
+  latest PRD check's problems, and of design findings only once every screenshot was opened, and
+  only those on screenshots the kit saw opened. The kit counts opening; whether the model judged
+  what it opened is the report's to show. Codex runs the design check on Sol at xhigh. Reports from
+  before this version do not count, so the next design check starts again from every screenshot.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
   or the app wrongly does, or fails to do, something with significant harm that cannot reasonably be

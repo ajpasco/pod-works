@@ -154,6 +154,52 @@ verdict_of() {
         v = $0; sub(/^verdict:[[:blank:]]*/, "", v); if (match(v, /^[A-Za-z]+/)) print tolower(substr(v, 1, RLENGTH)); exit
     }' "$1"
 }
+# The design check, counted per screenshot from the kit's own records: each PNG in .pod/screenshots/prd as it is now
+# is judged by the newest finished design-check report whose run-role line saw it reach the model as it is now, and
+# stays open while that report holds a sure medium finding on it. A later report about other screenshots resolves
+# nothing; a redrawn one is judged again. Prints the screenshots opened, all of them and those still with a finding,
+# then each report holding one. Fails when there are no screenshots.
+design_state() {
+    local names=() name hash report i=0
+    local -a reports=()
+    while IFS= read -r name; do names+=("$name"); done < <(cd .pod/screenshots/prd 2>/dev/null &&
+        find . -maxdepth 1 -type f -name '*.png' -print | sed 's#^[.]/##' | sort)
+    ((${#names[@]})) || return 1
+    : >"$work/shots"
+    while IFS= read -r hash; do printf '%s@%s\n' "${names[i]}" "${hash:0:12}" >>"$work/shots"; i=$((i + 1)); done < <(
+        printf '.pod/screenshots/prd/%s\n' "${names[@]}" | git hash-object --no-filters --stdin-paths)
+    ((i == ${#names[@]})) || return 1
+    while IFS=$'\t' read -r _ report; do reports+=("$report"); done < <(for report in .pod/reports/*-design-check-*.md; do
+        name=${report##*/}
+        if [[ -f $report && ! -L $report && $name =~ -design-check-([0-9]{8}T[0-9]{6}Z)\.md$ ]] && ! closed "$report"; then
+            when=${BASH_REMATCH[1]}
+            [[ " pass changes incomplete " != *" $(verdict_of "$report") "* ]] || printf '%s\t%s\n' "$when$name" "$report"
+        fi
+    done | sort)
+    awk -v shots="$work/shots" '
+        FNR == 1 { body = 0; rep[++r] = FILENAME }
+        /^---[[:space:]]*$/ { body = 1; next }
+        !body { next }
+        /^run-role: screenshots opened: / { seen[FILENAME] = substr($0, 31) }
+        /^- / && split($0, f, "|") >= 6 {
+            shot = f[3]; sub(/^[ \t]+/, "", shot); sub(/[ \t]+$/, "", shot); sub(/.*\//, "", shot)
+            sure = f[6]; gsub(/[ \t]/, "", sure)
+            if (f[5] ~ /[Mm]edium/ && sure == "sure") open[FILENAME, shot] = 1
+        }
+        END {
+            for (i = 1; i <= r; i++) { n = split(seen[rep[i]], w, " "); for (j = 1; j <= n; j++) judge[w[j]] = rep[i] }
+            while ((getline s < shots) > 0) {
+                total++
+                if (!(s in judge)) continue
+                opened++; name = s; sub(/@[^@]*$/, "", name)
+                if (!((judge[s], name) in open)) continue
+                bad++
+                if (!(judge[s] in listed)) { listed[judge[s]] = 1; list[++k] = judge[s] }
+            }
+            printf "%d %d %d\n", opened, total, bad
+            for (i = 1; i <= k; i++) print list[i]
+        }' ${reports[@]+"${reports[@]}"} </dev/null
+}
 said=""
 : >"$work/checks"
 : >"$work/notes"
@@ -165,18 +211,15 @@ for role in prd-check design-check spec-check batch-review qa; do
         batch-review) label="batch review" ;;
         qa) label="QA" ;;
     esac
-    finished="" newer=() left=""
+    finished="" newer=()
     while IFS=$'\t' read -r _ report; do
         if [[ -L $report ]] || closed "$report"; then
             newer+=("$report")
             continue
         fi
-        # The kit's count of the screenshots design-check opened, from the newest report it can read.
-        if [[ $role == design-check && -z $finished && ${#newer[@]} -eq 0 ]]; then
-            left=$(sed -n 's/^run-role: design check incomplete: opened \([0-9]* of [0-9]*\) screenshots.*/\1/p' "$report" | tail -n 1)
-        fi
         case $(verdict_of "$report") in
             pass | changes) finished=$report; break ;;
+            incomplete) if [[ $role == design-check ]]; then finished=$report; break; fi; newer+=("$report") ;;
             *) newer+=("$report") ;;
         esac
     done < <(for report in .pod/reports/*-"$role"-*.md; do
@@ -186,19 +229,25 @@ for role in prd-check design-check spec-check batch-review qa; do
         fi
     done | sort -r)
     a="A"
-    if [[ -n $finished ]]; then
+    if [[ $role == design-check ]] && design_state >"$work/design"; then
+        read -r opened total bad <"$work/design"
+        if ((opened < total)); then said="${said:+$said; }$label incomplete, opened $opened of $total screenshots"
+        elif ((bad)); then said="${said:+$said; }$label found problems on $bad of $total screenshots"
+        else said="${said:+$said; }$label passed"; fi
+        # The page shows each report still holding a finding, else the newest finished one.
+        while IFS= read -r report; do printf '%s\tchanges\t%s\n' "$label" "$report" >>"$work/checks"; done < <(sed 1d "$work/design")
+        if ((!bad)) && [[ -n $finished ]]; then printf '%s\t%s\t%s\n' "$label" "$(verdict_of "$finished")" "$finished" >>"$work/checks"; fi
+        [[ -z $finished ]] || a="A newer"
+    elif [[ -n $finished ]]; then
         verdict=$(verdict_of "$finished")
-        if [[ -n $left ]]; then said="${said:+$said; }$label incomplete, opened $left screenshots"
-        elif [[ $verdict == pass ]]; then said="${said:+$said; }$label passed"; else said="${said:+$said; }$label found problems"; fi
+        if [[ $verdict == pass ]]; then said="${said:+$said; }$label passed"; else said="${said:+$said; }$label found problems"; fi
         printf '%s\t%s\t%s\n' "$label" "$verdict" "$finished" >>"$work/checks"
         a="A newer"
     fi
-    if [[ -n $left && -z $finished ]]; then said="${said:+$said; }$label incomplete, opened $left screenshots"; fi
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
         state="did not finish"
         [[ ! -L ${newer[i]} ]] || state="is a link, not read"
         ! closed "${newer[i]}" || state="is private, not read"
-        if [[ $state == "did not finish" && $(verdict_of "${newer[i]}") == incomplete ]]; then state="is incomplete"; fi
         printf '%s\t%s\t%s\n' "$label" "$state" "${newer[i]}" >>"$work/checks"
         printf "%s %s report %s: %s/%s\n" "$a" "$label" "$state" "$root" "${newer[i]}" >>"$work/notes"
     done

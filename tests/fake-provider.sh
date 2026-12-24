@@ -84,8 +84,9 @@ write_report() {
     [[ -z ${FAKE_EXTRA:-} ]] || printf "%s\n" "$FAKE_EXTRA"
 }
 # Images the role opens (FAKE_OPENED) and views that never reach it (FAKE_VIEWED), absolute paths, as each
-# provider records them: Claude's stream has a Read of each, failed for a view; Codex's session file under
-# CODEX_HOME, if set, has a view of each, as code mode records one, and the bytes of each image opened.
+# provider records them: Claude's stream has a Read of each, failed for a view, and a Read of each FAKE_UNANSWERED
+# path that no tool result answers; Codex's session file under CODEX_HOME, if set, has a view of each, as code mode
+# records one, and the bytes of each image opened, once for each time it is named.
 fake_events() {
     python3 -I - "$1" <<'PY'
 import base64, json, os, sys, uuid
@@ -103,6 +104,9 @@ def image(path):
 
 if provider == "claude":
     print(json.dumps({"type": "system", "subtype": "init"}))
+    for n, path in enumerate(os.environ.get("FAKE_UNANSWERED", "").split()):
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": f"toolu_unanswered_{n}", "name": "Read", "input": {"file_path": path}}]}}))
     for n, path in enumerate(opened + viewed):
         print(json.dumps({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "id": f"toolu_{n}", "name": "Read", "input": {"file_path": path}}]}}))

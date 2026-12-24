@@ -1304,19 +1304,20 @@ if [[ $role == prd ]]; then
     fi
 fi
 verdict_of() { awk "/^---[[:space:]]*\$/ { exit } /^verdict:[[:blank:]]*/ { sub(/^verdict:[[:blank:]]*/, \"\"); sub(/[[:blank:]]+\$/, \"\"); print; exit }" "$1"; }
-# design-check opens the render's screenshots, the PNGs in .pod/screenshots/prd/, in batches of 40, by name: each
-# run is given the next 40 that no design-check opened as they are now, counting only runs that opened all they were
-# given. After the run the kit counts what reached the model in the provider's own record (below).
-shot_names=() shot_hashes=() given=() shots_done=0
-if [[ $role == design-check && -n ${fresh:-} ]]; then
-    judged=" "
+# design_coverage: the PNGs in .pod/screenshots/prd/ by name (shot_names) with each one's content hash (shot_hashes);
+# credited, each name@hash a finished design-check report's run-role line saw reach the model; shots_done, those
+# opened as they are now; shots_left, the others; capture_set, one hash of every name@hash. A file redrawn at the same
+# path has a new hash, so it is left.
+design_coverage() {
+    local past name hash i
+    credited=" " shot_names=() shot_hashes=() shots_left=() shots_done=0 capture_set=""
     for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
         [[ -f $past && ! -L $past ]] || continue
         case $(verdict_of "$past") in
-            pass|changes) judged+="$(sed -n 's/^run-role: screenshots opened: //p' "$past" | tail -n 1) " ;;
+            pass*|changes*|incomplete*) credited+="$(sed -n 's/^run-role: screenshots opened: //p' "$past" | tail -n 1) " ;;
         esac
     done
-    while IFS= read -r name; do shot_names+=("$name"); done < <(cd .pod/screenshots/prd &&
+    while IFS= read -r name; do shot_names+=("$name"); done < <(cd .pod/screenshots/prd 2>/dev/null &&
         find . -maxdepth 1 -type f -name '*.png' -print | sed 's#^[.]/##' | LC_ALL=C sort)
     if ((${#shot_names[@]})); then
         while IFS= read -r hash; do shot_hashes+=("${hash:0:12}"); done < <(
@@ -1324,18 +1325,36 @@ if [[ $role == design-check && -n ${fresh:-} ]]; then
     fi
     ((${#shot_hashes[@]} == ${#shot_names[@]})) || die "cannot read the screenshots in .pod/screenshots/prd"
     for ((i = 0; i < ${#shot_names[@]}; i++)); do
-        if [[ $judged == *" ${shot_names[i]}@${shot_hashes[i]} "* ]]; then shots_done=$((shots_done + 1))
-        elif ((${#given[@]} < 40)); then given+=("${shot_names[i]}")
-        fi
+        if [[ $credited == *" ${shot_names[i]}@${shot_hashes[i]} "* ]]; then shots_done=$((shots_done + 1))
+        else shots_left+=("${shot_names[i]}"); fi
+        capture_set+="${shot_names[i]}@${shot_hashes[i]}"$'\n'
     done
-    if ((${#given[@]})); then
-        list=$(printf ', %s' "${given[@]}")
-        prompt="$prompt Open each screenshot named here with your image tool, one at a time, and judge it fully, besides rechecking earlier findings: ${list#, }. The kit counts the images that reach you: a run that misses one is incomplete."
-        later=$((${#shot_names[@]} - shots_done - ${#given[@]}))
-        ((later == 0)) || prompt="$prompt Later runs get the other $later."
-    else
-        prompt="$prompt Each screenshot there was opened by an earlier design-check as it is now: recheck the earlier findings only."
+    capture_set=$(printf '%s' "$capture_set" | git hash-object --stdin | cut -c1-12)
+}
+# design-check is given every screenshot no design-check opened as it is now, so the first run covers them all. A
+# retry, after an incomplete run on the same capture (every name and content as then), gets at most 40 of those left.
+# After a run that opened none it was given, or whose provider record could not be read, the kit stops until the
+# capture changes.
+shot_names=() shot_hashes=() shots_left=() given=() shots_done=0 credited=" " capture_set=""
+if [[ $role == design-check && -n ${fresh:-} ]]; then
+    design_coverage
+    last_design="" same_capture=0
+    for past in .pod/reports/"$story"-design-check-[0-9]*.md; do [[ ! -f $past || -L $past ]] || last_design=$past; done
+    if [[ -n $last_design && $(sed -n 's/^run-role: capture set //p' "$last_design" | tail -n 1) == "$capture_set" ]]; then
+        same_capture=1
+        halted=$(sed -n 's/^run-role: design check stopped: //p' "$last_design" | tail -n 1)
+        [[ -z $halted ]] || die "the last design-check stopped: $halted No screenshot changed since: show the founder what is left."
     fi
+    ((${#shots_left[@]})) || die "design-check has opened each screenshot in .pod/screenshots/prd as it is now: nothing is left until prd or the render check changes one."
+    if ((same_capture)) && [[ $(verdict_of "$last_design") == incomplete* ]]; then
+        given=("${shots_left[@]:0:40}")
+    else
+        given=("${shots_left[@]}")
+    fi
+    list=$(printf ', %s' "${given[@]}")
+    prompt="$prompt Open each screenshot named here with your image tool, one at a time, and judge it fully, besides rechecking earlier findings: ${list#, }. The kit counts the images that reach you: a run that misses one is incomplete."
+    later=$((${#shots_left[@]} - ${#given[@]}))
+    ((later == 0)) || prompt="$prompt Later runs get the other $later."
 fi
 if [[ $role == prd-check ]]; then
     # A new look changes every screen, so a recheck after it covers them all.
@@ -1472,8 +1491,9 @@ prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
-# The next prd run is told of prd-check's findings on these words, then of design-check's sure medium findings on this
-# mockup, from each report in which the kit saw it open every screenshot it was given: never an incomplete one.
+# The next prd run is told of prd-check's findings on these words, then, once design-check has opened every screenshot
+# as it is now, of each sure medium finding it made on a screenshot the kit saw it open, in reports since the mockup.
+# A report with no record of what it opened tells it nothing.
 if [[ $role == prd ]]; then
     checked=""
     for past in .pod/reports/"$story"-prd-check-[0-9]*.md; do [[ ! -f $past ]] || checked=$past; done
@@ -1482,14 +1502,22 @@ if [[ $role == prd ]]; then
     fi
 fi
 if [[ $role == prd && -f docs/mockup.html ]]; then
+    design_coverage
     looked=""
     for past in .pod/reports/"$story"-design-check-[0-9]*.md; do
-        if [[ -f $past && ! -L $past && $past -nt docs/mockup.html && $(verdict_of "$past") == changes ]] &&
-            grep -q '^run-role: screenshots opened: ' "$past"; then
+        ((${#shot_names[@]} && !${#shots_left[@]})) || break
+        [[ -f $past && ! -L $past && $past -nt docs/mockup.html ]] || continue
+        case $(verdict_of "$past") in pass*|changes*|incomplete*) ;; *) continue ;; esac
+        seen=$(sed -n 's/^run-role: screenshots opened: //p' "$past" | tail -n 1)
+        if [[ -n $seen ]] && awk -v seen=" $seen" '/^- / && split($0, f, "|") >= 6 {
+                shot = f[3]; sub(/^[ \t]+/, "", shot); sub(/[ \t]+$/, "", shot); sub(/.*\//, "", shot)
+                sure = f[6]; gsub(/[ \t]/, "", sure)
+                if (f[5] ~ /[Mm]edium/ && sure == "sure" && index(seen, " " shot "@")) found = 1
+            } END { exit !found }' "$past"; then
             looked="$looked, \"$prompt_project/$past\""
         fi
     done
-    [[ -z $looked ]] || prompt="$prompt Fix each sure medium finding in these design-check reports, ${looked#, }, where its screenshot shows it."
+    [[ -z $looked ]] || prompt="$prompt Fix each sure medium finding in these design-check reports, ${looked#, }, on a screenshot its \"run-role: screenshots opened\" line names."
 fi
 if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ && ( $role == build || $role == fix ) ]]; then
     completed_rounds=0
@@ -1787,11 +1815,13 @@ else:
 PY
 }
 
-# opened_shots: each screenshot in .pod/screenshots/prd/ that reached the model, one name a line, from the provider's
-# own record: Claude's stream, a Read of it that did not fail; Codex's session file, an image a tool returned to the
-# model with its exact bytes. Codex records a view even when code mode never hands the image on, so views do not count.
+# opened_shots <name>...: each screenshot named, of those given in .pod/screenshots/prd/, that reached the model, one a
+# line, from the provider's own record. Claude's stream: a Read of it answered by a tool result that is no error.
+# Codex's session file: an image a tool returned to the model, matched by its exact bytes, each returned image
+# crediting one screenshot only, so two files with the same bytes need two. Codex records a view even when code mode
+# never hands the image on, so views count for nothing. Exit 3: the provider's record could not be read.
 opened_shots() {
-    "${python[@]}" -I - "$provider" "$scratch/provider-output" "${CODEX_HOME:-$HOME/.codex}" .pod/screenshots/prd <<'PY'
+    "${python[@]}" -I - "$provider" "$scratch/provider-output" "${CODEX_HOME:-$HOME/.codex}" .pod/screenshots/prd "$@" <<'PY'
 import base64
 import hashlib
 import json
@@ -1800,9 +1830,10 @@ import re
 import sys
 from pathlib import Path
 
-provider, output, codex_home, folder = sys.argv[1:]
-shots = {path.name: path for path in Path(folder).glob("*.png") if path.is_file() and not path.is_symlink()}
-seen = set()
+provider, output, codex_home, folder, *given = sys.argv[1:]
+shots = {name: Path(folder, name) for name in given}
+shots = {name: path for name, path in shots.items() if path.is_file() and not path.is_symlink()}
+credited = []
 
 
 def events(path):
@@ -1828,8 +1859,9 @@ def images(value):
 
 
 if provider == "claude":
-    home, reads, failed = os.path.realpath(folder), {}, set()
+    home, reads, answered, record = os.path.realpath(folder), {}, set(), False
     for event in events(output):
+        record = record or event.get("type") in ("system", "assistant", "user", "result")
         message = event.get("message")
         for block in message.get("content") or [] if isinstance(message, dict) else []:
             if not isinstance(block, dict):
@@ -1839,27 +1871,36 @@ if provider == "claude":
                 real = os.path.realpath(target)
                 if os.path.dirname(real) == home and isinstance(block.get("id"), str):
                     reads[block["id"]] = os.path.basename(real)
-            elif block.get("type") == "tool_result" and block.get("is_error"):
-                failed.add(block.get("tool_use_id"))
-    seen = {name for key, name in reads.items() if key not in failed}
+            elif block.get("type") == "tool_result" and block.get("is_error") is not True and "content" in block:
+                answered.add(block.get("tool_use_id"))
+    if not record:
+        sys.exit(3)
+    credited = [name for key, name in reads.items() if key in answered and name in shots]
 else:
     thread = next((event.get("thread_id") for event in events(output) if event.get("type") == "thread.started"), None)
-    if isinstance(thread, str) and re.fullmatch(r"[0-9A-Za-z-]+", thread):
-        by_bytes = {}
-        for name, path in shots.items():
-            by_bytes.setdefault(hashlib.sha256(path.read_bytes()).digest(), set()).add(name)
-        for record in Path(codex_home, "sessions").glob(f"*/*/*/rollout-*-{thread}.jsonl"):
-            for entry in events(record):
-                if entry.get("type") != "response_item":
+    if not isinstance(thread, str) or not re.fullmatch(r"[0-9A-Za-z-]+", thread):
+        sys.exit(3)
+    records = list(Path(codex_home, "sessions").glob(f"*/*/*/rollout-*-{thread}.jsonl"))
+    if not records:
+        sys.exit(3)
+    waiting = {}
+    for name in sorted(shots):
+        waiting.setdefault(hashlib.sha256(shots[name].read_bytes()).digest(), []).append(name)
+    for record in records:
+        for entry in events(record):
+            if entry.get("type") != "response_item":
+                continue
+            for url in images(entry.get("payload")):
+                head, _, data = url.partition(",")
+                if not (head.startswith("data:image/") and head.endswith(";base64")):
                     continue
-                for url in images(entry.get("payload")):
-                    head, _, data = url.partition(",")
-                    if head.startswith("data:image/") and head.endswith(";base64"):
-                        try:
-                            seen |= by_bytes.get(hashlib.sha256(base64.b64decode(data, validate=True)).digest(), set())
-                        except ValueError:
-                            pass
-for name in sorted(seen & set(shots)):
+                try:
+                    names = waiting.get(hashlib.sha256(base64.b64decode(data, validate=True)).digest())
+                except ValueError:
+                    continue
+                if names:
+                    credited.append(names.pop(0))
+for name in sorted(set(credited)):
     print(name)
 PY
 }
@@ -1953,32 +1994,42 @@ if [[ " $verdicts " != *" ${verdict%%[!a-z]*} "* ]]; then
     verdict=failed
 fi
 # design-check: the screenshots that reached the model, by the provider's own record, never the report's list. A run
-# that opened fewer than it was given is incomplete. Each report records what it opened, and the count so far.
+# that opened fewer than it was given is incomplete; what it did open counts all the same. Opening is all the kit can
+# count: whether the model judged what it opened is the report's to show.
 coverage=""
 if [[ $role == design-check && -n ${fresh:-} ]]; then
-    opened=" " record="" missed="" misses=0 so_far=0
-    if [[ -z $telemetry_unavailable ]]; then
-        opened+="$(opened_shots 2>/dev/null | tr '\n' ' ')" || :
-    fi
-    for name in ${given[@]+"${given[@]}"}; do
-        [[ $opened == *" $name "* ]] || { missed="$missed, .pod/screenshots/prd/$name"; misses=$((misses + 1)); }
+    opened=" " record="" missed="" misses=0 credit=0 evidence=1
+    if [[ -n $telemetry_unavailable ]]; then evidence=0
+    elif found=$(opened_shots "${given[@]}" 2>/dev/null); then opened+="$(printf '%s\n' "$found" | tr '\n' ' ')"
+    else evidence=0; fi
+    for name in "${given[@]}"; do
+        if [[ $opened == *" $name "* ]]; then credit=$((credit + 1))
+        else missed="$missed, .pod/screenshots/prd/$name" misses=$((misses + 1)); fi
     done
     if ((misses)) && [[ ${verdict%%[!a-z]*} == pass || ${verdict%%[!a-z]*} == changes ]]; then
-        notes+=("run-role: opened $((${#given[@]} - misses)) of the ${#given[@]} screenshots it was given, so the verdict is incomplete. Not opened: ${missed#, }")
+        notes+=("run-role: opened $credit of the ${#given[@]} screenshots it was given, so the verdict is incomplete. Not opened: ${missed#, }")
         verdict=incomplete
     fi
     for ((i = 0; i < ${#shot_names[@]}; i++)); do
-        if [[ $opened == *" ${shot_names[i]} "* ]]; then
-            record="$record ${shot_names[i]}@${shot_hashes[i]}"
-            [[ ${verdict%%[!a-z]*} != pass && ${verdict%%[!a-z]*} != changes ]] || { so_far=$((so_far + 1)); continue; }
-        fi
-        [[ $judged != *" ${shot_names[i]}@${shot_hashes[i]} "* ]] || so_far=$((so_far + 1))
+        [[ $opened != *" ${shot_names[i]} "* ]] || record="$record ${shot_names[i]}@${shot_hashes[i]}"
     done
-    notes+=("run-role: screenshots opened: ${record# }")
-    if ((so_far < ${#shot_names[@]})); then
-        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots; run it again for the next ones."
-    else
+    notes+=("run-role: screenshots opened: ${record# }" "run-role: capture set $capture_set")
+    case $verdict in
+        pass*|changes*|incomplete*)
+            so_far=$((shots_done + credit))
+            if ((!evidence)); then
+                notes+=("run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts.")
+            elif ((!credit)); then
+                notes+=("run-role: design check stopped: it opened none of the ${#given[@]} screenshots it was given.")
+            fi ;;
+        *) so_far=$shots_done ;;
+    esac
+    if ((so_far == ${#shot_names[@]})); then
         coverage="design check opened all ${#shot_names[@]} screenshots."
+    elif ((evidence && credit)) || [[ $verdict != pass* && $verdict != changes* && $verdict != incomplete* ]]; then
+        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots; run it again for the other $((${#shot_names[@]} - so_far))."
+    else
+        coverage="design check incomplete: opened $so_far of ${#shot_names[@]} screenshots, and stopped: show the founder what is left."
     fi
     notes+=("run-role: $coverage")
 fi

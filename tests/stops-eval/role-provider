@@ -198,6 +198,8 @@ if provider == "claude":
     for n, path in enumerate(shots):
         print(json.dumps({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "id": f"toolu_{n}", "name": "Read", "input": {"file_path": path}}]}}))
+        print(json.dumps({"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"toolu_{n}", "content": [{"type": "image"}]}]}}))
 elif shots:
     import base64
     sessions = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions" / time.strftime("%Y/%m/%d")
