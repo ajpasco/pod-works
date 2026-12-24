@@ -52,9 +52,10 @@ What changed for you:
   alone, with the exact command in `guides/github.md`. The proof now counts only the lock's own
   refusal on its pull request plus GitHub blocking the merge; another failing check proves nothing,
   and the pull request stays open until both are shown. A lock that never ran is diagnosed first:
-  a run that ended `startup_failure` sends the orchestrator to compare the repository's policies
-  with the guide and fix them, then close and reopen the pull request; no run at all, with the policy
-  right, means asking you to switch Actions off and on. In the auction test builds this blocked a batch
+  a run that ended `startup_failure` sends the orchestrator to read each of the repository's policies
+  in full, by its id, since the list shows only names, compare what it covers with the guide and fix
+  it, then close and reopen the pull request; no run at all, with the policy right, means asking you
+  to switch Actions off and on. In the auction test builds this blocked a batch
   on 2026-12-20 and cost about 50 minutes on 2026-12-23. A public project already set up: ask the
   orchestrator to add the policy as the guide says.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or

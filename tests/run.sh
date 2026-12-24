@@ -6018,7 +6018,9 @@ contains "$kit/guides/github.md" "its \`test-lock\` job ran and failed with \`$r
 contains "$kit/guides/github.md" '`gh pr view <number> --json mergeStateStatus` says `BLOCKED`. Another job'"'"'s failure, or the workflow'"'"'s latest runs, prove nothing.'
 contains "$kit/guides/github.md" 'Close it and delete its branch only once both are shown.'
 contains "$kit/guides/github.md" 'If the lock did not run on it, find out why before suggesting any setting: `gh run list --workflow pod-lock.yml --branch <branch>`.'
-contains "$kit/guides/github.md" 'compare them with step 3, fix a missing or wrong one, then close and reopen the pull request, since such a run cannot be re-run.'
+# The policy list gives names and ids only: what a policy covers is read from it by id.
+contains "$kit/guides/github.md" 'which gives each one'"'"'s `id`, name and enforcement but not what it covers. Read each in full with `gh api repos/<owner>/<name>/actions/policies/<id>`'
+contains "$kit/guides/github.md" 'compare its `conditions.workflow_path.include`, `enforcement` and `rules[].parameters.allowed_events` with step 3. Fix a missing or wrong one, then close and reopen the pull request, since such a run cannot be re-run.'
 contains "$kit/guides/github.md" 'and the policy matches step 3, ask the founder'
 contains "$kit/guides/github.md" 'switch Actions off and on'
 lacks "$kit/guides/github.md" 'Then close it and delete its branch. A pull request'
