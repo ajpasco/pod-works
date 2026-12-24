@@ -1598,6 +1598,8 @@ if ((reviewing)); then
                 git log -1 --format="### %h %s%n%b" "$commit"
                 removed=$(git show --no-renames --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
                 grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
+                lines=$(grep -c "^Test-change:" <<<"$message" || true)
+                ((lines < 2)) || printf "%s TEST CHANGES: write one test-change: line for each.\n" "$lines"
                 if ((removed == 0)); then
                     printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
                 else
@@ -2096,30 +2098,35 @@ elif [[ $code != 0 ]]; then
             ;;
     esac
 fi
-# A review must rule on every Test-change commit, with its reasons:
+# A review must rule on every Test-change line of every commit, with its reasons; any invalid one wins:
 #   test-change: <hash> valid|invalid <why, five words or more>
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
 if [[ $role == review ]] && ((${#changes[@]})); then
     problems=() invalid=0
     for commit in "${changes[@]}"; do
         short=$(git rev-parse --short "$commit")
-        read -r ruling why_words code_words < <(awk -v full="$commit" '
+        needed=$(git log -1 --format=%B "$commit" | grep -c "^Test-change:" || true)
+        read -r ruling rulings why_words code_words < <(awk -v full="$commit" '
             function ours(h) { return h ~ /^[0-9a-f]+$/ && length(h) >= 7 && index(full, h) == 1 }
             { gsub(/\r/, ""); sub(/^[[:blank:]]*([-*][[:blank:]]+)?`?/, ""); sub(/`?[[:blank:]]*$/, "") }
             sub(/^test-change:[[:blank:]]*/, "") {
                 n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
-                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) { ruling = f[2]; why = n - 2 }
+                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) {
+                    if (ruling != "invalid") ruling = f[2]
+                    if (!rulings++ || n - 2 < why) why = n - 2
+                }
             }
             sub(/^real code:[[:blank:]]*/, "") {
                 n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
                 if (ours(f[1]) && n - 1 > code) code = n - 1
             }
-            END { print (ruling ? ruling : "none"), why + 0, code + 0 }' "$scratch/report")
+            END { print (ruling ? ruling : "none"), rulings + 0, why + 0, code + 0 }' "$scratch/report")
         case $ruling in
             none) problems+=("no test-change ruling for $short"); continue ;;
             invalid) invalid=1
                 ((code_words >= 5)) || problems+=("no real code line for invalid $short") ;;
         esac
+        ((rulings >= needed)) || problems+=("$short has $needed test changes and needs a ruling on each; found $rulings")
         ((why_words >= 5)) || problems+=("no why for the $short ruling")
     done
     if ((${#problems[@]})); then
