@@ -21,6 +21,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   - `Why:` what is wrong with the test, naming every check removed or loosened and why that is safe.
   - `To pass as written:` the real code that would pass the test unchanged, and why that code would be wrong (it breaks a requirement or another test). Real code means the logic the test is checking, never a special case for the test's input.
   If correct code could pass the test as written, the test is right: write that code instead. A story review rules on every test change; an invalid one is put back.
+  - A change to a locked test gets its own commit, with no app code in it.
   - Only adding tests to a locked file, with no line removed or changed, needs just the `Why:` line.
   - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
   - The lock refuses `Test-change:` without `Why:`, except a put-back with `Restores:`.

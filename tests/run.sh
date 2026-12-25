@@ -2307,6 +2307,26 @@ for snapshot_case in build fix review review/codex qa; do
     contains "$CALL_LOG" "the feature files in docs/features/"
     exact "$CALL_LOG.story" "founder story answer"
 done
+# A git that sends ci/test-lock.sh slowly: its first 16 KB, a pause, then the rest. Piped into bash, the
+# script would answer --kit-paths and exit before the rest arrived, and git would fail with a broken pipe.
+(( $(wc -c <"$kit/ci/test-lock.sh") > 16384 )) || fail "ci/test-lock.sh is 16 KB or less, so the slow git sends it whole"
+mkdir "$temp/slow-git"
+cat >"$temp/slow-git/git" <<'EOF'
+#!/usr/bin/env bash
+[[ $# == 2 && $1 == show && $2 == *:ci/test-lock.sh ]] || exec "$SLOW_GIT" "$@"
+"$SLOW_GIT" show "$2" >"$SLOW_GIT_COPY" || exit
+head -c 16384 "$SLOW_GIT_COPY"
+/bin/sleep 1
+tail -c +16385 "$SLOW_GIT_COPY"
+EOF
+chmod +x "$temp/slow-git/git"
+slow_git=$(command -v git)
+# shellcheck disable=SC2031 # PATH changes only in a subshell earlier on, on purpose
+slow_path=$temp/slow-git:$PATH
+FAKE_MODE=final FAKE_VERDICT=pass SLOW_GIT=$slow_git SLOW_GIT_COPY=$temp/slow-git/copy PATH="$slow_path" \
+    expect 0 "$launcher" review S-900 --base review-base --provider claude
+[[ -s $temp/slow-git/copy ]] || fail "run-role did not read the lock script through the slow git"
+ok "run-role reads the whole lock script from a git that pauses after its first 16 KB"
 FAKE_MODE=file FAKE_VERDICT=auto
 for qa_id in STR-900 BUG-900; do
     rm -f "$CALL_LOG.prd" "$CALL_LOG.mockup"
@@ -2746,6 +2766,29 @@ exact "$report_path" "verdict: pass"
 FAKE_EXTRA="test-change: ${justified:0:6} valid too short"
 run_role 1 review --base review-base --provider claude
 exact "$report_path" "verdict: failed"
+# An invalid ruling on a commit wins, in either order.
+for order in "invalid valid" "valid invalid"; do
+    FAKE_EXTRA="test-change: $justified valid the Why holds and correct code cannot pass it"
+    for ruling in $order; do FAKE_EXTRA+=$'\n'"test-change: ${bare:0:7} $ruling the reason was checked against the changed lines"; done
+    FAKE_EXTRA+=$'\n'"real code: ${bare:0:7} print the line once, as the story says"
+    run_role 1 review --base review-base --provider claude
+    exact "$report_path" "verdict: changes"
+    lacks "$report_path" "run-role:"
+done
+# A commit with two test changes is marked in the review's diff; one ruling on it is enough.
+printf "test first, corrected again\n" >feature-test
+git commit -qam "Correct the reviewed test twice" \
+    -m "$(printf 'Test-change: S-3 it read the wrong line\nWhy: the test read the wrong line; no check is removed\nTo pass as written: the code would print the line twice, which the story forbids')" \
+    -m "$(printf 'Test-change: S-3 it named the wrong file\nWhy: the test named the wrong file; no check is removed\nTo pass as written: the code would write a second file, which the story forbids')"
+double=$(git rev-parse HEAD)
+FAKE_EXTRA=$(printf "test-change: %s valid the Why holds and correct code cannot pass it\ntest-change: %s valid the reason holds against the changed lines\ntest-change: %s valid the first change reads the right line now" "$justified" "${bare:0:7}" "${double:0:7}")
+run_role 0 review --base review-base --provider codex
+contains "${report_path%.md}.diff" "2 TEST CHANGES: write one test-change: line for each."
+equal "$(grep -c "TEST CHANGES:" "${report_path%.md}.diff")" 1
+exact "$report_path" "verdict: pass"
+lacks "$report_path" "run-role:"
+contains "$kit/AGENTS.md" 'A change to a locked test gets its own commit, with no app code in it.'
+ok "an invalid test-change ruling wins in either order, a commit with two test changes is marked in the review's diff, and AGENTS.md keeps such changes apart from app code"
 FAKE_EXTRA=""
 FAKE_VERDICT=pass
 git -C "$batch_root" commit -qm "Record a batch test change" -m "Test-change: S-3 a test change review already ruled on" --allow-empty

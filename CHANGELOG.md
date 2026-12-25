@@ -45,6 +45,15 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
+  commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
+  build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
+  review came out right only because the invalid line came last. Now any "invalid" ruling on a commit
+  wins, and every ruling on it needs its reason. The review's diff marks a commit with two
+  `Test-change:` lines and asks for a ruling on each; one ruling is still enough to pass. `AGENTS.md`
+  now says a change to a locked test gets its own commit, with no app code in it. A new test also
+  covers the "cannot list kit paths" fix below, with a git that pauses partway through sending the
+  lock script.
 - **A review no longer fails at random with "cannot list kit paths".** When a review checked a kit
   change, `run-role` piped the lock script from git straight into `bash`. The script answers from its
   first lines and exits, so git could still be sending the rest and fail with a broken pipe; a pull

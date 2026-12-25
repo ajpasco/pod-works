@@ -1598,6 +1598,8 @@ if ((reviewing)); then
                 git log -1 --format="### %h %s%n%b" "$commit"
                 removed=$(git show --no-renames --numstat --format= "$commit" -- . ':(exclude).pod' | awk '{ d += ($2 == "-") ? 1 : $2 } END { print d + 0 }')
                 grep -q "^Why:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no Why: line. Rule this change invalid.\n"
+                lines=$(grep -c "^Test-change:" <<<"$message" || true)
+                ((lines < 2)) || printf "%s TEST CHANGES: write one test-change: line for each.\n" "$lines"
                 if ((removed == 0)); then
                     printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
                 else
@@ -2096,7 +2098,7 @@ elif [[ $code != 0 ]]; then
             ;;
     esac
 fi
-# A review must rule on every Test-change commit, with its reasons:
+# A review must rule on every Test-change commit, with a reason on each ruling; any invalid ruling wins:
 #   test-change: <hash> valid|invalid <why, five words or more>
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
 if [[ $role == review ]] && ((${#changes[@]})); then
@@ -2108,7 +2110,10 @@ if [[ $role == review ]] && ((${#changes[@]})); then
             { gsub(/\r/, ""); sub(/^[[:blank:]]*([-*][[:blank:]]+)?`?/, ""); sub(/`?[[:blank:]]*$/, "") }
             sub(/^test-change:[[:blank:]]*/, "") {
                 n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
-                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) { ruling = f[2]; why = n - 2 }
+                if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) {
+                    if (ruling != "invalid") ruling = f[2]
+                    if (!rulings++ || n - 2 < why) why = n - 2
+                }
             }
             sub(/^real code:[[:blank:]]*/, "") {
                 n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
