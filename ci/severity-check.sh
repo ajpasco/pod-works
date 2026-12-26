@@ -7,8 +7,9 @@ set -eu
 # was fixed with, and a bug file with more than one Status line fails. Data and security always stay
 # critical, whatever the status. The kit's words in rules/project.md, the founder's bug rules included,
 # stay within 150: every word added since the commit that first added pod.config, within the team's
-# lines too. Only the team's text from before that commit is not counted. A visual bug with a `When:` line, as
-# bugs are filed from 0.6.7, needs one `Picture:` line naming a file in the repository; older bugs are left alone.
+# lines too. Only the team's text from before that commit is not counted. An open medium or high visual bug with a
+# `When:` line, as bugs are filed from 0.6.7, needs one `Picture:` line naming a file tracked in the repository; a
+# low one may have none, but a picture it names is checked too. Fixed and older bugs are left alone.
 shopt -s nullglob
 status=0
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
@@ -125,15 +126,21 @@ for story in stories/BUG-*.md stories/B-*.md; do
             exit failed
         }
     ' "$story" >&2 || status=1
-    # The picture shows what is wrong: a path inside the repository, never a link, never read, only seen to be a file.
-    if grep -q '^Category: visual$' "$story" && grep -q '^When:' "$story"; then
+    # The picture shows what is wrong: a path inside the repository, never a link, never read, only seen to be a file
+    # git tracks at exactly that path.
+    if grep -q '^Category: visual$' "$story" && grep -q '^When:' "$story" &&
+        ! grep -Eq '^Status: fixed[[:space:]]*$' "$story"; then
         pictures=$(grep -c '^Picture:' "$story") || :
         picture=$(sed -n 's/^Picture:[[:space:]]*//p' "$story" | head -n 1 | tr -d '\r')
         picture=${picture%"${picture##*[![:space:]]}"}
-        if [[ $pictures != 1 || -z $picture ]]; then
+        tracked=
+        if [[ -n $picture ]]; then tracked=$(git ls-files -z -- ":(literal)$picture" 2>/dev/null | tr -d '\0') || :; fi
+        if [[ $pictures == 0 ]] && grep -q '^Severity: low$' "$story"; then
+            :
+        elif [[ $pictures != 1 || -z $picture ]]; then
             printf "%s: a visual bug with a When: line needs one Picture: line\n" "$story" >&2
             status=1
-        elif [[ $picture == /* || /$picture/ == */../* ]] || linked "$picture" || [[ ! -f $picture ]]; then
+        elif [[ $picture == /* || /$picture/ == */../* ]] || linked "$picture" || [[ $tracked != "$picture" ]]; then
             printf "%s: Picture: %s is not a file in the repository\n" "$story" "$picture" >&2
             status=1
         fi
