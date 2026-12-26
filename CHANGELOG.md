@@ -91,9 +91,10 @@ What changed for you:
   words in the bug's file, as `Founder's words: "<your exact words>" (YYYY-MM-DD)`, never an agent's
   yes, reaching `main` in a pull request you merge. Each bug your words let through is named, and
   quoted back to you before every release. Batch review asks you about any bug file that loses its
-  `When:` line, changes it to `later` or gains your words. At each batch stop you see every open bug
-  not marked `later` and choose which to fix, and answer every question batch review and QA asked,
-  before you merge.
+  `When:` line, changes it to `later`, gains your words or is marked fixed with nothing in the batch
+  fixing it, and about a new bug filed with no `When:` line. At each batch stop you see every open
+  bug not marked `later` and choose which to fix, and answer every question batch review and QA
+  asked, before you merge.
 - **A locked test is never edited to add checks.** Write a new test instead. A whole new test in a
   locked file, with no line removed or changed and nothing added inside an existing test, still needs
   `Test-change:`, but with just the `Why:` line. It may go inside an existing group and bring its own
