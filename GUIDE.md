@@ -194,7 +194,7 @@ While a role runs, it passes on a short status line when the role starts, about 
 
 You'll mostly hear from it when there's something only you can decide, a security or data question, or something to try. Smaller problems go on a bug list (one file per bug in the `stories/` folder); ask "show me the bug list" any time.
 
-Each problem it finds says when to fix it: **now**, before that story merges; **ask**, once you have answered its question; **release**, before going live; or **later**, on the bug list. A small difference from the mockup, one you would notice only with the two side by side, waits for the release. A problem with how a screen looks comes with a picture of what is wrong. Going live can be refused: while a problem not marked later is still open, it names each one, until it is fixed or you say in your own words that it can go live as it is.
+Each problem it finds says when to fix it: **now**, before that story merges; **ask**, once you have answered its question; **release**, before going live; or **later**, on the bug list. A small difference from the mockup, one you would notice only with the two side by side, waits for the release. A problem with how a screen looks comes with a picture of what is wrong, unless it is rated low: then one marked screenshot, or none, is enough. Going live can be refused: while a problem not marked later is still open, it names each one, until it is fixed or you say in your own words that it can go live as it is.
 
 **Changing your mind mid-build** is fine. Just say it in plain words, for example "Can the progress page also show how many days are left?" It records the change, updates the plan, and builds it in.
 
