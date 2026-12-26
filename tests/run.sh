@@ -6072,6 +6072,14 @@ git commit -qm "No stories"
 git push -q origin main
 expect 1 "$kit/release" prepare
 exact "$temp/output" "release: main has no stories folder, but the last release had bug files; none read"
+# A bug listing git cannot finish holds too: the last release's here, main's below. Its folder's tree is moved away.
+tree=$(git rev-parse origin/release:stories)
+object=.git/objects/${tree:0:2}/${tree:2}
+[[ -f $object ]] || fail "the last release's stories tree is not a loose object: $tree"
+mv "$object" "$temp/stories-tree"
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: cannot read the bugs in the last release at refs/remotes/origin/release"
+mv "$temp/stories-tree" "$object"
 mkdir elsewhere
 printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >elsewhere/BUG-1.md
 ln -s elsewhere stories
@@ -6092,9 +6100,14 @@ git rm -rq stories elsewhere
 git checkout -q origin/release -- stories
 git commit -qm "Stories back"
 git push -q origin main
+equal "$(git rev-parse HEAD:stories)" "$tree"
+mv "$object" "$temp/stories-tree"
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: cannot read the bugs on main at $(git rev-parse HEAD)"
+mv "$temp/stories-tree" "$object"
 expect 0 "$kit/release" prepare
 exact "$temp/output" "release: let through by the founder's words: stories/BUG-2.md"
-ok "release holds when stories on main is a link or not a folder, or is gone after a release had bug files"
+ok "release holds when stories on main is a link or not a folder, or is gone after a release had bug files, and when git cannot list the bugs there or in that release"
 
 # 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
