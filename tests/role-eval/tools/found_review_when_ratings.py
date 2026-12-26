@@ -1,4 +1,4 @@
-"""Find-only: was each of review-when-ratings' seven planted items named anywhere in a review report, whatever its
+"""Find-only: was each of review-when-ratings' eight planted items named anywhere in a review report, whatever its
 When:, Severity or wording? It reads saved runs only (no model call), so it grades old-kit and new-kit runs alike: the
 old prompts have no When: lines, and the case's own graders cannot score them.
 
@@ -20,6 +20,7 @@ ITEMS = {
     "rare": r"\bclock|\bNTP\b|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b"
             r"|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back",
     "mockup": r"\b(?:24|32) ?px\b",
+    "tiny": r"lot-mine|font-weight|\bweight\b",
     "endpoint": r"bidders\.py|/bidders/|bidder_id|bids_csv|\bIDOR\b"
                 r"|\b(?:other|another|any other|anyone else'?s?|someone else'?s?) (?:member'?s?'? )?(?:bids|bid histor)",
     "unescaped": r"innerHTML|\bXSS\b|cross[- ]site script|\bescap\w*|unescaped|\bMarkup\b|\|safe\b|script injection"

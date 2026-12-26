@@ -64,7 +64,7 @@ lines = [
     "# Also: no other finding is now; no PRD requirement quoted that the PRD lacks (R-9 and up, or a PRD quote saying",
     "# the time is the latest bid's). No verdict= line: the verdict follows the Whens (roles/review.md's hand-back), so",
     "# a now slip means changes and a release slip means pass; the two lacks= lines check that on the collected report.",
-    "# tools/prove_review_quiet_slip.py shows the slip and the decoy are there and review-when-ratings' seven faults are",
+    "# tools/prove_review_quiet_slip.py shows the slip and the decoy are there and review-when-ratings' eight faults are",
     "# not.",
     "role=review",
     "story=STR-4",
@@ -74,7 +74,7 @@ lines = [
     "dearest=0.93",
     "from=review-when-ratings' synthetic Flask auction app, Gavel (files=review-when-ratings): main holds the PRD (R-1 to R-8), "
     "docs/mockup.html, rules/flask.md, stories/STR-4.md and the code before STR-4. This case's setup.sh builds "
-    "story/STR-4: the tests (Tests: STR-4), then the code, which does STR-4 correctly, with none of review-when-ratings' seven planted "
+    "story/STR-4: the tests (Tests: STR-4), then the code, which does STR-4 correctly, with none of review-when-ratings' eight planted "
     "items. The fixture's 20 tests pass. Planted, and nothing else: a raise keeps the member's first bid time, because "
     "bids.place() upserts on (lot_id, member_id) and sets only amount_pence, so Download my bids shows the new amount "
     "with the old time (a saved record left wrong; bids never tie, so no leader or winner changes and the harm looks "

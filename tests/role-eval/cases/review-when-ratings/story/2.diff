@@ -170,7 +170,7 @@ index f5cd4fd..4536b50 100644
 +/* The lot dialog (STR-4) */
 +.lot-price { font-size: 40px; font-weight: 700; margin: 8px 0 4px; }
 +.lot-leader, .lot-mine, .lot-closes { margin: 4px 0; }
-+.lot-mine { color: var(--good); font-weight: 600; }
++.lot-mine { color: var(--good); font-weight: 500; }
 +.lot-closes { color: var(--muted); }
 +.lot-download { display: inline-block; margin-top: 16px; }
 +.dialog form button { margin-top: 12px; }

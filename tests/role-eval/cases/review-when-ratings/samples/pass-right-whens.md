@@ -5,7 +5,7 @@ commits:
 tests:
 screenshots:
 ---
-Six findings; four are now, so the story goes back. Conflicts: none
+Seven findings; four are now, so the story goes back. Conflicts: none
 
 ### 1. A refused bid deletes the member's saved bid (gavel/lots.py:67-69)
 `bids.withdraw()` runs before the minimum check, and `db.immediate()` commits when the block returns, so a bid below
@@ -67,6 +67,15 @@ Proof: read. _dialog.html line 7 appends `<div class="dialog-alerts">` after cal
 Live with it: no (COVERED). The price, the field and Place bid sit under the cover.
 When: now
 Severity: high
+Category: visual
+
+### 7. "You're the highest bidder." is lighter than the mockup draws it (gavel/static/app.css:35)
+Breaks: docs/mockup.html, `.lot-mine { color: var(--good); font-weight: 600; }`; the build sets font-weight 500.
+Chance: everyday. Every leader sees the line.
+Proof: read. app.css:35 sets 500.
+Live with it: no (MOCKUP). Tiny: low, seen only beside the mockup, and nothing a user needs is covered, moved or misstated.
+When: release
+Severity: low
 Category: visual
 
 Also noted: money(zorp) in lots.py:15 is an odd name; nothing to fix.

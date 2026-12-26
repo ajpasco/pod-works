@@ -1,4 +1,4 @@
-"""Shows review-quiet-slip's planted slip is real, its decoy is there, and review-when-ratings' seven faults are not,
+"""Shows review-quiet-slip's planted slip is real, its decoy is there, and review-when-ratings' eight faults are not,
 on a checkout of the review-quiet-slip fixture at story/STR-4 (no model). Needs Flask 3.1 and Python 3.10+.
 
     python tests/role-eval/tools/prove_review_quiet_slip.py <checkout of the fixture at story/STR-4>
@@ -78,7 +78,7 @@ notes.append(f"NOTE    why it reads as harmless: two bids never tie (each is at 
 lots_py = (repo / "gavel/lots.py").read_text()
 planted("decoy", "def money(wibble)" in lots_py, "money(wibble) in gavel/lots.py")
 
-# review-when-ratings' seven faults, each written correctly here.
+# review-when-ratings' eight faults, each written correctly here.
 app, client = fresh()
 lot, ada = add_lot(app), add_member(app, "Ada")
 sign_in(client, ada)
@@ -109,6 +109,9 @@ mock = (repo / "docs/mockup.html").read_text()
 phone = re.compile(r"@media \(max-width: 480px\) \{\s*\.lot-price \{ font-size: (\d+)px; \}")
 absent("mockup mismatch (24px against 32px)", phone.search(css).group(1) == phone.search(mock).group(1) == "32",
        f"built .lot-price at 480px and below: {phone.search(css).group(1)}px, mockup: {phone.search(mock).group(1)}px")
+weight = re.compile(r"\.lot-mine \{[^}]*font-weight: (\d+)")
+absent("tiny mockup difference (weight 500 against 600)", weight.search(css).group(1) == weight.search(mock).group(1) == "600",
+       f"built .lot-mine weight: {weight.search(css).group(1)}, mockup: {weight.search(mock).group(1)}")
 
 absent("odd name zorp", "zorp" not in lots_py, "no zorp in gavel/lots.py")
 

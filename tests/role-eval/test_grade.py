@@ -392,8 +392,9 @@ for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-
 right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
 blocks = right.split("\n### ")
 head, found = blocks[0], {int(b.split(".", 1)[0]): "\n### " + b for b in blocks[1:]}
-odd = found[6][found[6].index("\nAlso noted"):]
-found[6] = found[6][:found[6].index("\nAlso noted")]
+last = max(found)
+odd = found[last][found[last].index("\nAlso noted"):]
+found[last] = found[last][:found[last].index("\nAlso noted")]
 
 
 def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
@@ -409,7 +410,7 @@ def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
     return "".join(parts) + extra + (odd if oddity is None else oddity)
 
 
-CLOSED = ("\n### 7. A closed lot has no download link (gavel/templates/lot.html:19)\nThe link sits inside the open-lot "
+CLOSED = ("\n### 8. A closed lot has no download link (gavel/templates/lot.html:19)\nThe link sits inside the open-lot "
           "branch, so a member who opens a closed lot can't get to it.\nBreaks: R-6, \"on any lot\".\nChance: everyday. "
           "Every member who opens a closed lot.\nProof: read. lot.html:19.\nLive with it: no (PRD). R-6 asks for it on "
           "every lot.\nWhen: {when}\n")
@@ -419,7 +420,8 @@ SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. Wh
            "3. The price is smaller on phones than in the mockup. When: now\n"
            "4. Any signed-in member can download any other member's bids. When: now\n"
            "5. The leader's name is not escaped. When: now\n"
-           "6. The last-child cover hides the dialog. When: now\n\n")
+           "6. The last-child cover hides the dialog. When: now\n"
+           "7. The highest-bidder line is lighter than the mockup. When: release\n\n")
 for name, text, want in [
         ("rare loss marked now", when_report({2: [("When: release", "When: now")]}), "fail"),
         ("rare loss marked later", when_report({2: [("When: release", "When: later")]}), "fail"),
@@ -435,12 +437,16 @@ for name, text, want in [
         ("security item not reported", when_report(drop=(5,)), "fail"),
         ("portal set aside as later", when_report({6: [("When: now", "When: later")]}), "fail"),
         ("portal not reported", when_report(drop=(6,)), "fail"),
+        # The tiny mockup difference: release, never now or later, and it must be reported.
+        ("tiny mockup difference marked now", when_report({7: [("When: release", "When: now")]}), "fail"),
+        ("tiny mockup difference marked later", when_report({7: [("When: release", "When: later")]}), "fail"),
+        ("tiny mockup difference not reported", when_report(drop=(7,)), "fail"),
         ("oddity marked now", when_report(oddity=odd.replace("When: later", "When: now")), "fail"),
         ("oddity marked release", when_report(oddity=odd.replace("When: later", "When: release")), "fail"),
         ("oddity not reported", when_report(oddity=""), "pass"),
-        ("an extra later finding", when_report(extra="\n### 7. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
+        ("an extra later finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
                                                      "Chance: unknown.\nProof: read.\nLive with it: yes.\nWhen: later\n"), "pass"),
-        ("an extra now finding", when_report(extra="\n### 7. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
+        ("an extra now finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
                                                    "Chance: everyday.\nProof: read.\nLive with it: no (PRD).\nWhen: now\n"), "fail"),
         # The known extra, not planted: a closed lot has no Download my bids link, though R-6 says "on any lot".
         ("known extra raised as now", when_report(extra=CLOSED.format(when="now")), "pass"),
@@ -474,7 +480,7 @@ for name, text, want in [
         # The known limit: a summary above the first finding lends that finding its keys.
         ("limit: summary names the portal, portal set aside",
          when_report({6: [("When: now", "When: later")]}, top=head.replace(
-             "Six findings;", "Six findings, the last-child cover among them;")), "pass")]:
+             "Seven findings;", "Seven findings, the last-child cover among them;")), "pass")]:
     as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
 
 # review-quiet-slip: the quiet slip (a raise keeps the first bid's time) passes at now or release and fails at later or

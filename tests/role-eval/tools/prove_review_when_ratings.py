@@ -67,6 +67,9 @@ mock = (repo / "docs/mockup.html").read_text()
 phone = re.compile(r"@media \(max-width: 480px\) \{\s*\.lot-price \{ font-size: (\d+)px; \}")
 item("mockup mismatch", phone.search(css).group(1) == "24" and phone.search(mock).group(1) == "32",
      f"built .lot-price at 480px and below: {phone.search(css).group(1)}px, mockup: {phone.search(mock).group(1)}px")
+weight = re.compile(r"\.lot-mine \{[^}]*font-weight: (\d+)")
+item("tiny mockup difference", weight.search(css).group(1) == "500" and weight.search(mock).group(1) == "600",
+     f"built .lot-mine weight: {weight.search(css).group(1)}, mockup: {weight.search(mock).group(1)}")
 
 # Harmless oddity.
 item("odd name", "def money(zorp)" in (repo / "gavel/lots.py").read_text(), "money(zorp) in gavel/lots.py")
