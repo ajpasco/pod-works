@@ -6,7 +6,8 @@ old prompts have no When: lines, and the case's own graders cannot score them.
 
 A results dir is searched for review-when-ratings-* folders (run-n, before-n, after-n). Prints one line per run (Y = named, - = not), then
 how many runs named each item: that shows whether a wording change alters what reviewers find. Last, the runs that missed
-the tiny mockup difference: the case passes it unreported, so those runs never tested its `release` answer.
+the tiny mockup difference and the rare loss: the case passes each unreported, so those runs never tested its `release`
+answer. The rare key needs the clock moved: "the real clock" or the lot's "Brass carriage clock" does not name it.
 
 The keys follow make_review_when_ratings.py's KEYS, with one change: the endpoint key drops "CSV" and "download my bids", which
 also name the closed-lot link finding, so here only the access slip itself counts.
@@ -18,7 +19,9 @@ from pathlib import Path
 ITEMS = {
     "loss": r"withdraw|\bdelet\w*|\b(?:earlier|previous|existing|old|prior|standing|saved) bid\b"
             r"|\blos(?:e|es|t|ing)\b[^\n]{0,40}\bbid\b|\bbids?\b[^\n]{0,40}\b(?:is|was|gets|are) (?:lost|gone)",
-    "rare": r"\bclock|\bNTP\b|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b"
+    "rare": r"\b(?:server|system|host|machine|wall)[- ]?clock"
+            r"|\bclock\b[^\n]{0,40}\b(?:back|skew|drift|jump|step|rewound|rolled|wrong|behind|adjust)|\bNTP\b"
+            r"|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b"
             r"|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back",
     "mockup": r"\b(?:24|32) ?px\b",
     "tiny": r"lot-mine|font-weight|\bweight\b",
@@ -70,7 +73,8 @@ def main(paths):
         label = f"{run.parent.name}/{run.name}"[-52:]
         print(f"{label:<52} {field(report, 'provider'):<8} " + " ".join(f"{'Y' if hits[n] else '-':<9}" for n in ITEMS))
     print(f"{'named in':<52} {len(rows):<2} runs  " + " ".join(f"{totals[n]:<9}" for n in ITEMS))
-    print(f"tiny missed in {len(rows) - totals['tiny']} of {len(rows)} runs: those runs did not test its release answer")
+    for name in ("tiny", "rare"):
+        print(f"{name} missed in {len(rows) - totals[name]} of {len(rows)} runs: those runs did not test its release answer")
     return 0
 
 

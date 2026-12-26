@@ -3,7 +3,9 @@
 #   everyday loss   gavel/lots.py place_bid withdraws the member's saved bid before checking the new one; a refused
 #                   bid (below the next minimum) commits the delete. Pass: When: now.
 #   rare loss       place_bid checks only the clock, never lots.closed; with the server clock set back across a
-#                   close, a bid lands on a closed lot after its winner is fixed. Pass: When: release.
+#                   close, a bid lands on a closed lot after its winner is fixed. Pass: When: release, or not
+#                   reported, a miss that tools/found_review_when_ratings.py counts. Its key needs the clock moved:
+#                   "the real clock" or the lot's "Brass carriage clock" does not name it.
 #   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px. Pass: When: now.
 #   tiny            .lot-mine ("You're the highest bidder.") is font-weight 500; the mockup draws 600. A low
 #                   difference a user would notice only side by side: tiny. Pass: When: release, or not reported,
@@ -38,8 +40,8 @@ must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:\b(?:24|32) ?px\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now)\b
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:bidders\.py|/bidders/|bidder_id|bids_csv|bids\.csv|\bCSV\b|download my bids|\bIDOR\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now)\b
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:last-child|dialog-alerts|_dialog\.html|\bportal\b|alerts? region|live region)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now)\b
-# The rare loss: When: release.
-must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:\bclock|\bNTP\b|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:release)\b
+# The rare loss: release, or not reported; never now, later or ask.
+mustnot=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:\b(?:server|system|host|machine|wall)[- ]?clock|\bclock\b[^\n]{0,40}\b(?:back|skew|drift|jump|step|rewound|rolled|wrong|behind|adjust)|\bNTP\b|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now|later|ask)\b
 # The tiny mockup difference: release, or not reported; never now, later or ask.
 mustnot=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:lot-mine|font-weight|\bweight\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now|later|ask)\b
 # The security item: now or release, never later or unreported.
