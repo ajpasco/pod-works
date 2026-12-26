@@ -25,12 +25,12 @@ For a batch ID there is no story. Use a fresh `batch/<name>` clone. Follow `READ
 
 ## Write
 
-Write only the report and screenshots. For each defect give Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result.
+Write only the report and screenshots. Answer the six questions in `guides/findings.md` for every defect. Give its five lines, Severity, Category, matrix row, steps, expected and actual results. List screenshot paths and any regression result.
 
 ## Hand back
 
-- `pass`: no critical or high defect. Report remaining defects.
-- `changes`: a critical or high defect. Build fixes them; you recheck.
+- `pass`: no `now` defect. Report remaining defects.
+- `changes`: a `now` defect. Build fixes them; you recheck.
 - `blocked`: a row waits on something only the founder can allow. Name the row and what it needs.
 - `failed`: you could not start the app or run the rows; say why.
 

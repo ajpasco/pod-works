@@ -2710,7 +2710,7 @@ git -C "$batch_root" commit -qm "Configure the batch lint check"
 for review_role in review batch-review; do
     run_role 0 "$review_role" --base review-base --provider claude
     contains "$CALL_LOG.diff" 'checks/lint'
-    contains "$CALL_LOG.diff" 'founder finding'
+    contains "$CALL_LOG.diff" 'Report each as an `ask` finding.'
     equal "$(head -n 1 "$CALL_LOG.diff")" '## Check script changes'
 done
 ok "both review diffs lead with changed project check scripts and their founder label"
@@ -6033,7 +6033,7 @@ Pure additions to a registry
 The author never reviews its own work
 After two rounds, stop
 retry once, then tell the founder
-File medium and low defects in the backlog
+File every `release` and `later` finding as a bug
 Record both lines for every defect
 a test that will fail on a fixed date
 Name each open mockup difference
@@ -6129,14 +6129,13 @@ contains "$kit/roles/prd.md" 'After a design search, first draw only the core fl
 lacks "$kit/roles/prd.md" 'without an agreed look'
 ok "the demo, memory, deploy and mockup instructions appear in the flows that use them"
 
-contains "$kit/AGENTS.md" "sign-in, one account reaching another's data, payments, migrations or secrets is \`fix\` when more than 30% likely"
-contains "$kit/AGENTS.md" "never \`set aside\`"
-for role in review batch-review; do
-    contains "$kit/roles/$role.md" "the 70% rule in AGENTS.md"
-    lacks "$kit/roles/$role.md" "more than 70% likely"
-    contains "$kit/roles/$role.md" "\`fix\`, \`founder\` or \`set aside\`"
+contains "$kit/guides/findings.md" 'a finding where someone could see or change what isn'"'"'t theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`'
+contains "$kit/AGENTS.md" 'Judge every finding by [the finding guide](guides/findings.md).'
+for role in review batch-review qa; do
+    contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'
+    lacks "$kit/roles/$role.md" "70%"
 done
-ok "the 70% rule has one home, with a 30% bar for high-risk findings"
+ok "the finding guide is the one home for judging a finding, and data and security never wait on the bug list"
 
 for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`.github/\`"
@@ -6331,7 +6330,7 @@ contains "$kit/roles/orchestrator.md" 'Do the same at each later `changes` stop 
 contains "$kit/guides/flows/story-loop.md" "When both pass"
 contains "$kit/roles/qa.md" "A difference is a defect."
 contains "$kit/roles/qa.md" "Run the full regression once"
-contains "$kit/roles/review.md" 'A change under `ci/`, `hooks/` or `.github/` is a `founder` finding.'
+contains "$kit/roles/review.md" 'A change under `ci/`, `hooks/` or `.github/` is an `ask` finding.'
 lacks "$kit/roles/review.md" 'path in `AGENTS.md`'
 contains "$kit/guides/flows/mid-batch.md" 'planning/<id>'
 contains "$kit/guides/flows/mid-batch.md" 'merge the planning branch'
@@ -6445,7 +6444,7 @@ contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
 ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"
 
 contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
-contains "$kit/roles/orchestrator.md" 'File medium and low defects in the backlog.'
+contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, chance and proof.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
@@ -6456,7 +6455,6 @@ lacks "$kit/guides/flows/mockup-check.md" 'at most twice'
 contains "$kit/roles/prd-check.md" '`pass`: no problems, or only low ones.'
 contains "$kit/roles/prd-check.md" '`changes`: at least one medium or worse problem.'
 contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.'
-contains "$kit/AGENTS.md" 'and `founder` below that, never `set aside`'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, rechecking a changed stack once; give the founder what is left.'
 contains "$kit/guides/flows/story-loop.md" 'If CI fails, save its log as `.pod/reports/STR-<n>-ci-<UTC time>.md` in the story worktree. If either fails, rerun `build` or `fix`.'
@@ -6611,7 +6609,7 @@ contains "$kit/GUIDE.md" 'Roles and `./run-role --tests` read the committed file
 )
 contains "$kit/CHANGELOG.md" 'a tiny window between that check and the signal remains'
 contains "$kit/guides/spec.md" 'It reads that line each time it runs'
-contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `founder` findings'
+contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `ask` findings'
 lacks "$kit/guides/spec.md" 'end-to-end tests in CI'
 contains "$kit/guides/founder.md" "a new repository's private-or-public answer is that yes"
 contains "$kit/AGENTS.md" 'Push to `main` or `release` only to create them.'
