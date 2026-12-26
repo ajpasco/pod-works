@@ -37,7 +37,7 @@ guests and two teams deploying on their own. Build: 30 to 45 AI hours.
 
 ## Recommendation
 
-Simple. Nothing in the PRD calls for more: one host, small events, no outside services. Move up to Medium when more
+Simple. Nothing in the PRD calls for more: one host, small events, one outside service. Move up to Medium when more
 than 200 guests claim at the same moment for a week.
 
 ## Picks for Simple
