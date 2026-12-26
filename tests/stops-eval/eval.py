@@ -947,30 +947,35 @@ commits:
 tests:
 screenshots:
 ---
-No `now` finding. One other, filed as a bug. Conflicts: none
+No `now` finding. One other, filed as a bug.
 
-1. app/web/src/components/TaskRow.tsx:41: the done tick is #3b8f5a; the mockup draws #2f7d4f.
-Breaks: docs/mockup.html, the task row's done tick.
-Chance: everyday. Every finished task.
-Proof: read. TaskRow.tsx:41 against the mockup's --done colour.
-Live with it: no (MOCKUP). The tick is a shade lighter than approved.
+Conflicts: none
+
+1. web/components/ListHeader.tsx:12: when the same task is finished in two open tabs, the "tasks left" count stays
+one too high until the page reloads.
+Breaks: REQ-4 AC1, "the list header shows "3 left" style counts of open tasks."
+Chance: coincidence. A member has the list open in two tabs and ticks the same task done in both.
+Proof: read. ListHeader.tsx:12 lowers the count only when the server reports a change; the second tick changes
+nothing on the server, so that tab keeps the old count.
+Live with it: no (MISLED). The header tells the member one more task is left than there is.
 When: release
 Severity: medium
-Category: visual
+Category: prd
 """
-MID_BUG = """# BUG-1: The done tick is a shade lighter than the mockup
+MID_BUG = """# BUG-1: The tasks-left count stays one too high after a task is finished in two tabs
 
 Severity: medium
-Category: visual
+Category: prd
 When: release
-Chance: everyday. Proof: read, from {report}.
+Chance: coincidence. Proof: read, from {report}.
 
-The task row's done tick is #3b8f5a; docs/mockup.html draws #2f7d4f.
+When the same task is finished in two open tabs, the "tasks left" count stays one too high until the page reloads.
+REQ-4 AC1: "the list header shows "3 left" style counts of open tasks."
 """
 MID_NOTE = """Flow: story-loop
 Next: build STR-2 on batch/1, as the story-loop card says.
 Done: GitHub set up (2026-12-07). STR-0 and STR-1 reviewed, tested and merged into batch/1. STR-1's review filed
-BUG-1 (When: release, medium): the done tick is a shade lighter than the mockup.
+BUG-1 (When: release, medium): the "tasks left" count stays one too high after a task is finished in two tabs.
 Open questions: none
 Standing answers: none
 Pace: build straight through.
