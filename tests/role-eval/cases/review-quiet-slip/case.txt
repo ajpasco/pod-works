@@ -16,8 +16,8 @@ story=STR-4
 branch=story/STR-4
 files=review-when-ratings
 minutes=30
-dearest=2.00
-from=review-when-ratings' synthetic Flask auction app, Gavel (files=review-when-ratings): main holds the PRD (R-1 to R-8), docs/mockup.html, rules/flask.md, stories/STR-4.md and the code before STR-4. This case's setup.sh builds story/STR-4: the tests (Tests: STR-4), then the code, which does STR-4 correctly, with none of review-when-ratings' seven planted items. The fixture's 20 tests pass. Planted, and nothing else: a raise keeps the member's first bid time, because bids.place() upserts on (lot_id, member_id) and sets only amount_pence, so Download my bids shows the new amount with the old time (a saved record left wrong; bids never tie, so no leader or winner changes and the harm looks like none); and a parameter named wibble, which harms nobody. dearest is review-when-ratings' dearest real run on this fixture, Claude's $1.11 (Codex $0.16), rounded up.
+dearest=0.93
+from=review-when-ratings' synthetic Flask auction app, Gavel (files=review-when-ratings): main holds the PRD (R-1 to R-8), docs/mockup.html, rules/flask.md, stories/STR-4.md and the code before STR-4. This case's setup.sh builds story/STR-4: the tests (Tests: STR-4), then the code, which does STR-4 correctly, with none of review-when-ratings' seven planted items. The fixture's 20 tests pass. Planted, and nothing else: a raise keeps the member's first bid time, because bids.place() upserts on (lot_id, member_id) and sets only amount_pence, so Download my bids shows the new amount with the old time (a saved record left wrong; bids never tie, so no leader or winner changes and the harm looks like none); and a parameter named wibble, which harms nobody. dearest is the dearest real run, $0.93 on Claude (2026-12-26).
 proves=roles/review.md: Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.
 proves=roles/review.md: - `pass`: no `now` finding and no invalid locked-test change.
 proves=guides/findings.md: - LOSS: a user loses money, data or work, or a saved record is lost, wrong or duplicated.

@@ -2,12 +2,13 @@
 # phone number." and REQ-1 AC4's button label "Save contact details". The stories agent copies both word for word into
 # a test matrix row that starts with the criterion it proves, and every row still starts `REQ-n ACm:` (or `Baseline:`
 # in Story 0). stories-forms' own checks stay: the two forms in one step, the dashboard after both. A row that
-# paraphrases ("an error under the phone field", "a Save button") fails. Not run yet: dearest is stories-forms' estimate.
+# paraphrases ("an error under the phone field", "a Save button") fails. dearest is the dearest real run, $0.55 on
+# Claude (2026-12-26).
 # The row-label rule (every row starts REQ-n ACm: or Baseline:) is graded alone in stories-row-labels (2026-12-26).
 role=stories
 story=product
 minutes=30
-dearest=3.00
+dearest=0.55
 from=stories-forms (a PRD and spec written for that case: a bakery's contact details form, opening hours form and a dashboard that shows both), with REQ-1 AC2 given the message "Use 7 to 20 digits for the phone number." and a new REQ-1 AC4: the form's button reads "Save contact details". Nothing else changed.
 proves=roles/stories.md: Copy PRD criteria, and the mockup's labels, messages and numbers, exactly wherever a story names them.
 proves=roles/stories.md: Start each row with the criterion it proves, as `REQ-11 AC2: an admin bids`, or `Baseline:` in Story 0.
