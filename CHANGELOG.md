@@ -48,10 +48,11 @@ What changed for you:
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer six questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether you can live with it, when to fix it, and whether it could be wrong. Each
-  ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and shown to you
-  before the release; `ask` waits for your answer before that story merges; `later` goes on the bug
-  list. A finding where someone could see or change what isn't theirs, or where a saved record or a
-  payment could end up lost or wrong, is never `later`. This replaces the 70% rule and the `Likely:`
+  ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and holds the
+  release; `ask` waits for your answer, and the story doesn't merge until you give it; `later` goes on
+  the bug list. A finding where someone could see or change what isn't theirs, or where a saved
+  record or a payment could end up lost or wrong, is never `later`, and a test that will fail on a
+  fixed date, or has failed by chance more than once, is `now`. This replaces the 70% rule and the `Likely:`
   percentages below. Every report also ends with a `Conflicts:` line, and a role given an
   instruction that breaks a kit rule follows the rule. When you ask for something a rule forbids, the
   orchestrator explains the change in under 150 plain words and waits for your own yes, never another
@@ -62,35 +63,41 @@ What changed for you:
   than the bug. In the role evals on Claude and Codex the reports got clearer, but the new wording
   was not shown to catch more bugs. Six new role evals and one new stops eval point case,
   `process-change-ask`, cover it; the fix and QA wording is not tested yet.
-- **A new requirement goes into the PRD before any story uses it.** Mid-batch, a new or changed
-  requirement becomes a criterion in `docs/prd.md`, or goes into a feature file linked from its
-  `## Features`, before a story uses it (`guides/flows/mid-batch.md`). A story's `## Notes` never
-  changes or overrides the PRD, a kit rule or a severity. Any app may keep feature files, not only
-  an adopted one, and the PRD check now confirms that every ask of yours since its last check is in
-  the PRD or a feature file it links.
-- **A visual bug shows what is wrong in a picture.** For each visual defect, QA makes one picture:
-  the app beside the mockup with each difference marked and numbered, or the mockup alone when the
-  mockup itself is wrong, with made-up data only. The orchestrator commits it beside the bug file as
-  `stories/BUG-<n>.png` and links it on a `Picture:` line. `./ci/severity-check.sh` refuses a visual
-  bug with a `When:` line, as bugs are filed from this version, that has no picture; older bugs are
+- **A new requirement is in the PRD before any story uses it.** Mid-batch, a new or changed
+  requirement becomes a numbered criterion in `docs/prd.md` before a story uses it; a feature file
+  the PRD links may hold its detail, and the stories role reads it. A story's notes never change or
+  override the PRD, a kit rule or a severity. Any app may keep feature files, and the PRD check
+  confirms that everything you asked for since its last check is a criterion in the PRD.
+- **A tiny mockup difference waits for the release.** A difference the defect guide rates low, that
+  you would notice only with the app and the mockup side by side, and that covers, moves or misstates
+  nothing you need, no longer sends the story back. It is filed for the release; before going live,
+  one story fixes them all, unless you keep the app's version of one, and then the mockup is
+  updated. When in doubt, it isn't tiny.
+- **A visual bug shows what is wrong in a picture.** For a medium or high visual bug, QA makes one
+  picture: the app beside the mockup with each difference marked and numbered, or the mockup alone
+  when the mockup itself is wrong, with made-up data only; for a low one, one marked screenshot where
+  it can, or none. The bug is filed at once and its picture committed beside it as
+  `stories/BUG-<n>.png`. A screenshot from you counts if it shows only made-up data; otherwise the
+  next QA run makes it, the batch's at the latest. Before the batch pull request opens,
+  `./ci/severity-check.sh` refuses an open medium or high visual bug with no picture, and any picture
+  that isn't a file tracked in the repository. Fixed bugs, and bugs filed before this version, are
   left alone.
-- **A rare but harmful bug stops the release.** `./release merge` refuses, naming each one, while
-  an open bug is marked `When: now` or `When: release`. The only way past is your own yes for that
-  bug, your exact words in its file as `Founder's words: "<your exact words>" (YYYY-MM-DD)`, never
-  an agent's. A bug with `Status: fixed` is closed. Older bugs with no `When:` line don't hold the
-  release; the command lists them.
-- **A locked test is never edited to add checks.** Write a new test instead. Adding a whole new test
-  to a locked file, with no line removed or changed and nothing added inside an existing test, still
-  needs just the `Why:` line, and the review checks that nothing went inside an existing test.
-- **A visual bug is filed at once, picture or not.** A screenshot from you or the review counts as
-  its picture; without one, the next QA run makes it before the batch stop, where the severity check
-  runs.
-- **Before a release you see every open `now` bug too,** not only the `release` ones (`AGENTS.md`).
-- **The release check reads the bugs from `main` as released,** never from the checkout, so neither
-  an old checkout nor an uncommitted edit can pass it, and only `When: later` lets an open bug
-  through. `now`, `release`, `ask` and any value outside the finding guide's four hold the merge and
-  are named, the last with a message saying so; a bug with no `When:` line is still only listed. The
-  founder's words letting a bug through must be in its file on `main`.
+- **A harmful bug stops the release until it is fixed or you let it through.** `./release prepare`
+  and `./release merge` read the bugs as they are on `main`, never from a copy on this computer, and
+  refuse, naming each, while an open bug is marked anything but `later`, a data or security bug is
+  marked `later`, or an older bug with no `When:` line is critical or high. A `When:` value that isn't
+  one of the four is named as such, and a `stories` folder that is a link, or gone after a release
+  had bugs, holds too. The only way past is your own words in the bug's file, as `Founder's words:
+  "<your exact words>" (YYYY-MM-DD)`, never an agent's yes, reaching `main` in a pull request you
+  merge. Each bug your words let through is named, and quoted back to you before every release. Batch
+  review asks you about any bug file that loses its `When:` line, changes it to `later` or gains your
+  words. At each batch stop you see every open bug not marked `later` and choose which to fix before
+  you merge.
+- **A locked test is never edited to add checks.** Write a new test instead. A whole new test in a
+  locked file, with no line removed or changed and nothing added inside an existing test, still needs
+  `Test-change:`, but with just the `Why:` line. It may go inside an existing group and bring its own
+  helpers; changing a helper other tests use is a test change. The review now checks that every added
+  line is in a whole new test.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
