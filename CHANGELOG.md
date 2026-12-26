@@ -86,6 +86,11 @@ What changed for you:
   its picture; without one, the next QA run makes it before the batch stop, where the severity check
   runs.
 - **Before a release you see every open `now` bug too,** not only the `release` ones (`AGENTS.md`).
+- **The release check reads the bugs from `main` as released,** never from the checkout, so neither
+  an old checkout nor an uncommitted edit can pass it, and only `When: later` lets an open bug
+  through. `now`, `release`, `ask` and any value outside the finding guide's four hold the merge and
+  are named, the last with a message saying so; a bug with no `When:` line is still only listed. The
+  founder's words letting a bug through must be in its file on `main`.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
