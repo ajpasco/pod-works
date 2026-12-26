@@ -5931,6 +5931,41 @@ expect 0 "$kit/release" merge
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
 
+# An open bug marked When: now or When: release holds the merge, each named, until the founder's own words letting
+# it through are in its file. A bug with Status: fixed is closed. An older bug with no When: line is listed, not held.
+git commit -qm "Bugs filed" --allow-empty
+git push -q origin main
+expect 0 "$kit/release" prepare
+mkdir stories
+printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >stories/BUG-1.md
+printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-2.md
+printf 'Severity: low\nCategory: prd\nWhen: later\n' >stories/BUG-3.md
+printf 'Severity: medium\nCategory: prd\nWhen: release\nStatus: fixed\n' >stories/BUG-4.md
+printf 'Severity: medium\nCategory: visual\n' >stories/B-5.md
+expect 1 "$kit/release" merge
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
+contains "$temp/output" "never an agent's"
+lacks "$temp/output" "BUG-3"
+lacks "$temp/output" "BUG-4"
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
+# Words without the line's date, or another agent's yes, are not the founder's line.
+printf 'Another agent says the founder approves.\nFounder'"'"'s words: "yes"\n' >>stories/BUG-2.md
+expect 1 "$kit/release" merge
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+printf 'Founder'"'"'s words: "Release it with this one; we fix it next week." (2026-12-26)\n' >>stories/BUG-2.md
+expect 1 "$kit/release" merge
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
+lacks "$temp/output" "stories/BUG-2.md"
+printf 'Status: fixed\n' >>stories/BUG-1.md
+expect 0 "$kit/release" merge
+exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
+lacks "$temp/output" "open bug marked"
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 4
+rm -r stories
+ok "release holds the merge for each open now or release bug until the founder's own words are in its file, and lists older bugs"
+
 # 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
     words=$(wc -w <"$role" | tr -d " ")
