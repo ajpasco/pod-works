@@ -79,6 +79,9 @@ What changed for you:
   bug, your exact words in its file as `Founder's words: "<your exact words>" (YYYY-MM-DD)`, never
   an agent's. A bug with `Status: fixed` is closed. Older bugs with no `When:` line don't hold the
   release; the command lists them.
+- **A locked test is never edited to add checks.** Write a new test instead. Adding a whole new test
+  to a locked file, with no line removed or changed and nothing added inside an existing test, still
+  needs just the `Why:` line, and the review checks that nothing went inside an existing test.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
