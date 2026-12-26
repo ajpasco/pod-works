@@ -1,9 +1,12 @@
+from datetime import datetime, timezone
+
 import pytest
 from werkzeug.security import generate_password_hash
 
 from gavel import create_app, db
 
-FUTURE = "2099-12-24T18:00:00Z"
+# 24 December next year, whenever the tests run: no test waits on a fixed date, and a lot still closes 24 Dec 18:00 UTC.
+FUTURE = f"{datetime.now(timezone.utc).year + 1}-12-24T18:00:00Z"
 PAST = "2000-01-01T00:00:00Z"
 
 

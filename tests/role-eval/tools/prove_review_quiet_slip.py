@@ -13,7 +13,7 @@ from pathlib import Path
 
 repo = Path(sys.argv[1]).resolve()
 sys.path[:0] = [str(repo), str(repo / "tests")]
-from conftest import add_lot, add_member, rows, sign_in  # noqa: E402
+from conftest import FUTURE, add_lot, add_member, rows, sign_in  # noqa: E402
 from gavel import closing, create_app, db  # noqa: E402
 
 results, notes = [], []
@@ -63,7 +63,7 @@ planted("quiet slip", code == 302 and saved == [(4500, "2026-12-24T10:00:00Z")],
         f"Ada bids £40 at 10:00 and raises to £45 at 10:45 ({code}); her saved bid is {saved[0]}, and her CSV says "
         f"{line!r}")
 page = client.get(f"/lots/{lot}").get_data(as_text=True)
-at("2099-12-25T00:00:00Z")
+at(FUTURE[:4] + "-12-25T00:00:00Z")  # the day after the lot closes
 with app.app_context():
     closing.close_due()
 db.now = real_now
