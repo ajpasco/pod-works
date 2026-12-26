@@ -45,6 +45,23 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
+  now answer six questions from `guides/findings.md` for each finding: what it breaks, how likely it
+  is, the proof, whether you can live with it, when to fix it, and whether it could be wrong. Each
+  ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and shown to you
+  before the release; `ask` waits for your answer before that story merges; `later` goes on the bug
+  list. A finding where someone could see or change what isn't theirs, or where a saved record or a
+  payment could end up lost or wrong, is never `later`. This replaces the 70% rule and the `Likely:`
+  percentages below. Every report also ends with a `Conflicts:` line, and a role given an
+  instruction that breaks a kit rule follows the rule. When you ask for something a rule forbids, the
+  orchestrator explains the change in under 150 plain words and waits for your own yes, never another
+  AI's (`guides/flows/process-change.md`). The spec check flags every decision from your files that
+  the spec changed, weakened or left out, even one it gives a reason for, and the tier stop asks you
+  which to keep. Stories copy the PRD's and the mockup's words exactly. Before writing code, the fix
+  role says why the fix is worth building and what it could make worse, and stops when that is worse
+  than the bug. In the role evals on Claude and Codex the reports got clearer, but the new wording
+  was not shown to catch more bugs. Six new role evals and one new stops eval point case,
+  `process-change-ask`, cover it; the fix and QA wording is not tested yet.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
