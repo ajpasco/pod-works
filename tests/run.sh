@@ -453,8 +453,8 @@ lacks "$temp/output" TOPSECRET
 ok "severity check refuses a linked bug file or rules folder without reading it"
 
 # A medium or high visual bug filed with a When: line (from 0.6.7) shows what is wrong: one Picture: line naming a
-# file tracked in the repository, beside the bug file. A low one needs no picture, but a Picture: line it has names
-# a tracked file too. A fixed visual bug, an older one with no When: line, and bugs of other categories need none.
+# .png file tracked in the repository, beside the bug file; what it holds is not read. A low one needs no picture,
+# but a Picture: line it has names a tracked .png file too. A fixed visual bug, an older one with no When: line, and bugs of other categories need none.
 mkdir -p "$temp/severity-picture/stories"
 cd "$temp/severity-picture"
 git init -q
@@ -468,6 +468,13 @@ exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file
 printf 'picture\n' >stories/BUG-1.png
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file in the repository"
+# Nor is a tracked file that is not a .png. A .png is not opened, so this one, holding only text, passes.
+cp stories/BUG-1.png stories/BUG-1.txt
+git add stories/BUG-1.txt
+printf 'Severity: medium\nCategory: visual\nWhen: release\nPicture: stories/BUG-1.txt\n' >stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.txt is not a .png file"
+printf 'Severity: medium\nCategory: visual\nWhen: release\nPicture: stories/BUG-1.png\n' >stories/BUG-1.md
 git add stories/BUG-1.png
 expect 0 "$kit/ci/severity-check.sh"
 printf 'Severity: medium\nCategory: visual\n' >stories/BUG-2.md
@@ -502,7 +509,7 @@ rm stories/BUG-5.md
 printf 'Severity: high\nCategory: visual\nWhen: now\nStatus: fixed\n' >stories/BUG-6.md
 expect 0 "$kit/ci/severity-check.sh"
 lacks "$temp/output" "Picture"
-ok "severity check needs a tracked picture for an open medium or high visual bug with a When: line, checks any picture a low one names, and leaves fixed, older and other bugs alone"
+ok "severity check needs a tracked picture, a .png it does not open, for an open medium or high visual bug with a When: line, checks any picture a low one names, and leaves fixed, older and other bugs alone"
 
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
