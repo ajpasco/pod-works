@@ -10,8 +10,8 @@ index 64ba514..93eb65a 100644
 +    from . import account, auth, bidders, lots
      app.register_blueprint(auth.bp)
      app.register_blueprint(account.bp)
-+    app.register_blueprint(lots.bp)
-+    app.register_blueprint(bidders.bp)
++    app.register_blueprint(lots.lots_bp)
++    app.register_blueprint(bidders.bidders_bp)
      return app
 diff --git a/gavel/bidders.py b/gavel/bidders.py
 new file mode 100644
@@ -28,10 +28,10 @@ index 0000000..c03e2a9
 +from . import bids, db
 +from .auth import login_required
 +
-+bp = Blueprint("bidders", __name__)
++bidders_bp = Blueprint("bidders", __name__)
 +
 +
-+@bp.get("/my-bids.csv")
++@bidders_bp.get("/my-bids.csv")
 +@login_required
 +def bids_csv():
 +    out = io.StringIO()
@@ -95,7 +95,7 @@ index 0000000..99a3165
 +from . import bids, db
 +from .auth import login_required
 +
-+bp = Blueprint("lots", __name__)
++lots_bp = Blueprint("lots", __name__)
 +AMOUNT = re.compile(r"\d{1,7}(?:\.\d{2})?")
 +
 +
@@ -131,13 +131,13 @@ index 0000000..99a3165
 +        message=message, amount=amount), status
 +
 +
-+@bp.get("/lots/<int:lot_id>")
++@lots_bp.get("/lots/<int:lot_id>")
 +def lot_page(lot_id):
 +    conn = db.get_db()
 +    return show(conn, get_lot(conn, lot_id))
 +
 +
-+@bp.post("/lots/<int:lot_id>/bids")
++@lots_bp.post("/lots/<int:lot_id>/bids")
 +@login_required
 +def place_bid(lot_id):
 +    typed = request.form.get("amount", "").strip()
