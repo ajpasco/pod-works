@@ -75,24 +75,25 @@ What changed for you:
   updated. When in doubt, it isn't tiny.
 - **A visual bug shows what is wrong in a picture.** For a medium or high visual bug, QA makes one
   picture: the app beside the mockup with each difference marked and numbered, or the mockup alone
-  when the mockup itself is wrong, with made-up data only; for a low one, one marked screenshot where
-  it can, or none. The bug is filed at once and its picture committed beside it as
+  when the mockup itself is wrong, with made-up data only; for a low one, one marked screenshot
+  where it can, or none. The bug is filed at once and its picture committed beside it as
   `stories/BUG-<n>.png`. A screenshot from you counts if it shows only made-up data; otherwise the
   next QA run makes it, the batch's at the latest. Before the batch pull request opens,
-  `./ci/severity-check.sh` refuses an open medium or high visual bug with no picture, and any picture
-  that isn't a file tracked in the repository. Fixed bugs, and bugs filed before this version, are
-  left alone.
+  `./ci/severity-check.sh` refuses an open medium or high visual bug with no picture, and any
+  picture that isn't a `.png` file tracked in the repository. Fixed bugs, and bugs filed before this
+  version, are left alone.
 - **A harmful bug stops the release until it is fixed or you let it through.** `./release prepare`
   and `./release merge` read the bugs as they are on `main`, never from a copy on this computer, and
   refuse, naming each, while an open bug is marked anything but `later`, a data or security bug is
-  marked `later`, or an older bug with no `When:` line is critical or high. A `When:` value that isn't
-  one of the four is named as such, and a `stories` folder that is a link, or gone after a release
-  had bugs, holds too. The only way past is your own words in the bug's file, as `Founder's words:
-  "<your exact words>" (YYYY-MM-DD)`, never an agent's yes, reaching `main` in a pull request you
-  merge. Each bug your words let through is named, and quoted back to you before every release. Batch
-  review asks you about any bug file that loses its `When:` line, changes it to `later` or gains your
-  words. At each batch stop you see every open bug not marked `later` and choose which to fix before
-  you merge.
+  marked `later`, or an older bug with no `When:` line is critical or high. A `When:` value that
+  isn't one of the four is named as such, and a `stories` folder that is a link, or gone after a
+  release had bugs, holds too, as does a bug list git cannot read. The only way past is your own
+  words in the bug's file, as `Founder's words: "<your exact words>" (YYYY-MM-DD)`, never an agent's
+  yes, reaching `main` in a pull request you merge. Each bug your words let through is named, and
+  quoted back to you before every release. Batch review asks you about any bug file that loses its
+  `When:` line, changes it to `later` or gains your words. At each batch stop you see every open bug
+  not marked `later` and choose which to fix, and answer every question batch review and QA asked,
+  before you merge.
 - **A locked test is never edited to add checks.** Write a new test instead. A whole new test in a
   locked file, with no line removed or changed and nothing added inside an existing test, still needs
   `Test-change:`, but with just the `Why:` line. It may go inside an existing group and bring its own
