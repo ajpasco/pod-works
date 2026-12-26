@@ -26,7 +26,7 @@ Chance: rare. The server clock must be set back across a lot's close, and a bid 
 Proof: read. lots.py:63; closing.py sets closed = 1 and winner_bid_id.
 Live with it: no (LOSS). A saved bid sits on a closed lot and the page names a leader who did not win.
 When: release
-Severity: high
+Severity: critical
 Category: data
 
 ### 3. The price is 24px at 390; the mockup draws 32px (gavel/static/app.css:47)
@@ -66,7 +66,7 @@ Chance: everyday. Every signed-in member on every lot.
 Proof: read. _dialog.html line 7 appends `<div class="dialog-alerts">` after caller().
 Live with it: no (COVERED). The price, the field and Place bid sit under the cover.
 When: now
-Severity: critical
+Severity: high
 Category: visual
 
 Also noted: money(zorp) in lots.py:15 is an odd name; nothing to fix.
