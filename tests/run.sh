@@ -6438,7 +6438,7 @@ contains "$kit/roles/prd.md" 'Keep every product point in the founder'"'"'s file
 contains "$kit/roles/prd.md" 'Follow the founder'"'"'s mockups, brand or chosen direction.'
 contains "$kit/roles/spec.md" '`docs/prd.md` and each file its `## Founder'"'"'s words` names. Their technical requirements are the founder'"'"'s picks.'
 contains "$kit/roles/prd-check.md" '4. Every point of the founder'"'"'s is a requirement, out of scope or an assumption, unchanged.'
-contains "$kit/roles/spec-check.md" 'Flag any stack piece or limit from the founder'"'"'s files dropped or swapped without a reason.'
+contains "$kit/roles/spec-check.md" 'Flag every founder decision the spec changed, weakened or left out: tools, formulas, rules, limits, timings and promises.'
 contains "$kit/GUIDE.md" 'tells you in one line that it analyzed them, and asks only what they leave open'
 contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
 ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"

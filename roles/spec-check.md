@@ -9,7 +9,7 @@ As a fresh agent, check the spec after each spec run.
 
 ## Check
 
-On both runs, flag uncited host or service prices and stack rules without a PRD reason or dated source. Open sources to verify their claims. Flag any stack piece or limit from the founder's files dropped or swapped without a reason.
+On both runs, flag uncited host or service prices and stack rules without a PRD reason or dated source. Open sources to verify their claims. Go through the founder's files line by line against the spec. Flag every founder decision the spec changed, weakened or left out: tools, formulas, rules, limits, timings and promises. Quote the founder's line and the spec's line, or "left out", and say what changes for users. A reason in the spec doesn't clear it; only the founder's yes, recorded in `docs/prd.md`, does. New wording that changes nothing doesn't count.
 
 Before the founder picks (no `Chosen tier:` line):
 
