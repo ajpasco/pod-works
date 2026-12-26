@@ -575,8 +575,10 @@ if [[ ${1:-} == --detach ]]; then
     ) </dev/null >"$output" 2>&1 &
     runner=$!
     set +m
-    # Started once its lock names it and it has left the launch gate. A role that ends sooner wrote its
-    # report path last: only an existing report of this role and story counts; else its output says why.
+    # Started once its lock names it and it has left the launch gate. A role that ends sooner printed its
+    # report path last, though Bash on macOS can print a warning after it ("child setpgid (...): Operation
+    # not permitted"): the last line that is a report of this role and story counts, if it exists; else
+    # its output says why.
     launch_end=$((SECONDS + 120))
     while :; do
         report=""
@@ -586,7 +588,9 @@ if [[ ${1:-} == --detach ]]; then
         if [[ -z $report ]] && ! pid_alive "$runner"; then
             code=0
             wait "$runner" || code=$?
-            report=$(tail -n 1 "$output")
+            while IFS= read -r printed || [[ -n $printed ]]; do
+                if [[ $printed == ".pod/reports/$2-$1-"*.md ]]; then report=$printed; fi
+            done <"$output"
             if [[ $report != ".pod/reports/$2-$1-"*.md || ! -f $root/$report || -L $root/$report ]] || [[ $code != 0 && $code != 1 ]]; then
                 cat "$output" >&2; rm -f "$output"; exit $((code ? code : 1))
             fi
