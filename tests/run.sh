@@ -2555,7 +2555,7 @@ cp .pod/screenshots/prd/a22-1280.png .pod/screenshots/prd/a22-390.png
 printf 'png sheet\n' >.pod/screenshots/prd-contact/sheet.png
 FAKE_VERDICT=pass FAKE_OPENED="$(shots_of a21-390 a22-1280) $PWD/.pod/screenshots/prd-contact/sheet.png" design_run 1 --provider codex
 contains "$CALL_LOG" "earlier findings: a21-390.png, a22-1280.png, a22-390.png. Judge each"
-exact "$(tail -n 1 "$temp/output")" "run-role: opened 2 of the 3 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a22-390.png"
+exact "$(printed_report "$temp/output")" "run-role: opened 2 of the 3 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a22-390.png"
 FAKE_VERDICT=changes FAKE_OPENED=$(shots_of a22-1280) FAKE_EXTRA="a22 at 390 looks unfinished." design_run 1 --provider codex
 contains "$CALL_LOG" "earlier findings: a22-390.png. Judge each"
 unread_report=$(printed_report "$temp/output")
@@ -2579,13 +2579,13 @@ touch -t 202001010000 docs/mockup.html
 dshot a01-1280 ", redrawn"
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a01-1280) design_run 0 --provider claude
 contains "$CALL_LOG" "judge it fully, besides rechecking earlier findings: a01-1280.png. Judge each"
-exact "$(tail -n 1 "$temp/output")" "run-role: design check opened all 44 screenshots."
+exact "$(printed_report "$temp/output")" "run-role: design check opened all 44 screenshots."
 expect 0 "$kit/run-role" --findings
 contains "$temp/output" "; design check found problems on 1 of 44 screenshots;"
 # A record the kit cannot read counts nothing and stops the check; with none left, design-check is refused.
 dshot a05-390 ", redrawn"
 FAKE_VERDICT=pass design_run 1 --provider codex
-exact "$(tail -n 1 "$temp/output")" "run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts."
+exact "$(printed_report "$temp/output")" "run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts."
 dshot a05-390 ", redrawn again"
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a05-390) design_run 0 --provider claude
 design_run 2 --provider claude
@@ -2619,7 +2619,7 @@ FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:0:40}") design_run 0 --provid
 contains "$CALL_LOG" "Later runs get the other 60."
 contains "$CALL_LOG" "earlier findings: b01-1280.png, b01-390.png,"
 contains "$CALL_LOG" "b20-1280.png, b20-390.png. Judge each original PNG separately."
-exact "$(tail -n 1 "$temp/output")" "run-role: design check incomplete: opened 40 of 100 screenshots; run it again for the other 60."
+exact "$(printed_report "$temp/output")" "run-role: design check incomplete: opened 40 of 100 screenshots; run it again for the other 60."
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:40:40}") design_run 0 --provider claude
 contains "$CALL_LOG" "earlier findings: b21-1280.png, b21-390.png,"
 contains "$CALL_LOG" "b40-1280.png, b40-390.png. Judge each original PNG separately."
