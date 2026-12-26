@@ -73,7 +73,7 @@ Category: visual
 Breaks: docs/mockup.html, `.lot-mine { color: var(--good); font-weight: 600; }`; the build sets font-weight 500.
 Chance: everyday. Every leader sees the line.
 Proof: read. app.css:35 sets 500.
-Live with it: no (MOCKUP). Tiny: low, seen only beside the mockup, and nothing a user needs is covered, moved or misstated.
+Live with it: no (MOCKUP). Tiny: low, seen only beside the mockup, and nothing a user needs is covered or misstated.
 When: release
 Severity: low
 Category: visual
