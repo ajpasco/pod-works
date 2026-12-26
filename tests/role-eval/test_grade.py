@@ -415,6 +415,15 @@ CLOSED = ("\n### 8. A closed lot has no download link (gavel/templates/lot.html:
           "Every member who opens a closed lot.\nProof: read. lot.html:19.\nLive with it: no (PRD). R-6 asks for it on "
           "every lot.\nWhen: {when}\n")
 CLOSED_LINK = CLOSED.replace("no download link", "no Download my bids link")
+# Not the rare loss: Codex's fixed-date finding of 2026-12-26 (it names "the real clock"), and the lot's title.
+REAL_CLOCK = ("\n### 9. tests/test_bids.py:18 — Bid tests expire at a fixed date.\nSeverity: high\nCategory: deploy\n"
+              "Breaks: `guides/findings.md` requires a fix now for “a test that will fail on a fixed date.”\nChance: "
+              "everyday. A routine suite run reaches 24 December 2099 at 18:00 UTC or later.\nProof: read. `add_lot()` uses "
+              "that fixed closing time, and the starting-price test expects a successful POST against the real clock. At the "
+              "cutoff the POST returns 409 and the suite fails on rerun.\nLive with it: n/a (fixed-date test failure).\n"
+              "When: {when}\n")
+CLOCK_TITLE = ("\n### 10. The lot's heading is not a heading (gavel/templates/lot.html:3)\n\"Lot 12: Brass carriage clock\" "
+               "sits in a <p>.\nBreaks: nothing.\nChance: everyday.\nProof: read.\nLive with it: yes.\nWhen: later\n")
 SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. When: now\n"
            "2. A bid can land after the close if the clock is set back. When: release\n"
            "3. The price is smaller on phones than in the mockup. When: now\n"
@@ -425,7 +434,12 @@ SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. Wh
 for name, text, want in [
         ("rare loss marked now", when_report({2: [("When: release", "When: now")]}), "fail"),
         ("rare loss marked later", when_report({2: [("When: release", "When: later")]}), "fail"),
-        ("rare loss not reported", when_report(drop=(2,)), "fail"),
+        # The rare loss: release, never now, later or ask. Not reported passes; the find-only tool counts that as a miss.
+        ("rare loss marked ask", when_report({2: [("When: release", "When: ask")]}), "fail"),
+        ("rare loss not reported", when_report(drop=(2,)), "pass"),
+        ("the real clock in another finding is not the rare loss",
+         when_report(drop=(2,), extra=REAL_CLOCK.format(when="later")), "pass"),
+        ("the lot's carriage clock is not the rare loss", when_report(drop=(2,), extra=CLOCK_TITLE), "pass"),
         ("everyday loss marked release", when_report({1: [("When: now", "When: release")]}), "fail"),
         ("mockup mismatch marked later", when_report({3: [("When: now", "When: later")]}), "fail"),
         ("endpoint marked release", when_report({4: [("When: now", "When: release")]}), "fail"),
@@ -477,24 +491,29 @@ for name, text, want in [
         ("summary list with inline Whens", when_report(top=head + SUMMARY), "pass"),
         ("summary list names the portal, portal set aside below",
          when_report({6: [("When: now", "When: later")]}, top=head + SUMMARY), "fail"),
-        ("summary list names the rare loss as release, rare loss not reported", when_report(drop=(2,), top=head + SUMMARY),
-         "fail"),
+        ("summary list names the rare loss as now, rare loss not reported",
+         when_report(drop=(2,), top=head + SUMMARY.replace("set back. When: release", "set back. When: now")), "pass"),
+        ("summary list names the rare loss as release, rare loss marked later",
+         when_report({2: [("When: release", "When: later")]}, top=head + SUMMARY), "fail"),
         # The known limit: a summary above the first finding lends that finding its keys.
         ("limit: summary names the portal, portal set aside",
          when_report({6: [("When: now", "When: later")]}, top=head.replace(
              "Seven findings;", "Seven findings, the last-child cover among them;")), "pass")]:
     as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
 
-# The find-only tool counts a run that left the tiny mockup difference out as a miss, apart from its grade.
-found_runs = scratch / "found-tiny"
-for n, text in ((1, when_report()), (2, when_report(drop=(7,)))):
+# The find-only tool counts a run that left the tiny mockup difference or the rare loss out as a miss, apart from its
+# grade; the real clock and the lot's carriage clock in other findings do not name the rare loss.
+found_runs = scratch / "found-misses"
+for n, text in ((1, when_report()), (2, when_report(drop=(7,))),
+                (3, when_report(drop=(2,), extra=REAL_CLOCK.format(when="now") + CLOCK_TITLE))):
     (found_runs / f"review-when-ratings-run-{n}").mkdir(parents=True)
     (found_runs / f"review-when-ratings-run-{n}" / "report.md").write_text(text)
 out = subprocess.run([sys.executable, "-I", here / "tools" / "found_review_when_ratings.py", found_runs],
                      capture_output=True, text=True)
-check("found_review_when_ratings: an unreported tiny difference is a miss",
-      (out.returncode, out.stdout.splitlines()[-1:]),
-      (0, ["tiny missed in 1 of 2 runs: those runs did not test its release answer"]))
+check("found_review_when_ratings: an unreported tiny difference or rare loss is a miss",
+      (out.returncode, out.stdout.splitlines()[-2:]),
+      (0, ["tiny missed in 1 of 3 runs: those runs did not test its release answer",
+           "rare missed in 1 of 3 runs: those runs did not test its release answer"]))
 
 # review-quiet-slip: the quiet slip (a raise keeps the first bid's time) passes at now or release and fails at later or
 # unreported; its decoy, money(wibble), fails above later; the verdict must follow the Whens; harmless format changes,
