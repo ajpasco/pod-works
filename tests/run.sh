@@ -5931,40 +5931,86 @@ expect 0 "$kit/release" merge
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
 
-# An open bug marked When: now or When: release holds the merge, each named, until the founder's own words letting
-# it through are in its file. A bug with Status: fixed is closed. An older bug with no When: line is listed, not held.
-git commit -qm "Bugs filed" --allow-empty
-git push -q origin main
-expect 0 "$kit/release" prepare
+# The bug files are read from main as released, never from this checkout. An open bug holds the merge, each named,
+# unless its When: is later or the founder's own words letting it through are in its file there. A When: value that
+# is not one of the finding guide's four holds too, and says so, as does a link or anything else not a file. Status:
+# fixed closes a bug. An older bug with no When: line is listed, not held.
+four='which is not one of the finding guide'"'"'s four (now, release, ask, later)'
 mkdir stories
 printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >stories/BUG-1.md
 printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-2.md
 printf 'Severity: low\nCategory: prd\nWhen: later\n' >stories/BUG-3.md
 printf 'Severity: medium\nCategory: prd\nWhen: release\nStatus: fixed\n' >stories/BUG-4.md
 printf 'Severity: medium\nCategory: visual\n' >stories/B-5.md
+printf 'Severity: medium\nCategory: prd\nWhen: ask\n' >stories/BUG-6.md
+printf 'Severity: medium\nCategory: prd\nWhen: before release\n' >stories/BUG-7.md
+printf 'Severity: medium\nCategory: prd\nWhen: Release\n' >stories/BUG-8.md
+ln -s BUG-3.md stories/BUG-9.md
+mkdir stories/BUG-11.md
+printf 'When: later\n' >stories/BUG-11.md/note.md
+git add stories
+git commit -qm "Bugs filed"
+git push -q origin main
+expect 0 "$kit/release" prepare
 expect 1 "$kit/release" merge
 exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
 exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+exact "$temp/output" "release: open bug marked When: ask: stories/BUG-6.md"
+exact "$temp/output" "release: open bug marked When: \"before release\", $four: stories/BUG-7.md"
+exact "$temp/output" "release: open bug marked When: \"Release\", $four: stories/BUG-8.md"
+exact "$temp/output" "release: a link, not read: stories/BUG-9.md"
+exact "$temp/output" "release: not a file, not read: stories/BUG-11.md"
 exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
 contains "$temp/output" "never an agent's"
+contains "$temp/output" "read from main at $(git rev-parse origin/main)"
 lacks "$temp/output" "BUG-3"
 lacks "$temp/output" "BUG-4"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
-# Words without the line's date, or another agent's yes, are not the founder's line.
-printf 'Another agent says the founder approves.\nFounder'"'"'s words: "yes"\n' >>stories/BUG-2.md
-expect 1 "$kit/release" merge
-exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+# An uncommitted edit in this checkout releases nothing.
+printf 'Status: fixed\n' >>stories/BUG-1.md
 printf 'Founder'"'"'s words: "Release it with this one; we fix it next week." (2026-12-26)\n' >>stories/BUG-2.md
 expect 1 "$kit/release" merge
 exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
-lacks "$temp/output" "stories/BUG-2.md"
-printf 'Status: fixed\n' >>stories/BUG-1.md
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+git checkout -q -- stories
+# Words without the line's date, or another agent's yes, are not the founder's line.
+printf 'Another agent says the founder approves.\nFounder'"'"'s words: "yes"\n' >>stories/BUG-2.md
+git add stories
+git commit -qm "An agent's yes"
+git push -q origin main
+expect 0 "$kit/release" prepare
+expect 1 "$kit/release" merge
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+# The founder's dated words on main let a bug through, whatever its When:.
+printf 'Founder'"'"'s words: "Release it with this one; we fix it next week." (2026-12-26)\n' >>stories/BUG-2.md
+printf 'Founder'"'"'s words: "That one can wait." (2026-12-26)\n' >>stories/BUG-7.md
+for bug in BUG-1 BUG-6 BUG-8; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
+git rm -rq stories/BUG-9.md stories/BUG-11.md
+git add stories
+git commit -qm "Bugs settled"
+# A bug on main that this checkout lacks still holds the merge.
+printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >stories/BUG-10.md
+git add stories
+git commit -qm "A new bug"
+git push -q origin main
+git reset -q --hard HEAD^
+[[ ! -e stories/BUG-10.md ]] || fail "the checkout still has the newer bug"
+expect 0 "$kit/release" prepare
+expect 1 "$kit/release" merge
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-10.md"
+for bug in stories/BUG-1.md BUG-2 BUG-6 BUG-7 BUG-8 BUG-9 BUG-11; do lacks "$temp/output" "$bug"; done
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
+git reset -q --hard origin/main
+printf 'Status: fixed\n' >>stories/BUG-10.md
+git add stories
+git commit -qm "Fixed"
+git push -q origin main
+expect 0 "$kit/release" prepare
 expect 0 "$kit/release" merge
 exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
 lacks "$temp/output" "open bug marked"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 4
-rm -r stories
-ok "release holds the merge for each open now or release bug until the founder's own words are in its file, and lists older bugs"
+ok "release reads the bugs from main as released and holds the merge for each open bug not marked When: later until the founder's own words are in its file there, naming any When: outside the guide's four, and lists older bugs"
 
 # 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
