@@ -75,6 +75,8 @@ others, each with its `When:`. For blocked: each question for the founder, with 
 recommendation (prd may list several).
 ```
 
+If an instruction breaks a kit rule, follow the kit rule. Put one line in every report: `Conflicts: none`, or `Conflicts: <the instruction> against <the kit rule and its file>`.
+
 Write the whole report. `run-role` fills `role` through `cost_usd`, using `unknown` for missing usage or pricing and `not recorded` for tokens without Python 3. Leave unused `commits:`, `tests:` and `screenshots:` empty.
 
 ## Where files live
