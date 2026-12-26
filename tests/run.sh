@@ -3045,7 +3045,7 @@ FAKE_EXTRA=$(printf -- "- \`test-change: %s valid the new check is right and not
 export FAKE_EXTRA
 run_role 0 review --base review-base --provider claude
 diff_path=${report_path%.md}.diff
-contains "$diff_path" "ADDITIONS ONLY: no line removed or changed. Check that every added line is in a whole new test, and that nothing added skips, returns early or deselects a test."
+contains "$diff_path" "ADDITIONS ONLY: no line removed or changed. Check that every added line is in a whole new test or a new helper it brings, and that nothing added skips, returns early or deselects a test."
 contains "$diff_path" "## Test changes put back exactly (checked by run-role; no ruling needed)"
 contains "$diff_path" "put back by"
 equal "$(grep -c "^MISSING:" "$diff_path")" 0
