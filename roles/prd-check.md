@@ -30,7 +30,7 @@ Your final answer is the report. Give each problem's section or `REQ-<n>`, `Seve
 
 ## Hand back
 
-- `pass`: no problems, or only low ones. Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.
+- `pass`: no problems, or only low ones. Mark a low sign-in, privacy, payment, migration or secrets finding `ask`.
 - `changes`: at least one medium or worse problem.
 - `failed`: you could not read the PRD.
 

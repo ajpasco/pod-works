@@ -6649,7 +6649,7 @@ contains "$kit/guides/flows/mockup-check.md" "Their reruns count with \`prd-chec
 lacks "$kit/guides/flows/mockup-check.md" 'at most twice'
 contains "$kit/roles/prd-check.md" '`pass`: no problems, or only low ones.'
 contains "$kit/roles/prd-check.md" '`changes`: at least one medium or worse problem.'
-contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.'
+contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `ask`.'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, rechecking a changed stack once; give the founder what is left.'
 contains "$kit/guides/flows/story-loop.md" 'If CI fails, save its log as `.pod/reports/STR-<n>-ci-<UTC time>.md` in the story worktree. If either fails, rerun `build` or `fix`.'
