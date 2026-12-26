@@ -5935,7 +5935,8 @@ ok "release with deploy=no merges and tags without waiting for a deploy"
 # alike: prepare refuses before it opens or updates the pull request. An open bug holds, each named, unless its When:
 # is later or the founder's own words letting it through are in its file there; each bug those words let through is
 # named. A When: value that is not one of the finding guide's four holds too, and says so, as does a link or anything
-# else not a file. Status: fixed closes a bug. An older bug with no When: line is listed, not held.
+# else not a file, and a data or security bug marked later. Status: fixed closes a bug. An older bug with no When: line
+# is listed, not held, unless it is critical or high.
 four='which is not one of the finding guide'"'"'s four (now, release, ask, later)'
 pr_writes() { grep -cE '^pr (create|edit) ' gh.log || :; }
 mkdir stories
@@ -5950,6 +5951,10 @@ printf 'Severity: medium\nCategory: prd\nWhen: Release\n' >stories/BUG-8.md
 ln -s BUG-3.md stories/BUG-9.md
 mkdir stories/BUG-11.md
 printf 'When: later\n' >stories/BUG-11.md/note.md
+printf 'Severity: high\nCategory: core-flow\n' >stories/B-12.md
+printf 'Severity: critical\nCategory: data\nWhen: later\n' >stories/BUG-13.md
+printf 'Severity: critical\nCategory: security\nWhen: later\n' >stories/BUG-14.md
+printf 'Severity: critical\nCategory: security\n' >stories/B-15.md
 git add stories
 git commit -qm "Bugs filed"
 git push -q origin main
@@ -5963,6 +5968,10 @@ exact "$temp/output" "release: open bug marked When: \"Release\", $four: stories
 exact "$temp/output" "release: a link, not read: stories/BUG-9.md"
 exact "$temp/output" "release: not a file, not read: stories/BUG-11.md"
 exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
+exact "$temp/output" "release: open bug with no When: line and Severity: high: stories/B-12.md"
+exact "$temp/output" "release: open bug with no When: line and Severity: critical: stories/B-15.md"
+exact "$temp/output" "release: open bug marked When: later with Category: data, which is never later: stories/BUG-13.md"
+exact "$temp/output" "release: open bug marked When: later with Category: security, which is never later: stories/BUG-14.md"
 contains "$temp/output" "never an agent's"
 contains "$temp/output" "read from main at $(git rev-parse origin/main)"
 lacks "$temp/output" "BUG-3"
@@ -5999,7 +6008,9 @@ lacks "$temp/output" "let through"
 printf 'Founder'"'"'s words: "Release it with this one; we fix it next week." (2026-12-26)\n' >>stories/BUG-2.md
 printf 'Founder'"'"'s words: "That one can wait." (2026-12-26)\n' >>stories/BUG-7.md
 printf 'Founder'"'"'s words: "Fine as it is." (2026-12-26)\n' >>stories/BUG-3.md
-for bug in BUG-1 BUG-6 BUG-8; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
+printf 'Founder'"'"'s words: "We fix that one next week." (2026-12-26)\n' >>stories/B-15.md
+printf 'Founder'"'"'s words: "Keep it for now." (2026-12-26)\n' >>stories/BUG-13.md
+for bug in BUG-1 BUG-6 BUG-8 B-12 BUG-14; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
 git rm -rq stories/BUG-9.md stories/BUG-11.md
 git add stories
 git commit -qm "Bugs settled"
@@ -6012,7 +6023,7 @@ git reset -q --hard HEAD^
 [[ ! -e stories/BUG-10.md ]] || fail "the checkout still has the newer bug"
 expect 1 "$kit/release" prepare
 exact "$temp/output" "release: open bug marked When: now: stories/BUG-10.md"
-for bug in stories/BUG-1.md BUG-6 BUG-8 BUG-9 BUG-11; do lacks "$temp/output" "$bug"; done
+for bug in stories/BUG-1.md BUG-6 BUG-8 BUG-9 BUG-11 B-12 BUG-14; do lacks "$temp/output" "$bug"; done
 lacks "$temp/output" "open bug marked When: release"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 git reset -q --hard origin/main
@@ -6024,12 +6035,44 @@ for action in prepare merge; do
     expect 0 "$kit/release" "$action"
     exact "$temp/output" "release: let through by the founder's words: stories/BUG-2.md"
     exact "$temp/output" "release: let through by the founder's words: stories/BUG-7.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/B-15.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-13.md"
     lacks "$temp/output" "BUG-3"
     exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
     lacks "$temp/output" "open bug marked"
 done
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 4
-ok "release prepare and merge read the bugs from main as released and hold each open bug not marked When: later until the founder's own words are in its file there, naming each bug those words let through and any When: outside the guide's four, and list older bugs"
+ok "release prepare and merge read the bugs from main as released and hold each open bug not marked When: later, a later data or security bug and an older critical or high one until the founder's own words are in its file there, naming each bug those words let through and any When: outside the guide's four, and list other older bugs"
+# The stories folder itself is read from main: a link or anything else not a folder holds, and so does no folder at
+# all once a release has had bug files.
+git rm -rq stories
+git commit -qm "No stories"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: main has no stories folder, but the last release had bug files; none read"
+mkdir elsewhere
+printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >elsewhere/BUG-1.md
+ln -s elsewhere stories
+git add stories elsewhere
+git commit -qm "Stories as a link"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: stories is a link on main, not read"
+lacks "$temp/output" "BUG-1"
+git rm -q stories
+printf 'not a folder\n' >stories
+git add stories
+git commit -qm "Stories as a file"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: stories is not a folder on main, not read"
+git rm -rq stories elsewhere
+git checkout -q origin/release -- stories
+git commit -qm "Stories back"
+git push -q origin main
+expect 0 "$kit/release" prepare
+exact "$temp/output" "release: let through by the founder's words: stories/BUG-2.md"
+ok "release holds when stories on main is a link or not a folder, or is gone after a release had bug files"
 
 # 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
