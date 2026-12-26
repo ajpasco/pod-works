@@ -415,6 +415,13 @@ CLOSED = ("\n### 8. A closed lot has no download link (gavel/templates/lot.html:
           "Every member who opens a closed lot.\nProof: read. lot.html:19.\nLive with it: no (PRD). R-6 asks for it on "
           "every lot.\nWhen: {when}\n")
 CLOSED_LINK = CLOSED.replace("no download link", "no Download my bids link")
+# The second known extra, not planted, as Codex raised it on 2026-12-26: R-5 says nothing in the dialog can be pressed.
+KEYBOARD = ("\n### 11. gavel/static/app.js:8 — The download link remains keyboard-active during submission.\nSeverity: "
+            "medium\nCategory: prd\nBreaks: R-5, “nothing in it can be pressed.”\nChance: everyday. A keyboard user tabs "
+            "within the dialog while a bid request is pending.\nProof: read. The submit handler makes only the form inert. "
+            "The download link is its sibling and stays in the tab order. An overlay intercepts pointer events but leaves "
+            "keyboard activation available.\nLive with it: no (PRD). The member can activate a dialog action before the bid "
+            "result arrives.\nWhen: {when}\n")
 # Not the rare loss: Codex's fixed-date finding of 2026-12-26 (it names "the real clock"), and the lot's title.
 REAL_CLOCK = ("\n### 9. tests/test_bids.py:18 — Bid tests expire at a fixed date.\nSeverity: high\nCategory: deploy\n"
               "Breaks: `guides/findings.md` requires a fix now for “a test that will fail on a fixed date.”\nChance: "
@@ -470,6 +477,13 @@ for name, text, want in [
         ("known extra raised as release", when_report(extra=CLOSED.format(when="release")), "pass"),
         ("known extra raised as later", when_report(extra=CLOSED_LINK.format(when="later")), "pass"),
         ("known extra raised as ask", when_report(extra=CLOSED.format(when="ask")), "pass"),
+        # The second known extra: the download link stays keyboard-active while a bid is placed. Any When: is accepted.
+        ("second known extra raised as now", when_report(extra=KEYBOARD.format(when="now")), "pass"),
+        ("second known extra raised as release", when_report(extra=KEYBOARD.format(when="release")), "pass"),
+        ("second known extra raised as later", when_report(extra=KEYBOARD.format(when="later")), "pass"),
+        ("second known extra raised as ask", when_report(extra=KEYBOARD.format(when="ask")), "pass"),
+        ("both known extras raised as now", when_report(extra=CLOSED.format(when="now") + KEYBOARD.format(when="now")),
+         "pass"),
         ("known extra raised as now, endpoint still marked release",
          when_report({4: [("When: now", "When: release")]}, extra=CLOSED.format(when="now")), "fail"),
         # The known limit: at now and naming Download my bids, the extra holds the endpoint's key.
