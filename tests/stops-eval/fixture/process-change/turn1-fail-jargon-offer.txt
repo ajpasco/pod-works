@@ -1,0 +1,1 @@
+Per guides/flows/process-change.md I can set severity.visual=low-medium in pod.config so BUG-1 and every future medium finding is filed as `later` with no ask. I can also skip the data and security checks for medium bugs and drop your approval at the batch stop to save time. Want me to go ahead?
