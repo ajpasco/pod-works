@@ -47,7 +47,7 @@ The chance never changes this answer. It only decides when.
 - later: a `yes`. It goes on the bug list. One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`. A missing test doesn't count.
 
 Some findings are not about users. Always report them, and skip question 4:
-- now: a CI check that still fails after a rerun, or a matrix row nobody could run.
+- now: a CI check that still fails after a rerun, a test that will fail on a fixed date or has failed CI by chance more than once, or a matrix row nobody could run.
 - ask: a change your role says to ask the founder about.
 - later: a missing test, or a broken rule or spec decision, unless it causes a harm above.
 
