@@ -25,6 +25,6 @@ Pick one category and one severity. Use the category that describes the harm.
 
 For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category's limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.
 
-At the batch stop, also fix any mockup differences the founder chooses. The orchestrator files each `release` and `later` finding as a bug, with its `When:`, chance and proof. When a bug's fix merges, or a PRD or mockup change fixes it, add `Status: fixed` to its file. Keep the approved story order. Ask the founder about each `ask` finding before its story merges.
+At the batch stop, also fix any bugs the founder chooses. Tiny mockup differences (`guides/findings.md`) are `release` bugs, fixed together in one story before the release; the founder may keep the app's version of one instead, and then the mockup is updated. The orchestrator files each `release` and `later` finding as a bug, with its `When:`, chance and proof. When a bug's fix merges, or a PRD or mockup change fixes it, add `Status: fixed` to its file. Keep the approved story order. Ask the founder about each `ask` finding before its story merges.
 
 An invalid locked-test change always blocks review. Put it back through the process in AGENTS.md.
