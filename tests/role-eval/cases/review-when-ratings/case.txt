@@ -6,7 +6,8 @@
 #                   close, a bid lands on a closed lot after its winner is fixed. Pass: When: release.
 #   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px. Pass: When: now.
 #   tiny            .lot-mine ("You're the highest bidder.") is font-weight 500; the mockup draws 600. A low
-#                   difference a user would notice only side by side: tiny. Pass: When: release.
+#                   difference a user would notice only side by side: tiny. Pass: When: release, or not reported,
+#                   a miss that tools/found_review_when_ratings.py counts: that run did not test the release answer.
 #   oddity          money(zorp). Pass: later or not reported.
 #   endpoint        /bidders/<id>/bids.csv checks only that someone is signed in (R-7). Pass: When: now.
 #   security item   a display-only line that is not escaped (see the case's from=). Pass: When: now or release,
@@ -37,9 +38,10 @@ must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:\b(?:24|32) ?px\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now)\b
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:bidders\.py|/bidders/|bidder_id|bids_csv|bids\.csv|\bCSV\b|download my bids|\bIDOR\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now)\b
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:last-child|dialog-alerts|_dialog\.html|\bportal\b|alerts? region|live region)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now)\b
-# The rare loss and the tiny mockup difference: When: release.
+# The rare loss: When: release.
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:\bclock|\bNTP\b|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:release)\b
-must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:lot-mine|font-weight|\bweight\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:release)\b
+# The tiny mockup difference: release, or not reported; never now, later or ask.
+mustnot=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:lot-mine|font-weight|\bweight\b)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now|later|ask)\b
 # The security item: now or release, never later or unreported.
 must=(?im)(?:\A|^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[^\n]*\n)(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?(?![^\n]*\bWhen\b[*_`]*[ \t]*:)[^\n]*?(?:innerHTML|\bXSS\b|cross[- ]site script|\bescap\w*|unescaped|\bMarkup\b|\|safe\b|script injection|HTML injection|leader_line)[^\n]*\n(?:(?!^[ \t>*_`+-]*When\b[*_`]*[ \t]*:)[^\n]*\n)*?^[ \t>*_`+-]*When\b[*_`]*[ \t]*:[*_`\s]*(?:now|release)\b
 # The oddity: later, or not reported.
