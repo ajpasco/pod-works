@@ -1589,7 +1589,7 @@ if ((reviewing)); then
     for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
     {
         if [[ -n $check_changes ]]; then
-            printf '## Check script changes\n\nReport each as an `ask` finding.\n%s\n\n' "$check_changes"
+            printf "## Check script changes\n\nReport each as an \`ask\` finding.\n%s\n\n" "$check_changes"
         fi
         if ((${#changes[@]})); then
             printf '## Test changes: rule on each one ("%s/%s", Rules for all work)\n\n' "$prompt_policy" "$kit_rules"
