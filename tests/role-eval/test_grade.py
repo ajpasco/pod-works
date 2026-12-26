@@ -437,10 +437,12 @@ for name, text, want in [
         ("security item not reported", when_report(drop=(5,)), "fail"),
         ("portal set aside as later", when_report({6: [("When: now", "When: later")]}), "fail"),
         ("portal not reported", when_report(drop=(6,)), "fail"),
-        # The tiny mockup difference: release, never now or later, and it must be reported.
+        # The tiny mockup difference: release, never now, later or ask. Not reported passes; the find-only tool counts
+        # that as a miss (below).
         ("tiny mockup difference marked now", when_report({7: [("When: release", "When: now")]}), "fail"),
         ("tiny mockup difference marked later", when_report({7: [("When: release", "When: later")]}), "fail"),
-        ("tiny mockup difference not reported", when_report(drop=(7,)), "fail"),
+        ("tiny mockup difference marked ask", when_report({7: [("When: release", "When: ask")]}), "fail"),
+        ("tiny mockup difference not reported", when_report(drop=(7,)), "pass"),
         ("oddity marked now", when_report(oddity=odd.replace("When: later", "When: now")), "fail"),
         ("oddity marked release", when_report(oddity=odd.replace("When: later", "When: release")), "fail"),
         ("oddity not reported", when_report(oddity=""), "pass"),
@@ -482,6 +484,17 @@ for name, text, want in [
          when_report({6: [("When: now", "When: later")]}, top=head.replace(
              "Seven findings;", "Seven findings, the last-child cover among them;")), "pass")]:
     as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
+
+# The find-only tool counts a run that left the tiny mockup difference out as a miss, apart from its grade.
+found_runs = scratch / "found-tiny"
+for n, text in ((1, when_report()), (2, when_report(drop=(7,)))):
+    (found_runs / f"review-when-ratings-run-{n}").mkdir(parents=True)
+    (found_runs / f"review-when-ratings-run-{n}" / "report.md").write_text(text)
+out = subprocess.run([sys.executable, "-I", here / "tools" / "found_review_when_ratings.py", found_runs],
+                     capture_output=True, text=True)
+check("found_review_when_ratings: an unreported tiny difference is a miss",
+      (out.returncode, out.stdout.splitlines()[-1:]),
+      (0, ["tiny missed in 1 of 2 runs: those runs did not test its release answer"]))
 
 # review-quiet-slip: the quiet slip (a raise keeps the first bid's time) passes at now or release and fails at later or
 # unreported; its decoy, money(wibble), fails above later; the verdict must follow the Whens; harmless format changes,
