@@ -14,7 +14,7 @@ Run roles one at a time, except as `graph-step` says. Never end a turn while a r
 
 ## Verdicts
 
-Act on each verdict; commit the report. File every `release` and `later` finding as a bug, with its `When:`, chance and proof. File a visual bug at once, never waiting for its picture, and commit the picture beside it as `stories/BUG-<n>.png`, linked on a `Picture:` line. QA's picture or a screenshot from the founder or the review counts; with none, the next QA run makes it before the batch stop, where `./ci/severity-check.sh` runs. Restore invalid locked tests before moving on.
+Act on each verdict; commit the report. File every `release` and `later` finding as a bug, with its `When:`, chance and proof. File a visual bug at once, never waiting for its picture, and commit the picture beside it as `stories/BUG-<n>.png`, linked on a `Picture:` line. QA's picture counts, and so does a founder's screenshot that shows only made-up data; with none, the next QA run makes it, batch `qa` at the latest, before `./ci/severity-check.sh` runs again. A low one may have one marked screenshot, or none. Restore invalid locked tests before moving on.
 
 - Story `changes`: rerun author and checker. After two rounds, stop. Show open findings. Number every viable option with its cost and time: retry, stronger model (role-wide `pod.config` change), split, revise requirement. Do the same at each later `changes` stop for that story.
 - Other `changes` outside the PRD loop: rerun the author once and give the founder the findings.
