@@ -11,7 +11,7 @@ You check the PRD.
 
 ## Check
 
-After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since. Otherwise check:
+On every check, confirm that every founder ask since the last check is in `docs/prd.md` or a feature file it links. After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since. Otherwise check:
 
 1. Every journey has a requirement, and every requirement has criteria.
 2. Each criterion can be checked by a test or a person. "Fast" or "easy to use" fails.

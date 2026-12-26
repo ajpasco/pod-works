@@ -62,6 +62,12 @@ What changed for you:
   than the bug. In the role evals on Claude and Codex the reports got clearer, but the new wording
   was not shown to catch more bugs. Six new role evals and one new stops eval point case,
   `process-change-ask`, cover it; the fix and QA wording is not tested yet.
+- **A new requirement goes into the PRD before any story uses it.** Mid-batch, a new or changed
+  requirement becomes a criterion in `docs/prd.md`, or goes into a feature file linked from its
+  `## Features`, before a story uses it (`guides/flows/mid-batch.md`). A story's `## Notes` never
+  changes or overrides the PRD, a kit rule or a severity. Any app may keep feature files, not only
+  an adopted one, and the PRD check now confirms that every ask of yours since its last check is in
+  the PRD or a feature file it links.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
