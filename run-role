@@ -1601,7 +1601,7 @@ if ((reviewing)); then
                 lines=$(grep -c "^Test-change:" <<<"$message" || true)
                 ((lines < 2)) || printf "%s TEST CHANGES: write one test-change: line for each.\n" "$lines"
                 if ((removed == 0)); then
-                    printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
+                    printf "ADDITIONS ONLY: no line removed or changed. Check that every added line is in a whole new test, and that nothing added skips, returns early or deselects a test.\n"
                 else
                     grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
                 fi

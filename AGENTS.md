@@ -22,7 +22,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   - `To pass as written:` the real code that would pass the test unchanged, and why that code would be wrong (it breaks a requirement or another test). Real code means the logic the test is checking, never a special case for the test's input.
   If correct code could pass the test as written, the test is right: write that code instead. A story review rules on every test change; an invalid one is put back.
   - A change to a locked test gets its own commit, with no app code in it.
-  - Never edit a locked test to add checks. Write a new test instead. Adding a whole new test to a locked file, with no line removed or changed and nothing added inside an existing test, needs just the `Why:` line.
+  - Never edit a locked test to add checks. Write a new test instead. Adding a whole new test to a locked file, with no line removed or changed and nothing added inside an existing test, still needs `Test-change:`, but with just the `Why:` line. A new test may go inside an existing group and bring its own helpers. Changing a helper that existing tests use is a test change.
   - Putting back a test that review ruled invalid: `Test-change: <id> put back <hash>` and a `Restores: <hash>` line. `run-role` checks the file matches and no ruling is needed.
   - The lock refuses `Test-change:` without `Why:`, except a put-back with `Restores:`.
   - Pure additions to a registry declared as `registry=path` in the trusted base's `pod.config` need no trailer. Removed or changed lines still do.
