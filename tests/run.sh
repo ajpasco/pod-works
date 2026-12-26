@@ -452,6 +452,36 @@ exact "$temp/output" "rules/project.md: a link, not read"
 lacks "$temp/output" TOPSECRET
 ok "severity check refuses a linked bug file or rules folder without reading it"
 
+# A visual bug filed with a When: line (from 0.6.7) shows what is wrong: one Picture: line naming a file in the
+# repository, beside the bug file. An older visual bug, with no When: line, passes as before, and bugs of other
+# categories need no picture.
+mkdir -p "$temp/severity-picture/stories"
+cd "$temp/severity-picture"
+printf 'Severity: medium\nCategory: visual\nWhen: release\n' >stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: a visual bug with a When: line needs one Picture: line"
+printf 'Picture: stories/BUG-1.png\n' >>stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file in the repository"
+printf 'picture\n' >stories/BUG-1.png
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: medium\nCategory: visual\n' >stories/BUG-2.md
+printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-3.md
+printf 'Severity: medium\nCategory: core-flow\nWhen: later\nWorkaround: reload the page\n' >stories/BUG-4.md
+expect 0 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "Picture"
+printf 'Picture: stories/BUG-1.png\n' >>stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: a visual bug with a When: line needs one Picture: line"
+printf 'outside\n' >"$temp/outside.png"
+for path in "$temp/outside.png" ../outside.png stories/linked.png; do
+    ln -sf "$temp/outside.png" stories/linked.png
+    printf 'Severity: low\nCategory: visual\nWhen: later\nPicture: %s\n' "$path" >stories/BUG-5.md
+    expect 1 "$kit/ci/severity-check.sh"
+    exact "$temp/output" "stories/BUG-5.md: Picture: $path is not a file in the repository"
+done
+ok "severity check needs a picture for a visual bug with a When: line, and leaves older and other bugs alone"
+
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
 # page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
