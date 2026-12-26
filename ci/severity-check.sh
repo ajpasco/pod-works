@@ -8,8 +8,8 @@ set -eu
 # critical, whatever the status. The kit's words in rules/project.md, the founder's bug rules included,
 # stay within 150: every word added since the commit that first added pod.config, within the team's
 # lines too. Only the team's text from before that commit is not counted. An open medium or high visual bug with a
-# `When:` line, as bugs are filed from 0.6.7, needs one `Picture:` line naming a file tracked in the repository; a
-# low one may have none, but a picture it names is checked too. Fixed and older bugs are left alone.
+# `When:` line, as bugs are filed from 0.6.7, needs one `Picture:` line naming a .png file tracked in the
+# repository; a low one may have none, but a picture it names is checked too. Fixed and older bugs are left alone.
 shopt -s nullglob
 status=0
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
@@ -127,7 +127,7 @@ for story in stories/BUG-*.md stories/B-*.md; do
         }
     ' "$story" >&2 || status=1
     # The picture shows what is wrong: a path inside the repository, never a link, never read, only seen to be a file
-    # git tracks at exactly that path.
+    # git tracks at exactly that path, with a name ending in .png.
     if grep -q '^Category: visual$' "$story" && grep -q '^When:' "$story" &&
         ! grep -Eq '^Status: fixed[[:space:]]*$' "$story"; then
         pictures=$(grep -c '^Picture:' "$story") || :
@@ -142,6 +142,9 @@ for story in stories/BUG-*.md stories/B-*.md; do
             status=1
         elif [[ $picture == /* || /$picture/ == */../* ]] || linked "$picture" || [[ $tracked != "$picture" ]]; then
             printf "%s: Picture: %s is not a file in the repository\n" "$story" "$picture" >&2
+            status=1
+        elif [[ $picture != *.png ]]; then
+            printf "%s: Picture: %s is not a .png file\n" "$story" "$picture" >&2
             status=1
         fi
     fi
