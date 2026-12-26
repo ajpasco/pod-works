@@ -31,12 +31,25 @@ marker="<!-- pod-release-head: $main_head -->"
 # uncommitted edit can pass them; prepare checks them before it opens or updates the pull request, and merge again.
 # An open bug holds, each named, unless it is marked When: later or its file there has the founder's own words
 # letting it through: Founder's words: "<their exact words>" (YYYY-MM-DD), never an agent's yes. Each bug those
-# words let through is named. A When: outside the finding guide's four holds too, as does a link or anything else
-# not a file. Status: fixed closes a bug, as ci/severity-check.sh reads it. A bug filed before 0.6.7 has no When:
-# line: it is listed, not held.
+# words let through is named. A When: outside the finding guide's four holds too, as does a data or security bug
+# marked later, a link or anything else not a file, and a stories that is not a folder, or is gone once the last
+# release had bug files. Status: fixed closes a bug, as ci/severity-check.sh reads it. A bug filed before 0.6.7 has
+# no When: line: it is listed, not held, unless it is critical or high.
+value() { local v=${1#*:}; v=${v#"${v%%[![:space:]]*}"}; printf "%s" "${v%"${v##*[![:space:]]}"}"; }
 check_bugs() {
-    local held=0 entry bug mode object text statuses when reasons reason
-    git ls-tree "$main_head" -- stories/ >/dev/null || die "cannot read the bugs on main at $main_head"
+    local held=0 top entry bug mode object text statuses line when category reasons reason
+    top=$(git ls-tree "$main_head" -- stories) || die "cannot read the bugs on main at $main_head"
+    case $top in
+        "040000 tree "*) ;;
+        "120000 "*) printf "release: stories is a link on main, not read\n" >&2; held=1 ;;
+        "")
+            if git ls-tree --name-only "$github_ref" -- stories/ | grep -Eq '^stories/(BUG|B)-.*\.md$'; then
+                printf "release: main has no stories folder, but the last release had bug files; none read\n" >&2
+                held=1
+            fi
+            ;;
+        *) printf "release: stories is not a folder on main, not read\n" >&2; held=1 ;;
+    esac
     while IFS= read -r -d '' entry; do
         bug=${entry#*$'\t'}
         [[ $bug == stories/BUG-*.md || $bug == stories/B-*.md ]] || continue
@@ -50,17 +63,30 @@ check_bugs() {
         text=$(git cat-file blob "$object")
         statuses=$(grep -c '^Status:' <<<"$text" || :)
         if [[ $statuses == 1 ]] && grep -Eq '^Status: fixed[[:space:]]*$' <<<"$text"; then continue; fi
-        if ! grep -q '^When:' <<<"$text"; then
-            printf "release: open bug with no When: line, not held: %s\n" "$bug" >&2
-            continue
-        fi
         reasons=
-        while IFS= read -r when; do
-            when=${when#When:}
-            when=${when#"${when%%[![:space:]]*}"}
-            when=${when%"${when##*[![:space:]]}"}
+        if ! grep -q '^When:' <<<"$text"; then
+            while IFS= read -r line; do
+                case $(value "$line") in
+                    critical | high) reasons+="open bug with no When: line and Severity: $(value "$line")"$'\n' ;;
+                esac
+            done < <(grep '^Severity:' <<<"$text")
+            if [[ -z $reasons ]]; then
+                printf "release: open bug with no When: line, not held: %s\n" "$bug" >&2
+                continue
+            fi
+        fi
+        while IFS= read -r line; do
+            when=$(value "$line")
             case $when in
-                later) ;;
+                later)
+                    while IFS= read -r category; do
+                        case $(value "$category") in
+                            data | security)
+                                reasons+="open bug marked When: later with Category: $(value "$category"), which is never later"$'\n'
+                                ;;
+                        esac
+                    done < <(grep '^Category:' <<<"$text")
+                    ;;
                 now | release | ask) reasons+="open bug marked When: $when"$'\n' ;;
                 *) reasons+="open bug marked When: \"$when\", which is not one of the finding guide's four (now, release, ask, later)"$'\n' ;;
             esac
