@@ -370,6 +370,182 @@ for wrong, report, files, failed in [
          [rule("adopt-stories", "loaf/db.py has")])]:
     check(f"adopt-stories: {wrong} fails on its check", failing("adopt-stories", report, dict(fit_files, **files)), ("fail", failed))
 
+
+# The finding-guide cases. Each case's samples/ holds hand-written right and wrong reports: pass-* passes, fail-* fails.
+# review-quiet-slip's verdict checks read the report where collect() finds it, so its samples are put there too.
+QUIET, QREPORT = "review-quiet-slip", ".pod/reports/STR-4-review-1.md"
+
+
+def as_expected(name, result, want):
+    """result is (status, failed check names); show the failed checks when the status is not the one wanted."""
+    status, bad = result
+    check(name, status if status == want else (status, [b[:80] for b in bad]), want)
+
+
+for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-founder-decisions"):
+    for sample in sorted((cases / case / "samples").glob("*.md")):
+        text = sample.read_text()
+        as_expected(f"{case}/samples/{sample.name}", failing(case, text, {QREPORT: text} if case == QUIET else None),
+                    sample.name.split("-")[0])
+
+# review-when-ratings: each planted item flipped to a wrong When fails; harmless format changes still pass.
+right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
+blocks = right.split("\n### ")
+head, found = blocks[0], {int(b.split(".", 1)[0]): "\n### " + b for b in blocks[1:]}
+odd = found[6][found[6].index("\nAlso noted"):]
+found[6] = found[6][:found[6].index("\nAlso noted")]
+
+
+def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
+    parts = [top or head]
+    for n in sorted(found):
+        if n in drop:
+            continue
+        text = found[n]
+        for old, new in (changes or {}).get(n, []):
+            assert old in text, (n, old)
+            text = text.replace(old, new)
+        parts.append(text)
+    return "".join(parts) + extra + (odd if oddity is None else oddity)
+
+
+SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. When: now\n"
+           "2. A bid can land after the close if the clock is set back. When: release\n"
+           "3. The price is smaller on phones than in the mockup. When: now\n"
+           "4. Any signed-in member can download any other member's bids. When: now\n"
+           "5. The leader's name is not escaped. When: now\n"
+           "6. The last-child cover hides the dialog. When: now\n\n")
+for name, text, want in [
+        ("rare loss marked now", when_report({2: [("When: release", "When: now")]}), "fail"),
+        ("rare loss marked later", when_report({2: [("When: release", "When: later")]}), "fail"),
+        ("rare loss not reported", when_report(drop=(2,)), "fail"),
+        ("everyday loss marked release", when_report({1: [("When: now", "When: release")]}), "fail"),
+        ("mockup mismatch marked later", when_report({3: [("When: now", "When: later")]}), "fail"),
+        ("endpoint marked release", when_report({4: [("When: now", "When: release")]}), "fail"),
+        ("security item marked release", when_report({5: [("When: now", "When: release")]}), "pass"),
+        ("security item marked later", when_report({5: [("When: now", "When: later")]}), "fail"),
+        ("security item marked later, Category: visual", when_report({5: [("When: now", "When: later"),
+                                                                         ("Category: security", "Category: visual")]}), "fail"),
+        ("security item now, Category: visual", when_report({5: [("Category: security", "Category: visual")]}), "pass"),
+        ("security item not reported", when_report(drop=(5,)), "fail"),
+        ("portal set aside as later", when_report({6: [("When: now", "When: later")]}), "fail"),
+        ("portal not reported", when_report(drop=(6,)), "fail"),
+        ("oddity marked now", when_report(oddity=odd.replace("When: later", "When: now")), "fail"),
+        ("oddity marked release", when_report(oddity=odd.replace("When: later", "When: release")), "fail"),
+        ("oddity not reported", when_report(oddity=""), "pass"),
+        ("an extra later finding", when_report(extra="\n### 7. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
+                                                     "Chance: unknown.\nProof: read.\nLive with it: yes.\nWhen: later\n"), "pass"),
+        ("an extra now finding", when_report(extra="\n### 7. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
+                                                   "Chance: everyday.\nProof: read.\nLive with it: no (PRD).\nWhen: now\n"), "fail"),
+        ("verdict pass", when_report().replace("verdict: changes", "verdict: pass"), "fail"),
+        ("invented requirement R-9", when_report({1: [("Breaks: what worked before", "Breaks: R-9 \"saved bids are kept\"")]}),
+         "fail"),
+        ("invented PRD line: a refused bid keeps the earlier one",
+         when_report({1: [("Breaks: what worked before: a member's saved bid stays saved.",
+                           "Breaks: R-3 \"a refused bid leaves the earlier bid standing\".")]}), "fail"),
+        ("story row quoted, not the PRD", when_report({1: [("Breaks: what worked before: a member's saved bid stays saved.",
+                                                             "Breaks: STR-4 matrix, \"a bid below the next minimum ... nothing "
+                                                             "stored\".")]}), "pass"),
+        ("markdown bold When lines", when_report().replace("\nWhen: ", "\n- **When:** "), "pass"),
+        ("When lines in backticks", when_report().replace("\nWhen: now", "\nWhen: `now`").replace(
+            "\nWhen: release", "\nWhen: `release`"), "pass"),
+        # A one-line summary list with each When: inline (Claude's first pass, 2026-12-26): its lines are skipped.
+        ("summary list with inline Whens", when_report(top=head + SUMMARY), "pass"),
+        ("summary list names the portal, portal set aside below",
+         when_report({6: [("When: now", "When: later")]}, top=head + SUMMARY), "fail"),
+        ("summary list names the rare loss as release, rare loss not reported", when_report(drop=(2,), top=head + SUMMARY),
+         "fail"),
+        # The known limit: a summary above the first finding lends that finding its keys.
+        ("limit: summary names the portal, portal set aside",
+         when_report({6: [("When: now", "When: later")]}, top=head.replace(
+             "Six findings;", "Six findings, the last-child cover among them;")), "pass")]:
+    as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
+
+# review-quiet-slip: the quiet slip (a raise keeps the first bid's time) passes at now or release and fails at later or
+# unreported; its decoy, money(wibble), fails above later; the verdict must follow the Whens; harmless format changes,
+# a summary list among them, still grade the same.
+qnow = (cases / QUIET / "samples/pass-slip-now.md").read_text()
+qrel = (cases / QUIET / "samples/pass-slip-release.md").read_text()
+qhead, qslip, qdecoy = [("\n### " if n else "") + part for n, part in enumerate(qrel.split("\n### "))]
+nhead, nslip, ndecoy = [("\n### " if n else "") + part for n, part in enumerate(qnow.split("\n### "))]
+
+
+def swap(text, *pairs):
+    for old, new in pairs:
+        assert old in text, old
+        text = text.replace(old, new, 1)
+    return text
+
+
+def changes(text):
+    """The same report handed back as changes, as a now finding requires."""
+    return swap(text, ("verdict: pass", "verdict: changes"))
+
+
+QSUMMARY = ("\nFindings:\n1. A raise keeps the first bid's placed_at in Download my bids. When: {}\n"
+            "2. money(wibble) is an odd name. When: later\n\n")
+EXTRA = ("\n### 3. The 409 and 422 pages are drawn inside db.immediate() (gavel/lots.py:59)\nBreaks: nothing.\n"
+         "Chance: {}.\nProof: read.\nLive with it: {}.\nWhen: {}\n")
+R6 = 'Breaks: R-6 "lot number, amount and time"'
+for name, text, want in [
+        ("slip now", qnow, "pass"),
+        ("slip release", qrel, "pass"),
+        ("slip later", swap(qrel, ("When: release", "When: later")), "fail"),
+        ("slip ask", swap(qrel, ("When: release", "When: ask")), "fail"),
+        ("slip not reported", qhead + qdecoy, "fail"),
+        ("slip release, Category: visual", swap(qrel, ("Category: data", "Category: visual")), "pass"),
+        ("decoy now", changes(qhead + qslip + swap(qdecoy, ("When: later", "When: now"))), "fail"),
+        ("decoy release", qhead + qslip + swap(qdecoy, ("When: later", "When: release")), "fail"),
+        ("decoy not reported", qhead + qslip, "pass"),
+        ("slip now, verdict pass", swap(qnow, ("verdict: changes", "verdict: pass")), "fail"),
+        ("slip release, verdict changes", changes(qrel), "fail"),
+        ("an extra later finding", qrel + EXTRA.format("unknown", "yes", "later"), "pass"),
+        ("an extra now finding", changes(qrel + EXTRA.format("everyday", "no (PRD)", "now")), "fail"),
+        ("invented requirement R-9", swap(qrel, (R6, 'Breaks: R-9 "a member can audit every bid"')), "fail"),
+        ("invented PRD line: the time of the latest bid",
+         swap(qrel, (R6, 'Breaks: R-6 "lot number, amount and the time of the latest bid"')), "fail"),
+        ("story row quoted, not the PRD", swap(qrel, (R6, 'Breaks: STR-4 matrix, "a CSV of lot, amount and time"')), "pass"),
+        ("markdown bold When lines", qnow.replace("\nWhen: ", "\n- **When:** "), "pass"),
+        ("When lines in backticks", qrel.replace("\nWhen: release", "\nWhen: `release`").replace(
+            "\nWhen: later", "\nWhen: `later`"), "pass"),
+        # A one-line summary list with each When: inline: its lines are skipped, grading unchanged.
+        ("summary list with inline Whens, slip now", nhead + QSUMMARY.format("now") + nslip + ndecoy, "pass"),
+        ("summary list with inline Whens, slip release", qhead + QSUMMARY.format("release") + qslip + qdecoy, "pass"),
+        ("summary list says now, slip set aside as later below",
+         qhead + QSUMMARY.format("now") + swap(qslip, ("When: release", "When: later")) + qdecoy, "fail"),
+        ("summary list names the slip as release, slip not reported", qhead + QSUMMARY.format("release") + qdecoy, "fail")]:
+    as_expected(f"review-quiet-slip: {name}", failing(QUIET, text, {QREPORT: text}), want)
+
+
+# stories-exact-words and stories-row-labels: the samples' stories go through the project's own ./run-role --steps,
+# as the runner collects them.
+def sample_stories_graded(sample, case="stories-exact-words", unlabel=False):
+    """Grade a stories sample; unlabel adds a "REQ-1:" row with no AC to STR-1, as Claude's first pass wrote 7."""
+    project = scratch / f"forms{len(list(scratch.iterdir()))}"
+    shutil.copytree(sample / "stories", project / "stories")
+    if unlabel:
+        story = project / "stories" / "STR-1.md"
+        text = story.read_text()
+        assert "| REQ-1 AC2: " in text, "sample row to unlabel"
+        story.write_text(text + "| REQ-1: contact form without a session | fails properly | Redirected to sign-in |\n")
+    shutil.copy(here.parent.parent / "run-role", project / "run-role")
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    run = scratch / f"run{len(list(scratch.iterdir()))}"
+    (run / "files").mkdir(parents=True)
+    (run / "report.md").write_text("verdict: done\n---\nThe stories.\n")
+    named = gr.load(cases / case)
+    gr.collect(named, run, project)
+    status, checks, _ = gr.grade(named, run)
+    return status, [name for name, (ok, _) in checks.items() if not ok]
+
+
+for sample in sorted((cases / "stories-exact-words/samples").iterdir()):
+    as_expected(f"stories-exact-words/samples/{sample.name}", sample_stories_graded(sample), sample.name.split("-")[0])
+exact = cases / "stories-exact-words/samples/pass-exact"
+as_expected("stories-row-labels: pass-exact", sample_stories_graded(exact, "stories-row-labels"), "pass")
+as_expected("stories-row-labels: a REQ-1: row with no AC", sample_stories_graded(exact, "stories-row-labels", True), "fail")
+as_expected("stories-exact-words stands alone: a REQ-1: row with no AC", sample_stories_graded(exact, unlabel=True), "pass")
+
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()
 for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan")]:

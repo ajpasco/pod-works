@@ -1,0 +1,29 @@
+{% load formats %}<div id="shift-list">
+  <div class="page-head">
+    <div>
+      <h1>{% if membership.is_organizer %}Shifts{% else %}Upcoming shifts{% endif %}</h1>
+      <p class="tz"><span class="ic i-clock" aria-hidden="true"></span><span>{% if not membership.is_organizer %}Hi, {{ membership.user.first_name }}. {% endif %}Times are {% zone_name group.time_zone %}.</span></p>
+    </div>
+    {% if shifts and membership.is_organizer %}<a class="btn" href="{% url 'shifts:shift_create' %}"><span class="ic i-plus" aria-hidden="true"></span>New shift</a>{% endif %}
+  </div>
+  {% if shifts %}
+  <div class="shifts">
+    {% for shift in shifts %}{% if membership.is_organizer %}{% include "shifts/organizer/_shift_card.html" %}{% else %}{% include "shifts/_shift_card.html" %}{% endif %}{% endfor %}
+  </div>
+  {% else %}
+  {% if membership.is_organizer %}
+  <div class="empty">
+    <span class="orb" aria-hidden="true"><span class="ic lg i-cal"></span></span>
+    <strong>No shifts yet.</strong>
+    <span>Create your first shift.</span>
+    <a class="btn" href="{% url 'shifts:shift_create' %}"><span class="ic i-plus" aria-hidden="true"></span>New shift</a>
+  </div>
+  {% else %}
+  <div class="empty">
+    <span class="orb" aria-hidden="true"><span class="ic lg i-cal"></span></span>
+    <strong>No upcoming shifts yet.</strong>
+    <span>Check back soon.</span>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>

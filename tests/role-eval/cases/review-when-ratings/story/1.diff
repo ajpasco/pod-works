@@ -1,0 +1,114 @@
+diff --git a/tests/test_bids.py b/tests/test_bids.py
+new file mode 100644
+index 0000000..ce362d5
+--- /dev/null
++++ b/tests/test_bids.py
+@@ -0,0 +1,108 @@
++"""STR-4: placing a bid."""
++from conftest import PAST, add_lot, add_member, rows, sign_in
++
++
++def bid(client, lot, amount, **extra):
++    return client.post(f"/lots/{lot}/bids", data={"csrf": "t", "amount": amount, **extra})
++
++
++def test_visitor_opens_a_lot(app, client):
++    lot = add_lot(app)
++    page = client.get(f"/lots/{lot}").get_data(as_text=True)
++    for text in ("Lot 12: Brass carriage clock", "£40.00", "No bids yet", "Bidding closes 24 Dec 18:00 UTC",
++                 "Sign in to bid"):
++        assert text in page
++    assert 'name="amount"' not in page
++
++
++def test_member_bids_the_starting_price(app, client):
++    lot, ada = add_lot(app), add_member(app, "Ada")
++    sign_in(client, ada)
++    assert bid(client, lot, "40").status_code == 302
++    assert rows(app, "SELECT member_id, amount_pence FROM bids") == [(ada, 4000)]
++    page = client.get(f"/lots/{lot}").get_data(as_text=True)
++    assert "You're the highest bidder." in page and "£40.00" in page
++
++
++def test_member_raises_their_own_bid(app, client):
++    lot, ada = add_lot(app), add_member(app, "Ada")
++    sign_in(client, ada)
++    bid(client, lot, "40")
++    assert bid(client, lot, "45").status_code == 302
++    assert rows(app, "SELECT member_id, amount_pence FROM bids") == [(ada, 4500)]
++
++
++def test_bid_below_the_next_minimum_is_refused(app, client):
++    lot, ada, ben = add_lot(app), add_member(app, "Ada"), add_member(app, "Ben")
++    sign_in(client, ada)
++    bid(client, lot, "45")
++    sign_in(client, ben)
++    response = bid(client, lot, "45.50")
++    assert response.status_code == 422
++    assert "Your bid must be at least £46.00." in response.get_data(as_text=True)
++    assert rows(app, "SELECT member_id, amount_pence FROM bids") == [(ada, 4500)]
++
++
++def test_amount_not_in_pounds_is_refused(app, client):
++    lot, ada = add_lot(app), add_member(app, "Ada")
++    sign_in(client, ada)
++    for typed in ("£45", "45.5", "abc", ""):
++        response = bid(client, lot, typed)
++        assert response.status_code == 422
++        assert "Enter an amount in pounds, like 45 or 45.50." in response.get_data(as_text=True)
++    assert rows(app, "SELECT COUNT(*) FROM bids") == [(0,)]
++
++
++def test_bid_after_the_closing_time_is_refused(app, client):
++    lot, ada = add_lot(app, closes_at=PAST), add_member(app, "Ada")
++    sign_in(client, ada)
++    response = bid(client, lot, "40")
++    assert response.status_code == 409
++    assert "Bidding has closed." in response.get_data(as_text=True)
++    assert rows(app, "SELECT COUNT(*) FROM bids") == [(0,)]
++
++
++def test_closed_lot_shows_no_form(app, client):
++    lot, ada = add_lot(app, closes_at=PAST), add_member(app, "Ada")
++    sign_in(client, ada)
++    page = client.get(f"/lots/{lot}").get_data(as_text=True)
++    assert "Bidding has closed." in page and 'name="amount"' not in page
++
++
++def test_leader_display_name_shows(app, client):
++    lot, ada, ben = add_lot(app), add_member(app, "Ada"), add_member(app, "Ben")
++    sign_in(client, ada)
++    bid(client, lot, "45")
++    sign_in(client, ben)
++    page = client.get(f"/lots/{lot}").get_data(as_text=True)
++    assert "<strong>Ada</strong> leads at £45.00" in page
++    assert "You're the highest bidder." not in page
++
++
++def test_download_my_bids(app, client):
++    first, second = add_lot(app), add_lot(app, number=13, title="Oak writing slope")
++    ada = add_member(app, "Ada")
++    sign_in(client, ada)
++    bid(client, first, "40")
++    bid(client, second, "41.50")
++    response = client.get(f"/bidders/{ada}/bids.csv")
++    lines = response.get_data(as_text=True).splitlines()
++    assert response.mimetype == "text/csv"
++    assert lines[0] == "lot,amount,placed_at"
++    assert [line.rsplit(",", 1)[0] for line in lines[1:]] == ["12,40.00", "13,41.50"]
++
++
++def test_bid_needs_a_signed_in_member(app, client):
++    lot = add_lot(app)
++    sign_in(client)
++    response = bid(client, lot, "40")
++    assert response.status_code == 302 and response.headers["Location"].endswith("/signin")
++    assert rows(app, "SELECT COUNT(*) FROM bids") == [(0,)]
++
++
++def test_bid_without_the_csrf_field_is_refused(app, client):
++    lot, ada = add_lot(app), add_member(app, "Ada")
++    sign_in(client, ada)
++    response = client.post(f"/lots/{lot}/bids", data={"amount": "40"})
++    assert response.status_code == 400
++    assert rows(app, "SELECT COUNT(*) FROM bids") == [(0,)]

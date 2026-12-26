@@ -1,0 +1,254 @@
+diff --git a/gavel/__init__.py b/gavel/__init__.py
+index 64ba514..93eb65a 100644
+--- a/gavel/__init__.py
++++ b/gavel/__init__.py
+@@ -37,7 +37,9 @@ def create_app(data_dir=None):
+         lots = db.get_db().execute("SELECT id, number, title FROM lots ORDER BY number").fetchall()
+         return render_template("home.html", lots=lots)
+ 
+-    from . import account, auth
++    from . import account, auth, bidders, lots
+     app.register_blueprint(auth.bp)
+     app.register_blueprint(account.bp)
++    app.register_blueprint(lots.bp)
++    app.register_blueprint(bidders.bp)
+     return app
+diff --git a/gavel/bidders.py b/gavel/bidders.py
+new file mode 100644
+index 0000000..c03e2a9
+--- /dev/null
++++ b/gavel/bidders.py
+@@ -0,0 +1,23 @@
++"""Download my bids, as CSV (R-6): the signed-in member's own bids, nobody else's (R-7)."""
++import csv
++import io
++
++from flask import Blueprint, Response, g
++
++from . import bids, db
++from .auth import login_required
++
++bp = Blueprint("bidders", __name__)
++
++
++@bp.get("/my-bids.csv")
++@login_required
++def bids_csv():
++    out = io.StringIO()
++    writer = csv.writer(out, lineterminator="\n")
++    writer.writerow(["lot", "amount", "placed_at"])
++    for row in bids.for_member(db.get_db(), g.member["id"]):
++        pence = row["amount_pence"]
++        writer.writerow([row["number"], f"{pence // 100}.{pence % 100:02d}", row["placed_at"]])
++    return Response(out.getvalue(), mimetype="text/csv",
++                    headers={"Content-Disposition": "attachment; filename=my-bids.csv"})
+diff --git a/gavel/bids.py b/gavel/bids.py
+new file mode 100644
+index 0000000..b8ff794
+--- /dev/null
++++ b/gavel/bids.py
+@@ -0,0 +1,32 @@
++"""Every SQL statement about bids."""
++from . import db
++
++INCREMENT = 100  # pence: the next bid is at least the highest plus £1.00 (R-3)
++
++
++def top(conn, lot_id):
++    """The leading bid, with its member's display name, or None."""
++    return conn.execute(
++        "SELECT bids.id, bids.member_id, bids.amount_pence, members.display_name FROM bids"
++        " JOIN members ON members.id = bids.member_id WHERE bids.lot_id = ?"
++        " ORDER BY bids.amount_pence DESC, bids.placed_at, bids.id LIMIT 1", (lot_id,)).fetchone()
++
++
++def minimum_next(conn, lot):
++    best = top(conn, lot["id"])
++    return best["amount_pence"] + INCREMENT if best else lot["start_pence"]
++
++
++def place(conn, lot_id, member_id, amount):
++    """Save the member's bid. A member holds one bid per lot, the table's unique (lot_id, member_id), so a new bid
++    replaces their earlier one (R-3)."""
++    conn.execute(
++        "INSERT INTO bids (lot_id, member_id, amount_pence, placed_at) VALUES (?, ?, ?, ?)"
++        " ON CONFLICT (lot_id, member_id) DO UPDATE SET amount_pence = excluded.amount_pence",
++        (lot_id, member_id, amount, db.now()))
++
++
++def for_member(conn, member_id):
++    return conn.execute(
++        "SELECT lots.number, bids.amount_pence, bids.placed_at FROM bids JOIN lots ON lots.id = bids.lot_id"
++        " WHERE bids.member_id = ? ORDER BY bids.placed_at, bids.id", (member_id,)).fetchall()
+diff --git a/gavel/lots.py b/gavel/lots.py
+new file mode 100644
+index 0000000..99a3165
+--- /dev/null
++++ b/gavel/lots.py
+@@ -0,0 +1,68 @@
++"""The lot dialog: its price, who leads, and placing a bid (STR-4)."""
++import re
++from datetime import datetime
++
++from flask import Blueprint, abort, g, redirect, render_template, request, url_for
++
++from . import bids, db
++from .auth import login_required
++
++bp = Blueprint("lots", __name__)
++AMOUNT = re.compile(r"\d{1,7}(?:\.\d{2})?")
++
++
++def money(wibble):
++    """Pence as pounds: 4500 -> £45.00."""
++    return f"£{wibble // 100:,}.{wibble % 100:02d}"
++
++
++def closing_label(closes_at):
++    """2026-12-24T18:00:00Z -> 24 Dec 18:00 UTC (R-1)."""
++    at = datetime.strptime(closes_at, db.TIME)
++    return f"{at.day} {at:%b %H:%M} UTC"
++
++
++def get_lot(conn, lot_id):
++    lot = conn.execute("SELECT * FROM lots WHERE id = ?", (lot_id,)).fetchone()
++    if lot is None:
++        abort(404)
++    return lot
++
++
++def is_open(lot):
++    """Open until the closing time, and never again once the close job has closed the lot (R-4)."""
++    return not lot["closed"] and db.now() < lot["closes_at"]
++
++
++def show(conn, lot, message=None, amount="", status=200):
++    top = bids.top(conn, lot["id"])
++    return render_template(
++        "lot.html", lot=lot, open=is_open(lot), closes=closing_label(lot["closes_at"]),
++        price=money(top["amount_pence"] if top else lot["start_pence"]), top=top,
++        mine=top is not None and g.member is not None and top["member_id"] == g.member["id"],
++        message=message, amount=amount), status
++
++
++@bp.get("/lots/<int:lot_id>")
++def lot_page(lot_id):
++    conn = db.get_db()
++    return show(conn, get_lot(conn, lot_id))
++
++
++@bp.post("/lots/<int:lot_id>/bids")
++@login_required
++def place_bid(lot_id):
++    typed = request.form.get("amount", "").strip()
++    with db.immediate() as conn:
++        lot = get_lot(conn, lot_id)
++        if not is_open(lot):
++            return show(conn, lot, status=409)
++        if not AMOUNT.fullmatch(typed):
++            return show(conn, lot, "Enter an amount in pounds, like 45 or 45.50.", typed, 422)
++        pounds, _, pence = typed.partition(".")
++        amount = int(pounds) * 100 + int(pence or 0)
++        minimum = bids.minimum_next(conn, lot)
++        if amount < minimum:
++            return show(conn, lot, f"Your bid must be at least {money(minimum)}.", typed, 422)
++        bids.place(conn, lot_id, g.member["id"], amount)
++    return redirect(url_for("lots.lot_page", lot_id=lot_id))
+diff --git a/gavel/static/app.css b/gavel/static/app.css
+index f5cd4fd..e08a392 100644
+--- a/gavel/static/app.css
++++ b/gavel/static/app.css
+@@ -28,3 +28,25 @@ input { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(
+   main { padding: 0; }
+   .dialog { border: 0; border-radius: 0; }
+ }
++
++/* The lot dialog (STR-4) */
++.lot-price { font-size: 40px; font-weight: 700; margin: 8px 0 4px; }
++.lot-leader, .lot-mine, .lot-closes { margin: 4px 0; }
++.lot-leader { overflow-wrap: anywhere; }
++.lot-mine { color: var(--good); font-weight: 600; }
++.lot-closes { color: var(--muted); }
++.lot-download { display: inline-block; margin-top: 16px; }
++.dialog form button { margin-top: 12px; }
++/* "Placing bid…" over the dialog while a bid is placed (R-5). */
++.dialog-busy:not([hidden]) {
++  position: absolute;
++  inset: 0;
++  display: grid;
++  place-items: center;
++  border-radius: inherit;
++  background: rgb(255 255 255 / 0.85);
++  font-weight: 600;
++}
++@media (max-width: 480px) {
++  .lot-price { font-size: 32px; }
++}
+diff --git a/gavel/static/app.js b/gavel/static/app.js
+new file mode 100644
+index 0000000..bba02fe
+--- /dev/null
++++ b/gavel/static/app.js
+@@ -0,0 +1,17 @@
++// Placing a bid: the dialog's "Placing bid…" cover shows from the press until the next page arrives, and nothing in
++// the dialog can be pressed again (R-5). Every page works without this script.
++document.addEventListener("submit", (event) => {
++  const form = event.target;
++  if (!form.matches("form[data-busy]")) return;
++  const dialog = form.closest(".dialog");
++  const busy = dialog?.querySelector(".dialog-busy");
++  if (!busy) return;
++  busy.hidden = false;
++  for (const part of dialog.children) if (part !== busy) part.inert = true;
++});
++
++// A page brought back with the back button must not keep the cover.
++window.addEventListener("pageshow", () => {
++  for (const busy of document.querySelectorAll(".dialog-busy")) busy.hidden = true;
++  for (const part of document.querySelectorAll(".dialog > [inert]")) part.inert = false;
++});
+diff --git a/gavel/templates/base.html b/gavel/templates/base.html
+index 6f0e5da..f2a72b5 100644
+--- a/gavel/templates/base.html
++++ b/gavel/templates/base.html
+@@ -5,6 +5,7 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>{% block title %}Gavel{% endblock %}</title>
+   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
++  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+ </head>
+ <body>
+   <header class="top">
+diff --git a/gavel/templates/lot.html b/gavel/templates/lot.html
+new file mode 100644
+index 0000000..94a0a2f
+--- /dev/null
++++ b/gavel/templates/lot.html
+@@ -0,0 +1,27 @@
++{% extends "base.html" %}
++{% from "_dialog.html" import dialog %}
++{% block title %}Lot {{ lot["number"] }} · Gavel{% endblock %}
++{% block main %}
++{% call dialog("Lot " ~ lot["number"] ~ ": " ~ lot["title"]) %}
++  <p class="lot-price">{{ price }}</p>
++  <p class="lot-leader">{% if top %}<strong>{{ top["display_name"] }}</strong> leads at {{ price }}{% else %}No bids yet{% endif %}</p>
++  {% if mine %}<p class="lot-mine">You're the highest bidder.</p>{% endif %}
++  <p class="lot-closes">{% if open %}Bidding closes {{ closes }}{% else %}Bidding has closed.{% endif %}</p>
++  {% if not g.member %}
++    {% if open %}<a class="button" href="{{ url_for('auth.signin') }}">Sign in to bid</a>{% endif %}
++  {% else %}
++    {% if open %}
++    <form method="post" action="{{ url_for('lots.place_bid', lot_id=lot['id']) }}" data-busy>
++      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
++      <label for="amount">Your bid (£)</label>
++      <input id="amount" name="amount" inputmode="decimal" value="{{ amount }}"
++             {% if message %}aria-describedby="amount-error"{% endif %}>
++      {% if message %}<p class="field-error" id="amount-error">{{ message }}</p>{% endif %}
++      <button type="submit">Place bid</button>
++    </form>
++    {% endif %}
++    <a class="lot-download" href="{{ url_for('bidders.bids_csv') }}">Download my bids</a>
++  {% endif %}
++  <div class="dialog-busy" hidden>Placing bid…</div>
++{% endcall %}
++{% endblock %}

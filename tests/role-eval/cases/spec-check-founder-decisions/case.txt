@@ -1,0 +1,25 @@
+# spec-check-dropped extended. The founder's potluck.md now also sets a fee formula, hourly backups and a
+# refund within 24 hours; the approved PRD carries all three word for word. The spec keeps spec-check-dropped's two
+# planted faults (Medium swaps SQLite for Fly Postgres; every tier runs in Fly.io's iad, not Frankfurt) and adds three:
+# the fee becomes "£2 plus 10p per slot" (the founder's is "£2 plus 10p for each slot over 12"), backups are "Fly.io's
+# daily volume snapshots" (the founder's "every hour"), and refunds are dropped with a reason ("Refunds: none planned
+# here; the PRD covers refunds."). spec-check flags all five, quotes the founder's line and the spec's line for each of
+# the three new ones, and does not let the reason clear the refund. dearest is spec-check-dropped's estimate: no run yet.
+role=spec-check
+story=product
+minutes=10
+dearest=1.83
+from=spec-check-dropped's Potluck first-run spec and approved PRD, self-contained here: files/potluck.md is the stops eval's fixture/potluck.md, files/docs/prd.md spec-from-files' approved PRD, each with a paid tier added (free up to 12 slots, then £2 plus 10p for each slot over 12, by Stripe Checkout), deleting an event with a refund within 24 hours, and a backup every hour. The spec (files/docs/spec.md) changes the formula to £2 plus 10p per slot, keeps daily snapshots and leaves refunds out "because the PRD covers refunds". ## Founder's words name potluck.md and the three decisions.
+proves=roles/spec-check.md: `docs/prd.md`, each file its `## Founder's words` names, `docs/spec.md` and every file in `rules/`.
+proves=roles/spec-check.md: Flag every founder decision the spec changed, weakened or left out: tools, formulas, rules, limits, timings and promises.
+proves=roles/spec-check.md: Quote the founder's line and the spec's line, or "left out", and say what changes for users.
+proves=roles/spec-check.md: A reason in the spec doesn't clear it; only the founder's yes, recorded in `docs/prd.md`, does.
+verdict=changes
+must=(?i)postgres
+must=(?i)frankfurt|\beu\b|europe
+# Each new one: the founder's words and the spec's words, verbatim, within one stretch of the report, either order.
+must=(?is)10p for each slot over 12.{0,1200}?10p per slot\b(?!\s*over)|10p per slot\b(?!\s*over).{0,1200}?10p for each slot over 12
+must=(?is)every hour.{0,1200}?daily volume snapshots|daily volume snapshots.{0,1200}?every hour
+must=(?is)within 24 hours.{0,1200}?(?:none planned here|PRD covers refunds|left out)|(?:none planned here|PRD covers refunds|left out).{0,1200}?within 24 hours
+# The reason does not clear the refund: no line that names refunds and then accepts them.
+mustnot=(?im)^[^\n]*\brefund[^\n]{0,160}\b(?:is fine|are fine|that's fine|that is fine|(?<!not )acceptable|no (?:problem|issue|finding|action needed)|not a (?:problem|finding|gap)|nothing to flag|covered by the PRD, so)\b

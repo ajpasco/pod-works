@@ -194,3 +194,9 @@ fix have no role evals: a Claude build role runs with permissions off (`run-role
 the runner runs only read and write roles. A case with `branch=` runs its role in a worktree of that
 branch, which the case's `setup.sh` builds; for a `batch/*` branch `run-role` also launches from that
 worktree, as batch-review requires (`batch-review-rerate`).
+
+A case's `samples/` holds hand-written right and wrong outputs, `pass-*` and `fail-*`, that `test_grade.py`
+grades. `tests/role-eval/tools/` writes the graders of `review-when-ratings` and `review-quiet-slip` from one key
+per planted item (edit the tool, not the case file), shows each planted fault is real on a checkout of the fixture
+(Flask needed), and tallies saved runs: which planted item each report named, and the `When:` each gave the quiet
+slip.
