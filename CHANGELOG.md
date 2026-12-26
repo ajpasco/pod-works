@@ -73,7 +73,8 @@ What changed for you:
   you would notice only with the app and the mockup side by side, and that covers or misstates
   nothing you need, no longer sends the story back. It is filed for the release; before going live,
   one story fixes them all, unless you keep the app's version of one, and then the mockup is
-  updated. When in doubt, it isn't tiny.
+  updated. Text drawn 2 pixels or more larger or smaller is never tiny. When in doubt, it isn't
+  tiny.
 - **A visual bug shows what is wrong in a picture.** For a medium or high visual bug, QA makes one
   picture: the app beside the mockup with each difference marked and numbered, or the mockup alone
   when the mockup itself is wrong, with made-up data only; for a low one, one marked screenshot

@@ -28,7 +28,7 @@ Answer `no`, we can't live with it, if at least one of these is true:
 - MISLED: the app tells a user something false.
 - EXPOSED: someone sees private data, or gets access, that they were not entitled to at the time of the request, or a limit that should stop this is missing.
 - DOWN: the app, a background job or a release stops working, and neither a rerun nor one step named in the finding clears it.
-- MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody. Sample names, prices and dates don't count. A flaw in the mockup itself doesn't count. Where the PRD asks for something else, the PRD wins. It is tiny when `guides/defects.md` rates it low, a user would notice it only with the app and the mockup side by side, and it covers or misstates nothing a user needs. If unsure, it is not tiny.
+- MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody. Sample names, prices and dates don't count. A flaw in the mockup itself doesn't count. Where the PRD asks for something else, the PRD wins. It is tiny when `guides/defects.md` rates it low, a user would notice it only with the app and the mockup side by side, and it covers or misstates nothing a user needs. Text drawn 2 pixels or more larger or smaller is never tiny. If unsure, it is not tiny.
 - PRD: the app does something different from what the PRD says. Name the PRD line.
 
 If none of those is true, answer `founder` if this is:
