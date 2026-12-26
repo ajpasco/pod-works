@@ -97,7 +97,7 @@ What changed for you:
   locked file, with no line removed or changed and nothing added inside an existing test, still needs
   `Test-change:`, but with just the `Why:` line. It may go inside an existing group and bring its own
   helpers; changing a helper other tests use is a test change. The review now checks that every added
-  line is in a whole new test.
+  line is in a whole new test or a new helper it brings.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
