@@ -32,24 +32,30 @@ marker="<!-- pod-release-head: $main_head -->"
 # An open bug holds, each named, unless it is marked When: later or its file there has the founder's own words
 # letting it through: Founder's words: "<their exact words>" (YYYY-MM-DD), never an agent's yes. Each bug those
 # words let through is named. A When: outside the finding guide's four holds too, as does a data or security bug
-# marked later, a link or anything else not a file, and a stories that is not a folder, or is gone once the last
-# release had bug files. Status: fixed closes a bug, as ci/severity-check.sh reads it. A bug filed before 0.6.7 has
-# no When: line: it is listed, not held, unless it is critical or high.
+# marked later, a link or anything else not a file, a stories that is not a folder, or is gone once the last
+# release had bug files, and a bug listing git cannot finish. Status: fixed closes a bug, as ci/severity-check.sh
+# reads it. A bug filed before 0.6.7 has no When: line: it is listed, not held, unless it is critical or high.
 value() { local v=${1#*:}; v=${v#"${v%%[![:space:]]*}"}; printf "%s" "${v%"${v##*[![:space:]]}"}"; }
 check_bugs() {
-    local held=0 top entry bug mode object text statuses line when category reasons reason
+    local held=0 top listing entry bug mode object text statuses line when category reasons reason
     top=$(git ls-tree "$main_head" -- stories) || die "cannot read the bugs on main at $main_head"
     case $top in
         "040000 tree "*) ;;
         "120000 "*) printf "release: stories is a link on main, not read\n" >&2; held=1 ;;
         "")
-            if git ls-tree --name-only "$github_ref" -- stories/ | grep -Eq '^stories/(BUG|B)-.*\.md$'; then
+            listing=$(git ls-tree --name-only "$github_ref" -- stories/) ||
+                die "cannot read the bugs in the last release at $github_ref"
+            if grep -Eq '^stories/(BUG|B)-.*\.md$' <<<"$listing"; then
                 printf "release: main has no stories folder, but the last release had bug files; none read\n" >&2
                 held=1
             fi
             ;;
         *) printf "release: stories is not a folder on main, not read\n" >&2; held=1 ;;
     esac
+    # The listing is NUL-separated, which a variable cannot hold, so it is kept in a file, and read once it is whole.
+    bugs_listing=$(mktemp) || die "cannot make a temporary file"
+    trap 'rm -f "$bugs_listing"' EXIT
+    git ls-tree -z "$main_head" -- stories/ >"$bugs_listing" || die "cannot read the bugs on main at $main_head"
     while IFS= read -r -d '' entry; do
         bug=${entry#*$'\t'}
         [[ $bug == stories/BUG-*.md || $bug == stories/B-*.md ]] || continue
@@ -100,7 +106,7 @@ check_bugs() {
             [[ -z $reason ]] || printf "release: %s: %s\n" "$reason" "$bug" >&2
         done <<<"$reasons"
         held=1
-    done < <(git ls-tree -z "$main_head" -- stories/)
+    done <"$bugs_listing"
     ((held == 0)) || die "held. Fix each bug above, or write the founder's own words letting it through in its file as" \
         "Founder's words: \"<their exact words>\" (YYYY-MM-DD); never an agent's yes. The bugs are read from main at" \
         "$main_head, not from this checkout: put the change on main, then run ./release prepare again."
