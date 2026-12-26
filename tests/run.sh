@@ -17,11 +17,14 @@ contains() { grep -Fq -- "$2" "$1" || fail "$1 missing [$2]"; }
 lacks() { if grep -Fq -- "$2" "$1"; then fail "$1 unexpectedly contains [$2]"; fi; }
 exact() { grep -Fxq -- "$2" "$1" || fail "$1 missing line [$2]"; }
 # The report path a run printed: the one line of its output that is a .pod/reports/ path. run-role prints it last,
-# but Bash on macOS can print a warning after it ("child setpgid (...): Operation not permitted"). None, or two, fails.
+# but Bash on macOS can print a warning after it ("child setpgid (...): Operation not permitted"). None, two, or any
+# other line after it fails.
 printed_report() {
     local found
     found=$(grep -E '^\.pod/reports/[^/]+\.md$' "$1") || fail "no report path in $1"
     [[ $found != *$'\n'* ]] || fail "more than one report path in $1"
+    awk -v path="$found" 'after && !/: child setpgid \([0-9]+ to [0-9]+\): Operation not permitted$/ { other = 1 }
+        $0 == path { after = 1 } END { exit other }' "$1" || fail "the report path is not last in $1"
     printf "%s\n" "$found"
 }
 expect() {
@@ -78,14 +81,19 @@ wait "$bystander" 2>/dev/null || :
 ok "suite cleanup kills no process it cannot identify"
 # A run's report path is the one line of its output that is one, though Bash on macOS can print a warning after it.
 printf "%s\n" "design check opened all 44 screenshots." .pod/reports/STR-1-build-20260101T000000Z.md \
-    "./run-role: child setpgid (14637 to 14637): Operation not permitted" >"$temp/printed"
+    "./run-role: child setpgid (14637 to 14637): Operation not permitted" \
+    "/kit/trusted roles/run-role: child setpgid (47455 to 47455): Operation not permitted" >"$temp/printed"
 equal "$(printed_report "$temp/printed")" .pod/reports/STR-1-build-20260101T000000Z.md
+# Apart from those warnings, the report path still prints last.
+printf "%s\n" .pod/reports/STR-1-build-20260101T000000Z.md "./run-role: child setpgid (14637 to 14637): Operation not permitted" \
+    "design check opened all 44 screenshots." >"$temp/printed"
+if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with a line after its report path passed"; fi
 printf "%s\n" "run-role: cannot make the folders .pod/reports and .pod/locks" \
     "./run-role: child setpgid (14637 to 14637): Operation not permitted" >"$temp/printed"
 if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with no report path gave one"; fi
 printf "%s\n" .pod/reports/STR-1-build-20260101T000000Z.md .pod/reports/STR-1-build-20260101T000001Z.md >"$temp/printed"
 if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with two report paths gave one"; fi
-ok "the suite reads a run's report path wherever Bash's warnings fall, and fails a run with none or two"
+ok "the suite reads a run's report path, last but for Bash's warnings, and fails a run with none, two or another line after it"
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
