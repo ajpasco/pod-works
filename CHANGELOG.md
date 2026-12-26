@@ -85,6 +85,7 @@ What changed for you:
 - **A visual bug is filed at once, picture or not.** A screenshot from you or the review counts as
   its picture; without one, the next QA run makes it before the batch stop, where the severity check
   runs.
+- **Before a release you see every open `now` bug too,** not only the `release` ones (`AGENTS.md`).
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the
