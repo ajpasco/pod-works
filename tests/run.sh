@@ -452,18 +452,23 @@ exact "$temp/output" "rules/project.md: a link, not read"
 lacks "$temp/output" TOPSECRET
 ok "severity check refuses a linked bug file or rules folder without reading it"
 
-# A visual bug filed with a When: line (from 0.6.7) shows what is wrong: one Picture: line naming a file in the
-# repository, beside the bug file. An older visual bug, with no When: line, passes as before, and bugs of other
-# categories need no picture.
+# A medium or high visual bug filed with a When: line (from 0.6.7) shows what is wrong: one Picture: line naming a
+# file tracked in the repository, beside the bug file. A low one needs no picture, but a Picture: line it has names
+# a tracked file too. A fixed visual bug, an older one with no When: line, and bugs of other categories need none.
 mkdir -p "$temp/severity-picture/stories"
 cd "$temp/severity-picture"
+git init -q
 printf 'Severity: medium\nCategory: visual\nWhen: release\n' >stories/BUG-1.md
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "stories/BUG-1.md: a visual bug with a When: line needs one Picture: line"
 printf 'Picture: stories/BUG-1.png\n' >>stories/BUG-1.md
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file in the repository"
+# A file on disk is not enough: it must be tracked.
 printf 'picture\n' >stories/BUG-1.png
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file in the repository"
+git add stories/BUG-1.png
 expect 0 "$kit/ci/severity-check.sh"
 printf 'Severity: medium\nCategory: visual\n' >stories/BUG-2.md
 printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-3.md
@@ -473,14 +478,31 @@ lacks "$temp/output" "Picture"
 printf 'Picture: stories/BUG-1.png\n' >>stories/BUG-1.md
 expect 1 "$kit/ci/severity-check.sh"
 exact "$temp/output" "stories/BUG-1.md: a visual bug with a When: line needs one Picture: line"
+printf 'Severity: medium\nCategory: visual\nWhen: release\nPicture: stories/BUG-1.png\n' >stories/BUG-1.md
 printf 'outside\n' >"$temp/outside.png"
-for path in "$temp/outside.png" ../outside.png stories/linked.png; do
+mkdir -p .pod/screenshots
+printf '.pod/\n' >.gitignore
+printf 'ignored\n' >.pod/screenshots/x.png
+for path in "$temp/outside.png" ../outside.png stories/linked.png .pod/screenshots/x.png stories 'stories/*.png'; do
     ln -sf "$temp/outside.png" stories/linked.png
-    printf 'Severity: low\nCategory: visual\nWhen: later\nPicture: %s\n' "$path" >stories/BUG-5.md
+    printf 'Severity: medium\nCategory: visual\nWhen: later\nPicture: %s\n' "$path" >stories/BUG-5.md
     expect 1 "$kit/ci/severity-check.sh"
     exact "$temp/output" "stories/BUG-5.md: Picture: $path is not a file in the repository"
 done
-ok "severity check needs a picture for a visual bug with a When: line, and leaves older and other bugs alone"
+rm stories/linked.png
+# A low visual bug may go without a picture; one it names must be tracked.
+printf 'Severity: low\nCategory: visual\nWhen: later\n' >stories/BUG-5.md
+expect 0 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "Picture"
+printf 'Picture: stories/BUG-5.png\n' >>stories/BUG-5.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-5.md: Picture: stories/BUG-5.png is not a file in the repository"
+rm stories/BUG-5.md
+# A fixed visual bug needs no picture: the difference is gone.
+printf 'Severity: high\nCategory: visual\nWhen: now\nStatus: fixed\n' >stories/BUG-6.md
+expect 0 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "Picture"
+ok "severity check needs a tracked picture for an open medium or high visual bug with a When: line, checks any picture a low one names, and leaves fixed, older and other bugs alone"
 
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
