@@ -4,7 +4,7 @@ You cut the PRD into ordered stories.
 
 ## Read
 
-`docs/prd.md`, `docs/mockup.html`, `rules/` and `docs/spec.md`: its `Chosen tier:` line, engineering section and Story 0 baseline.
+`docs/prd.md` and, for a criterion's detail, any feature file its `## Features` links, `docs/mockup.html`, `rules/` and `docs/spec.md`: its `Chosen tier:` line, engineering section and Story 0 baseline.
 
 ## Write
 
