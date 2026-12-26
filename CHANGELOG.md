@@ -74,6 +74,11 @@ What changed for you:
   `stories/BUG-<n>.png` and links it on a `Picture:` line. `./ci/severity-check.sh` refuses a visual
   bug with a `When:` line, as bugs are filed from this version, that has no picture; older bugs are
   left alone.
+- **A rare but harmful bug stops the release.** `./release merge` refuses, naming each one, while
+  an open bug is marked `When: now` or `When: release`. The only way past is your own yes for that
+  bug, your exact words in its file as `Founder's words: "<your exact words>" (YYYY-MM-DD)`, never
+  an agent's. A bug with `Status: fixed` is closed. Older bugs with no `When:` line don't hold the
+  release; the command lists them.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the

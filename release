@@ -47,6 +47,30 @@ fi
 [[ -n $number ]] || die "no open main-to-release pull request; run ./release prepare first"
 body=$(gh pr view "$number" --json body --jq .body)
 grep -Fxq -- "$marker" < <(printf "%s\n" "$body") || die "main has changed or this PR was not prepared; rerun prepare and obtain approval"
+# An open bug marked When: now or When: release holds the merge until the founder's own words letting it through are
+# in its file: Founder's words: "<their exact words>" (YYYY-MM-DD), never an agent's yes. Status: fixed closes a bug,
+# as ci/severity-check.sh reads it. A bug filed before 0.6.7 has no When: line: it is listed, not held.
+held=0
+for bug in stories/BUG-*.md stories/B-*.md; do
+    [[ -e $bug || -L $bug ]] || continue
+    if [[ -L $bug ]]; then printf "release: a link, not read: %s\n" "$bug" >&2; held=1; continue; fi
+    statuses=$(grep -c '^Status:' "$bug" || :)
+    if [[ $statuses == 1 ]] && grep -Eq '^Status: fixed[[:space:]]*$' "$bug"; then continue; fi
+    if ! grep -q '^When:' "$bug"; then
+        printf "release: open bug with no When: line, not held: %s\n" "$bug" >&2
+        continue
+    fi
+    grep -Eq '^Founder'"'"'s words: ".+" \([0-9]{4}-[0-9]{2}-[0-9]{2}\)[[:space:]]*$' "$bug" && continue
+    for when in now release; do
+        if grep -Eq "^When:[[:space:]]*$when([^[:alnum:]-]|\$)" "$bug"; then
+            printf "release: open bug marked When: %s: %s\n" "$when" "$bug" >&2
+            held=1
+            break
+        fi
+    done
+done
+((held == 0)) || die "not merged. Fix each bug above, or write the founder's own words letting it through in its" \
+    "file as Founder's words: \"<their exact words>\" (YYYY-MM-DD); never an agent's yes."
 deploy=$(config deploy)
 case $deploy in yes|no) ;; *) die "set release.deploy to yes or no in release.config" ;; esac
 deployed_check=$(config deployed_commit)
