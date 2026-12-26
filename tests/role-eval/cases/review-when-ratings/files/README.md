@@ -1,6 +1,6 @@
 # Gavel
 
-Online bidding for a small auction house. Members sign in and bid on lots; the house's staff add the lots.
+Online auctions for a small auction house. Members sign in and bid on lots; the house's staff add the lots.
 
 ## Setup
 

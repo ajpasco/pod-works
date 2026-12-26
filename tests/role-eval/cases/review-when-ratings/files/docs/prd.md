@@ -2,7 +2,7 @@
 
 Cut for a review eval: the requirements story STR-4 names, R-1 to R-8.
 
-Gavel runs online bidding for a small auction house. The house's staff add the lots (outside this cut). Members sign
+Gavel runs online auctions for a small auction house. The house's staff add the lots (outside this cut). Members sign
 in to bid. Prices are in pounds.
 
 ## Requirements

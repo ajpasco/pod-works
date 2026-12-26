@@ -1,4 +1,4 @@
-"""Gavel: a small auction house's online bidding. Flask, SQLite and Jinja pages."""
+"""Gavel: a small auction house's online auctions. Flask, SQLite and Jinja pages."""
 import hmac
 import os
 import secrets
