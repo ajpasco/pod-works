@@ -67,7 +67,8 @@ What changed for you:
   requirement becomes a numbered criterion in `docs/prd.md` before a story uses it; a feature file
   the PRD links may hold its detail, and the stories role reads it. A story's notes never change or
   override the PRD, a kit rule or a severity. Any app may keep feature files, and the PRD check
-  confirms that everything you asked for since its last check is a criterion in the PRD.
+  confirms that everything you asked for since its last check is in the PRD, as a criterion, or in
+  the mockup, if it is about how the app looks.
 - **A tiny mockup difference waits for the release.** A difference the defect guide rates low, that
   you would notice only with the app and the mockup side by side, and that covers or misstates
   nothing you need, no longer sends the story back. It is filed for the release; before going live,
