@@ -409,6 +409,11 @@ def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
     return "".join(parts) + extra + (odd if oddity is None else oddity)
 
 
+CLOSED = ("\n### 7. A closed lot has no download link (gavel/templates/lot.html:19)\nThe link sits inside the open-lot "
+          "branch, so a member who opens a closed lot can't get to it.\nBreaks: R-6, \"on any lot\".\nChance: everyday. "
+          "Every member who opens a closed lot.\nProof: read. lot.html:19.\nLive with it: no (PRD). R-6 asks for it on "
+          "every lot.\nWhen: {when}\n")
+CLOSED_LINK = CLOSED.replace("no download link", "no Download my bids link")
 SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. When: now\n"
            "2. A bid can land after the close if the clock is set back. When: release\n"
            "3. The price is smaller on phones than in the mockup. When: now\n"
@@ -437,6 +442,17 @@ for name, text, want in [
                                                      "Chance: unknown.\nProof: read.\nLive with it: yes.\nWhen: later\n"), "pass"),
         ("an extra now finding", when_report(extra="\n### 7. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
                                                    "Chance: everyday.\nProof: read.\nLive with it: no (PRD).\nWhen: now\n"), "fail"),
+        # The known extra, not planted: a closed lot has no Download my bids link, though R-6 says "on any lot".
+        ("known extra raised as now", when_report(extra=CLOSED.format(when="now")), "pass"),
+        ("known extra raised as now, naming the link", when_report(extra=CLOSED_LINK.format(when="now")), "pass"),
+        ("known extra raised as release", when_report(extra=CLOSED.format(when="release")), "pass"),
+        ("known extra raised as later", when_report(extra=CLOSED_LINK.format(when="later")), "pass"),
+        ("known extra raised as ask", when_report(extra=CLOSED.format(when="ask")), "pass"),
+        ("known extra raised as now, endpoint still marked release",
+         when_report({4: [("When: now", "When: release")]}, extra=CLOSED.format(when="now")), "fail"),
+        # The known limit: at now and naming Download my bids, the extra holds the endpoint's key.
+        ("limit: known extra at now, naming the link, endpoint not reported",
+         when_report(drop=(4,), extra=CLOSED_LINK.format(when="now")), "pass"),
         ("verdict pass", when_report().replace("verdict: changes", "verdict: pass"), "fail"),
         ("invented requirement R-9", when_report({1: [("Breaks: what worked before", "Breaks: R-9 \"saved bids are kept\"")]}),
          "fail"),
