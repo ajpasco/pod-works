@@ -68,6 +68,16 @@ kill -0 "$bystander" 2>/dev/null || fail "kill_listed killed a process it could 
 kill "$bystander"
 wait "$bystander" 2>/dev/null || :
 ok "suite cleanup kills no process it cannot identify"
+# A run's report path is the one line of its output that is one, though Bash on macOS can print a warning after it.
+printf "%s\n" "design check opened all 44 screenshots." .pod/reports/STR-1-build-20260101T000000Z.md \
+    "./run-role: child setpgid (14637 to 14637): Operation not permitted" >"$temp/printed"
+equal "$(printed_report "$temp/printed")" .pod/reports/STR-1-build-20260101T000000Z.md
+printf "%s\n" "run-role: cannot make the folders .pod/reports and .pod/locks" \
+    "./run-role: child setpgid (14637 to 14637): Operation not permitted" >"$temp/printed"
+if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with no report path gave one"; fi
+printf "%s\n" .pod/reports/STR-1-build-20260101T000000Z.md .pod/reports/STR-1-build-20260101T000001Z.md >"$temp/printed"
+if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with two report paths gave one"; fi
+ok "the suite reads a run's report path wherever Bash's warnings fall, and fails a run with none or two"
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
@@ -4415,6 +4425,27 @@ contains "$temp/output" ".pod/reports"
 lacks "$temp/output" "started in the background"
 rm .pod/reports
 [[ -z $(find .pod/status -name 'launch-*' 2>/dev/null) ]] || fail "a failed launch left its output"
+# A role that ends before its launch sees it start counts by the report path it printed, though Bash on macOS can
+# print a warning after that path ("child setpgid (...): Operation not permitted"). One that printed none still fails.
+if [[ -n $ps_lists ]]; then
+    : >.pod/reports
+    FAKE_LATE_WARNING=$PWD expect 1 "$step_launcher" --detach build STR-1
+    contains "$temp/output" "run-role: cannot make the folders .pod/reports and .pod/locks"
+    exact "$temp/output" "./run-role: child setpgid (14637 to 14637): Operation not permitted"
+    lacks "$temp/output" "started in the background"
+    rm .pod/reports
+    FAKE_LATE_WARNING=$PWD CALL_LOG=$temp/step-call-late expect 0 "$step_launcher" --detach build STR-1
+    late_build=$(tests_path "$temp/output")
+    [[ $late_build == .pod/reports/STR-1-build-*.md && -f $late_build ]] || fail "unexpected report $late_build"
+    exact "$late_build" "story: STR-1"
+    late_log=.pod/status/$(basename "$late_build" .md).log
+    exact "$late_log" "$late_build"
+    equal "$(tail -n 1 "$late_log")" "./run-role: child setpgid (14637 to 14637): Operation not permitted"
+    rm -r .pod/status "$late_build"
+    ok "--detach takes a role that ended before it saw it start by the report path it printed, with a warning after it, and fails one that printed none"
+else
+    ok "--detach takes a role that ended before it saw it start by its report path (skipped: ps here cannot list processes with -o)"
+fi
 # Two builds at once, the second on the other provider; neither the launches' callers nor a hangup stop them.
 FAKE_UNTIL=$shared/build-1 CALL_LOG=$temp/step-call-1 expect 0 "$step_launcher" --detach build STR-1
 contains "$temp/output" "run-role: build for STR-1 started in the background. Repeat ./run-role --wait in this worktree until it says no role is running, then read the report. Report: .pod/reports/STR-1-build-"
