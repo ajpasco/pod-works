@@ -30,7 +30,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
   - A test that contradicts the PRD or another story is not a test change: hand back `blocked`; the founder decides.
 - Use [the defect guide](guides/defects.md) for severity and category on every finding and bug story.
 - The author never reviews its own work. A separate agent does every check, review and QA.
-- Judge every finding by [the finding guide](guides/findings.md). The orchestrator asks the founder about an `ask` finding before that story merges, and shows every open `now` or `release` bug before the release.
+- Judge every finding by [the finding guide](guides/findings.md). The orchestrator asks the founder about an `ask` finding before that story merges, and shows every open bug not marked `later` before the release.
 - Build each story in its own worktree on branch `story/STR-<n>`. Stories collect on `batch/<name>`, which reaches `main` by pull request. Push to `main` or `release` only to create them. Never use `--no-verify` on a commit or a push.
 - Commit the kit files right after `init`, before any other work.
 - Kit paths are `AGENTS.md`, `CLAUDE.md`, `roles/`, `guides/`, `run-role`, `design-brief`, `cost`, `release`, their `.cmd` wrappers, `hooks/`, `ci/`, `pod.config`, `.github/workflows/pod.yml` and `.github/workflows/pod-lock.yml`. A PR changing them in `main` must contain only kit changes in the merge result and have a `Kit-change: <reason>` line in a commit body. The founder merges it.
