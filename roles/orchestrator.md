@@ -14,7 +14,7 @@ Run roles one at a time, except as `graph-step` says. Never end a turn while a r
 
 ## Verdicts
 
-Act on each verdict; commit the report. File every `release` and `later` finding as a bug, with its `When:`, chance and proof. Restore invalid locked tests before moving on.
+Act on each verdict; commit the report. File every `release` and `later` finding as a bug, with its `When:`, chance and proof. For a visual bug, commit QA's picture beside it as `stories/BUG-<n>.png`, linked on a `Picture:` line. Restore invalid locked tests before moving on.
 
 - Story `changes`: rerun author and checker. After two rounds, stop. Show open findings. Number every viable option with its cost and time: retry, stronger model (role-wide `pod.config` change), split, revise requirement. Do the same at each later `changes` stop for that story.
 - Other `changes` outside the PRD loop: rerun the author once and give the founder the findings.

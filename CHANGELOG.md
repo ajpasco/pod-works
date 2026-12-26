@@ -68,6 +68,12 @@ What changed for you:
   changes or overrides the PRD, a kit rule or a severity. Any app may keep feature files, not only
   an adopted one, and the PRD check now confirms that every ask of yours since its last check is in
   the PRD or a feature file it links.
+- **A visual bug shows what is wrong in a picture.** For each visual defect, QA makes one picture:
+  the app beside the mockup with each difference marked and numbered, or the mockup alone when the
+  mockup itself is wrong, with made-up data only. The orchestrator commits it beside the bug file as
+  `stories/BUG-<n>.png` and links it on a `Picture:` line. `./ci/severity-check.sh` refuses a visual
+  bug with a `When:` line, as bugs are filed from this version, that has no picture; older bugs are
+  left alone.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the

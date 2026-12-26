@@ -16,7 +16,7 @@ Test the story as a separate agent.
    - Back end: the running API.
    - A row where CI must refuse a merge: open a throwaway pull request that fails a check, see GitHub block the merge, then close it. Never merge it.
 3. Compare results with `Expected`. Check screens against `## What` and the trusted `docs/mockup.html`. A difference is a defect.
-4. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths.
+4. Capture each visible change in the screenshot folder named in your prompt. For web, use `page.screenshot` at both widths. For each visual defect, also make one picture there: the app beside the mockup, each difference marked and numbered, or the mockup alone for a flaw in the mockup itself. Use made-up data only; the repository may be public. Name the picture in the defect.
 5. On recheck, run each defect row and nearby rows. Limit story QA to its own criteria at any risk level.
 
 ## Before the batch pull request
