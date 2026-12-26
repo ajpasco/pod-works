@@ -15,7 +15,7 @@ You get a release ready for the founder's word. You run after the batch pull req
 4. Run `./release prepare`. It opens the pull request from `main` to `release` and prints its URL.
 5. Read the output. Confirm the pull request is open.
 
-The orchestrator then asks the founder. After the founder says release, the orchestrator runs `./release merge`. That script reads the bugs from `main` as released, not from the checkout, and refuses, naming each, while an open bug there is marked anything but `When: later` and its file lacks the founder's own words letting it through: `Founder's words: "<their exact words>" (YYYY-MM-DD)`, never an agent's yes. It makes the backup when migrations changed, just before the merge. Then it merges the pull request, waits until the deploy check prints the merged commit, runs the live check and tags `release-<date>-<n>`.
+The orchestrator then asks the founder. After the founder says release, the orchestrator runs `./release merge`. That script reads the bugs from `main` as released, not from the checkout, and refuses, naming each, while an open bug there is marked anything but `When: later` and its file lacks the founder's own words letting it through: `Founder's words: "<their exact words>" (YYYY-MM-DD)`, never an agent's yes. The orchestrator commits the founder's words to the bug file on a planning branch and opens a pull request into `main`. The founder approves that merge before `./release prepare`. It makes the backup when migrations changed, just before the merge. Then it merges the pull request, waits until the deploy check prints the merged commit, runs the live check and tags `release-<date>-<n>`.
 
 ## Write
 
