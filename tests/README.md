@@ -213,7 +213,9 @@ expected answer and a one-line reason. The runner reads those files from a commi
 working tree, makes one call per case with no tools, and prints pass or fail, the cost (Claude's actual, Codex's
 estimated at `pod.config`'s prices, as `run-role` does) and the time. Calls run side by side, eight at a time, sealed
 like the other evals (`tests/lib/closed.sh`); each runs in an empty folder inside its results folder,
-`tests/quick/results/<time>/` (git-ignored). `tests/run.sh` runs the runner's own tests and drives it on a stand-in CLI.
+`$TMPDIR/pod-works-quick/<time>/`, outside the checkout, because inside one Claude's CLI asks `gh` for a token and
+the seal refuses it. `QUICK_RESULTS` moves the results. `tests/run.sh` runs the runner's own tests and drives it on a
+stand-in CLI.
 
 ```
 tests/quick/run.sh --all                      # every case, 3 runs on Claude and on Codex
