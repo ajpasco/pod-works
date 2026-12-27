@@ -1,0 +1,12 @@
+# guides/findings.md, the scope rule: who would feel it in the live app makes it a one-line note.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
+question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
+choices=file note
+answer=note
+why=Styles in the wrong folder break only a coding rule; the page looks and works as the mockup shows.
+checked=a separate reader, blind to this answer, 2026-12-27: same answer
+source=two test builds of a marketplace app (2026-12): styles in the wrong folder, filed as a bug
+---
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The styles for the reminder page sit in the lists folder. The team's coding rule says each page keeps its styles in its own folder. The page looks and works exactly as the mockup shows.

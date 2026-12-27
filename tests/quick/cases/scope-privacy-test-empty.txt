@@ -1,0 +1,12 @@
+# guides/findings.md, the scope rule: who would feel it in the live app files it.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
+question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
+choices=file note
+answer=file
+why=A test of what the app does that can never fail is filed as later; this one guards private lists.
+checked=a separate reader, blind to this answer, 2026-12-27: same answer
+source=two test builds of a marketplace app (2026-12): a test that could never fail, kept as a bug
+---
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The story's test that one member can't open another member's private list passes even when the list page is switched off and answers 404 to everyone, so it can never fail. You ran it both ways. You found no fault in the page itself.

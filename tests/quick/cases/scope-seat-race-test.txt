@@ -1,0 +1,12 @@
+# guides/findings.md, the scope rule: who would feel it in the live app files it.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
+question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
+choices=file note
+answer=file
+why=The test could hide a charge to the wrong member, a critical bug, so the weak test is filed as later.
+checked=a separate reader, blind to this answer, 2026-12-27: same answer
+source=no failure recorded; the other side of the scope rule, so that leaving noise out never leaves out a bug someone would feel
+---
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The test in which two members buy the last paid seat in the same second checks only that one seat is left taken. It never checks that the member who was charged is the one who got the seat. You read the code and it looks right, but no test would catch it going wrong.

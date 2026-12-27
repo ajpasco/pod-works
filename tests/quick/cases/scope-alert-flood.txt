@@ -1,0 +1,12 @@
+# guides/findings.md, the scope rule: who would feel it in the live app files it.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
+question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
+choices=file note
+answer=file
+why=Whoever runs the live app would notice 4,000 alerts a minute, so it is a bug, not a note.
+checked=a separate reader, blind to this answer, 2026-12-27: same answer
+source=two test builds of a marketplace app (2026-12): a flood of alerts about one refused key, kept as a bug
+---
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The app copies each finished shared list to a public archive with an access key, as REQ-9 asks. When the archive refuses the key, the app sends the owner one alert for every finished list, every minute. With 4,000 finished lists that is 4,000 alerts a minute. Nothing is lost: the copies go out once the key works.

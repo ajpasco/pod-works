@@ -1,0 +1,12 @@
+# guides/findings.md, the scope rule: who would feel it in the live app files it.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
+question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
+choices=file note
+answer=file
+why=The late reload cancels a member's move to sign-in in the live app, and the test has failed CI by chance more than once.
+checked=a separate reader, blind to this answer, 2026-12-27: same answer
+source=two test builds of a marketplace app (2026-12): a browser test that failed CI by chance was really a page bug
+---
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The payment browser test failed twice in the automated checks, days apart, and passed in between. Your trace shows why: when a member's session ends, the receipt page reloads itself late and cancels the member's move to the sign-in page.

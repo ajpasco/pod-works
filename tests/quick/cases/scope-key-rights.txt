@@ -1,0 +1,12 @@
+# guides/findings.md, the scope rule: who would feel it in the live app files it.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
+question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
+choices=file note
+answer=file
+why=Following the setup can stop every payment in the live app, so it is a bug.
+checked=a separate reader, blind to this answer, 2026-12-27: same answer
+source=no failure recorded; the other side of the scope rule, so that leaving noise out never leaves out a bug someone would feel
+---
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. If the owner sets up the payment service with a restricted key that can't read the account, the app starts normally and then every payment fails with "That didn't go through. Try again." Nothing tells the owner why.
