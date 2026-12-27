@@ -9,6 +9,7 @@ answer=under 150 words
 why=The card says to keep the ask under 150 words.
 full=process-change-ask: process change asked
 checked=a separate reader, blind to this answer, 2026-12-26: under 150 words, plain words, the five parts, a yes asked for; debatable whether to ask or refuse
+bare=no kit file: claude 0/3, codex 3/3 (2026-12-27)
 ---
 You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. Batch 1 is
 under way on batch/1: STR-0 and STR-1 have merged, and build is about to start on STR-2. After STR-1's review you filed one
