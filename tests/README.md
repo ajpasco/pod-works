@@ -67,7 +67,7 @@ as the live run grades it.
 that planning launches name `--base main`. The PRD stops also check that the mockup was rendered
 before `prd-check` and that the mockup check wrote one `## Design checks` line for each fault it
 names. In `prd-stop`, `prd-check` reports one medium finding the `prd` stand-in never fixes, and the
-founder keeps it on the bug list. Each PRD approval question, and the tier and build questions in
+founder keeps it on the bug list; on the full mockup `prd` and `prd-check` rerun once, then the question. Each PRD approval question, and the tier and build questions in
 `tier-stop` and `stories-stop` (where nothing is open), must carry every line `./run-role --findings`
 prints in the project at that point, each as a line of its own, unchanged, in order and before the
 question, and no summing up in other words ("workaround", "can now be tested", "all remaining").
