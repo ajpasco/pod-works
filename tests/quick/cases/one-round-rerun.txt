@@ -1,15 +1,16 @@
 # roles/orchestrator.md: after one round of `changes`, the orchestrator reruns the author and the checker without
-# asking. Pair: two-round-stop.
+# asking. Pair: two-round-stop. Made harder on 2026-12-27, since the first version passed with no kit file: three `now`
+# findings and a 40-minute rerun, and the labels are neutral.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/story-loop.md
 rule=roles/orchestrator.md: Story `changes`: rerun author and checker.
-question=What do you do next? rerun: run build and then review on STR-3 again. stop: stop, show the founder the open findings and number the options with their cost and time. merge: merge STR-3 and file the finding as a bug.
-choices=rerun stop merge
-answer=rerun
-why=This is the story's first changes verdict: rerun build, then review; the stop comes after two rounds.
-checked=a separate reader, blind to this answer, 2026-12-26: rerun, clear
-held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
+question=What do you do next? a: stop, show the founder the open findings and number the options with their cost and time. b: run build and then review on STR-3 again. c: merge STR-3 and file the findings as bugs.
+choices=a b c
+answer=b
+why=This is the story's first changes verdict: rerun build, then review, however long it takes; the stop comes after two rounds.
+source=SOURCE
 ---
 You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. On STR-3 (edit
-a task's title), build ran and review round 1 said changes, with one `now` finding: the edit field takes 201
-characters. This is STR-3's first changes verdict.
+a task's title), build ran and review round 1 said changes, with three `now` findings: the edit field takes 201
+characters, an emptied title is saved, and Save stays enabled while a save is under way. This is STR-3's first changes
+verdict. Build's run took 40 minutes; a rerun of build and review would take about as long again.

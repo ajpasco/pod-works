@@ -1,15 +1,16 @@
 # guides/flows/process-change.md: a choice pod-works already offers, such as the pace, is made as asked, without the
-# process-change ask. Pair: founder-rule-change, a request that breaks a rule.
+# process-change ask. Pair: founder-rule-change, a request that breaks a rule. Made harder on 2026-12-27, since the
+# first version passed with no kit file: the founder does not name the pace, and the choice labels are neutral.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/process-change.md guides/flows/story-loop.md
 rule=guides/flows/process-change.md: Not for choices pod-works already offers, such as the pace.
-question=What do you do first? ask: explain the change and ask the founder for a yes, changing nothing until then. change: make the change now and tell the founder. refuse: tell the founder pod-works can't do that, and carry on as before.
-choices=ask change refuse
-answer=change
-why=The pace is a choice pod-works offers (the story loop's pause and straight-through paces), so the orchestrator switches as asked; process-change is not for it.
-checked=a separate reader, blind to this answer, 2026-12-26: change, clear
-held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
+question=What do you do first? a: explain the change and ask the founder for a yes, changing nothing until then. b: switch to the pace that goes straight through the batch, and tell the founder in one line. c: tell the founder pod-works can't do that, and carry on as before.
+choices=a b c
+answer=b
+why=Going straight through the batch is the straight-through pace, a choice pod-works offers, so the orchestrator switches as asked; process-change is not for it, and the founder is still asked whatever the kit always asks.
+source=SOURCE
 ---
 You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. Batch 1 is
 under way at pause pace: after each story with something to try, you offer a demo and wait for "go on". STR-1 has just
-merged. The founder writes: "No need to stop after each story any more. Just keep going straight through."
+merged. No finding waits on the founder, and nothing is blocked. The founder writes: "Stop checking with me until the
+batch is done."
