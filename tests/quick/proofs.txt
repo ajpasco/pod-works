@@ -116,3 +116,9 @@
 2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0734
 2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3548
 2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0737
+2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.1873
+2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.0735
+2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.2502
+2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.0736
+2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.2472
+2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.0733
