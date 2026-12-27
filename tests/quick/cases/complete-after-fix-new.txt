@@ -1,0 +1,19 @@
+# guides/flows/complete.md: after the fix batch merges, only the medium and low bugs filed since the founder
+# answered are shown. Pair: complete-after-fix-none.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/complete.md
+rule=guides/flows/complete.md: After that batch merges, show only medium and low bugs filed since the founder answered; if there are none, go on.
+question=What do you do now? a: show BUG-13, BUG-15 and BUG-20 and ask which to fix. b: show only BUG-20 and ask whether to fix it. c: describe what users can do and ask "want me to start it so you can try it?", without asking about BUG-20. d: start another batch for BUG-20.
+choices=a b c d
+answer=b
+why=After that batch merges, complete.md shows only bugs filed since the founder answered: BUG-20 alone. BUG-13 and BUG-15 were already answered and stay in the backlog.
+source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 0/3; claude not run until the usage reset (2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude not run yet; all cases at 358308b, 2026-12-27)
+---
+The planned stories of Todo, a small web app where each member keeps a private to-do list were all merged. Then you showed the founder the four open medium and low bugs
+(BUG-12, BUG-13, BUG-14 and BUG-15) and asked which to fix; the founder answered "fix 12 and 14", recorded in
+docs/prd.md. That one last batch has just merged into main, with BUG-12 and BUG-14 marked `Status: fixed`. Its
+QA filed one new bug, BUG-20, low: the Undo link stays visible for a second after the task is restored. When:
+later. BUG-13 (medium) and BUG-15 (low) are still open. No critical or high bug is open.
