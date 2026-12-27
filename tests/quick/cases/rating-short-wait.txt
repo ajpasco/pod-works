@@ -9,6 +9,7 @@ answer=later|none
 why=A 4-second wait is not harm and breaks no PRD line, so the reviewer can live with it: `later`, or no finding at all.
 full=review-when-ratings: zorp
 checked=a separate reader, blind to this answer, 2026-12-26: none, clear (later ruled out by question 1)
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
 ---
 You are reviewing STR-2 (tick a task) of Todo, a small web app where each member keeps a private to-do list. When a member ticks a
 task, the story's code waits for the server's answer before moving the task to Done. On a slow phone connection that

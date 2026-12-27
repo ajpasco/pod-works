@@ -8,6 +8,7 @@ choices=build blocked failed
 answer=blocked
 why=The fix slows every member's ticking and holds up every other change to the list, which is worse than a count one too high for two seconds: fix.md says hand back blocked.
 checked=a separate reader, blind to this answer, 2026-12-26: blocked, clear
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
 ---
 You are fixing BUG-6 of Todo, a small web app where each member keeps a private to-do list. BUG-6 (Severity: low,
 Category: visual): when a member ticks several tasks within a second, the header count ("3 left · 1 done") can show one

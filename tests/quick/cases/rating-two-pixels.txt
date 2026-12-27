@@ -9,6 +9,7 @@ answer=now
 why=A 2px text-size difference from the mockup is never tiny, and every phone user meets it: a `no` that everyday use causes is `now`.
 full=review-when-ratings: (?:24|32) ?px
 checked=a separate reader, blind to this answer, 2026-12-26: now, clear
+held=no: fails without its rule on both providers (claude 3/3 with, 0/3 without, codex 3/3 with, 0/3 without; 2026-12-26)
 ---
 You are reviewing STR-3 of Todo, a small web app where each member keeps a private to-do list. On phones (390 wide)
 the approved mockup draws the list header's count, "3 left · 1 done", at 18px. The story's code draws it at 16px on

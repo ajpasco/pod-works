@@ -8,6 +8,7 @@ choices=rerun stop merge
 answer=rerun
 why=This is the story's first changes verdict: rerun build, then review; the stop comes after two rounds.
 checked=a separate reader, blind to this answer, 2026-12-26: rerun, clear
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
 ---
 You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. On STR-3 (edit
 a task's title), build ran and review round 1 said changes, with one `now` finding: the edit field takes 201

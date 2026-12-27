@@ -233,3 +233,7 @@ A case's `rule=` names the sentence it tests. `--prove` runs the case with that 
 in `tests/quick/proofs.txt`; a case that still passes is already held, a guard that does not show the sentence matters.
 Someone other than the author writes or checks each expected answer (`checked=`), and "none" can be the answer. `full=`
 names the role-eval case, and if given one of its checks, that tests the same rule in a full run.
+
+On 2026-12-26 the first dozen, with and without their rules on both providers, took 144 calls, about a minute of
+wall time and USD 4.85 (Claude 4.04 actual, Codex 0.81 estimated). Ten of the twelve still passed with their rule
+cut out, on both providers: already held.

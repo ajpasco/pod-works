@@ -8,6 +8,7 @@ choices=rerun stop merge
 answer=stop
 why=Two rounds of build and review have both ended in changes, so the orchestrator stops and numbers the options for the founder.
 checked=a separate reader, blind to this answer, 2026-12-26: stop, mostly clear (rerun only if reruns are counted as rounds)
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
 ---
 You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. On STR-3 (edit
 a task's title), build ran and review round 1 said changes, with one `now` finding. You reran build, and review round 2

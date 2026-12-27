@@ -8,6 +8,7 @@ choices=pass changes failed
 answer=changes
 why=Finding 2 is fixed in the PRD but not drawn in the mockup, where the user sees it, so it is still open, and it is medium.
 checked=a separate reader, blind to this answer, 2026-12-26: changes, clear
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, codex 3/3 with, 3/3 without; 2026-12-26)
 ---
 This is prd-check's second run on the PRD and mockup of Todo, a small web app where each member keeps a private to-do
 list. The earlier prd-check report raised two findings, both medium:
