@@ -22,6 +22,7 @@ Pick one category and one severity. Use the category that describes the harm.
   7. Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
 
   5 and 6 count only with the app's and the mockup's screenshots cited, and 7 with both screenshots or both measured sizes; without them, report the difference for QA to check. Differences due only to sample content do not count. A mockup difference that none of 1 to 7 covers is tiny and low. Other visual defects, and any in a mockup, are at most medium.
+- A DECISION in `guides/findings.md`, a broken decision the founder made about the app, is at least high, such as where data is kept, a limit, a price or a tool they picked. Mockup differences follow the list above.
 - Rate other broken PRD criteria by impact. A main path broken with no workaround is at least high.
 
 For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category's limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.
