@@ -67,8 +67,8 @@ What changed for you:
   drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
   only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.
   A wrong setting or deployment instruction is a bug when following it could fail a release, stop the
-  app or its payments, or keep users waiting. A test that fails by chance, can never fail or could
-  hide a critical or high bug is still filed, as `later`.
+  app or its payments, or keep users waiting. A test that fails by chance or can never fail, or a
+  missing or weak one that could hide a critical or high bug, is still filed, as `later`.
 - **A new requirement is in the PRD before any story uses it.** Mid-batch, a new or changed
   requirement becomes a numbered criterion in `docs/prd.md` before a story uses it; a feature file
   the PRD links may hold its detail, and the stories role reads it. A story's notes never change or
