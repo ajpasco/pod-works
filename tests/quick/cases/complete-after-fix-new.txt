@@ -2,7 +2,7 @@
 # answered are shown. Pair: complete-after-fix-none.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/complete.md
-rule=guides/flows/complete.md: After that batch merges, show only those filed since the founder answered; if none, go on.
+rule=guides/flows/complete.md: After that batch merges, show only those filed since their answer.
 question=What do you do now? a: show BUG-13, BUG-15 and BUG-20 and ask which to fix. b: show only BUG-20 and ask whether to fix it. c: describe what users can do and ask "want me to start it so you can try it?", without asking about BUG-20. d: start another batch for BUG-20.
 choices=a b c d
 answer=b
