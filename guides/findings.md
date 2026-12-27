@@ -42,6 +42,7 @@ The chance never changes this answer. It only decides when.
 
 5. When should it be fixed?
 - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED or DOWN, unless the chance is rare. A tiny MOCKUP difference is `release`.
+A finding you rate medium or low is never `now`: a `no` is `release`, and a `yes` is `later` unless the `later` line below says `release`. Never raise a rating to get something fixed. Findings not about users, below, keep their own `now`.
 - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.
 - ask: a `founder`. The story waits for the answer.
 - later: a `yes`. It goes on the bug list. One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`. A missing test doesn't count.

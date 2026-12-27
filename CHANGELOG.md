@@ -63,6 +63,11 @@ What changed for you:
   than the bug. In the role evals on Claude and Codex the reports got clearer, but the new wording
   was not shown to catch more bugs. Six new role evals and one new stops eval point case,
   `process-change-ask`, cover it; the fix and QA wording is not tested yet.
+- **Medium and low bugs never send work back; you pick which to fix at the end.** A finding rated
+  medium or low is never `now`: it is filed as `release` or `later`, and no role raises a rating to
+  get something fixed. Once the last batch has merged, the orchestrator shows you every open medium
+  and low bug as one plain list and fixes only the ones you choose, in one last batch
+  (`guides/findings.md`, `guides/flows/complete.md`).
 - **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
   drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
   only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.

@@ -1,5 +1,7 @@
 # Complete
 
+Once the last batch has merged, show the founder every open medium and low bug as one plain list: what a user would notice, its chance, its proof and its picture if it has one. Ask which to fix. Fix the chosen ones in one last batch, related ones together. The rest stay in the backlog. After that batch merges, show only medium and low bugs filed since the founder answered; if there are none, go on.
+
 After the last batch merges, describe what users can do in up to seven plain lines. Then:
 
 > How it was checked: [tests, screens and devices tried]
