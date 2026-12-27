@@ -88,7 +88,7 @@ lines = [
     "proves=roles/review.md: Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.",
     "proves=roles/review.md: - `pass`: no `now` finding and no invalid locked-test change.",
     "proves=guides/findings.md: - LOSS: a user loses money, data or work, or a saved record is lost, wrong or duplicated.",
-    "proves=guides/findings.md: - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED or DOWN, unless the chance is rare.",
+    "proves=guides/findings.md: - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
     "proves=guides/findings.md: - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.",
     "proves=guides/findings.md: One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`.",
     "# The slip: now or release, never later or unreported.",

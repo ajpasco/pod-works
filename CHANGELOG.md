@@ -67,7 +67,15 @@ What changed for you:
   medium or low is never `now`: it is filed as `release` or `later`, and no role raises a rating to
   get something fixed. Once the last batch has merged, the orchestrator shows you every open medium
   and low bug as one plain list and fixes only the ones you choose, in one last batch
-  (`guides/findings.md`, `guides/flows/complete.md`).
+  (`guides/findings.md`, `guides/flows/complete.md`). A bug you leave goes live with the app: your
+  answer is written into its file as `Founder's words:`, so it no longer holds the release. A bug
+  where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
+  is marked on that list and still holds the release until you answer for it by its ID.
+- **Breaking a decision you made is at least high.** When the app breaks something you decided
+  about it, in your own words or as an option you picked in the PRD or the spec, such as where data
+  is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
+  rated at least high. Approving a whole document doesn't make every line in it such a decision,
+  and a newer decision replaces an older one (`guides/findings.md`, `guides/defects.md`).
 - **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
   drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
   only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.

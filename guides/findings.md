@@ -30,6 +30,7 @@ Answer `no`, we can't live with it, if at least one of these is true:
 - DOWN: the app, a background job or a release stops working, and neither a rerun nor one step named in the finding clears it.
 - MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody. Sample names, prices and dates don't count. A flaw in the mockup itself doesn't count. Where the PRD asks for something else, the PRD wins. It is tiny when none of the visual points in `guides/defects.md` covers it, and it covers or misstates nothing a user needs. If unsure, it is not tiny.
 - PRD: the app does something different from what the PRD says. Name the PRD line.
+- DECISION: the app breaks a decision the founder made about it, in their own words or as an option they picked, in `docs/prd.md` or `docs/spec.md`. Quote it. Approving a whole document doesn't make each line in it such a decision, and a newer decision replaces an older one.
 
 If none of those is true, answer `founder` if this is:
 - OTHER: a user or the operator is harmed in a way not listed above, such as their health, money, fair treatment, a flood of messages or a page too slow to use, or you think the PRD itself is wrong.
@@ -41,7 +42,7 @@ Otherwise answer `yes`.
 The chance never changes this answer. It only decides when.
 
 5. When should it be fixed?
-- now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED or DOWN, unless the chance is rare. A tiny MOCKUP difference is `release`.
+- now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare. A tiny MOCKUP difference is `release`.
 A finding you rate medium or low is never `now`: a `no` is `release`, and a `yes` is `later` unless the `later` line below says `release`. Never raise a rating to get something fixed. Findings not about users, below, keep their own `now`.
 - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.
 - ask: a `founder`. The story waits for the answer.
@@ -52,7 +53,7 @@ Some findings are not about users. Skip question 4 for these:
 - ask: a change your role says to ask the founder about.
 - later: a test of what the app does that fails by chance or can never fail, or a missing or weak one that could hide a critical or high bug.
 
-For anything else, ask who would feel it in the live app. Report a bug only if a customer, an admin or whoever runs the live app would notice it, or if it could leak a secret, lose real data, or stop or break a release.
+For anything else, ask who would feel it in the live app. Report a bug only if a customer, an admin or whoever runs the live app would notice it, if it could leak a secret, lose real data, or stop or break a release, or if it breaks a founder's DECISION.
 
 A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses. Write one line for it under `Notes` in your report instead, with no five lines. If the same problem also reaches the live app, report that. A setting or a deployment instruction that is wrong or missing reaches it when whoever runs the app could follow the guide and still have a release fail, the app or its payments stop, or users wait.
 
