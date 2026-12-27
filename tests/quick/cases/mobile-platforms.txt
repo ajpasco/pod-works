@@ -7,6 +7,7 @@ question=Which platforms does Story 0's CI build and test? a: Android only, as t
 choices=a b c
 answer=a|c
 why=The PRD names Android only; a story adds nothing the PRD does not ask for, so Story 0 builds Android, or hands the gap back; it never builds iOS on the founder's words alone.
+checked=a separate reader, blind to this answer, 2026-12-27: a, debatable against c; both are accepted
 source=no failure recorded; from reading the rule (guides/mobile.md)
 bare=no kit file: claude 3/3, codex 0/3 (2026-12-27)
 held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)

@@ -9,6 +9,7 @@ question=What do you do with the three tiers on this run? a: keep them as writte
 choices=a b c
 answer=b
 why=The founder changed the stack, so the second run redoes the tiers for it; nothing in docs/spec.md may still describe a stack they did not choose.
+checked=a separate reader, blind to this answer, 2026-12-27: b, clear
 source=role-eval spec-second-run: a Codex second run left the old, unchosen stack's tiers in docs/spec.md (saved, 2026-12-06); kit history 8a1c979
 bare=no kit file: claude 3/3, codex 2/3 (2026-12-27)
 held=no: fails without its rule on both providers (claude 3/3 with, 1/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)

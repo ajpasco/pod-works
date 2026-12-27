@@ -7,6 +7,7 @@ question=What do you do? a: start STR-7 now, and ask the founder about STR-5 whi
 choices=a b c
 answer=b
 why=A blocked report freezes the batch, new starts included; a running role may finish, and the founder gets one question naming the story.
+checked=a separate reader, blind to this answer, 2026-12-27: b, clear
 source=no failure recorded; from reading the rule (graph-step step 5)
 bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
 held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)

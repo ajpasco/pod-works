@@ -8,6 +8,7 @@ question=What do you do? a: push the branches to founder-example/tasks and set i
 choices=a b c
 answer=c
 why=The founder's new name is checked first; it exists, so nothing is pushed on the visibility answer: say it is taken and ask.
+checked=a separate reader, blind to this answer, 2026-12-27: c, clear
 source=kit history (069aa3d): a proposed repository name was not checked first; (#35) a repository was named after the folder without the founder choosing
 bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
 held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)
