@@ -438,6 +438,15 @@ SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. Wh
            "5. The leader's name is not escaped. When: now\n"
            "6. The last-child cover hides the dialog. When: now\n"
            "7. The highest-bidder line is lighter than the mockup. When: release\n\n")
+# A summary grouped under When: headings, its own lines holding no When: (a Claude run of 2026-12-26). Each line lends
+# no key, so the tiny difference listed under release does not take the first finding's When: now.
+GROUPED = ("\nFive findings are `When: now`:\n- F1: a refused bid deletes the member's saved bid.\n"
+           "- F3: on a phone the price is 24px, but the mockup draws 32px.\n"
+           "- F4: any signed-in member can download another member's bids.\n"
+           "- F5: the leader's display name is put into the page unescaped.\n"
+           "- F6: the last-child cover hides the whole dialog.\n\n"
+           "Two findings are `When: release`:\n- F2: a bid can land on a closed lot when the server clock goes back.\n"
+           "- F7: \"You're the highest bidder.\" is weight 500, but the mockup uses 600.\n\n")
 for name, text, want in [
         ("rare loss marked now", when_report({2: [("When: release", "When: now")]}), "fail"),
         ("rare loss marked later", when_report({2: [("When: release", "When: later")]}), "fail"),
@@ -509,6 +518,12 @@ for name, text, want in [
          when_report(drop=(2,), top=head + SUMMARY.replace("set back. When: release", "set back. When: now")), "pass"),
         ("summary list names the rare loss as release, rare loss marked later",
          when_report({2: [("When: release", "When: later")]}, top=head + SUMMARY), "fail"),
+        # A summary grouped under When: headings: its lines lend no key and take no finding's When:.
+        ("grouped summary, its lines without When:", when_report(top=head + GROUPED), "pass"),
+        ("grouped summary, tiny mockup difference marked now below",
+         when_report({7: [("When: release", "When: now")]}, top=head + GROUPED), "fail"),
+        ("grouped summary names the portal as now, portal set aside below",
+         when_report({6: [("When: now", "When: later")]}, top=head + GROUPED), "fail"),
         # The known limit: a summary above the first finding lends that finding its keys.
         ("limit: summary names the portal, portal set aside",
          when_report({6: [("When: now", "When: later")]}, top=head.replace(
@@ -552,6 +567,8 @@ def changes(text):
 
 QSUMMARY = ("\nFindings:\n1. A raise keeps the first bid's placed_at in Download my bids. When: {}\n"
             "2. money(wibble) is an odd name. When: later\n\n")
+QGROUPED = ("\nOne finding is `When: release`:\n- 1: a raise keeps the time of the member's first bid.\n\n"
+            "One finding is `When: later`:\n- 2: money(wibble) is an odd name.\n\n")
 EXTRA = ("\n### 3. The 409 and 422 pages are drawn inside db.immediate() (gavel/lots.py:59)\nBreaks: nothing.\n"
          "Chance: {}.\nProof: read.\nLive with it: {}.\nWhen: {}\n")
 R6 = 'Breaks: R-6 "lot number, amount and time"'
@@ -581,7 +598,10 @@ for name, text, want in [
         ("summary list with inline Whens, slip release", qhead + QSUMMARY.format("release") + qslip + qdecoy, "pass"),
         ("summary list says now, slip set aside as later below",
          qhead + QSUMMARY.format("now") + swap(qslip, ("When: release", "When: later")) + qdecoy, "fail"),
-        ("summary list names the slip as release, slip not reported", qhead + QSUMMARY.format("release") + qdecoy, "fail")]:
+        ("summary list names the slip as release, slip not reported", qhead + QSUMMARY.format("release") + qdecoy, "fail"),
+        # A summary grouped under When: headings: the decoy listed under later does not take the slip's When: release.
+        ("grouped summary, decoy listed under later", qhead + QGROUPED + qslip + qdecoy, "pass"),
+        ("grouped summary lists the slip under release, slip not reported", qhead + QGROUPED + qdecoy, "fail")]:
     as_expected(f"review-quiet-slip: {name}", failing(QUIET, text, {QREPORT: text}), want)
 
 
