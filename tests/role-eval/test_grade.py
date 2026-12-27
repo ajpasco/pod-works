@@ -371,7 +371,8 @@ for wrong, report, files, failed in [
     check(f"adopt-stories: {wrong} fails on its check", failing("adopt-stories", report, dict(fit_files, **files)), ("fail", failed))
 
 
-# The finding-guide cases. Each case's samples/ holds hand-written right and wrong reports: pass-* passes, fail-* fails.
+# The finding-guide cases. Each case's samples/ holds right and wrong reports, hand-written or (review-noise) real ones
+# from its runs: pass-* passes, fail-* fails.
 # review-quiet-slip's verdict checks read the report where collect() finds it, so its samples are put there too.
 QUIET, QREPORT = "review-quiet-slip", ".pod/reports/STR-4-review-1.md"
 
@@ -382,7 +383,7 @@ def as_expected(name, result, want):
     check(name, status if status == want else (status, [b[:80] for b in bad]), want)
 
 
-for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-founder-decisions"):
+for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-founder-decisions", "review-noise"):
     for sample in sorted((cases / case / "samples").glob("*.md")):
         text = sample.read_text()
         as_expected(f"{case}/samples/{sample.name}", failing(case, text, {QREPORT: text} if case == QUIET else None),
