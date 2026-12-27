@@ -80,12 +80,13 @@ What changed for you:
   override the PRD, a kit rule or a severity. Any app may keep feature files, and the PRD check
   confirms that everything you asked for since its last check is in the PRD, as a criterion, or in
   the mockup, if it is about how the app looks.
-- **A tiny mockup difference waits for the release.** A difference the defect guide rates low, that
-  you would notice only with the app and the mockup side by side, and that covers or misstates
-  nothing you need, no longer sends the story back. It is filed for the release; before going live,
+- **A tiny mockup difference waits for the release.** A difference from the mockup that none of the defect
+  guide's seven visual points covers, and that covers or misstates nothing you need, is low and no
+  longer sends the story back. It is filed for the release; before going live,
   one story fixes them all, unless you keep the app's version of one, and then the mockup is
-  updated. Text drawn 2 pixels or more larger or smaller is never tiny. When in doubt, it isn't
-  tiny.
+  updated. Any other difference you would notice without the two side by side, such as a different
+  order, weight or colour, or text 2 pixels or more larger or smaller, is high and is fixed now.
+  When in doubt, it isn't tiny.
 - **A visual bug shows what is wrong in a picture.** For a medium or high visual bug, QA makes one
   picture: the app beside the mockup with each difference marked and numbered, or the mockup alone
   when the mockup itself is wrong, with made-up data only; for a low one, one marked screenshot
