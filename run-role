@@ -575,8 +575,13 @@ if [[ ${1:-} == --detach ]]; then
     ) </dev/null >"$output" 2>&1 &
     runner=$!
     set +m
-    # Started once its lock names it and it has left the launch gate. A role that ends sooner wrote its
-    # report path last: only an existing report of this role and story counts; else its output says why.
+    # Started once its lock names it and it has left the launch gate. A role that ends sooner printed its
+    # report path last, though Bash on macOS can print a warning after it ("child setpgid (...): Operation
+    # not permitted"). Only a line named as this role and story's report is, .pod/reports/<story>-<role>-
+    # <UTC time>.md, with nothing but such warnings after it, counts, if that file exists; else its output
+    # says why.
+    named="^\.pod/reports/$2-$1-[0-9]{8}T[0-9]{6}Z\.md\$"
+    warning=': child setpgid \([0-9]+ to [0-9]+\): Operation not permitted$'
     launch_end=$((SECONDS + 120))
     while :; do
         report=""
@@ -586,8 +591,11 @@ if [[ ${1:-} == --detach ]]; then
         if [[ -z $report ]] && ! pid_alive "$runner"; then
             code=0
             wait "$runner" || code=$?
-            report=$(tail -n 1 "$output")
-            if [[ $report != ".pod/reports/$2-$1-"*.md || ! -f $root/$report || -L $root/$report ]] || [[ $code != 0 && $code != 1 ]]; then
+            while IFS= read -r printed || [[ -n $printed ]]; do
+                if [[ $printed =~ $named ]]; then report=$printed
+                elif ! [[ $printed =~ $warning ]]; then report=""; fi
+            done <"$output"
+            if [[ -z $report || ! -f $root/$report || -L $root/$report ]] || [[ $code != 0 && $code != 1 ]]; then
                 cat "$output" >&2; rm -f "$output"; exit $((code ? code : 1))
             fi
         fi

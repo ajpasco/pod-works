@@ -16,6 +16,17 @@ equal() { [[ $1 == "$2" ]] || fail "expected [$2], got [$1]"; }
 contains() { grep -Fq -- "$2" "$1" || fail "$1 missing [$2]"; }
 lacks() { if grep -Fq -- "$2" "$1"; then fail "$1 unexpectedly contains [$2]"; fi; }
 exact() { grep -Fxq -- "$2" "$1" || fail "$1 missing line [$2]"; }
+# The report path a run printed: the one line of its output that is a .pod/reports/ path. run-role prints it last,
+# but Bash on macOS can print a warning after it ("child setpgid (...): Operation not permitted"). None, two, or any
+# other line after it fails.
+printed_report() {
+    local found
+    found=$(grep -E '^\.pod/reports/[^/]+\.md$' "$1") || fail "no report path in $1"
+    [[ $found != *$'\n'* ]] || fail "more than one report path in $1"
+    awk -v path="$found" 'after && !/: child setpgid \([0-9]+ to [0-9]+\): Operation not permitted$/ { other = 1 }
+        $0 == path { after = 1 } END { exit other }' "$1" || fail "the report path is not last in $1"
+    printf "%s\n" "$found"
+}
 expect() {
     local expected=$1 actual=0
     shift
@@ -68,6 +79,21 @@ kill -0 "$bystander" 2>/dev/null || fail "kill_listed killed a process it could 
 kill "$bystander"
 wait "$bystander" 2>/dev/null || :
 ok "suite cleanup kills no process it cannot identify"
+# A run's report path is the one line of its output that is one, though Bash on macOS can print a warning after it.
+printf "%s\n" "design check opened all 44 screenshots." .pod/reports/STR-1-build-20260101T000000Z.md \
+    "./run-role: child setpgid (14637 to 14637): Operation not permitted" \
+    "/kit/trusted roles/run-role: child setpgid (47455 to 47455): Operation not permitted" >"$temp/printed"
+equal "$(printed_report "$temp/printed")" .pod/reports/STR-1-build-20260101T000000Z.md
+# Apart from those warnings, the report path still prints last.
+printf "%s\n" .pod/reports/STR-1-build-20260101T000000Z.md "./run-role: child setpgid (14637 to 14637): Operation not permitted" \
+    "design check opened all 44 screenshots." >"$temp/printed"
+if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with a line after its report path passed"; fi
+printf "%s\n" "run-role: cannot make the folders .pod/reports and .pod/locks" \
+    "./run-role: child setpgid (14637 to 14637): Operation not permitted" >"$temp/printed"
+if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with no report path gave one"; fi
+printf "%s\n" .pod/reports/STR-1-build-20260101T000000Z.md .pod/reports/STR-1-build-20260101T000001Z.md >"$temp/printed"
+if (printed_report "$temp/printed") >/dev/null 2>&1; then fail "a run with two report paths gave one"; fi
+ok "the suite reads a run's report path, last but for Bash's warnings, and fails a run with none, two or another line after it"
 # Put one program in a restricted PATH directory. Git Bash on Windows copies instead of linking
 # and its programs need DLLs from their own folder, so there bash gets those DLLs and other
 # programs become wrappers that call the real binary.
@@ -1773,7 +1799,7 @@ run_role() {
     cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
     if [[ $actual != "$expected" ]]; then cat "$temp/output" >&2; fail "expected exit $expected, got $actual: $role_name $story_id $*"; fi
     if [[ $expected != 2 ]]; then
-        report_path=$(tail -n 1 "$temp/role-stdout")
+        report_path=$(printed_report "$temp/role-stdout")
         [[ $report_path =~ ^\.pod/reports/$story_id-$role_name-[0-9]{8}T[0-9]{6}Z\.md$ && -f $root/$report_path ]] || fail "invalid report path: $report_path"
         [[ ! -s $CALL_LOG.stdin && -f $CALL_LOG.devnull ]] || fail "provider stdin was not /dev/null"
         contains "$CALL_LOG" "/AGENTS.md"
@@ -2255,7 +2281,7 @@ git add rules/stack.md stories/S-900.md
 git commit -qm "Change inputs in the reviewed worktree"
 for provider in claude codex; do
     expect 0 "$launcher" review S-900 --base batch/roles --provider "$provider"
-    report_path=$(tail -n 1 "$temp/output")
+    report_path=$(printed_report "$temp/output")
     exact "$CALL_LOG.story" "trusted story"
     exact "$CALL_LOG.rule" "trusted stack rule"
     contains "$CALL_LOG" '/policy/stories/S-900.md'
@@ -2551,7 +2577,7 @@ contains "$CALL_LOG" "--output-format"$'\n'"stream-json"$'\n'"--verbose"
 contains "$CALL_LOG" "Open each screenshot named here with your image tool and judge it fully, besides rechecking earlier findings: a01-1280.png, a01-390.png, a02-1280.png,"
 contains "$CALL_LOG" "a22-1280.png, a22-390.png. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts the images that reach you: a run that misses one is incomplete."
 lacks "$CALL_LOG" "Later runs get"
-first_report=$(tail -n 1 "$temp/output")
+first_report=$(printed_report "$temp/output")
 exact "$first_report" "verdict: incomplete"
 contains "$first_report" "run-role: opened 2 of the 44 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a02-1280.png, .pod/screenshots/prd/a02-390.png, .pod/screenshots/prd/a03-1280.png,"
 exact "$first_report" "run-role: screenshots opened: $(shot_at a01-1280) $(shot_at a01-390)"
@@ -2565,7 +2591,7 @@ FAKE_VERDICT=changes FAKE_OPENED="$(shots_of "${retry[@]:0:39}" a22-1280)" FAKE_
     design_run 1 --provider codex
 contains "$CALL_LOG" "besides rechecking earlier findings: a02-1280.png, a02-390.png, a03-1280.png,"
 contains "$CALL_LOG" "a21-1280.png, a21-390.png. Judge each original PNG separately. You may retrieve several images in one tool result. No contact sheets. The kit counts the images that reach you: a run that misses one is incomplete. Later runs get the other 2."
-retry_report=$(tail -n 1 "$temp/output")
+retry_report=$(printed_report "$temp/output")
 exact "$retry_report" "verdict: incomplete"
 exact "$retry_report" "run-role: opened 39 of the 40 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a21-390.png"
 lacks "$retry_report" "$(shot_at a22-1280)"
@@ -2577,13 +2603,13 @@ FAKE_MODE=file FAKE_VERDICT="done" expect 0 "$launcher" prd product --base revie
 contains "$CALL_LOG" "Fix each problem in the latest prd-check report, \"$(pwd -P)/.pod/reports/product-prd-check-20990101T000000Z.md\"."
 lacks "$CALL_LOG" "Fix each sure medium finding"
 # Its report is dropped, so the redraw budget the tests below share stays as it was.
-prd_report=$(tail -n 1 "$temp/output")
+prd_report=$(printed_report "$temp/output")
 [[ $prd_report == .pod/reports/product-prd-*.md && -f $prd_report ]] || fail "unexpected prd report: $prd_report"
 rm "$prd_report"
 # The next retry gets the 3 left and opens none: the check stops, and a run on the same capture is refused.
 FAKE_VERDICT=pass FAKE_VIEWED=$(shots_of a21-390) design_run 1 --provider claude
 contains "$CALL_LOG" "earlier findings: a21-390.png, a22-1280.png, a22-390.png. Judge each"
-stop_report=$(tail -n 1 "$temp/output")
+stop_report=$(printed_report "$temp/output")
 exact "$stop_report" "verdict: incomplete"
 exact "$stop_report" "run-role: design check stopped: it opened none of the 3 screenshots it was given."
 exact "$stop_report" "run-role: screenshots left: a21-390.png a22-1280.png a22-390.png"
@@ -2596,10 +2622,10 @@ cp .pod/screenshots/prd/a22-1280.png .pod/screenshots/prd/a22-390.png
 printf 'png sheet\n' >.pod/screenshots/prd-contact/sheet.png
 FAKE_VERDICT=pass FAKE_OPENED="$(shots_of a21-390 a22-1280) $PWD/.pod/screenshots/prd-contact/sheet.png" design_run 1 --provider codex
 contains "$CALL_LOG" "earlier findings: a21-390.png, a22-1280.png, a22-390.png. Judge each"
-exact "$(tail -n 1 "$temp/output")" "run-role: opened 2 of the 3 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a22-390.png"
+exact "$(printed_report "$temp/output")" "run-role: opened 2 of the 3 screenshots it was given, so the verdict is incomplete. Not opened: .pod/screenshots/prd/a22-390.png"
 FAKE_VERDICT=changes FAKE_OPENED=$(shots_of a22-1280) FAKE_EXTRA="a22 at 390 looks unfinished." design_run 1 --provider codex
 contains "$CALL_LOG" "earlier findings: a22-390.png. Judge each"
-unread_report=$(tail -n 1 "$temp/output")
+unread_report=$(printed_report "$temp/output")
 exact "$unread_report" "verdict: changes"
 exact "$unread_report" "run-role: screenshots opened: $(shot_at a22-390)"
 exact "$unread_report" "run-role: design check opened all 44 screenshots."
@@ -2620,13 +2646,13 @@ touch -t 202001010000 docs/mockup.html
 dshot a01-1280 ", redrawn"
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a01-1280) design_run 0 --provider claude
 contains "$CALL_LOG" "judge it fully, besides rechecking earlier findings: a01-1280.png. Judge each"
-exact "$(tail -n 1 "$temp/output")" "run-role: design check opened all 44 screenshots."
+exact "$(printed_report "$temp/output")" "run-role: design check opened all 44 screenshots."
 expect 0 "$kit/run-role" --findings
 contains "$temp/output" "; design check found problems on 1 of 44 screenshots;"
 # A record the kit cannot read counts nothing and stops the check; with none left, design-check is refused.
 dshot a05-390 ", redrawn"
 FAKE_VERDICT=pass design_run 1 --provider codex
-exact "$(tail -n 1 "$temp/output")" "run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts."
+exact "$(printed_report "$temp/output")" "run-role: design check stopped: the provider's record of the images that reached the model could not be read, so none counts."
 dshot a05-390 ", redrawn again"
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a05-390) design_run 0 --provider claude
 design_run 2 --provider claude
@@ -2652,7 +2678,7 @@ export CODEX_HOME="$temp/codex-sessions"
 # Exit 124 is how run-role sees its time limit end a provider; what such a run opened earns no credit.
 FAKE_EXIT=124 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:0:5}") design_run 1 --provider claude
 lacks "$CALL_LOG" "Later runs get"
-timed_out=$(tail -n 1 "$temp/output")
+timed_out=$(printed_report "$temp/output")
 exact "$timed_out" "exit: 124"
 exact "$timed_out" "verdict: failed"
 exact "$timed_out" "run-role: design check incomplete: opened 0 of 100 screenshots; run it again for the other 100."
@@ -2660,12 +2686,12 @@ FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:0:40}") design_run 0 --provid
 contains "$CALL_LOG" "Later runs get the other 60."
 contains "$CALL_LOG" "earlier findings: b01-1280.png, b01-390.png,"
 contains "$CALL_LOG" "b20-1280.png, b20-390.png. Judge each original PNG separately."
-exact "$(tail -n 1 "$temp/output")" "run-role: design check incomplete: opened 40 of 100 screenshots; run it again for the other 60."
+exact "$(printed_report "$temp/output")" "run-role: design check incomplete: opened 40 of 100 screenshots; run it again for the other 60."
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:40:40}") design_run 0 --provider claude
 contains "$CALL_LOG" "earlier findings: b21-1280.png, b21-390.png,"
 contains "$CALL_LOG" "b40-1280.png, b40-390.png. Judge each original PNG separately."
 contains "$CALL_LOG" "Later runs get the other 20."
-third=$(tail -n 1 "$temp/output")
+third=$(printed_report "$temp/output")
 exact "$third" "run-role: design check stopped: 3 runs on these screenshots, the most before the founder decides."
 exact "$third" "run-role: screenshots left: $(printf '%s.png ' "${all[@]:80}" | sed 's/ $//')"
 exact "$third" "run-role: design check incomplete: opened 80 of 100 screenshots, and stopped after 3 runs on these, 3.72 USD in all: show the founder what is left."
@@ -2676,7 +2702,7 @@ printf "\n## Founder's words\n\nRun the design check once more, on Codex.\n" >>d
 FAKE_VERDICT=pass FAKE_OPENED=$(shots_of "${all[@]:80:10}") design_run 1 --provider codex
 contains "$CALL_LOG" "earlier findings: b41-1280.png, b41-390.png,"
 lacks "$CALL_LOG" "Later runs get"
-fourth=$(tail -n 1 "$temp/output")
+fourth=$(printed_report "$temp/output")
 exact "$fourth" "verdict: incomplete"
 exact "$fourth" "run-role: design check stopped: 4 runs on these screenshots, the most before the founder decides."
 design_run 2 --provider claude
@@ -2941,7 +2967,8 @@ EOF
             </dev/null >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
         cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
         [[ $actual == "$expected" ]] || { cat "$temp/output" >&2; fail "expected exit $expected, got $actual: prd product"; }
-        report_path=$(tail -n 1 "$temp/role-stdout")
+        # A refused run (exit 2) writes no report.
+        [[ $expected == 2 ]] || report_path=$(printed_report "$temp/role-stdout")
     }
     printf 'initial PRD\n\n## Founder'"'"'s words\n\nA to-do list.\n' >docs/prd.md
     rm -f .pod/reports/product-prd-*.md .pod/render-check.*
@@ -3333,7 +3360,8 @@ for entry in build:S-1 fix:B-1 build:STR-1 fix:BUG-1; do
     lacks "$temp/output" "starting round"
     FAKE_VERDICT=failed expect 1 ./run-role "$role_name" "$story_id" --base main
     exact "$temp/output" "run-role: $story_id is starting round 3. The cap is two rounds unless the founder said continue."
-    [[ -f $(tail -n 1 "$temp/output") ]] || fail "the report path is not last"
+    round_report=$(printed_report "$temp/output")
+    [[ -f $round_report ]] || fail "the report path names no file: $round_report"
     expect 0 ./run-role "$role_name" "$story_id" --base main
     lacks "$temp/output" "starting round"
     for round in 4 5; do
@@ -3496,7 +3524,7 @@ touch "$temp/first-go"
 first_code=0
 wait "$first_run" || first_code=$?
 equal "$first_code" 0
-first_report=$(tail -n 1 "$temp/first-run")
+first_report=$(printed_report "$temp/first-run")
 [[ $first_report == .pod/reports/STR-20-build-*.md ]] || fail "invalid report path: $first_report"
 exact "$first_report" "verdict: done"
 contains .pod/status/log "build for STR-20 (round 1) finished in 1 min: done,"
@@ -4474,6 +4502,44 @@ contains "$temp/output" ".pod/reports"
 lacks "$temp/output" "started in the background"
 rm .pod/reports
 [[ -z $(find .pod/status -name 'launch-*' 2>/dev/null) ]] || fail "a failed launch left its output"
+# A role that ends before its launch sees it start counts by the report path it printed, though Bash on macOS can
+# print a warning after that path ("child setpgid (...): Operation not permitted"). One that printed none still fails.
+if [[ -n $ps_lists ]]; then
+    : >.pod/reports
+    FAKE_LATE_WARNING=$PWD expect 1 "$step_launcher" --detach build STR-1
+    contains "$temp/output" "run-role: cannot make the folders .pod/reports and .pod/locks"
+    exact "$temp/output" "./run-role: child setpgid (14637 to 14637): Operation not permitted"
+    lacks "$temp/output" "started in the background"
+    rm .pod/reports
+    FAKE_LATE_WARNING=$PWD CALL_LOG=$temp/step-call-late expect 0 "$step_launcher" --detach build STR-1
+    late_build=$(tests_path "$temp/output")
+    [[ $late_build == .pod/reports/STR-1-build-*.md && -f $late_build ]] || fail "unexpected report $late_build"
+    exact "$late_build" "story: STR-1"
+    late_log=.pod/status/$(basename "$late_build" .md).log
+    exact "$late_log" "$late_build"
+    equal "$(tail -n 1 "$late_log")" "./run-role: child setpgid (14637 to 14637): Operation not permitted"
+    rm -r .pod/status "$late_build"
+    # Only a report named for this role and story and its time counts, and only with nothing but Bash's warnings
+    # after it: a prd-check report for prd, an older report with an error after it, or a path through a folder.
+    mkdir .pod/reports/STR-1-build-x
+    for name in product-prd-check-20250101T000000Z STR-1-build-20250101T000000Z real; do
+        printf 'verdict: done\n---\n' >".pod/reports/$name.md"
+    done
+    FAKE_VERDICT="done" FAKE_LATE_WARNING=$PWD FAKE_LATE_LINES=.pod/reports/product-prd-check-20250101T000000Z.md \
+        CALL_LOG=$temp/step-call-late expect 1 "$step_launcher" --detach prd product
+    exact "$temp/output" .pod/reports/product-prd-check-20250101T000000Z.md
+    lacks "$temp/output" "started in the background"
+    for late in .pod/reports/STR-1-build-20250101T000000Z.md$'\n'"run-role: the provider stopped" \
+        .pod/reports/STR-1-build-x/../real.md; do
+        FAKE_LATE_WARNING=$PWD FAKE_LATE_LINES=$late CALL_LOG=$temp/step-call-late expect 1 "$step_launcher" --detach build STR-1
+        exact "$temp/output" "${late%%$'\n'*}"
+        lacks "$temp/output" "started in the background"
+    done
+    rm -r .pod/status .pod/reports/STR-1-build-* .pod/reports/product-prd-* .pod/reports/real.md
+    ok "--detach takes a role that ended before it saw it start by its own report path, with only Bash's warning after it, and fails one that printed none, another role's, an older one or a path through a folder"
+else
+    ok "--detach takes a role that ended before it saw it start by its report path (skipped: ps here cannot list processes with -o)"
+fi
 # Two builds at once, the second on the other provider; neither the launches' callers nor a hangup stop them.
 FAKE_UNTIL=$shared/build-1 CALL_LOG=$temp/step-call-1 expect 0 "$step_launcher" --detach build STR-1
 contains "$temp/output" "run-role: build for STR-1 started in the background. Repeat ./run-role --wait in this worktree until it says no role is running, then read the report. Report: .pod/reports/STR-1-build-"
