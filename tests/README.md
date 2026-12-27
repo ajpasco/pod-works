@@ -28,6 +28,7 @@ The working practice:
 - Every change: the free checks first, `bash tests/run.sh` and shellcheck.
 - While working: `tests/stops-eval/run.sh --changed <ref>`, the point cases the change calls for, on Claude.
 - Before a pull request: the full run, `tests/stops-eval/run.sh`, on both providers.
+- A change to what a prompt makes a role do brings a test that it works and a test that it leaves alone what it should.
 
 A point case starts a fresh session at the one question under test, with the project seeded as the
 earlier turns of its phase leave it: the founder's words so far, the documents, the reports the
