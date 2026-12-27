@@ -106,6 +106,7 @@ for story in stories/BUG-*.md stories/B-*.md; do
         /^Category:/ { category = $0; sub(/^Category: /, "", category); categories++ }
         /^Workaround: [^[:space:]]/ { workaround = 1 }
         /^Status:/ { statuses++ }
+        !/^When:/ && /^[^[:alnum:]]*When[^[:alnum:]:]*:/ { problem("write the When: line as When: <value>, with no marks") }
         /^Status: fixed[ \t\r]*$/ { fixed = 1 }
         END {
             if (severities != 1 || severity !~ /^(critical|high|medium|low)$/)
