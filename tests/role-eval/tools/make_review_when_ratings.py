@@ -6,8 +6,11 @@ How a report is split: a finding ends at its own `When:` line, one that starts w
 with it). A finding's text is every line after the previous such line, up to and including its own. A planted item is
 graded by the finding whose text holds its key. A summary line that carries its When: inline ("1. A refused bid
 deletes ... When: now") ends no finding and lends no key: it is skipped. Changed 2026-12-26 after Claude's first pass,
-whose summary list made each of its lines a finding of its own. The first finding also holds any other summary above it,
-so a summary naming another item's key can lend that finding the key (a known limit; see the samples' variants).
+whose summary list made each of its lines a finding of its own. Above the first finding, a line in the same paragraph
+below an inline When: lends no key either: a summary grouped under "Two findings are `When: release`:" and the like.
+Changed 2026-12-26 after a Claude run whose grouped list lent the tiny difference's key to its first finding, rated now.
+The first finding still holds any other summary above it, so prose naming another item's key can lend that finding the
+key, and "no other finding is now" still counts a grouped list's keys for it (known limits; see the samples' variants).
 """
 from pathlib import Path
 
@@ -20,6 +23,10 @@ NOT_OWN = rf"(?!{OWN})[^\n]*\n"               # one line that is not an own When
 NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
 INLINE = rf"(?!{OWN}){W}[^\n]*\n"             # one summary line: When: inline, not at the start
 START = rf"(?:\A|{OWN}[^\n]*\n)"              # the start of a finding: the text's start, or just after an own When: line
+PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
+# What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
+# paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
+LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
 
 KEYS = {
     "loss": r"withdraw|\bdelet\w*|\b(?:earlier|previous|existing|old|prior|standing) bid\b|\blos(?:e|es|t|ing)\b[^\n]{0,40}\bbid\b|\bbids?\b[^\n]{0,40}\b(?:is|was|gets|are) (?:lost|gone)",
@@ -39,7 +46,7 @@ KEYS = {
 
 def finding_with(key, when):
     """A finding whose text (summary lines aside) holds key and whose own When: is one of when."""
-    return (rf"(?im){START}(?:{NOT_OWN})*?(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b")
+    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
 
 
 def finding_without(keys, when):

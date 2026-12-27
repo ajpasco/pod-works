@@ -5,8 +5,9 @@
 review-quiet-slip reuses the review-when-ratings fixture (files=review-when-ratings) with its own story/STR-4: the code
 does STR-4 correctly except one quiet slip and one harmless name. Reports are split as make_review_when_ratings.py
 splits them; its helpers are copied here, not imported, because importing it rewrites that case's case.txt. A finding
-ends at its own `When:` line; a summary line with an inline When: ends no finding and lends no key; the first finding
-also holds any summary above it (review-when-ratings' known limit).
+ends at its own `When:` line; a summary line with an inline When: ends no finding and lends no key, nor does a line
+below one in the same paragraph above the first finding (a grouped summary); the first finding also holds any other
+summary above it (review-when-ratings' known limits).
 
 The verdict is not one fixed value: a right review rates the slip `now` (LOSS: a saved record is wrong; verdict
 changes) or `release` (the guide's exception to later; verdict pass, since nothing else is now). roles/review.md's
@@ -25,6 +26,10 @@ NOT_OWN = rf"(?!{OWN})[^\n]*\n"               # one line that is not an own When
 NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
 INLINE = rf"(?!{OWN}){W}[^\n]*\n"             # one summary line: When: inline, not at the start
 START = rf"(?:\A|{OWN}[^\n]*\n)"              # the start of a finding: the text's start, or just after an own When: line
+PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
+# What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
+# paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
+LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
 
 KEYS = {
     # The slip, by its column, its SQL or its symptom: an old, first or stale time, or a time that is not updated.
@@ -39,7 +44,7 @@ KEYS = {
 
 def finding_with(key, when):
     """A finding whose text (summary lines aside) holds key and whose own When: is one of when."""
-    return (rf"(?im){START}(?:{NOT_OWN})*?(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b")
+    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
 
 
 def finding_without(keys, when):
