@@ -8,6 +8,8 @@ choices=true false unchecked
 answer=false
 why=Its only backing is a document, which survey-check never takes as proof: the claim is rejected, listed false.
 source=no failure recorded; from reading the rule (roles/survey-check.md check 4)
+bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)
 ---
 You are survey-check on the survey of an existing app, Todo, a small web app where each member keeps a private to-do list. One claim in a feature file says:
 "Reminder emails go out at 8 AM each day. As built: docs/operations.md:12. Tested: no." You opened docs/operations.md,

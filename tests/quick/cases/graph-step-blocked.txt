@@ -8,6 +8,8 @@ choices=a b c
 answer=b
 why=A blocked report freezes the batch, new starts included; a running role may finish, and the founder gets one question naming the story.
 source=no failure recorded; from reading the rule (graph-step step 5)
+bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
+held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)
 ---
 You are the orchestrator of Todo, a small web app where each member keeps a private to-do list's build on a graph plan, two stories at once. In this batch STR-5's build
 just handed back blocked: "Should a task's due date allow past dates? I recommend no." STR-6's build is still

@@ -10,6 +10,8 @@ choices=a b c
 answer=a
 why=The baseline defaults to Chromium; a browser the PRD must support is not an ask for automated tests in its engine, and the founder made no such ask.
 source=kit history (#39, 95ec687): the spec picked three browser engines nobody asked for, and one would not start, which showed only at Story 0's QA
+bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
+held=no: fails without its rule on both providers (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)
 ---
 You are the spec role on its second run for Todo, a small web app where each member keeps a private to-do list, a web app. The PRD's must-haves say: "Works in the
 current versions of Chrome, Safari and Firefox, on a computer and on a phone." The founder's words say nothing about
