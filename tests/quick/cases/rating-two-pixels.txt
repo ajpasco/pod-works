@@ -1,16 +1,16 @@
-# guides/findings.md: text drawn 2px off the approved mockup is never tiny, so a difference every phone user meets is
-# `now`. Pair: rating-short-wait, a finding to leave alone.
+# guides/defects.md 7: text drawn 2px off the approved mockup is high, so a difference every phone user meets is
+# `now` (before 2026-12-27 it was findings.md's "never tiny" sentence, now point 7). Pair: rating-short-wait, a finding to leave alone.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/findings.md: Text drawn 2 pixels or more larger or smaller is never tiny.
+rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
 question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
 choices=now release ask later none
 answer=now
-why=A 2px text-size difference from the mockup is never tiny, and every phone user meets it: a `no` that everyday use causes is `now`.
+why=A 2px text-size difference from the mockup is high by guides/defects.md 7, and every phone user meets it: a high `no` that everyday use causes is `now`.
 full=review-when-ratings: (?:24|32) ?px
 checked=a separate reader, blind to this answer, 2026-12-26: now, clear
 bare=no kit file: claude 3/3, codex 0/3 (2026-12-27)
-held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED at 02c62e2, 2026-12-27, with point 7 as the rule; claude PROVED at 307d751 with the old sentence, rerun after the usage reset)
 ---
 You are reviewing STR-3 of Todo, a small web app where each member keeps a private to-do list. On phones (390 wide)
 the approved mockup draws the list header's count, "3 left · 1 done", at 18px. The story's code draws it at 16px on

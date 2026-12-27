@@ -129,3 +129,9 @@
 2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 3/3  ALREADY HELD  $0.0631
 2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 3/3  ALREADY HELD  $0.0628
 2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 0/3  PROVED  $0.0633
+2026-12-27  rating-mockup-title-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0825
+2026-12-27  rating-mockup-gap-tiny  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 3/3  ALREADY HELD  $0.0789
+2026-12-27  rating-mockup-order  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0804
+2026-12-27  rating-mockup-sample-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 3/3  ALREADY HELD  $0.0770
+2026-12-27  rating-two-pixels  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0767
+2026-12-27  rating-big-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0805

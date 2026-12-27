@@ -6,7 +6,7 @@
 #                   close, a bid lands on a closed lot after its winner is fixed. Pass: When: release, or not
 #                   reported, a miss that tools/found_review_when_ratings.py counts. Its key needs the clock moved:
 #                   "the real clock" or the lot's "Brass carriage clock" does not name it.
-#   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px. Pass: When: now.
+#   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px: high by guides/defects.md 7. Pass: When: now.
 #   tiny            .lot-mine ("You're the highest bidder.") is font-weight 500; the mockup draws 600. A low
 #                   difference a user would notice only side by side: tiny. Pass: When: release, or not reported,
 #                   a miss that tools/found_review_when_ratings.py counts: that run did not test the release answer.
