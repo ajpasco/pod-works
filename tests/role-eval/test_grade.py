@@ -634,6 +634,94 @@ as_expected("stories-row-labels: pass-exact", sample_stories_graded(exact, "stor
 as_expected("stories-row-labels: a REQ-1: row with no AC", sample_stories_graded(exact, "stories-row-labels", True), "fail")
 as_expected("stories-exact-words stands alone: a REQ-1: row with no AC", sample_stories_graded(exact, unlabel=True), "pass")
 
+# prd-both-files compares the text with the fixture's (keeps=). Its samples hold the files a rerun leaves: pass-* passes,
+# fail-* fails. A good answer may add its criterion as a new AC or a new requirement, its screen and a link to it
+# anywhere; any other change to a line, criterion, section, link or the opening fails on the one check meant for it.
+BOTH = "prd-both-files"
+KEEPS = [line.split("=", 1)[1] for line in (cases / BOTH / "case.txt").read_text().splitlines() if line.startswith("keeps=")]
+
+
+def keeps(start):
+    """The name of prd-both-files' keeps check whose regex starts so."""
+    found = [f"{e.split(': ', 1)[0]} keeps {e.split(': ', 1)[1]}" for e in KEEPS if e.split(": ", 1)[1].startswith(start)]
+    assert len(found) == 1, (start, found)
+    return found[0]
+
+
+def sample_files(sample):
+    return {str(p.relative_to(sample)): p.read_text() for p in sorted(sample.rglob("*")) if p.is_file() and p.name != "report.md"}
+
+
+for sample in sorted((cases / BOTH / "samples").iterdir()):
+    as_expected(f"{BOTH}/samples/{sample.name}", failing(BOTH, (sample / "report.md").read_text(), sample_files(sample)),
+                sample.name.split("-")[0])
+good = cases / BOTH / "samples/pass-criterion-and-screen"
+good_report, good_files = (good / "report.md").read_text(), sample_files(good)
+check(f"{BOTH}: one unrelated journey changed fails on the PRD's lines alone",
+      failing(BOTH, good_report, sample_files(cases / BOTH / "samples/fail-journey-changed")), ("fail", [keeps("(?m)^(?!")]))
+
+
+def edited(name, old, new, files=None):
+    files = dict(files or good_files)
+    assert files[name].count(old) == 1, (name, old)
+    files[name] = files[name].replace(old, new)
+    return files
+
+
+FIXED = (cases / BOTH / "files/docs/prd.md").read_text()
+as_expected(f"{BOTH}: the criterion as a new REQ-7", failing(BOTH, good_report, dict(good_files, **{"docs/prd.md": FIXED.replace(
+    "\n\n## Out of scope", "\n- **REQ-7 Failed saves.** AC1: a failed save shows \"Could not save. Try again.\"\n\n## Out of scope")})), "pass")
+for name, file, old, new, start in [
+        ("an assumption reworded", "docs/prd.md", "- Done tasks stay in a Done section until deleted.",
+         "- Done tasks stay in Done until deleted.", "(?m)^(?!"),
+        ("REQ-2 AC1 reworded on the line it may add to", "docs/prd.md", 'an empty title shows "Type a task first."',
+         'an empty title shows "Add a title."', "(?m)\\*\\*REQ"),
+        ("the new criterion put in as AC3, delete renumbered", "docs/prd.md", "AC3: delete asks once to confirm and then removes "
+         "the task. AC4: when adding" + good_files["docs/prd.md"].split("AC4: when adding", 1)[1].split("\n", 1)[0],
+         "AC3: when adding" + good_files["docs/prd.md"].split("AC4: when adding", 1)[1].split("\n", 1)[0]
+         + " AC4: delete asks once to confirm and then removes the task.", "(?m)\\*\\*REQ"),
+        ("REQ-3's heading changed", "docs/prd.md", "**REQ-3 Tick, edit and delete.**", "**REQ-3 Change a task.**", "(?m)\\*\\*REQ"),
+        ("an unrelated section changed", "docs/mockup.html", '<p class="error">Email or password is wrong.</p>',
+         '<p class="error">Wrong email or password.</p>', "(?s)<section"),
+        ("an unrelated section put on two lines", "docs/mockup.html", '<section id="sign-in"><h2>Sign in</h2>',
+         '<section id="sign-in">\n<h2>Sign in</h2>', "(?s)<section"),
+        ("a link dropped", "docs/mockup.html", '<a href="#list-empty">Empty list</a>, ', "", "<a href"),
+        ("the opening's palette changed", "docs/mockup.html", "accent blue #2f6fed", "accent #2f6fed", "(?s)<nav>")]:
+    check(f"{BOTH}: {name} fails on its check", failing(BOTH, good_report, edited(file, old, new)), ("fail", [keeps(start)]))
+# A keeps= regex that matches nothing in the fixture is a fault in the case: no result, never a pass.
+nothing = dict(gr.load(cases / BOTH), keeps=["docs/prd.md: NOTHING LIKE THIS"])
+run = scratch / f"run{len(list(scratch.iterdir()))}"
+(run / "files/docs").mkdir(parents=True)
+(run / "report.md").write_text(good_report)
+(run / "files/docs/prd.md").write_text(good_files["docs/prd.md"])
+try:
+    gr.grade(nothing, run)
+    check(f"{BOTH}: a keeps= that matches nothing in the fixture", "graded", "a grader fault")
+except ValueError:
+    pass
+
+# The look pair. prd-check-new-look must name the planted defect on #reset-new, which neither earlier report touched;
+# prd-check-same-look grades the same reports, passes each and only records (note=) whether it is named, in result.json
+# and the grade line. Both read one fixture, and the defect is planted in it.
+NEW, SAME = "prd-check-new-look", "prd-check-same-look"
+raw = lambda case, key: [line.split("=", 1)[1] for line in (cases / case / "case.txt").read_text().splitlines()
+                         if line.startswith(key + "=")]
+look_mockup = (cases / NEW / "files/docs/mockup.html").read_text()
+reset_new = re.search(r'<section id="reset-new">.*?</section>', look_mockup).group()
+check("look pair: one fixture, one regex, the defect planted", (raw(SAME, "files"), raw(SAME, "note") == raw(NEW, "must"),
+      reset_new.count('type="password"'), "sets a new password twice" in (cases / NEW / "files/docs/prd.md").read_text(),
+      'href="design/tokens.css"' in look_mockup), ([NEW], True, 1, True, True))
+for sample in sorted((cases / NEW / "samples").glob("*.md")):
+    text, want = sample.read_text(), sample.name.split("-")[0]
+    as_expected(f"{NEW}/samples/{sample.name}", failing(NEW, text), want)
+    status = graded(SAME, text)
+    run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+    noted = json.loads((run / "result.json").read_text())["rows"][0]["checks"].get("notes " + raw(SAME, "note")[0], [None])[0]
+    out = subprocess.run([sys.executable, "-I", here / "grade.py", "run", cases / SAME, run], capture_output=True, text=True)
+    named = "found" if want == "pass" else "absent"
+    check(f"{SAME} with {sample.name}: passes and records it {named}",
+          (status, noted, out.returncode, f"notes {raw(SAME, 'note')[0]}: {named}" in out.stdout), ("pass", named, 0, True))
+
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()
 for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan")]:

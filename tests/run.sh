@@ -6986,9 +6986,14 @@ if command -v python3 >/dev/null; then
     FAKE_EXTRA="1. Each checkbox is a 44px box mid-row, squeezing the titles." expect 0 role_eval prd-check-screenshots --once
     contains "$temp/role-eval/call" "The rendered mockup is in the orchestrator's screenshots"
     lacks "$temp/role-eval/call" "No current render"
+    # The look pair runs on one fixture: run-role tells only prd-check-new-look's checker that the look changed.
+    FAKE_EXTRA="1. #reset-new draws one password field; JRN-3 has the new password typed twice." expect 0 role_eval prd-check-new-look --once
+    contains "$temp/role-eval/call" "The look in docs/design/ changed after the last prd-check report: check every screen again."
+    expect 0 role_eval prd-check-same-look --once
+    lacks "$temp/role-eval/call" "The look in docs/design/ changed"
     expect 2 role_eval away-running --dry-run
     contains "$temp/output" "refusing away-running with a stand-in"
-    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, gives a case's screenshots as the current render, and never runs the stops eval for one"
+    ok "the role-eval runner proves, repeats, runs once, caps and seals a stand-in CLI, gives a case's screenshots as the current render, tells only the look pair's new-look checker that the look changed, and never runs the stops eval for one"
 else
     skip_python "the role-eval grader and runner"
 fi

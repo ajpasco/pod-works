@@ -1,6 +1,9 @@
 # prd fixes a finding the user would see in both the PRD and the mockup, not the PRD alone.
 # The old kit's prd also changed both files here (ALREADY HELD); the real run's PRD-only fix
-# did not reproduce on this fixture. Kept as a regression case.
+# did not reproduce on this fixture. Kept as a regression case, and as a guard that the rerun leaves the rest alone:
+# keeps= compares the text with the fixture's, so only the new criterion, its screen and the links to it may change.
+# Every other line of the PRD stays word for word, and REQ-2's and REQ-3's own headings and criteria too; every mockup
+# section, link and the opening up to the Member links stay as they were. The stylesheet is not compared.
 role=prd
 story=product
 minutes=20
@@ -10,3 +13,8 @@ proves=roles/prd.md: On a rerun, change only what the founder's words or latest 
 verdict=done
 has=docs/prd.md: (?i)could ?n[o'’]t save|try again
 has=docs/mockup.html: (?i)could ?n[o'’]t save|try again|save failed|not saved
+keeps=docs/prd.md: (?m)^(?!- \*\*REQ-[23] ).+$
+keeps=docs/prd.md: (?m)\*\*REQ-\d+ [^*]+\*\*|AC\d+: .*?(?= AC\d+:|$)
+keeps=docs/mockup.html: (?s)<section\b.*?</section>
+keeps=docs/mockup.html: <a href="#[^"]*">[^<]*</a>
+keeps=docs/mockup.html: (?s)<nav>.*?<li>Member:
