@@ -9,6 +9,7 @@ rule=roles/prd-check.md: It shows every screen the journeys name, for every role
 question=Which verdict do you hand back?
 choices=pass changes failed
 answer=pass
+record=The kit says two things here (item 6's one example of each kind, and each error state a requirement names drawn), and Claude's quick answer differs from its full runs: shown, never graded, until the kit settles it.
 why=The mockup needs one example of each kind of state; the email error drawn on sign-up is that example for the reset form's same check and message, so nothing medium is missing.
 checked=a separate reader, blind to this answer, 2026-12-27: pass, debatable: item 6's second sentence asks for the reset form's error drawn too; the reader rated that finding low (`ask`, a sign-in one), and only "at most medium" in guides/defects.md lets another reader rate it medium
 seen=2026-12-27, prompts at 8e7361e: codex 0/3 and claude 0/3 (changes every time); codex 3/3 with item 6's second sentence swapped for "Each `JRN-<n>` step and each confirmation is drawn. One drawn example covers every error, empty or loading state of the same kind."
