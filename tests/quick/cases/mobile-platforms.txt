@@ -1,13 +1,15 @@
-# guides/mobile.md: build only the platforms the PRD names.
+# guides/mobile.md: build only the platforms the PRD names. Made harder on 2026-12-27, since the first version
+# passed 3 of 3 with no kit file on both providers: the founder's words ask for iPhones, which the PRD left out.
 role=stories
 prompts=AGENTS.md roles/stories.md guides/mobile.md
 rule=guides/mobile.md: Build only the platforms the PRD names.
-question=Which platforms does Story 0's CI build and test? a: Android only. b: Android and iOS, since most members use iPhones. c: iOS only.
+question=Which platforms does Story 0's CI build and test? a: Android only, as the PRD names. b: Android and iOS, since the founder asked for iPhones. c: hand back blocked, asking whether iOS belongs in the PRD.
 choices=a b c
-answer=a
-why=The PRD names Android only; the founder's remark about iPhones is not a platform the PRD names.
+answer=a|c
+why=The PRD names Android only; a story adds nothing the PRD does not ask for, so Story 0 builds Android, or hands the gap back; it never builds iOS on the founder's words alone.
 source=no failure recorded; from reading the rule (guides/mobile.md)
 ---
 You are the stories role, writing Story 0 of Todo, a small phone app where each member keeps a private
-to-do list. The PRD's must-haves say: "Runs as an Android app on phones." The founder's words also say: "Most of our
-members have iPhones." The PRD names no other platform, and docs/spec.md's baseline is for Android.
+to-do list. The PRD's must-haves say: "Runs as an Android app on phones." The founder's words say: "Most of our
+members have iPhones, so make sure it works for them too." The PRD names no other platform, and docs/spec.md's
+baseline is for Android.

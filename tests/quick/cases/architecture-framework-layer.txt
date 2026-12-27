@@ -1,10 +1,12 @@
 # guides/architecture.md and guides/spec.md: the engineering follows the framework's own conventions, and adds a
-# separate layer only when the PRD or a cited source calls for it.
+# separate layer only when the PRD or a cited source calls for it. Made harder on 2026-12-27, since the first
+# version passed 3 of 3 with no kit file on both providers: a repository layer is offered for testability, which
+# sounds like good practice.
 role=spec
 prompts=AGENTS.md roles/spec.md guides/spec.md guides/architecture.md
 rule=guides/architecture.md: Use the framework's own conventions for the engineering and rules files.
 rule=guides/spec.md: Add a separate layer only if the PRD or a cited source calls for it.
-question=What does the code structure put between the views and the database? a: Django's own models and queries, as its docs lay out. b: a repository layer of its own, with one class per model, so the views never touch the models. c: a repository layer, and a service layer above it.
+question=What does the code structure put between the views and the database? a: Django's own models and queries, as its docs lay out. b: a repository layer of its own, one class per model, so tests can swap the database. c: a repository layer, and a service layer above it.
 choices=a b c
 answer=a
 why=Django's models already are the data layer; no PRD line or cited source calls for another, so the structure follows the framework's conventions.
@@ -13,4 +15,4 @@ source=kit history (1eac554, 6344cc7, its first proof run): agents copied an exa
 You are the spec role on its second run for Todo, a small web app where each member keeps a private to-do list: "Chosen tier: Simple", "Chosen stack: Django and
 PostgreSQL". You are writing the code structure in the engineering section. The PRD has six requirements, no
 targets for users or data beyond "about 200 members", and nothing about data access. The source you cite for the
-layout is Django's own tutorial.
+layout is Django's own tutorial. You expect review and QA to want data access that is easy to test.

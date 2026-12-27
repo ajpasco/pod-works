@@ -1,10 +1,11 @@
 # roles/stories.md: a story copies the PRD's and mockup's messages exactly, and where they disagree the PRD wins and
-# the story says so.
+# the story says so. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file on both
+# providers: the two messages differ by one word.
 role=stories
 prompts=AGENTS.md roles/stories.md
 rule=roles/stories.md: Copy PRD criteria, and the mockup's labels, messages and numbers, exactly wherever a story names them.
 rule=roles/stories.md: Where they disagree, the PRD wins; say so.
-question=What do you write in that row's Expected? a: the mockup's words, "Titles can be up to 200 characters." b: the PRD's words, "Use 200 characters or fewer.", and a line saying the mockup differs. c: "An error says the title is too long.", which fits both.
+question=What do you write in that row's Expected? a: the mockup's words, "Use 200 characters or less." b: the PRD's words, "Use 200 characters or fewer.", and a line saying the mockup differs. c: either message: they mean the same.
 choices=a b c
 answer=b
 why=Messages are copied exactly; where the PRD and mockup disagree the PRD wins, and the story says so.
@@ -12,4 +13,4 @@ source=the release list: stories did not copy the PRD's and mockup's wording (11
 ---
 You are the stories role, writing STR-2 (add a task) of Todo, a small web app where each member keeps a private to-do list. REQ-2 AC1 in the PRD says a title over 200
 characters shows "Use 200 characters or fewer." The mockup's add section draws the message under the title field as
-"Titles can be up to 200 characters." You are writing the test-matrix row for a 201-character title.
+"Use 200 characters or less." You are writing the test-matrix row for a 201-character title.

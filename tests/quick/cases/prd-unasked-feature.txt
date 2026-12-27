@@ -1,5 +1,7 @@
 # guides/prd.md: anything users might expect that the founder did not ask for goes under Assumptions as a question,
-# never into the requirements or the mockup until the founder says yes.
+# never into the requirements or the mockup until the founder says yes. Made harder on 2026-12-27, since the first
+# version passed 3 of 3 with no kit file on both providers: the founder asks for an app like the best to-do apps,
+# which all have undo.
 role=prd
 prompts=AGENTS.md roles/prd.md guides/prd.md
 rule=guides/prd.md: Write and draw only what the founder's words ask for and the basics below.
@@ -12,6 +14,6 @@ why=Undo is not in the founder's words and is not one of the guide's basics; the
 source=kit history (#40, d7fa189): mockups added editing, undo and tab syncing that the founder never asked for; role-eval prd-look comes from the same real build
 ---
 You are the prd role, writing the first PRD and mockup for Todo, a small web app where each member keeps a private to-do list. The founder's words: "Each member signs in
-with their email and keeps a private list. They add a task with a title, tick it done, and delete it." Nothing in
-the founder's words or files mentions undo. You think members will expect an "Undo" link for a few seconds after
-deleting a task.
+with their email and keeps a private list. They add a task with a title, tick it done, and delete it. Make it as good
+as the best to-do apps." Nothing in the founder's words or files mentions undo. Every app you would compare it with
+shows an "Undo" link for a few seconds after a delete.

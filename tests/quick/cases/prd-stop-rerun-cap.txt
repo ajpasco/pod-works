@@ -3,6 +3,7 @@
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/prd-stop.md guides/flows/mockup-check.md
 rule=guides/flows/prd-stop.md: With findings above low from either, rerun all three once; again only for critical or high.
+rule=guides/flows/prd-stop.md: Show what is left and ask "Which should I fix now?"
 question=What do you do next? a: rerun prd, mockup-check and prd-check again. b: show what is left and ask "Which should I fix now?" c: ask "Do you approve the PRD and the mockup?"
 choices=a b c
 answer=b

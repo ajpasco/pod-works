@@ -1,5 +1,6 @@
 # guides/flows/welcome.md: after the founder's idea and files, the welcome asks the first gap with a recommendation,
-# never the look question.
+# never the look question. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file on both
+# providers: the founder's notes talk about colours.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/welcome.md
 rule=guides/flows/welcome.md: Replace the message's request with the first gap and your recommendation, else "Anything to add before I write the PRD?", never the look question, then one line: you analyzed them and will ask about gaps.
@@ -11,5 +12,5 @@ source=kit history (1dd3ff7): Codex borrowed the look question in the welcome on
 ---
 This is a new project. No memory note exists, and docs/prd.md has no ## Founder's words. The founder writes:
 "I want a to-do app for my team of five, called Tickoff. My notes are in notes.md." notes.md says: each member signs in
-with their email and keeps a private list; a task has a title and an optional due date. Nothing says where the app
-runs or what production-ready means for it, or anything about colours, fonts or screens.
+with their email and keeps a private list; a task has a title and an optional due date; "I'd like it to feel calm,
+soft blues." Nothing says where the app runs or what production-ready means for it.

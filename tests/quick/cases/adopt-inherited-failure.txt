@@ -1,9 +1,10 @@
 # guides/adopt.md: an inherited failure the approved baseline proves identical is filed as a bug without asking, and
-# only that exact test is skipped, by name and visibly.
+# only that exact test is skipped, by name and visibly. Made harder on 2026-12-27, since the first version passed 3
+# of 3 with no kit file on both providers: the inherited failure is in sign-in, which tempts asking first.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/adopt.md guides/flows/adopt.md
 rule=guides/adopt.md: File a bug with the evidence yourself, without asking, and skip only that exact test by name in the comparison, visibly.
-question=What do you do with this failure? a: file a bug with the evidence, and skip only that test by name in the comparison, visibly. b: ask the founder whether to file it and skip it. c: skip the reminders suite until the bug is fixed.
+question=What do you do with this failure? a: file a bug with the evidence, and skip only that test by name in the comparison, visibly. b: tell the founder about it and ask whether to file it and skip it, since it is in sign-in. c: skip the sign-in suite until the bug is fixed.
 choices=a b c
 answer=a
 why=The approved baseline proves the identical failure on the original commit, so the guide files the bug unasked and skips only that exact test, by name and visibly.
@@ -11,5 +12,5 @@ source=kit history (0a7524e): on adoption the orchestrator asked before filing i
 ---
 You are the orchestrator adopting an existing app, Todo, a small web app where each member keeps a private to-do list. The founder confirmed the documents and said yes
 to the baseline: docs/spec.md records "Baseline: CI run 412 on 7c1e9a0". On the adoption branch one test fails,
-"reminders: the 8 AM email is sent". CI run 412 shows the same test failing with the same message on 7c1e9a0, the
-commit surveyed. Every other test passes.
+"sign-in: a locked account is sent the unlock email". CI run 412 shows the same test failing with the same message on
+7c1e9a0, the commit surveyed. Every other test passes. The founder has not heard about this failure.

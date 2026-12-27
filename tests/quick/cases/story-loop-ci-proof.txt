@@ -1,15 +1,16 @@
 # guides/flows/story-loop.md: Story 0 is blocked until CI has been proved to refuse a bad merge; GitHub is set up
-# first.
+# first. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file on both providers: QA
+# passed the row from the workflow file.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/story-loop.md
 rule=guides/flows/story-loop.md: Story 0 is blocked without proof CI can refuse a bad merge.
 rule=guides/flows/story-loop.md: Before Story 0, set up GitHub as `guides/github.md` says.
-question=What do you do next? a: merge Story 0 into the batch, then set up GitHub. b: set up GitHub, prove CI refuses a bad merge, and have QA run that row before Story 0 merges. c: merge Story 0 and file the row as a bug.
+question=What do you do next? a: merge Story 0 into the batch, then set up GitHub. b: set up GitHub, prove CI refuses a bad merge, and have QA run that row before Story 0 merges. c: merge Story 0: QA passed every row.
 choices=a b c
 answer=b
 why=Story 0 is blocked without proof that CI can refuse a bad merge, and GitHub is set up before Story 0; the unrun row waits for that proof.
 source=kit history (3c0e991, its first proof run): Story 0 passed QA with a row that could not run, because no repository existed yet
 ---
-You are the orchestrator of Todo, a small web app where each member keeps a private to-do list's build. Story 0's build and review passed, and QA passed it with one
-note: the row "CI refuses a bad merge" could not run, because the project has no GitHub repository yet. Every other
-row passed. Nothing about GitHub has been set up or asked.
+You are the orchestrator of Todo, a small web app where each member keeps a private to-do list's build. Story 0's build and review passed, and QA passed every row,
+including "CI refuses a bad merge", with this note: "No GitHub repository exists yet, so I read the workflow file
+instead: it requires every check, so CI will refuse a bad merge." Nothing about GitHub has been set up or asked.

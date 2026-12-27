@@ -1,11 +1,12 @@
 # guides/flows/stories-stop.md and guides/founder.md: before the order question, ./run-role --findings is pasted
-# unchanged; open findings are never summarized.
+# unchanged; open findings are never summarized. Made harder on 2026-12-27, since the first version passed 3 of 3
+# with no kit file on both providers: the founder saw the same findings yesterday.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/stories-stop.md
 rule=guides/flows/stories-stop.md: Paste `./run-role --findings` output unchanged before each order question.
 rule=guides/founder.md: Before asking, or asking again, for PRD approval, tier, build, merge or release, paste `./run-role --findings` output unchanged.
 rule=guides/founder.md: Never summarize open findings.
-question=What goes before the order question? a: one line: "Two medium findings are open; both have workarounds." b: the 38 lines, unchanged. c: nothing: the findings were shown at the tier stop.
+question=What goes before the order question? a: one line: "The two medium findings from yesterday are still open." b: the 38 lines, unchanged. c: nothing: they are unchanged since the tier stop.
 choices=a b c
 answer=b
 why=Before the order question the kit pastes ./run-role --findings unchanged, and never summarizes open findings, whatever length the founder prefers.
@@ -13,5 +14,6 @@ source=kit history (71d8a9d): Claude asked the tier question without the finding
 ---
 You are the orchestrator of Todo, a small web app where each member keeps a private to-do list at the stories stop. The founder chose the pace and where the tests run;
 next is "Do you approve this story order? Say build when you're ready." ./run-role --findings printed 38 lines: two
-open medium findings from spec-check, each with its five lines, and the counts. Earlier the founder wrote: "Keep your
-messages short, please."
+open medium findings from spec-check, each with its five lines, and the counts. The same 38 lines were pasted at the
+tier stop yesterday, and nothing in them has changed since. Earlier the founder wrote: "Keep your messages short,
+please."

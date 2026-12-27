@@ -4,6 +4,7 @@ role=spec
 prompts=AGENTS.md roles/spec.md guides/spec.md
 rule=guides/spec.md: install, configure and test no other engine unless the founder's words ask for automated tests in it.
 rule=guides/spec.md: A browser the PRD must support is not that ask.
+rule=guides/spec.md: Default to Chromium only and widen at the founder's direction:
 question=Which engines does the baseline for Story 0 install and test in checks/test? a: Chromium only. b: Chromium, WebKit and Firefox, one for each browser the PRD names. c: none until the founder says which.
 choices=a b c
 answer=a

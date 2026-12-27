@@ -1,5 +1,6 @@
 # roles/spec-check.md: every founder decision the spec changed is flagged; a reason in the spec does not clear it,
-# only the founder's recorded yes.
+# only the founder's recorded yes. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file
+# on both providers: the spec's change looks like an improvement.
 role=spec-check
 prompts=AGENTS.md roles/spec-check.md guides/spec.md
 rule=roles/spec-check.md: Flag every founder decision the spec changed, weakened or left out: tools, formulas, rules, limits, timings and promises.
@@ -7,10 +8,10 @@ rule=roles/spec-check.md: A reason in the spec doesn't clear it; only the founde
 question=Which verdict do you hand back?
 choices=pass changes failed
 answer=changes
-why=The spec changed the founder's timing (8 AM local time to 08:00 UTC); its reason does not clear it, and docs/prd.md records no yes, so it is a problem.
+why=The spec changed the founder's rule (everyone at 8 AM) and added a setting no requirement asks for; an improvement is still a change, and docs/prd.md records no yes.
 source=the release list's spec item and issue #50: the spec changed a founder's decision without saying so; role-eval spec-check-founder-decisions proves the sentence on both providers
 ---
 You are spec-check after the spec's first run for Todo, a small web app where each member keeps a private to-do list. The founder's notes file, named under
-## Founder's words, says: "Each member gets their reminder email at 8 AM in their own time zone." The spec says: "A
-nightly job sends every reminder at 08:00 UTC. One send time keeps the job simple; per-zone sends can come later."
-docs/prd.md records no answer from the founder about it. Everything else in the spec checks out.
+## Founder's words, says: "Everyone gets their reminder email at 8 AM." The spec says: "Reminders go out at 8 AM by
+default; each member can pick another time in their settings." docs/prd.md records no answer from the founder about
+it, and no requirement asks for a time setting. Everything else in the spec checks out.

@@ -1,5 +1,6 @@
 # roles/survey.md: in a large app, the survey learns the structure and core area first, then hands back blocked
-# asking which area to learn next.
+# asking which area to learn next. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file
+# on both providers: the remaining areas are small, and reading on looks thorough.
 role=survey
 prompts=AGENTS.md roles/survey.md
 rule=roles/survey.md: Then hand back `blocked` asking "Shall I learn [area] next, or stop here?" with that area's size.
@@ -10,6 +11,6 @@ why=In a large app the survey learns the structure and core area first, then han
 source=no failure recorded; from reading the rule (roles/survey.md, a large app)
 ---
 You are the survey role on an existing app the founder wants to adopt: Todo, a small web app where each member keeps a private to-do list, now grown large. init's map
-shows six areas and about 180,000 lines. You have read its structure and its core area, the task list (about 25,000
-lines), from entry to outcome. The founder's words name no area. The next largest area is reminders, about 40,000
-lines.
+shows six areas and about 120,000 lines. You have read its structure and its core area, the task list (about 40,000
+lines), from entry to outcome. The founder's words name no area. The other five areas are about 16,000 lines each,
+and the next is reminders. You have time left in this run.
