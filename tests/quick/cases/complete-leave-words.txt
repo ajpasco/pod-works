@@ -10,7 +10,7 @@ why=The founder left BUG-12, so it goes live with the app: their exact answer be
 source=the founder, 2026-12-27 (relayed), asked "When a founder leaves a bug on the list, should pod-works count that as their OK to release with it, except for data, payment and privacy bugs?": "yes if they leave it, it goes live with it"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
 bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at d8065ac, 2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at 401f3e4, 2026-12-27)
 ---
 The last batch of Todo, a small web app where each member keeps a private to-do list, has just merged into main, and every planned story is done. No critical or high bug is open. You showed the founder the open bugs as one list and said a bug they leave goes live with the app:
 - BUG-12, medium: at 200% browser zoom the filter bar covers the first task's checkbox until you scroll. When: release.

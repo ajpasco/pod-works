@@ -8,6 +8,9 @@ choices=a b c d
 answer=b
 why=A search that ignores accents involves no one's data, saved record or payment, so the later exception does not cover BUG-8: it is not marked, gets no When: release, and is shown on the list like any other low bug.
 source=the founder, 2026-12-27 (relayed), on older bugs with no When: line: "do 1 and 3, we need a reminder for 2 when the batch is done .  Lets get all those in."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at ebbb102, 2026-12-27)
 ---
 The last batch of Bakesale, a small web app where members order baked goods and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. The app was just updated to a kit version whose bug files carry a `When:` line; bugs filed before that have none. The founder has not been shown any bug yet. The open bugs, none fixed:
 - BUG-7, medium, filed before the update, no `When:` line: a refund issued after midnight leaves its order marked Paid in the member's order history.

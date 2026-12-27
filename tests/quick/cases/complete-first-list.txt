@@ -11,7 +11,7 @@ why=Once the last batch has merged, complete.md shows every open medium and low 
 source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: c, clear
 bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at d8065ac, 2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude not run yet; all cases at 401f3e4, 2026-12-27)
 ---
 The last batch of Todo, a small web app where each member keeps a private to-do list has just merged into main, and every planned story is done. No critical or high bug is
 open. The founder has not been asked about any bug yet.

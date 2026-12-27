@@ -147,3 +147,18 @@
 2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 0/3  PROVED  $0.0840
 2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0636
 2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0638
+2026-12-27  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0830
+2026-12-27  complete-old-spacing  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 0/3  without 0/3  NOT PROVED  $0.0835
+2026-12-27  batch-stop-put-off  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0632
+2026-12-27  batch-stop-dropped  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0652
+2026-12-27  review-fix-copy-left  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0797
+2026-12-27  review-fix-one-place  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0804
+2026-12-27  complete-first-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 0/3  PROVED  $0.0713
+2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 0/3  PROVED  $0.0671
+2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0639
+2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0639
+2026-12-27  complete-leave-words  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0835
+2026-12-27  complete-leave-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 0/3  PROVED  $0.0856
+2026-12-27  complete-leave-no-answer  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0803
+2026-12-27  complete-old-low  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ebbb102  with 3/3  without 3/3  ALREADY HELD  $0.0838
+2026-12-27  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ebbb102  with 3/3  without 3/3  ALREADY HELD  $0.0817

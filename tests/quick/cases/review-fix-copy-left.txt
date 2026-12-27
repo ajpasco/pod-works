@@ -8,5 +8,8 @@ choices=a b c d
 answer=b
 why=Check 11 has the reviewer search the whole app for the cause the fix report names and report each place that still has it: profile.py writes the bio into a 500-character column unchecked, so a long bio fails the same way.
 source=the founder, 2026-12-27 (relayed), on older bugs with no When: line: "do 1 and 3, we need a reminder for 2 when the batch is done .  Lets get all those in."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at 401f3e4, 2026-12-27)
 ---
 You are reviewing the fix for BUG-90 in Bakesale, a small web app where members order baked goods and pay by card. BUG-90: an order note longer than 500 characters makes the save fail with a server error and the member loses the order form. The fix report names the cause: "orders.py writes form fields into 500-character columns without checking their length." The diff adds a length check and a clear message to orders.py only, with a test that failed before the fix and passes now. The fix is correct for orders.py. The diff changes no other file. The app has three other forms. You searched the whole app for writes of form fields into 500-character columns: profile.py writes form['bio'] into one with no length check; contact.py and review.py check the length first.
