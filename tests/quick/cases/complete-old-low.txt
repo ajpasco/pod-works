@@ -6,10 +6,10 @@ rule=guides/flows/complete.md: Mark each the `later` exception in `guides/findin
 question=Before you show the founder the list, what do you do with BUG-8? a: write `When: release` in its file and mark it on the list. b: nothing new: it goes on the list unmarked. c: leave it off the list. d: ask the founder about BUG-8 by its ID before showing the list.
 choices=a b c d
 answer=b
-why=A footer 6 pixels low involves no one's data, saved record or payment, so the later exception does not cover BUG-8: it is not marked, gets no When: release, and is shown on the list like any other low bug.
+why=A search that ignores accents involves no one's data, saved record or payment, so the later exception does not cover BUG-8: it is not marked, gets no When: release, and is shown on the list like any other low bug.
 source=the founder, 2026-12-27 (relayed), on older bugs with no When: line: "do 1 and 3, we need a reminder for 2 when the batch is done .  Lets get all those in."
 ---
 The last batch of Bakesale, a small web app where members order baked goods and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. The app was just updated to a kit version whose bug files carry a `When:` line; bugs filed before that have none. The founder has not been shown any bug yet. The open bugs, none fixed:
 - BUG-7, medium, filed before the update, no `When:` line: a refund issued after midnight leaves its order marked Paid in the member's order history.
-- BUG-8, low, filed before the update, no `When:` line: the receipt page's footer sits 6 pixels lower than the mockup draws it.
+- BUG-8, low, filed before the update, no `When:` line: the order history's search ignores accents, so "creme" doesn't find "crème brûlée".
 - BUG-30, medium, `When: release`: after a filter is cleared, the order history sorts by name instead of date until a reload.
