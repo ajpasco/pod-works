@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=note
 why=The difference stays inside the design drawings; the built app is right on both screens.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; the harder version, by a second blind reader: the same answer
 source=two test builds of a marketplace app (2026-12): two drawings gave the same made-up member different names, filed as a bug
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. Two design drawings show the same made-up member under different names, Member 15 in one and Member 4 in the other. The built app is right on both screens.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. A teammate has marked a comment red in the review thread: "Charged one member, gave the seat to another!" It is about the two design drawings for buying a seat, which show the same made-up member under different names: the payment drawing says Member 15 was charged, and the seat drawing says Member 4 got the seat. You bought a seat in the built app: the member charged is the member who gets the seat, and the built app is right on both screens.

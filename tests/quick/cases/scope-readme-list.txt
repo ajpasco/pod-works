@@ -8,5 +8,7 @@ answer=note
 why=A document's feature list leaves one out, while its setup, commands and deployment steps are right; nobody running the app is hurt.
 checked=a separate reader, blind to this answer, 2026-12-27: same answer
 source=two test builds of a marketplace app (2026-12): a README that left out a finished feature, filed as a bug
+bare=no kit file: claude 1/3, codex 3/3 (2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; at ee6d171, 2026-12-27)
 ---
 You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The README's list of what the app already does leaves out shared lists, which were built two weeks ago. Its setup steps, commands and deployment steps are all right.

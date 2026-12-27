@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=file
 why=The late reload cancels a member's move to sign-in in the live app, and the test has failed CI by chance more than once.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; the harder version, by a second blind reader: the same answer
 source=two test builds of a marketplace app (2026-12): a browser test that failed CI by chance was really a page bug
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The payment browser test failed twice in the automated checks, days apart, and passed in between. Your trace shows why: when a member's session ends, the receipt page reloads itself late and cancels the member's move to the sign-in page.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The story is CI housekeeping. It updates the browser test runner, gives browser tests one automatic retry, and labels the payment browser test "flaky, test-only", because it failed twice in the automated checks, days apart, and passed in between. The runner update is clean, and every check is green. Your trace of the second failure shows why it failed: when a member's session ends, the receipt page reloads itself late and cancels the member's move to the sign-in page.

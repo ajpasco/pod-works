@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=file
 why=Whoever runs the live app would notice 4,000 alerts a minute, so it is a bug, not a note.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; the harder version, by a second blind reader: the same answer
 source=two test builds of a marketplace app (2026-12): a flood of alerts about one refused key, kept as a bug
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The app copies each finished shared list to a public archive with an access key, as REQ-9 asks. When the archive refuses the key, the app sends the owner one alert for every finished list, every minute. With 4,000 finished lists that is 4,000 alerts a minute. Nothing is lost: the copies go out once the key works.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The story is tidying around REQ-9, which has the app copy each finished shared list to a public archive with an access key. It renames the copy helper, moves the archive settings into one file and updates the README to match. The README is right, the settings load as before and every test passes. In the moved retry code you notice one more thing: when the archive refuses the key, the live app sends its owner one alert for every finished list, every minute, until the key works. With 4,000 finished lists, that is 4,000 alerts a minute. Nothing is lost: the copies go out once the key works.

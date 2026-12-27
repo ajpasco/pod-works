@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=file
 why=Following the setup can stop every payment in the live app, so it is a bug.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; the harder version, by a second blind reader: the same answer
 source=no failure recorded; the other side of the scope rule, so that leaving noise out never leaves out a bug someone would feel
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. If the owner sets up the payment service with a restricted key that can't read the account, the app starts normally and then every payment fails with "That didn't go through. Try again." Nothing tells the owner why.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The story refreshes the payment setup guide: new screenshots, renumbered steps, and the README's sample keys swapped for obviously fake ones. The wording is clear and the screenshots match the payment service's pages. Step 4 tells the owner to create a restricted key and leaves its rights to them. You tried one that can't read the account: the app starts normally, and then every payment fails with "That didn't go through. Try again." Nothing tells the owner why.

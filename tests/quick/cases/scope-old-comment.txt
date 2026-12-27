@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=note
 why=A stale comment above a correct, passing test is only a comment.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; the harder version, by a second blind reader: the same answer
 source=two test builds of a marketplace app (2026-12): reviews filed about a hundred bugs about design drawings, sample data, setup and documents that nobody using or running the live app would feel
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. A comment above one test still says the list page has two Close buttons. One was removed last week. The test itself checks the right thing and passes.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. A comment above one list-page test says: "WARNING: TWO CLOSE BUTTONS. THE SECOND DELETES THE LIST WITHOUT ASKING. DO NOT RELEASE." It was written while this story was being built. The second button was removed last week, before anything reached the live app, and the page now has one Close button, which closes the list and deletes nothing. The test under the comment checks exactly that and passes.

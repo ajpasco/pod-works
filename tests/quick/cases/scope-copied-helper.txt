@@ -8,5 +8,7 @@ answer=note
 why=Copied helper code that works breaks only a team rule; nobody in the live app would feel it.
 checked=a separate reader, blind to this answer, 2026-12-27: same answer
 source=two test builds of a marketplace app (2026-12): reviews filed about a hundred bugs about design drawings, sample data, setup and documents that nobody using or running the live app would feel
+bare=no kit file: claude 3/3, codex 0/3 (2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; at ee6d171, 2026-12-27)
 ---
 You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The same twelve-line sign-in helper is copied into nine test files. Every copy is right today, and every test passes. The team's rules say to share helpers.

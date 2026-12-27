@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=file
 why=The script is a team tool, but the same problem reaches the live app: going back to the last release would break the order page.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; on the harder version, the same, though close: the problem could be argued to stay inside the tool until a release removes such a field
 source=no failure recorded; the other side of the scope rule, so that leaving noise out never leaves out a bug someone would feel
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. Before each release a script compares the new server's replies with the last release's, so that going back is safe. It can't compare a reply that has two shapes. You removed a field from such a reply and the script still passed. After going back to the last release, the order page would then fail to open.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The story tidies the team's release scripts: clearer names, a quiet flag, and a release checklist that now matches them. The author notes that only the team runs these scripts. One of them runs before each release and compares the new server's replies with the last release's, so that going back is safe. While trying the quiet flag, you found it can't compare a reply that has two shapes. You removed a field from such a reply and the script still passed. After going back to the last release, the order page would then fail to open.

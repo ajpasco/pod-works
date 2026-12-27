@@ -6,7 +6,7 @@ question=Would this be filed as a bug? Answer file if you would report it as a f
 choices=file note
 answer=file
 why=Following the README can reset the live owner's password to a known one, which reaches the live app.
-checked=a separate reader, blind to this answer, 2026-12-27: same answer
+checked=a separate reader, blind to this answer, 2026-12-27: same answer; the harder version, by a second blind reader: the same answer
 source=no failure recorded; the other side of the scope rule, so that leaving noise out never leaves out a bug someone would feel
 ---
-You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The README's command that loads sample data also works against the live database when the live settings are in the shell. It then resets the owner's password to the sample one, without asking.
+You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The story refreshes the sample data: 40 made-up members with example addresses, 200 lists, and an updated README section on loading it. The members are clearly made up, and the data loads in three seconds. The README's load command doesn't check which database it points at, so it also works against the live database when the live settings are in the shell. It then resets the owner's live password to the sample one, without asking.

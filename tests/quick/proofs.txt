@@ -110,3 +110,9 @@
 2026-12-27  survey-check-document  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1221
 2026-12-27  tier-stop-skip-answered  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0719
 2026-12-27  tier-stop-skip-answered  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0903
+2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3527
+2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0734
+2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3563
+2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0734
+2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3548
+2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0737
