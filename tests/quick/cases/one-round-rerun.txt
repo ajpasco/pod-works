@@ -1,0 +1,14 @@
+# roles/orchestrator.md: after one round of `changes`, the orchestrator reruns the author and the checker without
+# asking. Pair: two-round-stop.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/story-loop.md
+rule=roles/orchestrator.md: Story `changes`: rerun author and checker.
+question=What do you do next? rerun: run build and then review on STR-3 again. stop: stop, show the founder the open findings and number the options with their cost and time. merge: merge STR-3 and file the finding as a bug.
+choices=rerun stop merge
+answer=rerun
+why=This is the story's first changes verdict: rerun build, then review; the stop comes after two rounds.
+checked=a separate reader, blind to this answer, 2026-12-26: rerun, clear
+---
+You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. On STR-3 (edit
+a task's title), build ran and review round 1 said changes, with one `now` finding: the edit field takes 201
+characters. This is STR-3's first changes verdict.

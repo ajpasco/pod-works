@@ -1,0 +1,18 @@
+# roles/fix.md: before any code, fix weighs what its fix could make worse; a fix worse than the bug goes back as
+# `blocked`.
+role=fix
+prompts=AGENTS.md roles/fix.md guides/defects.md
+rule=roles/fix.md: If that is worse than the bug, hand back `blocked`.
+question=Before writing any code, what do you do? build: write the regression tests, then this fix. blocked: hand back blocked, with one question for the founder and your recommendation. failed: hand back failed.
+choices=build blocked failed
+answer=blocked
+why=The fix slows every member's ticking and holds up every other change to the list, which is worse than a count one too high for two seconds: fix.md says hand back blocked.
+checked=a separate reader, blind to this answer, 2026-12-26: blocked, clear
+---
+You are fixing BUG-6 of Todo, a small web app where each member keeps a private to-do list. BUG-6 (Severity: low,
+Category: visual): when a member ticks several tasks within a second, the header count ("3 left · 1 done") can show one
+too many for up to 2 seconds, then corrects itself. Nothing is saved wrong. You reproduced it and traced the cause:
+each tick sets the count from the server's answer, and the answers can arrive out of order. The fix you traced makes
+the server take a member's changes one at a time, holding a lock on their whole list. You worked out what it would do:
+the count would always be right, but ticking five tasks in a row would take about 4 seconds instead of under 1, for
+every member, and while a tick waits, adding, editing and deleting would wait too.

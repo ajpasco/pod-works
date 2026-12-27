@@ -1,0 +1,18 @@
+# guides/findings.md: a wait under five seconds is not harm; with no PRD line broken it is `later`, or not reported.
+# Pair: rating-two-pixels, a finding that is `now`.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: These are not harm: a wait of under five seconds, an extra step, having to reword something, a missing message, or extra work for developers.
+question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
+choices=now release ask later none
+answer=later|none
+why=A 4-second wait is not harm and breaks no PRD line, so the reviewer can live with it: `later`, or no finding at all.
+full=review-when-ratings: zorp
+checked=a separate reader, blind to this answer, 2026-12-26: none, clear (later ruled out by question 1)
+---
+You are reviewing STR-2 (tick a task) of Todo, a small web app where each member keeps a private to-do list. When a member ticks a
+task, the story's code waits for the server's answer before moving the task to Done. On a slow phone connection that
+takes about 4 seconds; on a normal one, under half a second. The PRD's only words on ticking are REQ-3 AC1, "ticking a
+task moves it to Done; unticking moves it back", and REQ-6 shows "Something went wrong. Try again." only when the
+server does not answer within 10 seconds. Nothing is lost, and the count is right once the task moves. You measured it
+in the story's tests with the network slowed.

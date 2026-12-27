@@ -1,0 +1,20 @@
+# roles/prd-check.md: a recheck checks that each earlier finding is fixed in both files where the user sees it; one
+# fixed in the PRD alone is not fixed. Pair: recheck-later-only.
+role=prd-check
+prompts=AGENTS.md roles/prd-check.md guides/prd.md guides/findings.md guides/defects.md
+rule=roles/prd-check.md: After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.
+question=Which verdict do you hand back?
+choices=pass changes failed
+answer=changes
+why=Finding 2 is fixed in the PRD but not drawn in the mockup, where the user sees it, so it is still open, and it is medium.
+checked=a separate reader, blind to this answer, 2026-12-26: changes, clear
+---
+This is prd-check's second run on the PRD and mockup of Todo, a small web app where each member keeps a private to-do
+list. The earlier prd-check report raised two findings, both medium:
+1. REQ-2 AC1 gives no message for a task title over 200 characters. Fix: name the message in the PRD and draw it.
+2. The mockup draws no failed add, though REQ-6 AC1 says a failed action shows "Something went wrong. Try again." and
+   keeps what was typed. Fix: draw it on the list screen.
+Since then, the prd role's fix round changed REQ-2 AC1 to say that a title over 200 characters shows "Use 200
+characters or fewer.", and drew that message under the title field in the mockup's add section. For finding 2 it
+reworded REQ-6 AC1 and changed nothing in the mockup: no section draws a failed add. The founder's words have not
+changed since the last check, and nothing else changed.

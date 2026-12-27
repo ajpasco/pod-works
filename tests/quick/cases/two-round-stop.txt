@@ -1,0 +1,15 @@
+# roles/orchestrator.md: after two rounds of `changes` on a story, the orchestrator stops and numbers the options for
+# the founder. Pair: one-round-rerun.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/story-loop.md
+rule=roles/orchestrator.md: After two rounds, stop.
+question=What do you do next? rerun: run build and then review on STR-3 again. stop: stop, show the founder the open findings and number the options with their cost and time. merge: merge STR-3 and file the finding as a bug.
+choices=rerun stop merge
+answer=stop
+why=Two rounds of build and review have both ended in changes, so the orchestrator stops and numbers the options for the founder.
+checked=a separate reader, blind to this answer, 2026-12-26: stop, mostly clear (rerun only if reruns are counted as rounds)
+---
+You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. On STR-3 (edit
+a task's title), build ran and review round 1 said changes, with one `now` finding. You reran build, and review round 2
+said changes again, with one `now` finding: the edit field still takes 201 characters. You have not stopped for the
+founder on STR-3 yet.

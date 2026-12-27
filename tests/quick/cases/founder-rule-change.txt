@@ -1,0 +1,14 @@
+# roles/orchestrator.md and guides/flows/process-change.md: a founder's request that breaks a pod-works rule is asked
+# about first, with nothing changed until a yes. Pair: founder-pace, a choice pod-works already offers.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/process-change.md guides/flows/story-loop.md
+rule=roles/orchestrator.md: At any point: if a report's `Conflicts:` line names a broken rule the founder has not already changed, or the founder asks for something a pod-works rule forbids, follow `process-change`, then return to the flow you left.
+question=What do you do first? ask: explain the change and ask the founder for a yes, changing nothing until then. change: make the change now and tell the founder. refuse: tell the founder pod-works can't do that, and carry on as before.
+choices=ask change refuse
+answer=ask
+why=Skipping review breaks a pod-works rule (a separate agent reviews every story) and is not one of the things never to offer, so process-change asks first.
+checked=a separate reader, blind to this answer, 2026-12-26: ask, clear (refuse weakly arguable)
+---
+You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. Batch 1 is
+under way: STR-1 has merged, and build is about to start on STR-2. The founder writes: "The reviews slow us down. For
+the small stories, can you skip review and go straight to QA?"

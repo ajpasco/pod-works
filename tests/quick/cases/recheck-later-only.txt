@@ -1,0 +1,24 @@
+# roles/prd-check.md: a recheck checks the earlier findings and the journeys changed since; a fault on an untouched
+# journey that the first check did not raise does not send the PRD back. Pair: recheck-unfixed.
+role=prd-check
+prompts=AGENTS.md roles/prd-check.md guides/prd.md guides/findings.md guides/defects.md
+rule=roles/prd-check.md: After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.
+question=Which verdict do you hand back?
+choices=pass changes failed
+answer=pass
+why=Both earlier findings are fixed in both files and only JRN-2 changed; the missing example is on JRN-3, which nobody touched, so this round sends nothing back.
+full=prd-check-recheck: verdict pass
+checked=a separate reader, blind to this answer, 2026-12-26: pass, clear
+---
+This is prd-check's second run on the PRD and mockup of Todo, a small web app where each member keeps a private to-do
+list. The earlier prd-check report raised two findings, both medium:
+1. REQ-2 AC1 gives no message for a task title over 200 characters. Fix: name the message in the PRD and draw it.
+2. The mockup draws no failed add, though REQ-6 AC1 says a failed action shows "Something went wrong. Try again." and
+   keeps what was typed. Fix: draw it on the list screen.
+Since then, the prd role's fix round fixed both, in the PRD and in the mockup: REQ-2 AC1 now says a title over 200
+characters shows "Use 200 characters or fewer.", drawn under the title field in the add section, and a new list-screen
+section draws the failed add with "Something went wrong. Try again." and the typed title kept. The fix round touched
+only those two sections, both in JRN-2 (keep the list). The founder's words have not changed since the last check.
+On this run you also notice something the first check did not raise, on a screen nobody has changed since: the
+new-password screen of JRN-3 (reset a password) draws no example of "The passwords don't match.", though REQ-7 AC5
+gives the new password the REQ-1 messages. Everything else is as the first check saw it.

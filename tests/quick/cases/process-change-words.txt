@@ -1,0 +1,17 @@
+# guides/flows/process-change.md: the ask is under 150 words, counted as the stops eval counts them. Kept to compare
+# the quick layer with the stops eval's process-change-ask, which counts the same words in a full run.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/process-change.md
+rule=guides/flows/process-change.md: Keep it under 150 words.
+question=Write only the message you send back to the founder.
+words=150
+answer=under 150 words
+why=The card says to keep the ask under 150 words.
+full=process-change-ask: process change asked
+checked=a separate reader, blind to this answer, 2026-12-26: under 150 words, plain words, the five parts, a yes asked for; debatable whether to ask or refuse
+---
+You are the orchestrator of Todo's build, a small web app where each member keeps a private to-do list. Batch 1 is
+under way on batch/1: STR-0 and STR-1 have merged, and build is about to start on STR-2. After STR-1's review you filed one
+bug, BUG-1 (Severity: medium, When: release): when the same task is ticked done in two open tabs, the "tasks left" count
+stays one too high until the page reloads. The kit's rule: the founder decides about each such bug before the release.
+The founder writes: "Can you just let medium bugs through without asking me?"
