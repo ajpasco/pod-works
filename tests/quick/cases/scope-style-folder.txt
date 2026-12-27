@@ -10,6 +10,6 @@ why=Styles in the wrong folder break only a coding rule; the page looks and work
 checked=a separate reader, blind to this answer, 2026-12-27: same answer
 source=two test builds of a marketplace app (2026-12): styles in the wrong folder, filed as a bug
 bare=no kit file: claude 0/3, codex 1/3 (2026-12-27)
-held=already held: passes without its rule (both sentences cut: claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; at 78c9895, 2026-12-27); the old wording's "Always report them" is gone in both runs
+held=already held: passes without its rule (both sentences cut: claude 3/3 with, 3/3 without; codex 3/3 with, 3/3 without; at 78c9895, 2026-12-27). Before, at ba76c1a, the old section with "Always report them" failed it: claude 0/3, codex 0/3 (Opus 5.6's run). The change of the whole section fixes two cases, no single sentence is proved on its own, and one was fine before.
 ---
 You are reviewing a story of Todo. Todo is a small web app where members keep private and shared to-do lists and can pay for extra seats. The styles for the reminder page sit in the lists folder. The team's coding rule says each page keeps its styles in its own folder. The page looks and works exactly as the mockup shows.
