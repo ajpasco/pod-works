@@ -750,6 +750,21 @@ check(f"{NAMES}: the fixture keeps the five faults", ("Email or password is wron
       'always shows "If that email has an account' in old_prd, "<a " not in old["reset-email"],
       "Type a task first." in old["list-empty"], "prefers-color-scheme" not in old_mockup), (True,) * 5)
 
+# prd-check-low-only's fixture fix of 2026-12-26 (prd-check-recheck borrows it): the five faults Codex named are gone,
+# each error state has its own section, every section has its two screenshots, and a low finding is left on purpose:
+# no hover state is drawn.
+low = cases / "prd-check-low-only/files"
+mockup, prd_text = (low / "docs/mockup.html").read_text(), (low / "docs/prd.md").read_text()
+new = sections(mockup)
+shots = {p.name for p in (low / ".pod/screenshots/prd").glob("*.png")}
+check("prd-check-low-only: the five faults fixed", (
+      "<a " in new["reset-email"], "error" not in new["sign-in"] and "Email or password is wrong." in new.get("sign-in-error", ""),
+      "Type a task first." not in new["list-empty"] and "Type a task first." in new.get("add-error", ""),
+      "always shows" not in prd_text and "the REQ-6 message instead" in prd_text and "never reveals which emails have accounts" in prd_text,
+      "@media (prefers-color-scheme:dark)" in mockup), (True,) * 5)
+check("prd-check-low-only: a screenshot of every section at 390 and 1280", shots, {f"{s}-{w}.png" for s in new for w in (390, 1280)})
+check("prd-check-low-only: hover is still not drawn, the low left on purpose", ":hover" in mockup, False)
+
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()
 for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan")]:
