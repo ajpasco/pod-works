@@ -219,6 +219,7 @@ tests/quick/run.sh --all                      # every case, 3 runs on Claude and
 tests/quick/run.sh --changed main             # the cases that give a kit file changed since main
 tests/quick/run.sh --all --prove              # also with each case's rule cut out: PROVED or ALREADY HELD
 tests/quick/run.sh <case> --swap '<path>: <sentence>' '<new sentence>'   # try a wording, in the prompt only
+tests/quick/run.sh <case> --bare              # no kit file in the prompt: a pass is common sense, not the kit
 tests/quick/run.sh --all --full <role-eval results> --full tests/role-eval/proofs.txt   # where quick and full differ
 tests/quick/run.sh <case> --show              # the prompt it sends; --dry-run gives the calls and an estimate
 ```

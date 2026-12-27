@@ -8,6 +8,7 @@
 #   Options: --provider claude|codex|both, --runs <n>, --jobs <n> (calls at once, default 8), --ref <commit> (the
 #   prompts' commit, default HEAD), --prove (also with each case's rule cut out: PROVED or ALREADY HELD, a line in
 #   proofs.txt), --swap '<path>: <sentence>' '<new sentence>' (also with that sentence replaced, in the prompt only),
+#   --bare (only with no kit file in the prompt: does the case pass on common sense alone?),
 #   --full <role-eval results dir | proofs.txt> (where quick and known full runs disagree), --show (print the
 #   prompts), --dry-run (the calls and an estimate). It prints each call's pass or fail, cost and time, then a sum.
 #   For the self-test: QUICK_BIN names a stand-in CLI for both providers, QUICK_RESULTS and QUICK_LEDGER move the

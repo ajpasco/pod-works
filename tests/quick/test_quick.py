@@ -2,7 +2,9 @@
 
     python3 -I tests/quick/test_quick.py
 """
+import contextlib
 import importlib.util
+import io
 import json
 import subprocess
 import tempfile
@@ -107,6 +109,19 @@ check("files before the situation", text.index("roles/review.md") < text.index("
 words_case = dict(case, choices="", words="150", answer="under 150 words")
 check("a words case asks for no JSON", "JSON" in qk.build(words_case, files), False)
 check("an orchestrator case", "You are the orchestrator" in qk.build(dict(case, role="orchestrator"), files), True)
+check("the files' line", text.startswith("You are the `review` role in pod-works, a kit in which AI roles build an app "
+                                         "for a founder who doesn't code. Your instructions are these files from the "
+                                         "kit:\n\n<file"), True)
+
+# --bare: no kit file and no word of instructions; the role's line, the situation, the question and the form stay.
+bare = qk.build(case, {})
+check("bare has no file", "<file" in bare or "instructions" in bare, False)
+for part in ("You are the `review` role in pod-works", "Decide as you think right.", "<situation>\nA button is blue",
+             "What is its When:?", 'in this form: {"answer"'):
+    check(f"bare prompt has {part[:30]!r}", part in bare, True)
+with contextlib.redirect_stderr(io.StringIO()):
+    check("bare with a swap refused", raises("bare with a swap", SystemExit, qk.main, [
+        "taste", "--bare", "--swap", "a", "b", "--results", str(scratch / "r")]), "2")
 
 # Grading: the last JSON object holding "answer", in any case, among the accepted; no answer is no result.
 check("pass", qk.grade(case, 'Thinking.\n{"answer": "Later"}')[0], "pass")

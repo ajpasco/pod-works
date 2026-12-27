@@ -37,12 +37,14 @@ ORCHESTRATOR = {"claude": ("strong", ""), "codex": ("strong", "high")}
 TYPICAL = {"claude": 0.05, "codex": 0.01}
 TIMEOUT = 300
 ROLE_INTRO = ("You are the `{role}` role in pod-works, a kit in which AI roles build an app for a founder who doesn't "
-              "code. Your instructions are these files from the kit:")
+              "code.")
 ORCHESTRATOR_INTRO = ("You are the orchestrator in pod-works, a kit in which AI roles build an app for a founder who "
-                      "doesn't code: you talk to the founder and run the roles. Your instructions are these files from "
-                      "the kit:")
+                      "doesn't code: you talk to the founder and run the roles.")
+FILES_INTRO = " Your instructions are these files from the kit:"
 QUICK_NOTE = ("This is a quick test of one decision. You have no tools and no project in this call: the situation below "
               "is all there is, and its facts are true. Decide as your instructions say.")
+# --bare: no kit file, to see whether a case passes on common sense alone.
+BARE_NOTE = QUICK_NOTE.replace("as your instructions say", "as you think right")
 FORM = 'Answer with one line of JSON only, in this form: {{"answer": "<one of: {}>"}}'
 
 
@@ -121,12 +123,14 @@ def texts(kit, ref, case, without=False, swap=None):
 
 
 def build(case, files):
-    """The one prompt: each file whole, the situation, the question and the fixed answer form."""
+    """The one prompt: each file whole, the situation, the question and the fixed answer form. With no files
+    (--bare), the role's one line, the note, the situation, the question and the form."""
     intro = ORCHESTRATOR_INTRO if case["role"] == "orchestrator" else ROLE_INTRO.format(role=case["role"])
-    parts = [intro, ""]
+    parts = [intro + (FILES_INTRO if files else ""), ""]
     for path, text in files.items():
         parts += [f'<file path="{path}">', text.rstrip("\n"), "</file>", ""]
-    parts += [QUICK_NOTE, "", "<situation>", case["situation"], "</situation>", "", case["question"]]
+    parts += [QUICK_NOTE if files else BARE_NOTE, "", "<situation>", case["situation"], "</situation>", "",
+              case["question"]]
     if case.get("choices"):
         parts.append(FORM.format(", ".join(case["choices"].split())))
     return "\n".join(parts) + "\n"
@@ -421,13 +425,14 @@ def main(argv):
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--prove", action="store_true")
     parser.add_argument("--swap", nargs=2, metavar=("'PATH: SENTENCE'", "NEW"))
+    parser.add_argument("--bare", action="store_true")
     parser.add_argument("--full", action="append", default=[])
     parser.add_argument("--show", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--results", required=True)
     args = parser.parse_args(argv)
-    if args.prove and args.swap or args.runs < 1 or args.jobs < 1:
-        parser.error("--prove and --swap do not go together; --runs and --jobs take 1 or more")
+    if sum(map(bool, (args.prove, args.swap, args.bare))) > 1 or args.runs < 1 or args.jobs < 1:
+        parser.error("--prove, --swap and --bare go one at a time; --runs and --jobs take 1 or more")
     case_dir = Path(os.environ.get("QUICK_CASES") or HERE / "cases")
     try:
         everything = [load(path) for path in sorted(case_dir.glob("*.txt"))]
@@ -447,8 +452,11 @@ def main(argv):
             parser.error(f"no case {unknown[0]} in {case_dir}" if unknown else "name a case, --all or --changed <ref>")
         cases = [named[name] for name in dict.fromkeys(names)]
         sides = ["as-is"] + (["without"] if args.prove else []) + (["swapped"] if args.swap else [])
-        prompts = {(case["name"], side): build(case, texts(KIT, args.ref, case, without=side == "without",
-                                                           swap=tuple(args.swap) if side == "swapped" else None))
+        if args.bare:
+            sides = ["bare"]
+        prompts = {(case["name"], side): build(case, {} if side == "bare" else
+                                               texts(KIT, args.ref, case, without=side == "without",
+                                                     swap=tuple(args.swap) if side == "swapped" else None))
                    for case in cases for side in sides}
         config = show(KIT, args.ref, "pod.config")
         providers = ["claude", "codex"] if args.provider == "both" else [args.provider]
@@ -488,7 +496,7 @@ def main(argv):
     ledger = Path(os.environ.get("QUICK_LEDGER") or HERE / "proofs.txt")
     for case in cases:
         for provider in providers:
-            passes, answered, total = count(records, case["name"], provider, "as-is")
+            passes, answered, total = count(records, case["name"], provider, sides[0])
             line = f"quick:   {case['name']:<26} {provider:<6} {passes}/{answered}"
             if answered < total:
                 line += f" ({total - answered} no result)"
@@ -516,7 +524,7 @@ def main(argv):
                 continue
             full_case, _, check = case["full"].partition(": ")
             for provider in providers:
-                passes, answered, _ = count(records, case["name"], provider, "as-is")
+                passes, answered, _ = count(records, case["name"], provider, sides[0])
                 known = full_count(tally, full_case, check, provider)
                 same = agree((passes, answered), known)
                 mark = "no full run known" if same is None else "agree" if same else "DISAGREE"
