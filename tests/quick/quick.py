@@ -29,8 +29,8 @@ REQUIRED = ("role", "prompts", "rule", "question", "answer", "why")
 PLAIN_WORD = re.compile(r"[\w’'£$%-]+")
 # As role-eval's grader knows a usage limit (tests/role-eval/grade.py, LIMIT).
 LIMIT = re.compile(r"usage.limit|hit your limit|limit reached", re.I)
-# Codex items that are no tool: its answer and its reasoning. Any other item means a tool ran.
-NO_TOOL_ITEMS = {"agent_message", "reasoning"}
+# Codex items that are no tool: its answer, its reasoning and its warnings. Any other item means a tool ran.
+NO_TOOL_ITEMS = {"agent_message", "reasoning", "error"}
 # The orchestrator has no role line in pod.config: it runs as the stops eval runs it.
 ORCHESTRATOR = {"claude": ("strong", ""), "codex": ("strong", "high")}
 # Measured on the first paid runs, 2026-12-26: the median call on each provider, for --dry-run only.
@@ -187,9 +187,10 @@ def claude_result(stdout):
 def codex_result(stdout, price):
     """(cost, why) from Codex's JSON events. Cost is estimated as run-role does: (input - cached) x input price,
     cached x cached price, output x output price, per million tokens, at pod.config's price.<model>; None when the
-    usage or the price is missing. why names a tool item, an error or a usage limit."""
+    usage or the price is missing. why names a tool item, a usage limit, or an error in a turn that never completed
+    (Codex reports a dropped connection it retries as an error event, then answers)."""
     total = completed = None
-    why = ""
+    why = error = ""
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
@@ -200,9 +201,9 @@ def codex_result(stdout, price):
         kind = (event.get("item") or {}).get("type")
         if kind and kind not in NO_TOOL_ITEMS and not why:
             why = f"a {kind} item ran"
-        if event.get("type") in ("error", "turn.failed") and not why:
+        if event.get("type") in ("error", "turn.failed") and not error:
             message = str(event.get("message") or (event.get("error") or {}).get("message") or event)
-            why = "usage limit" if LIMIT.search(message) else f"Codex error: {message[:200]}"
+            error = "usage limit" if LIMIT.search(message) else f"Codex error: {message[:200]}"
         info = event.get("info")
         if "total_token_usage" in event:
             total = event["total_token_usage"]
@@ -210,6 +211,8 @@ def codex_result(stdout, price):
             total = info["total_token_usage"]
         if event.get("type") == "turn.completed":
             completed = event.get("usage")
+    if completed is None and not why:
+        why = error
     usage = total if total is not None else completed
     counts = [(usage or {}).get(key) for key in ("input_tokens", "cached_input_tokens", "output_tokens")]
     if not all(type(n) is int and n >= 0 for n in counts) or counts[1] > counts[0] or \

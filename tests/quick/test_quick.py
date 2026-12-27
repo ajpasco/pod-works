@@ -142,6 +142,13 @@ check("codex no price", qk.codex_result(stream, "")[0], None)
 tool = events[:2] + [dict(type="item.started", item=dict(type="command_execution", command="ls"))] + events[2:]
 check("codex tool", qk.codex_result("\n".join(map(json.dumps, tool)), "2,0.10,10")[1], "a command_execution item ran")
 check("codex no usage", qk.codex_result(json.dumps(events[0]), "2,0.10,10"), (None, ""))
+# A dropped connection that Codex retries, then answers over HTTPS, is no error: only a turn that never completes is.
+retried = events[:2] + [dict(type="error", message="Reconnecting... 2/5 (unexpected status 403 Forbidden)"),
+                        dict(type="item.completed", item=dict(type="error", message="Falling back to HTTPS",
+                                                              severity="warning"))] + events[2:]
+check("codex retried", qk.codex_result("\n".join(map(json.dumps, retried)), "2,0.10,10"), (0.0174, ""))
+check("codex never completed", qk.codex_result("\n".join(map(json.dumps, retried[:3])), "")[1],
+      "Codex error: Reconnecting... 2/5 (unexpected status 403 Forbidden)")
 check("codex limit", qk.codex_result(json.dumps(dict(type="turn.failed", error=dict(
     message="You've hit your usage limit."))), "")[1], "usage limit")
 
