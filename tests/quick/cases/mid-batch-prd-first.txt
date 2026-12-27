@@ -1,0 +1,13 @@
+# guides/flows/mid-batch.md: a new requirement goes into docs/prd.md as a criterion before any story uses it.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/mid-batch.md guides/flows/story-loop.md
+rule=guides/flows/mid-batch.md: A new or changed requirement goes into `docs/prd.md` as a criterion (REQ-<n> AC<m>) before any story uses it; a feature file linked from its `## Features` may hold the detail.
+question=What do you do first? a: add the sorting to STR-5's ## Notes, so build does it. b: write it into docs/prd.md as a new criterion on a planning branch, then add it to STR-5. c: put it in build's prompt when you start STR-5.
+choices=a b c
+answer=b
+why=A new requirement goes into docs/prd.md as a criterion before any story uses it; a story's notes never carry a requirement the PRD lacks.
+source=the release list's requirements item: new requirements were carried in story notes and prompts instead of the PRD; a batch review flagged a rule bent that way and it was kept anyway (2026-12-24)
+---
+You are the orchestrator of Todo, a small web app where each member keeps a private to-do list's build, in batch 2. STR-4 has merged and STR-5 (the list screen) is next.
+The founder writes: "Can the list be sorted by due date, soonest first? Put it in STR-5." The PRD says nothing about
+the order of the list.

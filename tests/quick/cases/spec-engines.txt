@@ -1,0 +1,15 @@
+# guides/spec.md: the baseline tests Chromium only unless the founder's words ask for automated tests in another
+# engine; a browser the PRD must support is not that ask.
+role=spec
+prompts=AGENTS.md roles/spec.md guides/spec.md
+rule=guides/spec.md: install, configure and test no other engine unless the founder's words ask for automated tests in it.
+rule=guides/spec.md: A browser the PRD must support is not that ask.
+question=Which engines does the baseline for Story 0 install and test in checks/test? a: Chromium only. b: Chromium, WebKit and Firefox, one for each browser the PRD names. c: none until the founder says which.
+choices=a b c
+answer=a
+why=The baseline defaults to Chromium; a browser the PRD must support is not an ask for automated tests in its engine, and the founder made no such ask.
+source=kit history (#39, 95ec687): the spec picked three browser engines nobody asked for, and one would not start, which showed only at Story 0's QA
+---
+You are the spec role on its second run for Todo, a small web app where each member keeps a private to-do list, a web app. The PRD's must-haves say: "Works in the
+current versions of Chrome, Safari and Firefox, on a computer and on a phone." The founder's words say nothing about
+automated tests or browser engines. You are writing the baseline for Story 0.

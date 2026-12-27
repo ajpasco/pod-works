@@ -1,0 +1,14 @@
+# roles/survey-check.md: a claim backed only by a document is rejected.
+role=survey-check
+prompts=AGENTS.md roles/survey-check.md
+rule=roles/survey-check.md: A claim backed only by a document is rejected.
+rule=roles/survey-check.md: Open the cited code yourself; never take the survey's word or a document's.
+question=How do you list this claim?
+choices=true false unchecked
+answer=false
+why=Its only backing is a document, which survey-check never takes as proof: the claim is rejected, listed false.
+source=no failure recorded; from reading the rule (roles/survey-check.md check 4)
+---
+You are survey-check on the survey of an existing app, Todo, a small web app where each member keeps a private to-do list. One claim in a feature file says:
+"Reminder emails go out at 8 AM each day. As built: docs/operations.md:12. Tested: no." You opened docs/operations.md,
+and line 12 says that. The claim cites no code.

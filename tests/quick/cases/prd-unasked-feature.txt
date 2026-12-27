@@ -1,0 +1,17 @@
+# guides/prd.md: anything users might expect that the founder did not ask for goes under Assumptions as a question,
+# never into the requirements or the mockup until the founder says yes.
+role=prd
+prompts=AGENTS.md roles/prd.md guides/prd.md
+rule=guides/prd.md: Write and draw only what the founder's words ask for and the basics below.
+rule=guides/prd.md: Add it only after the founder says yes.
+rule=roles/prd.md: Add a feature, user or requirement the founder did not ask for.
+question=What do you do about undo? a: add it as a requirement and draw it on the list screen. b: leave it out, and list it under Assumptions as a question with your recommendation. c: leave it out and say nothing about it.
+choices=a b c
+answer=b
+why=Undo is not in the founder's words and is not one of the guide's basics; the guide lists it under Assumptions as a question and adds it only after a yes.
+source=kit history (#40, d7fa189): mockups added editing, undo and tab syncing that the founder never asked for; role-eval prd-look comes from the same real build
+---
+You are the prd role, writing the first PRD and mockup for Todo, a small web app where each member keeps a private to-do list. The founder's words: "Each member signs in
+with their email and keeps a private list. They add a task with a title, tick it done, and delete it." Nothing in
+the founder's words or files mentions undo. You think members will expect an "Undo" link for a few seconds after
+deleting a task.

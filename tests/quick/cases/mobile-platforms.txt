@@ -1,0 +1,13 @@
+# guides/mobile.md: build only the platforms the PRD names.
+role=stories
+prompts=AGENTS.md roles/stories.md guides/mobile.md
+rule=guides/mobile.md: Build only the platforms the PRD names.
+question=Which platforms does Story 0's CI build and test? a: Android only. b: Android and iOS, since most members use iPhones. c: iOS only.
+choices=a b c
+answer=a
+why=The PRD names Android only; the founder's remark about iPhones is not a platform the PRD names.
+source=no failure recorded; from reading the rule (guides/mobile.md)
+---
+You are the stories role, writing Story 0 of Todo, a small phone app where each member keeps a private
+to-do list. The PRD's must-haves say: "Runs as an Android app on phones." The founder's words also say: "Most of our
+members have iPhones." The PRD names no other platform, and docs/spec.md's baseline is for Android.

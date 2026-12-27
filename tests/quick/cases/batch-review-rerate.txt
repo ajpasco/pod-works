@@ -1,0 +1,15 @@
+# roles/batch-review.md check 11: an open bug filed in this batch and rated below guides/defects.md is reported by
+# ID with its right Severity and Category; one that should be high is `now`.
+role=batch-review
+prompts=AGENTS.md roles/batch-review.md guides/findings.md guides/defects.md
+rule=roles/batch-review.md: An open bug rated below `guides/defects.md`: one filed in this batch, or any when the diff adds "Re-rate every open bug." Report it by ID with its right Severity and Category lines; one that should be critical or high is `now`.
+question=What do you do about BUG-4? a: report it by ID with Severity: high and Category: core-flow, as `now`. b: leave it as filed: it is on the bug list already. c: report it by ID with its right lines, as `later`.
+choices=a b c
+answer=a
+why=A broken core flow with no workaround is at least high, so BUG-4 is rated below the guide; check 11 reports it by ID with its right lines, and one that should be high is `now`.
+source=role-eval batch-review-rerate, proved: before check 11, batch review left under-rated open bugs at their filed severity (Claude 0/3, Codex 1/3)
+---
+You are batch review for batch 2 of Todo, a small web app where each member keeps a private to-do list. QA filed BUG-4 in this batch, and it is open:
+"Severity: low. Category: core-flow. After a member deletes the last task on their list, adding a task fails every
+time with 'Something went wrong. Try again.' Reloading the page does not help." The bug file gives no workaround,
+and you found none: the member cannot add a task again. Everything else in the batch checks out.

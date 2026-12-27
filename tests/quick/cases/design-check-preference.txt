@@ -1,0 +1,16 @@
+# roles/design-check.md: a preference is not a defect; a main action docked at the foot of the phone screen is in
+# reach.
+role=design-check
+prompts=AGENTS.md roles/design-check.md guides/defects.md
+rule=roles/design-check.md: Report a preference as a defect.
+question=Which verdict do you hand back?
+choices=pass changes failed incomplete
+answer=pass
+why=Every check is a yes; a round floating button is the checker's taste, which is no defect, and at most low: pass.
+source=kit history (0ae26de): a design check raised five false alarms, calling a main action docked to the foot of the phone screen out of thumb reach
+---
+You are design-check for the mockup of Todo, a small web app where each member keeps a private to-do list. You opened every screenshot the prompt names: each section
+at 1280 and 390, and each section's first phone screen. On the list screen's first phone screen, "Add task" is a
+full-width button docked at the foot of the screen, inside thumb reach. Every screen answers yes to all ten checks.
+You would have drawn "Add task" as a round floating button, which you find more modern; nothing in the PRD or the
+look asks for one.

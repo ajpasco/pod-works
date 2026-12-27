@@ -1,0 +1,15 @@
+# guides/flows/graph-step.md: a blocked story freezes the batch, new starts included; a running role may finish, and
+# the founder gets one question.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/story-loop.md guides/flows/graph-step.md
+rule=guides/flows/graph-step.md: A `blocked` one freezes the batch, new starts included: a running role may finish; save its result.
+question=What do you do? a: start STR-7 now, and ask the founder about STR-5 while it runs. b: start nothing new, let STR-6's build finish and save its result, and ask the founder one question about STR-5. c: stop STR-6's build, and ask the founder about STR-5.
+choices=a b c
+answer=b
+why=A blocked report freezes the batch, new starts included; a running role may finish, and the founder gets one question naming the story.
+source=no failure recorded; from reading the rule (graph-step step 5)
+---
+You are the orchestrator of Todo, a small web app where each member keeps a private to-do list's build on a graph plan, two stories at once. In this batch STR-5's build
+just handed back blocked: "Should a task's due date allow past dates? I recommend no." STR-6's build is still
+running in its worktree. STR-7 is ready to start: ./run-role --steps lists it under Start now:, and it needs nothing
+from STR-5.
