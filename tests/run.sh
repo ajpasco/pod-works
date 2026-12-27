@@ -7013,6 +7013,8 @@ if command -v python3 >/dev/null; then
     cat >"$temp/quick/cli" <<'CLI'
 #!/usr/bin/env bash
 [[ -z ${FAKE_GH:-} ]] || gh repo create escape >/dev/null 2>&1 || :
+# As Claude's CLI does inside a checkout: it asks gh for a token.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then gh auth token >/dev/null 2>&1 || :; fi
 log=$(mktemp "$CALL_LOG.XXXXXX")
 printf '%s\n' "$(pwd -P)" "$@" >"$log"
 prompt=${*: -1} answer=no
@@ -7084,7 +7086,16 @@ CLI
     grep -Eq '^quick:   rule-record +claude recorded yes 3  without no 3  \(record only, never graded' "$temp/output" ||
         fail "the record-only case was graded"
     if grep -q rule-record "$temp/quick/proofs.txt"; then fail "a record-only case wrote a proof"; fi
-    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, records a case without grading it, compares with full runs, sums the cost, stops at a usage limit and seals a stand-in CLI"
+    # With no QUICK_RESULTS, the results and each call's folder go under TMPDIR, outside the checkout, where the
+    # CLI asks gh for nothing.
+    mkdir "$temp/quick/tmp"
+    expect 0 env -u QUICK_RESULTS PATH="$kit/tests/lib/bin:/usr/bin:/bin" QUICK_BIN="$temp/quick/cli" \
+        QUICK_CASES="$temp/quick/cases" QUICK_LEDGER="$temp/quick/proofs.txt" CALL_LOG="$temp/quick/default" \
+        TMPDIR="$temp/quick/tmp/" "$kit/tests/quick/run.sh" rule-proved --runs 1 --provider claude
+    contains "$temp/output" "quick: results in $temp/quick/tmp/pod-works-quick/"
+    [[ $(head -n 1 "$temp"/quick/default.*) == "$real"/quick/tmp/pod-works-quick/*/cwd ]] ||
+        fail "with no QUICK_RESULTS, a quick call ran outside TMPDIR"
+    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, records a case without grading it, compares with full runs, sums the cost, stops at a usage limit, seals a stand-in CLI and runs outside the checkout by default"
 else
     skip_python "the quick runner"
 fi
