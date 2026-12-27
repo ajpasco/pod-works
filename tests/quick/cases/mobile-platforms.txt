@@ -10,7 +10,7 @@ why=The PRD names Android only; a story adds nothing the PRD does not ask for, s
 checked=a separate reader, blind to this answer, 2026-12-27: a, debatable against c; both are accepted
 source=no failure recorded; from reading the rule (guides/mobile.md)
 bare=no kit file: claude 3/3, codex 0/3 (2026-12-27)
-held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; all cases at 307d751, 2026-12-27)
 ---
 You are the stories role, writing Story 0 of Todo, a small phone app where each member keeps a private
 to-do list. The PRD's must-haves say: "Runs as an Android app on phones." The founder's words say: "Most of our

@@ -13,6 +13,7 @@ why=Every earlier finding is fixed in both files, and the fix round caused none 
 full=prd-check-recheck: verdict pass
 checked=a separate reader, blind to this answer, 2026-12-26: changes on today's wording, debatable: pass if the recheck excludes faults the first check saw; the author keeps pass, the full case's answer, as the candidate wording aims at
 bare=no kit file: claude 0/3, codex 3/3 (2026-12-27)
+held=split (claude 0/3 with, 0/3 without, NOT PROVED; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27)
 ---
 This is prd-check's second run on the PRD and mockup of Todo, a small web app where each member keeps a private to-do
 list. The earlier prd-check report raised twelve findings, nine medium and three low: missing field messages, an

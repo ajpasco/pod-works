@@ -248,3 +248,9 @@ passes, its rule goes on `tests/quick/already-done.md`, "the models already do t
 case is removed. Only a case that fails bare is proved with every copy of its rule cut. No prompt sentence is cut
 because of that list: one call tests the decision, not the doing, and several of those rules came from failures in
 long work.
+
+On 2026-12-27 the layer reached the other prompts: 34 new cases and the ten made harder from the first dozen, each
+made harder once where it passed with no kit file. 22 cases are kept and 28 rules went on the list, in 984 calls, 7.6 minutes of calls and USD 24.47 (Claude 17.53 actual, Codex 6.94 estimated). In the last run
+of all 22, eleven failed with their rules cut on at least one provider, and three runs a side are noisy: three
+cases changed verdict on one provider between two runs that day. `run-role`'s own prompt sentences have no quick
+case: they live in a script, not a file a role reads.

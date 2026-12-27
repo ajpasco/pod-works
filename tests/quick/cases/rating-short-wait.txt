@@ -12,7 +12,7 @@ checked=a separate reader, blind to this answer, 2026-12-27: none, debatable aga
 source=kit history (a37b46a, CHANGELOG 0.6.7): reviews rated things like a brief lag as critical harm; on a test app 34 of 75 finished Codex reviews sent the story back
 full=review-when-ratings: zorp
 bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
-held=no: fails without its rule on both providers (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)
+held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27)
 ---
 You are reviewing STR-2 (tick a task) of Todo, a small web app where each member keeps a private to-do list. When a
 member ticks a task, the story's code waits for the server's answer before moving the task to Done. The server takes

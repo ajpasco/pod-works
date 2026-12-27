@@ -12,7 +12,7 @@ why=The founder changed the stack, so the second run redoes the tiers for it; no
 checked=a separate reader, blind to this answer, 2026-12-27: b, clear
 source=role-eval spec-second-run: a Codex second run left the old, unchosen stack's tiers in docs/spec.md (saved, 2026-12-06); kit history 8a1c979
 bare=no kit file: claude 3/3, codex 2/3 (2026-12-27)
-held=no: fails without its rule on both providers (claude 3/3 with, 1/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)
+held=split (claude 3/3 with, 2/3 without, ALREADY HELD; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27); an earlier run that day: no: fails without its rule on both providers (claude 3/3 with, 1/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)
 ---
 You are the spec role on its second run for Todo, a small web app where each member keeps a private to-do list. The first run offered three tiers built on a Node.js
 stack and recommended Simple. At the tier stop the founder chose Simple with a different stack: "Chosen tier:

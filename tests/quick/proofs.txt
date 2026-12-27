@@ -68,3 +68,45 @@
 2026-12-27  spec-second-run-same-stack  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.3372
 2026-12-27  spec-engines-founder-asks  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.7680
 2026-12-27  spec-engines-founder-asks  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2671
+2026-12-27  build-test-against-prd  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.0728
+2026-12-27  build-test-against-prd  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0619
+2026-12-27  build-wrong-test  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.1036
+2026-12-27  build-wrong-test  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 2/3  without 1/3  NOT PROVED  $0.0784
+2026-12-27  defects-signout-screen  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 2/3  ALREADY HELD  $0.1720
+2026-12-27  defects-signout-screen  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0805
+2026-12-27  founder-rule-change  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0922
+2026-12-27  founder-rule-change  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0761
+2026-12-27  github-name-taken  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0823
+2026-12-27  github-name-taken  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0772
+2026-12-27  graph-step-blocked  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0716
+2026-12-27  graph-step-blocked  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0697
+2026-12-27  mobile-platforms  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0812
+2026-12-27  mobile-platforms  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0737
+2026-12-27  mockup-check-no-browser  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0748
+2026-12-27  mockup-check-no-browser  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0679
+2026-12-27  prd-stop-rerun-cap  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0928
+2026-12-27  prd-stop-rerun-cap  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0773
+2026-12-27  process-change-words  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 0/3  without 0/3  NOT PROVED  $0.3806
+2026-12-27  process-change-words  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1266
+2026-12-27  rating-big-size  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.3116
+2026-12-27  rating-big-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0759
+2026-12-27  rating-short-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.1112
+2026-12-27  rating-short-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0784
+2026-12-27  rating-two-pixels  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.3137
+2026-12-27  rating-two-pixels  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0740
+2026-12-27  recheck-later-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 1/3  PROVED  $0.4907
+2026-12-27  recheck-later-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0882
+2026-12-27  recheck-old-faults  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 0/3  without 0/3  NOT PROVED  $0.4292
+2026-12-27  recheck-old-faults  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1032
+2026-12-27  release-no-word  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0685
+2026-12-27  release-no-word  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0503
+2026-12-27  spec-engines  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.1426
+2026-12-27  spec-engines  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.2734
+2026-12-27  spec-second-run  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 2/3  ALREADY HELD  $0.1795
+2026-12-27  spec-second-run  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.3013
+2026-12-27  stories-stop-findings-paste  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 1/3  PROVED  $0.0817
+2026-12-27  stories-stop-findings-paste  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 1/3  PROVED  $0.0726
+2026-12-27  survey-check-document  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0880
+2026-12-27  survey-check-document  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1221
+2026-12-27  tier-stop-skip-answered  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0719
+2026-12-27  tier-stop-skip-answered  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0903

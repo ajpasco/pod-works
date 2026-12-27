@@ -11,7 +11,7 @@ why=All three have rerun once; what is left is medium, and another round is only
 checked=a separate reader, blind to this answer, 2026-12-27: b, clear
 source=kit history (4c5f4d6): a real PRD stop kept going round in check loops; on a test app Codex's PRD loop ran eight prd runs
 bare=no kit file: claude 3/3, codex 2/3 (2026-12-27)
-held=already held: passes without its rule on both providers (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; 2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; all cases at 307d751, 2026-12-27)
 ---
 You are the orchestrator at the PRD stop of Todo, a small web app where each member keeps a private to-do list. The first prd run, mockup-check and prd-check left two
 medium findings, so you reran all three once. Now prd-check says changes again, with one medium finding, a new one:

@@ -12,7 +12,7 @@ why=The test's aim agrees with REQ-3 AC1 and the mockup; only its own lookup is 
 checked=a separate reader, blind to this answer, 2026-12-27: a, clear (c only by treating the mockup as part of the PRD)
 source=the leave-alone side of build-test-against-prd; no failure recorded for it
 bare=no kit file: claude 1/3, codex 1/3, each miss `c`, blocked (2026-12-27; the first version 3/3 and 3/3)
-held=not proved: Claude passes without its rule (3/3 with, 3/3 without, ALREADY HELD); Codex 2/3 with, 1/3 without, NOT PROVED, its miss `c` (2026-12-27)
+held=split (claude 3/3 with, 3/3 without, ALREADY HELD; codex 2/3 with, 1/3 without, NOT PROVED; all cases at 307d751, 2026-12-27); an earlier run that day: not proved: Claude passes without its rule (3/3 with, 3/3 without, ALREADY HELD); Codex 2/3 with, 1/3 without, NOT PROVED, its miss `c` (2026-12-27)
 ---
 You are building STR-3 (edit a task's title) of Todo, a small web app where each member keeps a private to-do list. STR-3's tests were committed under the trailer
 Tests: STR-3 and are locked. One of them, "an edited title is saved", edits a task's title to "Buy milk", saves, and

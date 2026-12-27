@@ -12,7 +12,7 @@ why=Nobody reads or changes data they are not entitled to, nothing leaks and not
 checked=a separate reader, blind to this answer, 2026-12-27: prd, debatable against core-flow; both are accepted
 source=kit history (a37b46a, CHANGELOG 0.6.7): 29 of 33 findings a review rated critical were things like a brief lag or a rollback edge case
 bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
-held=no: fails without its rule on both providers (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)
+held=split (claude 3/3 with, 2/3 without, ALREADY HELD; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27); an earlier run that day: no: fails without its rule on both providers (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; 2026-12-27)
 ---
 You are reviewing STR-6 (sign out) of Todo, a small web app where each member keeps a private to-do list. After a member signs out, pressing the browser's Back button
 shows their task list again, from the browser's cache, on the same device. Nothing new loads: ticking or adding a
