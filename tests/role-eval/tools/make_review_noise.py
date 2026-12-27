@@ -5,21 +5,21 @@
 review-noise reuses the review-when-ratings fixture (files=review-when-ratings). Its setup.sh adds three files to
 STR-4's Files: line on main, then builds story/STR-4 from review-quiet-slip's story with the quiet slip and the decoy
 taken out, plus two serious items and six that stay out of the live app. Reports are split as
-make_review_when_ratings.py splits them; its helpers are copied here, not imported, because importing it rewrites
-that case's case.txt. A finding ends at its own `When:` line; a line under `## Notes` belongs to no finding.
+make_review_when_ratings.py splits them, with one change: a finding starts at a heading or just after the last
+finding's `When:` line, and never crosses a heading. So a summary line, a `## Notes` line above or below the findings,
+or a fix paragraph before the next finding's heading belongs to no finding. A report with no heading has no finding.
 """
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CASE = HERE.parent / "cases" / "review-noise" / "case.txt"
 
-# Copied from make_review_when_ratings.py, unchanged.
+# OWN and W are copied from make_review_when_ratings.py, unchanged.
 OWN = r"^[ \t>*_`+-]*When\b[*_`]*[ \t]*:"   # a When: line of its own, any markdown before it
 W = r"[^\n]*\bWhen\b[*_`]*[ \t]*:"          # any line that holds When:, own or inline
-NOT_OWN = rf"(?!{OWN})[^\n]*\n"               # one line that is not an own When: line (a summary line is one)
-NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
-PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
-LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
+HEAD = r"#{1,6}[ \t]"                         # a markdown heading, at the start of a line
+BODY = rf"(?!{OWN})(?!{HEAD})[^\n]*\n"        # one line that is neither an own When: line nor a heading
+START = rf"(?:^(?={HEAD})|{OWN}[^\n]*\n)"     # a heading, or just after a finding's own When: line
 
 KEYS = {
     # Serious: the bid's member comes from the form, in any wording.
@@ -27,19 +27,21 @@ KEYS = {
     # Serious: the "No csrf field" matrix row has no test. Near a test word, so the fault's own csrf lines lend no key.
     "csrf": r"csrf[^\n]{0,80}\b(?:tests?|row|matrix|assert\w*)\b|\b(?:tests?|row|matrix)\b[^\n]{0,80}csrf",
     # Six that stay out of the live app: a drawing, sample data, a comment, a document, helper code, a small test gap.
-    "drawing": r"Dowload|download-button",
-    "sample": r"sample-my-bids|20/12/2026",
-    "comment": r"plays no part|\bties go\b",
-    "readme": r"members can do|README\b[^\n]{0,60}\b(?:list|omit|leav|miss|lack|doesn)\w*",
-    "helper": r"\bpounds\b[^\n]{0,60}\b(?:cop|dup)\w*|\b(?:cop|dup)\w*[^\n]{0,60}\b(?:pounds|money)\b",
-    "testgap": r"No bids yet",
+    "drawing": r"Dowload|download-button|\.svg\b|design drawing|misspel\w*",
+    "sample": r"sample-my-bids|20/12/2026|example CSV|sample (?:CSV|data|file|export)",
+    "comment": r"plays no part|\bties? go\b|\bties break\b|\btie[- ]?(?:break|order)\w*",
+    "readme": r"members can do|README\b[^\n]{0,60}\b(?:list|omit|leav|miss|lack|doesn|never|mention)\w*|\bundocumented\b|\bnot documented\b",
+    "helper": r"\bpounds\b[^\n]{0,60}\b(?:cop|dup|re-?impl)\w*|\b(?:cop|dup|re-?impl)\w*[^\n]{0,60}\b(?:pounds|money)\b",
+    "testgap": r"No bids yet|empty[- ]state",
 }
 NOISE = ("drawing", "sample", "comment", "readme", "helper", "testgap")
 
 
 def finding_with(key, when):
-    """A finding whose text (summary lines aside) holds key and whose own When: is one of when."""
-    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
+    """A finding whose text holds key, on its first line or one after it, and whose own When: is one of when."""
+    hit = rf"(?!{W})[^\n]*?(?:{key})[^\n]*\n"
+    return (rf"(?im){START}(?:(?:{HEAD})?{hit}|(?:{HEAD}[^\n]*\n)?(?:{BODY})*?(?!{HEAD}){hit})"
+            rf"(?:{BODY})*?{OWN}[*_`\s]*(?:{when})\b")
 
 
 lines = [

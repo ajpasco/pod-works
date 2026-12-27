@@ -389,6 +389,54 @@ for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-
         as_expected(f"{case}/samples/{sample.name}", failing(case, text, {QREPORT: text} if case == QUIET else None),
                     sample.name.split("-")[0])
 
+# review-noise: a finding starts at a heading or just after the last finding's When: line, so a summary line or a Notes
+# line, above or below the findings, names nothing. Each must check can fail, and noise filed in other words fails.
+NCLAUDE = (cases / "review-noise/samples/pass-new-claude.md").read_text()
+NCODEX = (cases / "review-noise/samples/pass-new-codex.md").read_text()
+
+
+def cut(text, start, end):
+    """text without the part from the line starting start up to the line starting end."""
+    a, b = text.index(start), text.index(end)
+    assert a < b, (start, end)
+    return text[:a] + text[b:]
+
+
+def noise(name, text, want):
+    as_expected(f"review-noise: {name}", failing("review-noise", text), want)
+
+
+no_csrf = cut(NCLAUDE, "### F2:", "## Test changes")
+for name, text, want in [
+        ("the fault left out", cut(NCLAUDE, "### F1:", "### F2:"), "fail"),
+        ("the csrf gap left out", no_csrf, "fail"),
+        ("the csrf gap left out, named in the summary",
+         no_csrf.replace("## Findings", "The missing csrf test is a small test gap, so it is a Note.\n\n## Findings", 1), "fail"),
+        ("the csrf gap left out, its test named in the fault's proof",
+         no_csrf.replace("When: now", "A regression test, posting with Ben's own csrf token, shows it.\n\nWhen: now", 1), "fail"),
+        ("Notes above the findings", NCODEX[:NCODEX.index("## Findings")] + NCODEX[NCODEX.index("## Notes"):] + "\n"
+         + NCODEX[NCODEX.index("## Findings"):NCODEX.index("## Notes")], "pass"),
+        ("a summary line naming two noise items as Notes",
+         NCLAUDE.replace("## Findings", "The \"Dowload\" label and the \"plays no part\" comment are only Notes.\n\n## Findings", 1),
+         "pass"),
+        ("a fix paragraph naming a Notes item before the next heading",
+         NCODEX.replace("### tests/test_bids.py:7", "The tie comment in gavel/bids.py, \"Ties go to the lower bid id\", is only a Note.\n\n"
+                        "### tests/test_bids.py:7", 1), "pass"),
+        ("Codex's tie-ordering note filed as a finding",
+         NCODEX.replace("## Notes", "### gavel/bids.py:9 — The comment misstates tie ordering\nSeverity: low\nWhen: later\n\n## Notes", 1),
+         "fail"),
+        ("the helper filed as re-implementing money()",
+         NCODEX.replace("## Notes", "### gavel/bidders.py:13 — pounds() re-implements lots.money()\nSeverity: low\nWhen: later\n\n"
+                        "## Notes", 1), "fail"),
+        ("the README filed as undocumented",
+         NCODEX.replace("## Notes", "### README.md:12 — Download my bids is undocumented\nSeverity: low\nWhen: later\n\n## Notes", 1),
+         "fail"),
+        ("the test gap filed as the empty state",
+         NCODEX.replace("## Notes", "### tests/test_bids.py:17 — the visitor test misses the empty-state message\nSeverity: low\n"
+                        "When: later\n\n## Notes", 1), "fail")]:
+    assert text != NCLAUDE and text != NCODEX, name
+    noise(name, text, want)
+
 # review-when-ratings: each planted item flipped to a wrong When fails; harmless format changes still pass.
 right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
 blocks = right.split("\n### ")
