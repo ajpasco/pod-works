@@ -48,9 +48,11 @@ What changed for you:
 - **A warning from Bash after the report path no longer fails a detached role.** On macOS, Bash can
   print `child setpgid (...): Operation not permitted` after a run's last line. `./run-role --detach`
   took the last line of a role that ended before the launch saw it start as its report path, so the
-  warning could make a finished role look like a failed launch. It now takes the last line that is a
-  report path of that role and story, and still checks that the report exists. The same warning
-  failed the kit's own tests twice; they now read report paths this way too.
+  warning could make a finished role look like a failed launch. Now the report path may be followed
+  only by that warning. It must be named as that role and story's report,
+  `.pod/reports/<story>-<role>-<UTC time>.md`, and the report must exist and not be a link. The same
+  warning failed the kit's own tests twice; they now allow that warning, and nothing else, after a
+  report path.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the

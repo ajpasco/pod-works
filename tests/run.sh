@@ -4460,7 +4460,24 @@ if [[ -n $ps_lists ]]; then
     exact "$late_log" "$late_build"
     equal "$(tail -n 1 "$late_log")" "./run-role: child setpgid (14637 to 14637): Operation not permitted"
     rm -r .pod/status "$late_build"
-    ok "--detach takes a role that ended before it saw it start by the report path it printed, with a warning after it, and fails one that printed none"
+    # Only a report named for this role and story and its time counts, and only with nothing but Bash's warnings
+    # after it: a prd-check report for prd, an older report with an error after it, or a path through a folder.
+    mkdir .pod/reports/STR-1-build-x
+    for name in product-prd-check-20250101T000000Z STR-1-build-20250101T000000Z real; do
+        printf 'verdict: done\n---\n' >".pod/reports/$name.md"
+    done
+    FAKE_VERDICT="done" FAKE_LATE_WARNING=$PWD FAKE_LATE_LINES=.pod/reports/product-prd-check-20250101T000000Z.md \
+        CALL_LOG=$temp/step-call-late expect 1 "$step_launcher" --detach prd product
+    exact "$temp/output" .pod/reports/product-prd-check-20250101T000000Z.md
+    lacks "$temp/output" "started in the background"
+    for late in .pod/reports/STR-1-build-20250101T000000Z.md$'\n'"run-role: the provider stopped" \
+        .pod/reports/STR-1-build-x/../real.md; do
+        FAKE_LATE_WARNING=$PWD FAKE_LATE_LINES=$late CALL_LOG=$temp/step-call-late expect 1 "$step_launcher" --detach build STR-1
+        exact "$temp/output" "${late%%$'\n'*}"
+        lacks "$temp/output" "started in the background"
+    done
+    rm -r .pod/status .pod/reports/STR-1-build-* .pod/reports/product-prd-* .pod/reports/real.md
+    ok "--detach takes a role that ended before it saw it start by its own report path, with only Bash's warning after it, and fails one that printed none, another role's, an older one or a path through a folder"
 else
     ok "--detach takes a role that ended before it saw it start by its report path (skipped: ps here cannot list processes with -o)"
 fi
