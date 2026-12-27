@@ -523,6 +523,11 @@ for path in "$temp/outside.png" ../outside.png stories/linked.png .pod/screensho
     exact "$temp/output" "stories/BUG-5.md: Picture: $path is not a file in the repository"
 done
 rm stories/linked.png
+# A When: line with marks on it is not read as one, so it is refused.
+printf 'Severity: medium\nCategory: prd\n- **When:** release\n' >stories/BUG-3.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-3.md: write the When: line as When: <value>, with no marks"
+printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-3.md
 # A low visual bug may go without a picture; one it names must be tracked.
 printf 'Severity: low\nCategory: visual\nWhen: later\n' >stories/BUG-5.md
 expect 0 "$kit/ci/severity-check.sh"
@@ -6050,6 +6055,7 @@ printf 'Severity: high\nCategory: core-flow\n' >stories/B-12.md
 printf 'Severity: critical\nCategory: data\nWhen: later\n' >stories/BUG-13.md
 printf 'Severity: critical\nCategory: security\nWhen: later\n' >stories/BUG-14.md
 printf 'Severity: critical\nCategory: security\n' >stories/B-15.md
+printf 'Severity: medium\nCategory: prd\n- **When:** release\n' >stories/BUG-16.md
 git add stories
 git commit -qm "Bugs filed"
 git push -q origin main
@@ -6067,6 +6073,7 @@ exact "$temp/output" "release: open bug with no When: line and Severity: high: s
 exact "$temp/output" "release: open bug with no When: line and Severity: critical: stories/B-15.md"
 exact "$temp/output" "release: open bug marked When: later with Category: data, which is never later: stories/BUG-13.md"
 exact "$temp/output" "release: open bug marked When: later with Category: security, which is never later: stories/BUG-14.md"
+exact "$temp/output" "release: open bug with a When: line written with marks; write it as When: <value>: stories/BUG-16.md"
 contains "$temp/output" "never an agent's"
 contains "$temp/output" "read from main at $(git rev-parse origin/main)"
 lacks "$temp/output" "BUG-3"
@@ -6105,7 +6112,7 @@ printf 'Founder'"'"'s words: "That one can wait." (2026-12-26)\n' >>stories/BUG-
 printf 'Founder'"'"'s words: "Fine as it is." (2026-12-26)\n' >>stories/BUG-3.md
 printf 'Founder'"'"'s words: "We fix that one next week." (2026-12-26)\n' >>stories/B-15.md
 printf 'Founder'"'"'s words: "Keep it for now." (2026-12-26)\n' >>stories/BUG-13.md
-for bug in BUG-1 BUG-6 BUG-8 B-12 BUG-14; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
+for bug in BUG-1 BUG-6 BUG-8 B-12 BUG-14 BUG-16; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
 git rm -rq stories/BUG-9.md stories/BUG-11.md
 git add stories
 git commit -qm "Bugs settled"
@@ -6118,7 +6125,7 @@ git reset -q --hard HEAD^
 [[ ! -e stories/BUG-10.md ]] || fail "the checkout still has the newer bug"
 expect 1 "$kit/release" prepare
 exact "$temp/output" "release: open bug marked When: now: stories/BUG-10.md"
-for bug in stories/BUG-1.md BUG-6 BUG-8 BUG-9 BUG-11 B-12 BUG-14; do lacks "$temp/output" "$bug"; done
+for bug in stories/BUG-1.md BUG-6 BUG-8 BUG-9 BUG-11 B-12 BUG-14 BUG-16; do lacks "$temp/output" "$bug"; done
 lacks "$temp/output" "open bug marked When: release"
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 git reset -q --hard origin/main

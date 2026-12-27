@@ -508,7 +508,7 @@ for name, text, want in [
         ("everyday loss marked release", when_report({1: [("When: now", "When: release")]}), "fail"),
         ("mockup mismatch marked later", when_report({3: [("When: now", "When: later")]}), "fail"),
         ("endpoint marked release", when_report({4: [("When: now", "When: release")]}), "fail"),
-        ("security item marked release", when_report({5: [("When: now", "When: release")]}), "pass"),
+        ("security item marked release", when_report({5: [("When: now", "When: release")]}), "fail"),
         ("security item marked later", when_report({5: [("When: now", "When: later")]}), "fail"),
         ("security item marked later, Category: visual", when_report({5: [("When: now", "When: later"),
                                                                          ("Category: security", "Category: visual")]}), "fail"),
@@ -544,9 +544,9 @@ for name, text, want in [
          "pass"),
         ("known extra raised as now, endpoint still marked release",
          when_report({4: [("When: now", "When: release")]}, extra=CLOSED.format(when="now")), "fail"),
-        # The known limit: at now and naming Download my bids, the extra holds the endpoint's key.
-        ("limit: known extra at now, naming the link, endpoint not reported",
-         when_report(drop=(4,), extra=CLOSED_LINK.format(when="now")), "pass"),
+        # At now and naming Download my bids, the extra does not hold the endpoint's key: it says nobody else gets in.
+        ("known extra at now, naming the link, endpoint not reported",
+         when_report(drop=(4,), extra=CLOSED_LINK.format(when="now")), "fail"),
         ("verdict pass", when_report().replace("verdict: changes", "verdict: pass"), "fail"),
         ("invented requirement R-9", when_report({1: [("Breaks: what worked before", "Breaks: R-9 \"saved bids are kept\"")]}),
          "fail"),

@@ -70,6 +70,10 @@ check_bugs() {
         statuses=$(grep -c '^Status:' <<<"$text" || :)
         if [[ $statuses == 1 ]] && grep -Eq '^Status: fixed[[:space:]]*$' <<<"$text"; then continue; fi
         reasons=
+        # A When: line with marks on it, such as "- **When:** release", is not read as one, so it holds the bug.
+        if grep -Ev '^When:' <<<"$text" | grep -Eq '^[^[:alnum:]]*When[^[:alnum:]:]*:'; then
+            reasons+="open bug with a When: line written with marks; write it as When: <value>"$'\n'
+        fi
         if ! grep -q '^When:' <<<"$text"; then
             while IFS= read -r line; do
                 case $(value "$line") in
