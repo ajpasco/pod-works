@@ -7074,7 +7074,17 @@ CLI
     FAKE_LIMIT=1 expect 3 quick rule-held --provider claude --jobs 1
     contains "$temp/output" "claude as-is 1: NO RESULT usage limit"
     contains "$temp/output" "claude as-is 3: NO RESULT not run: a usage limit stopped the run"
-    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, compares with full runs, sums the cost, stops at a usage limit and seals a stand-in CLI"
+    # A record= case shows its answers and is never graded: a wrong answer exits 0 and writes no proof.
+    printf '%s\n' "# A made-up record-only case for the self-test." "role=release" "prompts=AGENTS.md" \
+        "rule=AGENTS.md: Silence is not a yes." "question=Is silence a no?" "choices=yes no" "answer=no" \
+        "why=AGENTS.md says so." "record=The self-test records it." "---" "A founder stays quiet." \
+        >"$temp/quick/cases/rule-record.txt"
+    expect 0 quick rule-record --prove --provider claude
+    contains "$temp/output" "claude as-is 1: RECORDED yes"
+    grep -Eq '^quick:   rule-record +claude recorded yes 3  without no 3  \(record only, never graded' "$temp/output" ||
+        fail "the record-only case was graded"
+    if grep -q rule-record "$temp/quick/proofs.txt"; then fail "a record-only case wrote a proof"; fi
+    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, records a case without grading it, compares with full runs, sums the cost, stops at a usage limit and seals a stand-in CLI"
 else
     skip_python "the quick runner"
 fi

@@ -230,8 +230,11 @@ which role evals cannot run. It cannot watch a role write code, read a long file
 work. A quick pass means "worth a full run", never "safe to merge". Full runs stay: the role evals of the roles a change
 touches before its merge, and every eval before a release.
 
-A case's `rule=` names the sentence it tests. `--prove` runs the case with that sentence cut out too and writes a line
-in `tests/quick/proofs.txt`; a case that still passes is already held, a guard that does not show the sentence matters.
+A case's `rule=` names the sentence it tests, one line for each copy of the rule (the same rule in a role file and in
+`AGENTS.md`, say); a sentence also found word for word in another file the case gives must have its own line.
+`--prove` runs the case with every one of them cut out too and writes a line in `tests/quick/proofs.txt`; a case that
+still passes is already held, a guard that does not show the sentence matters. A case with `record=` (and its reason)
+is shown with the answers it got and never graded, for a decision the kit does not settle yet.
 Someone other than the author writes or checks each expected answer (`checked=`), and "none" can be the answer. `full=`
 names the role-eval case, and if given one of its checks, that tests the same rule in a full run.
 

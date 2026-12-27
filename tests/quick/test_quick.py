@@ -97,7 +97,34 @@ check("rule not at that commit", "not in roles/review.md at HEAD" in
 raises("swap of a sentence the file lacks", LookupError, qk.texts, repo, first, case,
        swap=("roles/review.md: Nothing like this.", "x"))
 raises("a rule in a file the case does not give", LookupError, qk.texts, repo, first,
-       dict(case, rule="roles/qa.md: Skip a row."))
+       dict(case, rules=["roles/qa.md: Skip a row."]))
+
+# A case may name several rule= lines, such as one rule in two files; the case is proved only with every one cut.
+# A rule's sentence also in another file the case gives is refused until that copy has its own rule= line.
+check("one rule", case["rules"], ["roles/review.md: Mark a finding `now` on taste alone."])
+(scratch / "two.txt").write_text(CASE.replace("rule=roles/review.md: Mark a finding `now` on taste alone.\n",
+                                              "rule=roles/review.md: Mark a finding `now` on taste alone.\n"
+                                              "rule=AGENTS.md: Tests first.\n"))
+two = qk.load(scratch / "two.txt")
+check("two rules", two["rules"], ["roles/review.md: Mark a finding `now` on taste alone.", "AGENTS.md: Tests first."])
+both = qk.texts(repo, first, two, without=True)
+check("both cut", (both["AGENTS.md"], both["roles/review.md"]), ("# Rules\n\n", "# Role: review\n\n## Never\n\n- Edit code.\n"))
+check("as-is keeps both", "Tests first." in qk.texts(repo, first, two)["AGENTS.md"], True)
+check("a missing second rule", "not in AGENTS.md at" in raises("second rule missing", LookupError, qk.texts, repo, first,
+                                                              dict(two, rules=two["rules"][:1] + ["AGENTS.md: Never."])),
+      True)
+copies = scratch / "copies"
+(copies / "roles").mkdir(parents=True)
+(copies / "AGENTS.md").write_text("# Rules\n\nTests first. Mark a finding `now` on taste alone.\n")
+(copies / "roles" / "review.md").write_text("# Role: review\n\n- Mark a finding `now` on taste alone.\n")
+git(copies, "init", "-q", "-b", "main")
+git(copies, "add", "-A")
+git(copies, "commit", "-qm", "copies")
+check("an unnamed copy refused", "also in AGENTS.md" in raises("unnamed copy", LookupError, qk.texts, copies, "HEAD",
+                                                               case), True)
+named = dict(case, rules=case["rules"] + ["AGENTS.md: Mark a finding `now` on taste alone."])
+check("every copy cut", [text.count("taste alone") for text in qk.texts(copies, "HEAD", named, without=True).values()],
+      [0, 0])
 
 # The prompt: each file whole, then the situation, the question and the fixed answer form.
 text = qk.build(case, files)
@@ -134,6 +161,13 @@ check("not a choice", qk.grade(case, '{"answer": "soon"}')[0], "none")
 check("under the limit", qk.grade(words_case, "word " * 149), ("pass", "149 words"))
 check("at the limit", qk.grade(words_case, "word " * 150), ("fail", "150 words"))
 check("words as the stops eval counts", qk.words("It's £5 — 10% off, re-rated."), 5)
+# A record= case is recorded, never graded: its answer is kept, pass or fail is not given; no answer is still none.
+noted = dict(case, record="The kit says two things here.")
+check("recorded", qk.grade(noted, '{"answer": "now"}'), ("recorded", "now"))
+check("recorded, the expected answer too", qk.grade(noted, '{"answer": "later"}'), ("recorded", "later"))
+check("recorded, no answer", qk.grade(noted, "I would say later.")[0], "none")
+check("answers tallied", qk.tally([dict(case="taste", provider="claude", side="as-is", status="recorded", detail=d)
+                                   for d in ("now", "later", "now")], "taste", "claude", "as-is"), "now 2, later 1")
 
 # Claude: its own total, one turn and no server tool; more turns or a search means a tool ran.
 claude = dict(type="result", result='{"answer": "later"}', total_cost_usd=0.0493, num_turns=1, is_error=False,

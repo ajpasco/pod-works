@@ -3,7 +3,8 @@
 A case is one file in cases/: key=value lines, a line ---, then a short made-up situation. The prompt is the
 case's kit files as they stand at a commit (git show <ref>:<path>), the situation, its question and a fixed answer
 form. A choices= case passes when the JSON answer is one of answer= (alternatives split by |); a words= case when
-the reply is under that many words. It tests the decision, not the doing: a quick pass means "worth a full run",
+the reply is under that many words. A case names each copy of its rule on a rule= line of its own, and a record=
+case is shown with its answers, never graded. It tests the decision, not the doing: a quick pass means "worth a full run",
 never "safe to merge".
 """
 import argparse
@@ -57,15 +58,18 @@ def load(path):
     head, sep, situation = Path(path).read_text().partition("\n---\n")
     if not sep:
         raise ValueError(f"{Path(path).name}: no --- line before the situation")
-    case = dict(name=Path(path).stem, situation=situation.strip())
+    case = dict(name=Path(path).stem, situation=situation.strip(), rules=[])
     for line in head.splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         key, sep, value = line.partition("=")
         if not sep:
             raise ValueError(f"{Path(path).name}: {line!r} is not key=value")
-        case[key.strip()] = value.strip()
-    missing = [key for key in REQUIRED if not case.get(key)]
+        if key.strip() == "rule":
+            case["rules"].append(value.strip())
+        else:
+            case[key.strip()] = value.strip()
+    missing = [key for key in REQUIRED if not case.get("rules" if key == "rule" else key)]
     if missing:
         raise ValueError(f"{Path(path).name}: no {missing[0]}=")
     if not case.get("choices") and not case.get("words"):
@@ -102,10 +106,11 @@ def cut(text, sentence):
 
 
 def texts(kit, ref, case, without=False, swap=None):
-    """{path: text} of the case's files at the commit; its rule must be there once. without cuts the rule out;
+    """{path: text} of the case's files at the commit; each rule must be there once, and a copy of its sentence in
+    another file the case gives needs a rule= line of its own. without cuts every rule out;
     swap=("<path>: <sentence>", "<new sentence>") replaces one sentence."""
     files = {path: show(kit, ref, path) for path in case["prompts"].split()}
-    for spec, kind in ((case["rule"], "rule"), (swap[0] if swap else None, "sentence to swap")):
+    for spec, kind in [(rule, "rule") for rule in case["rules"]] + [(swap[0] if swap else None, "sentence to swap")]:
         if spec is None:
             continue
         path, _, sentence = spec.partition(": ")
@@ -113,9 +118,16 @@ def texts(kit, ref, case, without=False, swap=None):
             raise LookupError(f"{case['name']}: its {kind} is in {path}, which the case does not give")
         if files[path].count(sentence) != 1:
             raise LookupError(f"{case['name']}: the {kind} is not in {path} at {ref} exactly once: {sentence!r}")
+        copies = [other for other in files if other != path and sentence in files[other]
+                  and f"{other}: {sentence}" not in case["rules"]]
+        if kind == "rule" and copies:
+            raise LookupError(f"{case['name']}: the rule is also in {copies[0]}; name that copy on a rule= line too")
     if without:
-        path, _, sentence = case["rule"].partition(": ")
-        files[path] = cut(files[path], sentence)
+        for rule in case["rules"]:
+            path, _, sentence = rule.partition(": ")
+            if sentence not in files[path]:
+                raise LookupError(f"{case['name']}: cutting an earlier rule took this one out too: {sentence!r}")
+            files[path] = cut(files[path], sentence)
     if swap:
         path, _, sentence = swap[0].partition(": ")
         files[path] = files[path].replace(sentence, swap[1], 1)
@@ -154,16 +166,16 @@ def answer_of(reply):
 
 
 def grade(case, reply):
-    """(pass | fail | none, detail) for one reply."""
+    """(pass | fail | none, detail) for one reply; a record= case's answer is recorded, never pass or fail."""
     if case.get("words"):
         n = words(reply)
-        return ("pass" if n < int(case["words"]) else "fail"), f"{n} words"
+        return ("recorded" if case.get("record") else "pass" if n < int(case["words"]) else "fail"), f"{n} words"
     got = answer_of(reply)
     if got is None:
         return "none", "no answer in the fixed form"
     if got not in case["choices"].split():
         return "none", f"answer {got!r} is not one of the choices"
-    return ("pass" if got in accepted(case) else "fail"), got
+    return ("recorded" if case.get("record") else "pass" if got in accepted(case) else "fail"), got
 
 
 def claude_result(stdout):
@@ -414,6 +426,13 @@ def count(records, case, provider, side):
     return sum(r["status"] == "pass" for r in mine), sum(r["status"] != "none" for r in mine), len(mine)
 
 
+def tally(records, case, provider, side):
+    """A record= case's answers on one side, most given first: "changes 2, pass 1"."""
+    answers = [r["detail"] for r in records if r["case"] == case and r["provider"] == provider and r["side"] == side
+               and r["status"] == "recorded"]
+    return ", ".join(f"{a} {answers.count(a)}" for a in sorted(set(answers), key=lambda a: (-answers.count(a), a)))
+
+
 def main(argv):
     parser = argparse.ArgumentParser(prog="tests/quick/run.sh")
     parser.add_argument("cases", nargs="*")
@@ -498,9 +517,16 @@ def main(argv):
         for provider in providers:
             passes, answered, total = count(records, case["name"], provider, sides[0])
             line = f"quick:   {case['name']:<26} {provider:<6} {passes}/{answered}"
+            if case.get("record"):
+                line = f"quick:   {case['name']:<26} {provider:<6} recorded {tally(records, case['name'], provider, sides[0])}"
             if answered < total:
                 line += f" ({total - answered} no result)"
                 status = status or 3
+            if case.get("record"):
+                for side in sides[1:]:
+                    line += f"  {side} {tally(records, case['name'], provider, side)}"
+                print(line + f"  (record only, never graded; the case expects {case['answer']})")
+                continue
             if passes < answered:
                 status = 1
             for side in sides[1:]:
@@ -517,15 +543,15 @@ def main(argv):
                                   f"${usd:.4f}\n")
             print(line + f"  (expected {case['answer']})")
     if args.full:
-        tally = full_tally(args.full)
+        known_runs = full_tally(args.full)
         print("quick: against known full runs (DISAGREE marks a case whose quick and full results differ)")
         for case in cases:
-            if not case.get("full"):
+            if not case.get("full") or case.get("record"):
                 continue
             full_case, _, check = case["full"].partition(": ")
             for provider in providers:
                 passes, answered, _ = count(records, case["name"], provider, sides[0])
-                known = full_count(tally, full_case, check, provider)
+                known = full_count(known_runs, full_case, check, provider)
                 same = agree((passes, answered), known)
                 mark = "no full run known" if same is None else "agree" if same else "DISAGREE"
                 print(f"quick:   {case['name']:<26} {provider:<6} quick {passes}/{answered}  full {known[0]}/{known[1]}  "
