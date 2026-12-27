@@ -7100,7 +7100,19 @@ CLI
     contains "$temp/output" "quick: results in $temp/quick/tmp/pod-works-quick/"
     [[ $(head -n 1 "$temp"/quick/default.*) == "$real"/quick/tmp/pod-works-quick/*/cwd ]] ||
         fail "with no QUICK_RESULTS, a quick call ran outside TMPDIR"
-    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, records a case without grading it, compares with full runs, sums the cost, stops at a usage limit, seals a stand-in CLI and runs outside the checkout by default"
+    # Two runs in the same second each get their own results folder: a clock that never moves.
+    mkdir "$temp/quick/clock"
+    printf '#!/bin/sh\necho 20261227T000000Z\n' >"$temp/quick/clock/date"
+    chmod +x "$temp/quick/clock/date"
+    for n in 1 2; do
+        expect 0 env PATH="$temp/quick/clock:$kit/tests/lib/bin:/usr/bin:/bin" QUICK_BIN="$temp/quick/cli" \
+            QUICK_CASES="$temp/quick/cases" QUICK_RESULTS="$temp/quick/same-second" \
+            QUICK_LEDGER="$temp/quick/proofs.txt" CALL_LOG="$temp/quick/same-second-$n" \
+            "$kit/tests/quick/run.sh" rule-proved --runs 1 --provider claude
+    done
+    [[ $(find "$temp/quick/same-second" -mindepth 1 -maxdepth 1 -type d | wc -l) -eq 2 ]] ||
+        fail "two quick runs in the same second shared a results folder"
+    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, records a case without grading it, compares with full runs, sums the cost, stops at a usage limit, seals a stand-in CLI, runs outside the checkout by default and gives each run its own folder"
 else
     skip_python "the quick runner"
 fi

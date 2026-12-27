@@ -11,7 +11,7 @@
 #   --bare (only with no kit file in the prompt: does the case pass on common sense alone?),
 #   --full <role-eval results dir | proofs.txt> (where quick and known full runs disagree), --show (print the
 #   prompts), --dry-run (the calls and an estimate). It prints each call's pass or fail, cost and time, then a sum.
-#   Results go to $TMPDIR/pod-works-quick/<time>/. QUICK_RESULTS moves them, never into a checkout. For the
+#   Results go to $TMPDIR/pod-works-quick/<time>.<random>/. QUICK_RESULTS moves them, never into a checkout. For the
 #   self-test: QUICK_BIN names a stand-in CLI for both providers, QUICK_LEDGER moves the ledger, and QUICK_CASES
 #   names another folder of cases.
 set -eu
@@ -20,7 +20,10 @@ here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 . "$here/../lib/closed.sh"
 # Outside the checkout by default: inside one, Claude's CLI asks gh for a token and the seal refuses it.
 temp_root=${TMPDIR:-/tmp}
-results=${QUICK_RESULTS:-${temp_root%/}/pod-works-quick}/$(date -u +%Y%m%dT%H%M%SZ)
+root=${QUICK_RESULTS:-${temp_root%/}/pod-works-quick}
+# Its own folder even when another run starts in the same second.
+mkdir -p "$root"
+results=$(mktemp -d "$root/$(date -u +%Y%m%dT%H%M%SZ).XXXXXX")
 mkdir -p "$results/seal"
 # Sealed as every real-model eval is: gh and window openers refused and logged, no credential passed on.
 status=0
