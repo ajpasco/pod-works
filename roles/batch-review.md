@@ -32,7 +32,7 @@ Answer the six questions in `guides/findings.md` for every finding, and include 
 
 ## Report
 
-Your final answer is your report. Give each finding's stories, file, line, problem, its five lines, Severity and Category.
+Your final answer is your report. Give each finding's stories, file, line, problem, its five lines, Severity and Category. Put each one-line note from `guides/findings.md` under `## Notes`.
 
 ## Hand back
 

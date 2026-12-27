@@ -27,7 +27,7 @@ Answer the six questions in `guides/findings.md` for every finding, and include 
 
 ## Report
 
-Your final answer is your report. Give each finding's file, line, problem, its five lines, Severity and Category. First pass: list every finding, with related failure cases. On a second pass, say which earlier `now` findings are fixed.
+Your final answer is your report. Give each finding's file, line, problem, its five lines, Severity and Category. First pass: list every finding, with related failure cases. On a second pass, say which earlier `now` findings are fixed. Put each one-line note from `guides/findings.md` under `## Notes`.
 
 ## Hand back
 
