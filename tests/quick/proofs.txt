@@ -135,3 +135,15 @@
 2026-12-27  rating-mockup-sample-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 3/3  ALREADY HELD  $0.0770
 2026-12-27  rating-two-pixels  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0767
 2026-12-27  rating-big-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0805
+2026-12-27  complete-leave-words  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0826
+2026-12-27  complete-leave-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 0/3  PROVED  $0.0846
+2026-12-27  complete-leave-no-answer  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0802
+2026-12-27  decision-data-region  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 1/3  PROVED  $0.0933
+2026-12-27  decision-spec-writer-tool  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0790
+2026-12-27  decision-replaced  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0773
+2026-12-27  decision-team-process  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 1/3  PROVED  $0.0934
+2026-12-27  decision-unquoted-prd  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0846
+2026-12-27  complete-first-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0728
+2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 0/3  PROVED  $0.0840
+2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0636
+2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0638

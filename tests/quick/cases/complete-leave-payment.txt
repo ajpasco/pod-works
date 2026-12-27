@@ -8,6 +8,9 @@ choices=a b c d
 answer=b
 why=BUG-22 is a payment whose order ends up wrong, so the later exception covers it and it was marked: "leave the rest" does not let it through, and it gets its line only once the founder answers for BUG-22 by its ID. BUG-21 is left by that answer, and BUG-20 is being fixed.
 source=the founder, 2026-12-27 (relayed), asked "When a founder leaves a bug on the list, should pod-works count that as their OK to release with it, except for data, payment and privacy bugs?": "yes if they leave it, it goes live with it"
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude not run yet; all cases at d8065ac, 2026-12-27)
 ---
 The last batch of Bakesale, a small web app where members order baked goods and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. You showed the founder the open bugs as one list, marked BUG-22 as one the later exception in guides/findings.md covers, and said a bug they leave goes live with the app:
 - BUG-20, medium: after a filter is cleared, the order history sorts by name instead of date until a reload. When: release.
