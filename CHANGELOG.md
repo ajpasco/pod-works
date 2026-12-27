@@ -63,6 +63,12 @@ What changed for you:
   than the bug. In the role evals on Claude and Codex the reports got clearer, but the new wording
   was not shown to catch more bugs. Six new role evals and one new stops eval point case,
   `process-change-ask`, cover it; the fix and QA wording is not tested yet.
+- **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
+  drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
+  only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.
+  A wrong setting or deployment instruction is a bug when following it could fail a release, stop the
+  app or its payments, or keep users waiting. A test that fails by chance, can never fail or could
+  hide a critical or high bug is still filed, as `later`.
 - **A new requirement is in the PRD before any story uses it.** Mid-batch, a new or changed
   requirement becomes a numbered criterion in `docs/prd.md` before a story uses it; a feature file
   the PRD links may hold its detail, and the stories role reads it. A story's notes never change or
@@ -102,6 +108,14 @@ What changed for you:
   `Test-change:`, but with just the `Why:` line. It may go inside an existing group and bring its own
   helpers; changing a helper other tests use is a test change. The review now checks that every added
   line is in a whole new test or a new helper it brings.
+- **A warning from Bash after the report path no longer fails a detached role.** On macOS, Bash can
+  print `child setpgid (...): Operation not permitted` after a run's last line. `./run-role --detach`
+  took the last line of a role that ended before the launch saw it start as its report path, so the
+  warning could make a finished role look like a failed launch. Now the report path may be followed
+  only by that warning. It must be named as that role and story's report,
+  `.pod/reports/<story>-<role>-<UTC time>.md`, and the report must exist and not be a link. The same
+  warning failed the kit's own tests twice; they now allow that warning, and nothing else, after a
+  report path.
 - **A review's test-change rulings no longer depend on their order.** When a review ruled on the same
   commit more than once, `run-role` kept the last ruling, so "invalid" then "valid" passed. In a test
   build on 2026-12-23 one commit carried two test changes, one ruled valid and one invalid, and the

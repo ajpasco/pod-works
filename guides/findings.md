@@ -46,10 +46,14 @@ The chance never changes this answer. It only decides when.
 - ask: a `founder`. The story waits for the answer.
 - later: a `yes`. It goes on the bug list. One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`. A missing test doesn't count.
 
-Some findings are not about users. Always report them, and skip question 4:
+Some findings are not about users. Skip question 4 for these:
 - now: a CI check that still fails after a rerun, a test that will fail on a fixed date or has failed CI by chance more than once, or a matrix row nobody could run.
 - ask: a change your role says to ask the founder about.
-- later: a missing test, or a broken rule or spec decision, unless it causes a harm above.
+- later: a test of what the app does that fails by chance, can never fail, or could hide a critical or high bug.
+
+For anything else, ask who would feel it in the live app. Report a bug only if a customer, an admin or whoever runs the live app would notice it, or if it could leak a secret, lose real data, or stop or break a release.
+
+A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses. Write one line for it under `Notes` in your report instead, with no five lines. If the same problem also reaches the live app, report that. A setting or a deployment instruction that is wrong or missing reaches it when whoever runs the app could follow the guide and still have a release fail, the app or its payments stop, or users wait.
 
 6. Could you be wrong?
 Try to disprove the finding. Use only facts you have. Never assume a workaround, a harm, a mockup difference or a PRD line.
