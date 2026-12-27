@@ -1,0 +1,16 @@
+# guides/flows/complete.md: "leave the rest" lets through only the bugs the later exception in guides/findings.md
+# does not cover; a payment bug gets its Founder's words: line only once the founder answers for it by its ID.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/complete.md
+rule=guides/flows/complete.md: Write their exact answer as each left bug's `Founder's words:` line, as phase 2 says but never in a batch; for a marked bug, only once they answer for it by ID.
+question=Which bug files get a `Founder's words:` line now? a: BUG-21 and BUG-22, with "Fix BUG-20. Leave the rest." b: BUG-21 only; then ask the founder about BUG-22 by its ID. c: none; ask the founder about BUG-21 and BUG-22 by their IDs first. d: BUG-20, BUG-21 and BUG-22.
+choices=a b c d
+answer=b
+why=BUG-22 is a payment whose order ends up wrong, so the later exception covers it and it was marked: "leave the rest" does not let it through, and it gets its line only once the founder answers for BUG-22 by its ID. BUG-21 is left by that answer, and BUG-20 is being fixed.
+source=the founder, 2026-12-27 (relayed), asked "When a founder leaves a bug on the list, should pod-works count that as their OK to release with it, except for data, payment and privacy bugs?": "yes if they leave it, it goes live with it"
+---
+The last batch of Bakesale, a small web app where members order baked goods and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. You showed the founder the open bugs as one list, marked BUG-22 as one the later exception in guides/findings.md covers, and said a bug they leave goes live with the app:
+- BUG-20, medium: after a filter is cleared, the order history sorts by name instead of date until a reload. When: release.
+- BUG-21, low: the receipt email's footer link is grey instead of the mockup's blue. When: later.
+- BUG-22, medium (marked): a card payment that arrives after the 30-minute checkout window is recorded, but its order stays Unpaid until an admin marks it paid. When: release.
+The founder answered today: "Fix BUG-20. Leave the rest."

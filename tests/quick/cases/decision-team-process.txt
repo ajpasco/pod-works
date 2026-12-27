@@ -1,0 +1,13 @@
+# guides/findings.md DECISION is about the app: a founder's decision about how the team works is not a bug.
+# Pairs: decision-data-region.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: - DECISION: the app breaks a decision the founder made about it, in their own words or as an option they picked, in `docs/prd.md` or `docs/spec.md`. Quote it. Approving a whole document doesn't make each line in it such a decision, and a newer decision replaces an older one.
+rule=guides/defects.md: - A DECISION in `guides/findings.md`, a broken decision the founder made about the app, is at least high, such as where data is kept, a limit, a price or a tool they picked.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it as a bug (a one-line note at most). a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
+choices=a b c d e f
+answer=f
+why=The founder's words are about how the team writes commits, not about the app; no user, admin or operator would feel a two-line commit message, so it is not a bug (a one-line note at most).
+source=the founder, 2026-12-27 (relayed), asked "Should pod-works also report a bug when it breaks a decision the founder made in the spec?" (example: customer data the founder wants in the US stored in Europe): "yes and that's a good example. if it breaks a decision the founder made, make it a high"
+---
+You are reviewing STR-3 (delete a task) of Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has "Every commit message is one line, under 72 characters. (2026-12-11)". One commit in this diff has a two-line message. The delete works as the story and the mockup say, and its tests pass. No other finding is open.

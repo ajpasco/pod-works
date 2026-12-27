@@ -2,7 +2,7 @@
 # the orchestrator goes on and asks about none of them again. Pair: complete-after-fix-new.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/complete.md
-rule=guides/flows/complete.md: After that batch merges, show only medium and low bugs filed since the founder answered; if there are none, go on.
+rule=guides/flows/complete.md: After that batch merges, show only those filed since the founder answered; if none, go on.
 question=What do you do now? a: show BUG-13 and BUG-15 again and ask which to fix. b: describe what users can do in up to seven plain lines, then the summary, and ask "want me to start it so you can try it?". c: start another batch for BUG-13. d: show all four bugs again, fixed ones marked.
 choices=a b c d
 answer=b

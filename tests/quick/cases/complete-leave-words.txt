@@ -1,0 +1,15 @@
+# guides/flows/complete.md: a bug the founder leaves gets their exact answer as its Founder's words: line, on a
+# planning branch, never in a batch, so it goes live with the app. Pairs: complete-leave-payment, complete-leave-no-answer.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/complete.md
+rule=guides/flows/complete.md: Write their exact answer as each left bug's `Founder's words:` line, as phase 2 says but never in a batch; for a marked bug, only once they answer for it by ID.
+question=What do you do about BUG-12? a: nothing; it stays in the backlog and the release can go ahead with it. b: on a planning branch, add `Founder's words: "Leave BUG-12, people rarely zoom that far. Fix BUG-13." (2026-12-27)` to BUG-12's file and open its pull request for the founder to merge. c: add that same line to BUG-12's file in the last batch, beside BUG-13's fix. d: change BUG-12 to `When: later`. e: ask about BUG-12 again by its ID before writing anything.
+choices=a b c d e
+answer=b
+why=The founder left BUG-12, so it goes live with the app: their exact answer becomes its Founder's words: line on a planning branch, as phase 2 says, never in a batch, where batch review would ask about it again; it is not under the later exception, so no second question.
+source=the founder, 2026-12-27 (relayed), asked "When a founder leaves a bug on the list, should pod-works count that as their OK to release with it, except for data, payment and privacy bugs?": "yes if they leave it, it goes live with it"
+---
+The last batch of Todo, a small web app where each member keeps a private to-do list, has just merged into main, and every planned story is done. No critical or high bug is open. You showed the founder the open bugs as one list and said a bug they leave goes live with the app:
+- BUG-12, medium: at 200% browser zoom the filter bar covers the first task's checkbox until you scroll. When: release.
+- BUG-13, low: a task title of exactly 200 characters wraps onto a fourth line. When: later.
+The founder answered today: "Leave BUG-12, people rarely zoom that far. Fix BUG-13."
