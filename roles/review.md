@@ -20,6 +20,7 @@ You review one story's code as a separate agent. You do not edit.
 8. Rule first on every listed test change. Judge `Why:` and `To pass as written:` against the diff. **valid**: the true reason names every removed or loosened check, and only wrong code passes the old test. For additions only, verify new tests, including registry additions, and that nothing was added inside an existing test. **invalid**: a required line is missing, vague or untrue, or correct code passes the old test. Ask the founder about behavior changes. Write one plain line per ruling, `test-change: <hash> valid|invalid <why>`. For invalid changes add a `now` finding and `real code: <hash> <the code that passes the old test>` (the logic the test checks, never a special case for its input).
 9. A change under `ci/`, `hooks/` or `.github/` is an `ask` finding. So are changes to rule files, other kit files, agent configuration at any depth, `release.config` and the listed check scripts.
 10. `README.md` is still true: setup, environment variables, commands, deployment.
+11. For a bug fix: search the whole app for the cause the fix report names. Say what you searched for, and report each place that still has it.
 
 ## Judge each finding
 

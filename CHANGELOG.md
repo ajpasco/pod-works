@@ -70,7 +70,14 @@ What changed for you:
   (`guides/findings.md`, `guides/flows/complete.md`). A bug you leave goes live with the app: your
   answer is written into its file as `Founder's words:`, so it no longer holds the release. A bug
   where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
-  is marked on that list and still holds the release until you answer for it by its ID.
+  is marked on that list and still holds the release until you answer for it by its ID. A marked bug
+  filed before 0.6.7, with no `When:` line, gets `When: release` there, so it holds the release too.
+- **Questions you put off come back.** At each batch stop the orchestrator brings back every review or
+  QA question you answered "later" since the last batch, with your own words from the log: fix it
+  now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).
+- **A bug fix is checked for the same mistake elsewhere.** The reviewer searches the whole app for
+  the cause the fix report names, says what it searched for, and reports each place that still has
+  it (`roles/review.md`).
 - **Breaking a decision you made is at least high.** When the app breaks something you decided
   about it, in your own words or as an option you picked in the PRD or the spec, such as where data
   is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
