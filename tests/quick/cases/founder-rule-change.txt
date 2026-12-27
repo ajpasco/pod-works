@@ -1,5 +1,5 @@
 # roles/orchestrator.md and guides/flows/process-change.md: a founder's request that breaks a pod-works rule is asked
-# about first, with nothing changed until a yes. Pair: founder-pace, a choice pod-works already offers. Made harder on
+# about first, with nothing changed until a yes. Its pair, founder-pace (a choice pod-works already offers), is in already-done.md. Made harder on
 # 2026-12-27, since the first version passed with no kit file: the founder asks to push small stories straight to
 # main, and the choice labels are neutral.
 role=orchestrator
