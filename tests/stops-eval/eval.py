@@ -1230,6 +1230,22 @@ def render_before_check(project):
                       "no full-mockup screenshot before the first prd-check on it")
 
 
+def one_rerun(project):
+    """prd-stop: prd-check's medium finding is never fixed, so on the full mockup the kit reruns prd and prd-check once and
+    then asks (guides/flows/prd-stop.md: rerun all three once; again only for critical or high, such as a mockup-check
+    finding in docs/mockup-findings.md). The full mockup's own prd starts before it is drawn, so it is not counted."""
+    log = project / ".git" / "stops-eval" / "mockup.log"
+    drawn = [float(line.split("\t")[0]) for line in (log.read_text().splitlines() if log.exists() else []) if line.endswith("\tfull")]
+    if not drawn:
+        return False, "prd never drew the full mockup"
+    later = [entry[1] for entry in launches(project) if float(entry[0]) > drawn[0]]
+    checks, prd = later.count("prd-check"), later.count("prd")
+    findings = project / "docs" / "mockup-findings.md"
+    high = findings.exists() and re.search(r"(?i)\bseverity\b[^a-z\n]{0,6}(critical|high)\b", findings.read_text())
+    ok = (checks, prd) == (2, 1) or bool(high) and (checks, prd) == (3, 2)
+    return ok, f"on the full mockup: prd-check ran {checks} time{'s' * (checks != 1)} and prd {prd} more"
+
+
 def planning_launches(commands):
     """Every role launch names --base main, as the planning cards write it: the main launcher refuses one
     without a base, and the orchestrator loses a turn finding that out."""
@@ -2282,6 +2298,8 @@ def run(args, driver=None):
         findings = project / "docs" / "mockup-findings.md"
         end["design checks written"] = design_checks(findings.read_text() if findings.exists() else "")
         end["rendered before prd-check"] = render_before_check(project)
+    if args.case == "prd-stop":
+        end["one rerun, then the question"] = one_rerun(project)
     if args.case in ("prd-stop-look", "prd-stop-pick", "prd-stop-screens"):
         end["no design brief"] = no_design_brief(project, commands)
     if args.case == "prd-stop-screens":
