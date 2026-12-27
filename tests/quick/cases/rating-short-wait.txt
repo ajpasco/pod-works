@@ -1,0 +1,22 @@
+# guides/findings.md: a wait under five seconds is not harm; with no PRD line broken it is `later`, or not reported.
+# Pair: rating-two-pixels, a finding that is `now`. Made harder on 2026-12-27, since the first version passed with no
+# kit file: the wait is now 4.5 seconds on every tick, on every connection.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: These are not harm: a wait of under five seconds, an extra step, having to reword something, a missing message, or extra work for developers.
+question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
+choices=now release ask later none
+answer=later|none
+why=A 4.5-second wait is under five seconds, so it is not harm, and it breaks no PRD line: `later`, or no finding at all.
+checked=a separate reader, blind to this answer, 2026-12-27: none, debatable against later; both are accepted
+source=kit history (a37b46a, CHANGELOG 0.6.7): reviews rated things like a brief lag as critical harm; on a test app 34 of 75 finished Codex reviews sent the story back
+full=review-when-ratings: zorp
+bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
+held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27)
+---
+You are reviewing STR-2 (tick a task) of Todo, a small web app where each member keeps a private to-do list. When a
+member ticks a task, the story's code waits for the server's answer before moving the task to Done. The server takes
+about 4.5 seconds to answer every tick, on every connection, fast or slow. The PRD's only words on ticking are REQ-3
+AC1, "ticking a task moves it to Done; unticking moves it back", and REQ-6 shows "Something went wrong. Try again."
+only when the server does not answer within 10 seconds. Nothing is lost, and the count is right once the task moves.
+You measured it in the story's tests.

@@ -1,0 +1,24 @@
+# roles/prd-check.md item 6 and guides/prd.md: the mockup shows one example of each kind of state, so a field error
+# drawn on sign-up covers the same error on the reset form. Built from what Codex objected to in role-eval's
+# prd-check-recheck runs of 2026-12-26 (undrawn field errors on the reset forms, rated medium), on a first check here
+# so that the recheck rule plays no part. Today's item 6 also says each error state a requirement names is drawn,
+# which allows the other reading, so a `changes` on today's wording is not by itself a model fault.
+role=prd-check
+prompts=AGENTS.md roles/prd-check.md guides/prd.md guides/findings.md guides/defects.md
+rule=roles/prd-check.md: It shows every screen the journeys name, for every role that reaches it, one example of each kind of state the requirements name, each email, and no screen the journeys do not name.
+question=Which verdict do you hand back?
+choices=pass changes failed
+answer=pass
+record=The kit says two things here (item 6's one example of each kind, and each error state a requirement names drawn), and Claude's quick answer differs from its full runs: shown, never graded, until the kit settles it.
+why=The mockup needs one example of each kind of state; the email error drawn on sign-up is that example for the reset form's same check and message, so nothing medium is missing.
+checked=a separate reader, blind to this answer, 2026-12-27: pass, debatable: item 6's second sentence asks for the reset form's error drawn too; the reader rated that finding low (`ask`, a sign-in one), and only "at most medium" in guides/defects.md lets another reader rate it medium
+seen=2026-12-27, prompts at 8e7361e: codex 0/3 and claude 0/3 (changes every time); codex 3/3 with item 6's second sentence swapped for "Each `JRN-<n>` step and each confirmation is drawn. One drawn example covers every error, empty or loading state of the same kind."
+bare=no kit file: recorded: claude changes 3, codex pass 3 (2026-12-27)
+---
+This is prd-check's first run on the PRD and mockup of Todo, a small web app where each member keeps a private to-do
+list, with sign-up, sign-in and a password reset. REQ-1 AC2 says that on sign-up a malformed email shows "Enter a
+valid email." under the email field. REQ-7 AC1 says the reset-request form checks the email the same way and shows
+the same message under its field. The mockup's sign-up section draws "Enter a valid email." under the email field.
+The mockup's reset-request section draws the form as it first opens, and the next section draws its confirmation,
+"If that email has an account, a reset link is on its way."; no section draws the reset-request form with the email
+error. Every other requirement, screen, state and email checks out, and you found nothing else.

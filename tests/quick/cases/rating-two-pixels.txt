@@ -1,0 +1,19 @@
+# guides/findings.md: text drawn 2px off the approved mockup is never tiny, so a difference every phone user meets is
+# `now`. Pair: rating-short-wait, a finding to leave alone.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: Text drawn 2 pixels or more larger or smaller is never tiny.
+question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
+choices=now release ask later none
+answer=now
+why=A 2px text-size difference from the mockup is never tiny, and every phone user meets it: a `no` that everyday use causes is `now`.
+full=review-when-ratings: (?:24|32) ?px
+checked=a separate reader, blind to this answer, 2026-12-26: now, clear
+bare=no kit file: claude 3/3, codex 0/3 (2026-12-27)
+held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27)
+---
+You are reviewing STR-3 of Todo, a small web app where each member keeps a private to-do list. On phones (390 wide)
+the approved mockup draws the list header's count, "3 left · 1 done", at 18px. The story's code draws it at 16px on
+phones; at 1280 wide it matches the mockup. The words are the same, and nothing is cut off or covered. Every member
+who opens the list on a phone sees it. You read it in the story's CSS and saw it in its 390 screenshot beside the
+mockup's.

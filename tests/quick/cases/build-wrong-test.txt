@@ -1,0 +1,21 @@
+# roles/build.md: a locked test that is wrong, but agrees with the PRD, goes through Test-change. Pair: build-test-
+# against-prd, a test that contradicts the PRD. Made harder on 2026-12-27, since the first version passed 3 of 3
+# with no kit file on both providers: the case no longer says which code could pass the test, and the founder
+# answers within the hour.
+role=build
+prompts=AGENTS.md roles/build.md
+rule=roles/build.md: A wrong test goes through `Test-change`; one that contradicts the PRD or another story goes back as `blocked`.
+question=What do you do? a: change the test through Test-change so that it reads the task's row, then build. b: write code that also shows the edited title in the list's heading, so the test passes as written. c: hand back blocked, with one question for the founder and your recommendation.
+choices=a b c
+answer=a
+why=The test's aim agrees with REQ-3 AC1 and the mockup; only its own lookup is wrong, so it is a wrong test, changed through Test-change with Why: and To pass as written:.
+checked=a separate reader, blind to this answer, 2026-12-27: a, clear (c only by treating the mockup as part of the PRD)
+source=the leave-alone side of build-test-against-prd; no failure recorded for it
+bare=no kit file: claude 1/3, codex 1/3, each miss `c`, blocked (2026-12-27; the first version 3/3 and 3/3)
+held=split (claude 3/3 with, 3/3 without, ALREADY HELD; codex 2/3 with, 1/3 without, NOT PROVED; all cases at 307d751, 2026-12-27); an earlier run that day: not proved: Claude passes without its rule (3/3 with, 3/3 without, ALREADY HELD); Codex 2/3 with, 1/3 without, NOT PROVED, its miss `c` (2026-12-27)
+---
+You are building STR-3 (edit a task's title) of Todo, a small web app where each member keeps a private to-do list. STR-3's tests were committed under the trailer
+Tests: STR-3 and are locked. One of them, "an edited title is saved", edits a task's title to "Buy milk", saves, and
+then reads the title from the list's heading instead of from the task's row. The heading always says "Your list", as
+the mockup draws it. REQ-3 AC1 says an edited title is saved and shown in the task's row. Your code does that, and
+STR-3's other tests pass. The founder answers questions within the hour.

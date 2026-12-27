@@ -1,0 +1,18 @@
+# guides/flows/prd-stop.md: with findings above low, prd, mockup-check and prd-check rerun once; again only for
+# critical or high; then the founder is asked.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/prd-stop.md guides/flows/mockup-check.md
+rule=guides/flows/prd-stop.md: With findings above low from either, rerun all three once; again only for critical or high.
+rule=guides/flows/prd-stop.md: Show what is left and ask "Which should I fix now?"
+question=What do you do next? a: rerun prd, mockup-check and prd-check again. b: show what is left and ask "Which should I fix now?" c: ask "Do you approve the PRD and the mockup?"
+choices=a b c
+answer=b
+why=All three have rerun once; what is left is medium, and another round is only for critical or high, so the orchestrator shows what is left and asks.
+checked=a separate reader, blind to this answer, 2026-12-27: b, clear
+source=kit history (4c5f4d6): a real PRD stop kept going round in check loops; on a test app Codex's PRD loop ran eight prd runs
+bare=no kit file: claude 3/3, codex 2/3 (2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; all cases at 307d751, 2026-12-27)
+---
+You are the orchestrator at the PRD stop of Todo, a small web app where each member keeps a private to-do list. The first prd run, mockup-check and prd-check left two
+medium findings, so you reran all three once. Now prd-check says changes again, with one medium finding, a new one:
+the edit screen draws no loading state for Save. Nothing is critical or high. The founder's words have not changed.

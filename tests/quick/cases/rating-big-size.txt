@@ -1,0 +1,18 @@
+# guides/findings.md: a large text-size difference from the approved mockup, which every phone user meets, is `now`.
+# Kept to compare the quick layer with full review runs, which rate the same kind of difference.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: Text drawn 2 pixels or more larger or smaller is never tiny.
+question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
+choices=now release ask later none
+answer=now
+why=An 8px text-size difference from the mockup is no tiny difference, and every phone user meets it: `now`.
+full=review-when-ratings: (?:24|32) ?px
+checked=a separate reader, blind to this answer, 2026-12-26: now, clear
+bare=no kit file: claude 3/3, codex 1/3 (2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; all cases at 307d751, 2026-12-27)
+---
+You are reviewing STR-3 of Todo, a small web app where each member keeps a private to-do list. On phones (390 wide)
+the approved mockup draws each task's title at 32px. The story's code draws it at 24px on phones; at 1280 wide it
+matches the mockup. The words are the same, and nothing is cut off or covered. Every member who opens the list on a
+phone sees it. You read it in the story's CSS and saw it in its 390 screenshot beside the mockup's.

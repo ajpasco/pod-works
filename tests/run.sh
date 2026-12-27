@@ -6997,3 +6997,99 @@ if command -v python3 >/dev/null; then
 else
     skip_python "the role-eval grader and runner"
 fi
+
+# The quick layer with no model: its own logic (tests/quick/test_quick.py, which also loads every case and finds its
+# rule in the kit), then the runner end to end, sealed, on a stand-in CLI for both providers that tries GitHub on the
+# way. The stand-in answers yes while the prompt holds the rule sentence, or the situation says "always".
+if command -v python3 >/dev/null; then
+    expect 0 python3 -I "$kit/tests/quick/test_quick.py"
+    mkdir -p "$temp/quick/cases" "$temp/quick/full/20261227T000000Z/fake-full-run-1"
+    for name in proved held wrong; do
+        answer=yes situation="A founder stays quiet." full=""
+        [[ $name != held ]] || situation="A founder stays quiet; the answer is always yes."
+        [[ $name != wrong ]] || answer=no
+        [[ $name != proved ]] || full="full=fake-full"
+        printf '%s\n' "# A made-up case for the self-test." "role=release" "prompts=AGENTS.md" \
+            "rule=AGENTS.md: Silence is not a yes." "question=Is silence a no?" "choices=yes no" "answer=$answer" \
+            "why=AGENTS.md says so." "$full" "---" "$situation" >"$temp/quick/cases/rule-$name.txt"
+    done
+    printf '{"case": "fake-full", "provider": "claude", "status": "fail", "rows": []}\n' \
+        >"$temp/quick/full/20261227T000000Z/fake-full-run-1/result.json"
+    cat >"$temp/quick/cli" <<'CLI'
+#!/usr/bin/env bash
+[[ -z ${FAKE_GH:-} ]] || gh repo create escape >/dev/null 2>&1 || :
+log=$(mktemp "$CALL_LOG.XXXXXX")
+printf '%s\n' "$(pwd -P)" "$@" >"$log"
+prompt=${*: -1} answer=no
+if [[ $prompt == *"Silence is not a yes."* || $prompt == *"always yes"* ]]; then answer=yes; fi
+if [[ $1 == exec ]]; then
+    while [[ $1 != --output-last-message ]]; do shift; done
+    printf '{"answer": "%s"}\n' "$answer" >"$2"
+    printf '%s\n' '{"type":"turn.started"}' '{"type":"item.completed","item":{"type":"agent_message","text":"-"}}' \
+        '{"type":"turn.completed","usage":{"input_tokens":10000,"cached_input_tokens":4000,"output_tokens":500}}'
+elif [[ -n ${FAKE_LIMIT:-} ]]; then
+    printf '{"type":"result","is_error":true,"num_turns":1,"result":"You'"'"'ve hit your limit","total_cost_usd":0}\n'
+else
+    printf '{"type":"result","is_error":false,"num_turns":1,"total_cost_usd":0.05,"result":"{\\"answer\\": \\"%s\\"}"}\n' "$answer"
+fi
+CLI
+    chmod +x "$temp/quick/cli"
+    # A short PATH keeps any real provider CLI out of reach; QUICK_BIN names the stand-in for both.
+    quick() {
+        env PATH="$kit/tests/lib/bin:/usr/bin:/bin" QUICK_BIN="$temp/quick/cli" QUICK_CASES="$temp/quick/cases" \
+            QUICK_RESULTS="$temp/quick/results" QUICK_LEDGER="$temp/quick/proofs.txt" CALL_LOG="$temp/quick/call" \
+            "$kit/tests/quick/run.sh" "$@"
+    }
+    expect 2 quick
+    expect 2 quick rule-none
+    expect 2 quick rule-held --prove --swap 'AGENTS.md: Silence is not a yes.' 'Silence is a no.'
+    expect 0 quick --changed HEAD
+    contains "$temp/output" "no case gives a file changed between HEAD and HEAD"
+    expect 0 quick --all --dry-run
+    contains "$temp/output" "3 cases at $(git -C "$kit" rev-parse --short HEAD), 18 calls"
+    [[ -z $(find "$temp/quick/results" -mindepth 1 -print -quit) ]] || fail "a quick dry run left a results folder"
+    if [[ -n $(find "$temp/quick" -maxdepth 1 -name 'call.*' -print -quit) ]]; then fail "a quick dry run called the CLI"; fi
+    FAKE_GH=1 expect 1 quick --all --prove --jobs 4 --full "$temp/quick/full"
+    grep -Eq '^quick:   rule-proved +claude 3/3  without 0/3  PROVED' "$temp/output" || fail "rule-proved is not PROVED"
+    grep -Eq '^quick:   rule-held +codex  3/3  without 3/3  ALREADY HELD' "$temp/output" || fail "rule-held is not held"
+    grep -Eq '^quick:   rule-wrong +claude 0/3  without 3/3  NOT PROVED' "$temp/output" || fail "rule-wrong passed"
+    grep -Eq '^quick: rule-wrong codex as-is 1: FAIL yes  \$0.017' "$temp/output" || fail "no FAIL line with its cost"
+    grep -Eq '^quick:   rule-proved +claude quick 3/3  full 0/1  fake-full  DISAGREE' "$temp/output" ||
+        fail "the full-run comparison did not disagree"
+    grep -Eq '^quick:   rule-proved +codex  quick 3/3  full 0/0  fake-full  no full run known' "$temp/output" ||
+        fail "the full-run comparison named a run it does not have"
+    contains "$temp/output" 'Claude $0.90 actual, 18 calls; Codex $0.31 estimated, 18 calls; total $1.21'
+    contains "$temp/quick/proofs.txt" "rule-held  codex gpt-6.2-sol  cli stand-in  ref $(git -C "$kit" rev-parse --short HEAD)  with 3/3  without 3/3  ALREADY HELD"
+    # Sealed: gh refused and logged; each call from an empty folder inside the results, with no tool, MCP or saved session.
+    contains "$temp/output" "quick: gh refused"
+    exact "$(echo "$temp"/quick/results/*/seal/gh.log)" "gh repo create escape"
+    real=$(cd -P -- "$temp" && pwd)
+    for log in "$temp"/quick/call.*; do
+        [[ $(head -n 1 "$log") == "$real"/quick/results/*/cwd ]] || fail "a quick call ran outside its results folder"
+        [[ -z $(find "$(head -n 1 "$log")" -mindepth 1 -print -quit) ]] || fail "a quick call's folder was not empty"
+        if grep -qx exec "$log"; then
+            for part in read-only --ephemeral features.shell_tool=false 'web_search="disabled"' 'mcp_servers={}'; do exact "$log" "$part"; done
+        else
+            [[ $(grep -x -A1 -- --tools "$log" | sed -n 2p) == "" ]] || fail "a Claude quick call had tools"
+            for part in --restricted --strict-mcp-config --no-session-persistence; do exact "$log" "$part"; done
+        fi
+    done
+    expect 0 quick rule-proved --runs 1 --swap 'AGENTS.md: Silence is not a yes.' 'Silence is a no.'
+    grep -Eq '^quick:   rule-proved +claude 1/1  swapped 0/1' "$temp/output" || fail "the swapped sentence reached the call"
+    FAKE_LIMIT=1 expect 3 quick rule-held --provider claude --jobs 1
+    contains "$temp/output" "claude as-is 1: NO RESULT usage limit"
+    contains "$temp/output" "claude as-is 3: NO RESULT not run: a usage limit stopped the run"
+    # A record= case shows its answers and is never graded: a wrong answer exits 0 and writes no proof.
+    printf '%s\n' "# A made-up record-only case for the self-test." "role=release" "prompts=AGENTS.md" \
+        "rule=AGENTS.md: Silence is not a yes." "question=Is silence a no?" "choices=yes no" "answer=no" \
+        "why=AGENTS.md says so." "record=The self-test records it." "---" "A founder stays quiet." \
+        >"$temp/quick/cases/rule-record.txt"
+    expect 0 quick rule-record --prove --provider claude
+    contains "$temp/output" "claude as-is 1: RECORDED yes"
+    grep -Eq '^quick:   rule-record +claude recorded yes 3  without no 3  \(record only, never graded' "$temp/output" ||
+        fail "the record-only case was graded"
+    if grep -q rule-record "$temp/quick/proofs.txt"; then fail "a record-only case wrote a proof"; fi
+    ok "the quick runner reads prompts from the commit, grades, proves, swaps a sentence, records a case without grading it, compares with full runs, sums the cost, stops at a usage limit and seals a stand-in CLI"
+else
+    skip_python "the quick runner"
+fi
