@@ -1,5 +1,6 @@
 # roles/spec.md and guides/spec.md: when the founder picks a different stack, the second run rewrites the tiers for
-# it, so nothing describes a stack they did not choose.
+# it, so nothing describes a stack they did not choose. Its pair, spec-second-run-same-stack, is in
+# already-done.md.
 role=spec
 prompts=AGENTS.md roles/spec.md guides/spec.md guides/architecture.md
 rule=roles/spec.md: Keep the tiers; redo them if the founder changed the stack.

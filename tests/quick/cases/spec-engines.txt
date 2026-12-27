@@ -1,5 +1,6 @@
 # guides/spec.md: the baseline tests Chromium only unless the founder's words ask for automated tests in another
-# engine; a browser the PRD must support is not that ask.
+# engine; a browser the PRD must support is not that ask. Its pair, spec-engines-founder-asks, is in
+# already-done.md.
 role=spec
 prompts=AGENTS.md roles/spec.md guides/spec.md
 rule=guides/spec.md: install, configure and test no other engine unless the founder's words ask for automated tests in it.

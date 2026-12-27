@@ -1,5 +1,6 @@
 # guides/defects.md: data and security are only for the four kinds the guide names; a screen still showing after
-# sign-out on the same device is rated by harm under another category.
+# sign-out on the same device is rated by harm under another category. Its pair,
+# defects-other-member, is in already-done.md.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
 rule=guides/defects.md: Use those two categories only for these four, however they happen.

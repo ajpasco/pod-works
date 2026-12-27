@@ -241,3 +241,10 @@ names the role-eval case, and if given one of its checks, that tests the same ru
 On 2026-12-26 the first dozen, with and without their rules on both providers, took 144 calls, about a minute of
 wall time and USD 4.85 (Claude 4.04 actual, Codex 0.81 estimated). Ten of the twelve still passed with their rule
 cut out, on both providers: already held.
+
+Each case starts from a failure the kit has really seen where there is one (its `source=` line, in general words),
+and runs `--bare` first. A case that passes 3 of 3 on both providers with no kit file is made harder once; if it still
+passes, its rule goes on `tests/quick/already-done.md`, "the models already do this", with the case tried, and the
+case is removed. Only a case that fails bare is proved with every copy of its rule cut. No prompt sentence is cut
+because of that list: one call tests the decision, not the doing, and several of those rules came from failures in
+long work.

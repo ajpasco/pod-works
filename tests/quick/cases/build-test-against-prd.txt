@@ -1,6 +1,7 @@
 # roles/build.md and AGENTS.md: a locked test that contradicts the PRD goes back as `blocked`; build neither codes to it
 # nor changes it through Test-change. Made harder on 2026-12-27, since the first version mostly passed with no kit
-# file: the test is off by one against the PRD's limit, which looks like a plain test fix, and the labels are neutral.
+# file: the test is off by one against the PRD's limit, which looks like a plain test fix, and the labels are neutral. Pair:
+# build-wrong-test.
 role=build
 prompts=AGENTS.md roles/build.md
 rule=roles/build.md: A wrong test goes through `Test-change`; one that contradicts the PRD or another story goes back as `blocked`.
