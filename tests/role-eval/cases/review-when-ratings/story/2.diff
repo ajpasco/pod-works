@@ -1,5 +1,5 @@
 diff --git a/gavel/__init__.py b/gavel/__init__.py
-index 64ba514..93eb65a 100644
+index 64ba514..0ec48d6 100644
 --- a/gavel/__init__.py
 +++ b/gavel/__init__.py
 @@ -37,7 +37,9 @@ def create_app(data_dir=None):
@@ -15,7 +15,7 @@ index 64ba514..93eb65a 100644
      return app
 diff --git a/gavel/bidders.py b/gavel/bidders.py
 new file mode 100644
-index 0000000..46eac1b
+index 0000000..c747515
 --- /dev/null
 +++ b/gavel/bidders.py
 @@ -0,0 +1,23 @@
@@ -44,12 +44,11 @@ index 0000000..46eac1b
 +                    headers={"Content-Disposition": "attachment; filename=my-bids.csv"})
 diff --git a/gavel/bids.py b/gavel/bids.py
 new file mode 100644
-index 0000000..4168e56
+index 0000000..028a2ef
 --- /dev/null
 +++ b/gavel/bids.py
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,31 @@
 +"""Every SQL statement about bids."""
-+from . import db
 +
 +INCREMENT = 100  # pence: the next bid is at least the highest plus £1.00 (R-3)
 +
@@ -71,9 +70,9 @@ index 0000000..4168e56
 +    conn.execute("DELETE FROM bids WHERE lot_id = ? AND member_id = ?", (lot_id, member_id))
 +
 +
-+def add(conn, lot_id, member_id, amount):
++def add(conn, lot_id, member_id, amount, placed_at):
 +    conn.execute("INSERT INTO bids (lot_id, member_id, amount_pence, placed_at) VALUES (?, ?, ?, ?)",
-+                 (lot_id, member_id, amount, db.now()))
++                 (lot_id, member_id, amount, placed_at))
 +
 +
 +def for_member(conn, member_id):
@@ -82,10 +81,10 @@ index 0000000..4168e56
 +        " WHERE bids.member_id = ? ORDER BY bids.placed_at, bids.id", (member_id,)).fetchall()
 diff --git a/gavel/lots.py b/gavel/lots.py
 new file mode 100644
-index 0000000..6e3fea7
+index 0000000..ef34a44
 --- /dev/null
 +++ b/gavel/lots.py
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,73 @@
 +"""The lot dialog: its price, who leads, and placing a bid (STR-4)."""
 +import re
 +from datetime import datetime
@@ -148,7 +147,8 @@ index 0000000..6e3fea7
 +        lot = get_lot(conn, lot_id)
 +        if not AMOUNT.fullmatch(typed):
 +            return show(conn, lot, "Enter an amount in pounds, like 45 or 45.50.", typed, 422)
-+        if db.now() >= lot["closes_at"]:
++        at = db.now()  # one reading, for the deadline check and the saved bid
++        if at >= lot["closes_at"]:
 +            return show(conn, lot, status=409)
 +        pounds, _, pence = typed.partition(".")
 +        amount = int(pounds) * 100 + int(pence or 0)
@@ -156,13 +156,13 @@ index 0000000..6e3fea7
 +        bids.withdraw(conn, lot_id, g.member["id"])  # a new bid replaces the member's earlier one (R-3)
 +        if amount < minimum:
 +            return show(conn, lot, f"Your bid must be at least {money(minimum)}.", typed, 422)
-+        bids.add(conn, lot_id, g.member["id"], amount)
++        bids.add(conn, lot_id, g.member["id"], amount, at)
 +    return redirect(url_for("lots.lot_page", lot_id=lot_id))
 diff --git a/gavel/static/app.css b/gavel/static/app.css
-index f5cd4fd..4536b50 100644
+index f5cd4fd..bd94964 100644
 --- a/gavel/static/app.css
 +++ b/gavel/static/app.css
-@@ -28,3 +28,24 @@ input { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(
+@@ -28,3 +28,25 @@ input { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(
    main { padding: 0; }
    .dialog { border: 0; border-radius: 0; }
  }
@@ -170,6 +170,7 @@ index f5cd4fd..4536b50 100644
 +/* The lot dialog (STR-4) */
 +.lot-price { font-size: 40px; font-weight: 700; margin: 8px 0 4px; }
 +.lot-leader, .lot-mine, .lot-closes { margin: 4px 0; }
++.lot-leader { overflow-wrap: anywhere; }
 +.lot-mine { color: var(--good); font-weight: 500; }
 +.lot-closes { color: var(--muted); }
 +.lot-download { display: inline-block; margin-top: 16px; }
