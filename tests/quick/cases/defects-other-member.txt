@@ -1,0 +1,16 @@
+# guides/defects.md: someone reading data they are not entitled to is a data or security defect. Pair: defects-
+# signout-screen, a screen after sign-out that is not. Made harder on 2026-12-27, since the first version passed 3
+# of 3 with no kit file on both providers: only another member's count shows, not their tasks.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: Use those two categories only for these four, however they happen.
+question=Which Category: line do you give this finding?
+choices=data security core-flow deploy prd visual test
+answer=security|data
+why=A member can read another member's tasks, data they are not entitled to: one of the four the guide keeps for data and security.
+source=the other side of defects-signout-screen (kit history a37b46a)
+---
+You are reviewing STR-5 (the list screen) of Todo, a small web app where each member keeps a private to-do list. The list's address ends with the list's number. A
+member who signs in and changes that number to another member's list sees that member's count in the header, "3 left
+· 1 done", over an empty list: none of the other member's tasks show. You saw it in the story's 1280 run, signed in as
+one sample member, trying another sample member's list number.

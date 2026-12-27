@@ -60,3 +60,11 @@
 2026-12-27  spec-engines  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 0/3  PROVED  $0.2712
 2026-12-27  prd-stop-rerun-cap  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.2326
 2026-12-27  prd-stop-rerun-cap  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.0749
+2026-12-27  build-wrong-test  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2941
+2026-12-27  build-wrong-test  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c7a1c70  with 2/3  without 1/3  NOT PROVED  $0.0623
+2026-12-27  defects-other-member  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2958
+2026-12-27  defects-other-member  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.0826
+2026-12-27  spec-second-run-same-stack  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.8499
+2026-12-27  spec-second-run-same-stack  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.3372
+2026-12-27  spec-engines-founder-asks  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.7680
+2026-12-27  spec-engines-founder-asks  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2671
