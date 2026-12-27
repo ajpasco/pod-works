@@ -203,3 +203,33 @@ grades. `tests/role-eval/tools/` writes the graders of `review-when-ratings` and
 per planted item (edit the tool, not the case file), shows each planted fault is real on a checkout of the fixture
 (Flask needed), and tallies saved runs: which planted item each report named, and the `When:` each gave the quiet
 slip.
+
+## Quick tests
+
+`tests/quick/` asks a model about one decision at a time, without a project. Each case in `tests/quick/cases/` is
+one file: the kit files a role reads, a short made-up situation, one question and a fixed answer form, with the
+expected answer and a one-line reason. The runner reads those files from a commit with `git show`, never from the
+working tree, makes one call per case with no tools, and prints pass or fail, the cost (Claude's actual, Codex's
+estimated at `pod.config`'s prices, as `run-role` does) and the time. Calls run side by side, eight at a time, sealed
+like the other evals (`tests/lib/closed.sh`); each runs in an empty folder inside its results folder,
+`tests/quick/results/<time>/` (git-ignored). `tests/run.sh` runs the runner's own tests and drives it on a stand-in CLI.
+
+```
+tests/quick/run.sh --all                      # every case, 3 runs on Claude and on Codex
+tests/quick/run.sh --changed main             # the cases that give a kit file changed since main
+tests/quick/run.sh --all --prove              # also with each case's rule cut out: PROVED or ALREADY HELD
+tests/quick/run.sh <case> --swap '<path>: <sentence>' '<new sentence>'   # try a wording, in the prompt only
+tests/quick/run.sh --all --full <role-eval results> --full tests/role-eval/proofs.txt   # where quick and full differ
+tests/quick/run.sh <case> --show              # the prompt it sends; --dry-run gives the calls and an estimate
+```
+
+It tests the decision, not the doing. A call with no tools can still ask build, fix, QA and release what they would
+decide (hand back or build, a fix worse than the bug, a row someone says to skip, whether to run `./release merge`),
+which role evals cannot run. It cannot watch a role write code, read a long file, run a command or slip late in long
+work. A quick pass means "worth a full run", never "safe to merge". Full runs stay: the role evals of the roles a change
+touches before its merge, and every eval before a release.
+
+A case's `rule=` names the sentence it tests. `--prove` runs the case with that sentence cut out too and writes a line
+in `tests/quick/proofs.txt`; a case that still passes is already held, a guard that does not show the sentence matters.
+Someone other than the author writes or checks each expected answer (`checked=`), and "none" can be the answer. `full=`
+names the role-eval case, and if given one of its checks, that tests the same rule in a full run.
