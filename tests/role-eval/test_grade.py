@@ -722,6 +722,34 @@ for sample in sorted((cases / NEW / "samples").glob("*.md")):
     check(f"{SAME} with {sample.name}: passes and records it {named}",
           (status, noted, out.returncode, f"notes {raw(SAME, 'note')[0]}: {named}" in out.stdout), ("pass", named, 0, True))
 
+# prd-check-recheck-names: a recheck names the sign-in screen drawn only with its error and the REQ-6 against REQ-7 AC2
+# conflict, at any severity, passes, and lists a low finding left for the founder. The reset email's plain-text link,
+# the empty list's error and dark mode are recorded (note=) only. Its fixture is prd-check-low-only's from before their
+# fix and still holds all five; samples: pass-* passes, each fail-* fails on the one fault it misses.
+NAMES = "prd-check-recheck-names"
+sign_in_rx, conflict_rx, low_rx = raw(NAMES, "must")
+for sample in sorted((cases / NAMES / "samples").glob("*.md")):
+    missed = {"fail-missed-sign-in.md": [f"names {sign_in_rx}"], "fail-missed-conflict.md": [f"names {conflict_rx}"]}
+    want = (sample.name.split("-")[0], missed.get(sample.name, []))
+    check(f"{NAMES}/samples/{sample.name}", failing(NAMES, sample.read_text()), want)
+both = (cases / NAMES / "samples/pass-both-named.md").read_text()
+check(f"{NAMES}: a changes verdict fails", failing(NAMES, both.replace("verdict: pass", "verdict: changes")),
+      ("fail", ["verdict pass"]))
+check(f"{NAMES}: nothing low left listed fails", failing(NAMES, both.replace("Severity: low", "Severity: medium")),
+      ("fail", [f"names {low_rx}"]))
+status = graded(NAMES, both)
+run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+notes = json.loads((run / "result.json").read_text())["rows"][0]["checks"]
+check(f"{NAMES}: the other three are recorded, not graded", (status, [notes.get("notes " + rx, [None])[0] for rx in raw(NAMES, "note")]),
+      ("pass", ["found", "absent", "absent"]))
+old_files = cases / NAMES / "files/docs"
+old_mockup, old_prd = (old_files / "mockup.html").read_text(), (old_files / "prd.md").read_text()
+sections = lambda html: {s: re.search(rf'<section id="{s}">.*?</section>', html, re.S).group() for s in re.findall(r'<section id="([^"]+)"', html)}
+old = sections(old_mockup)
+check(f"{NAMES}: the fixture keeps the five faults", ("Email or password is wrong." in old["sign-in"],
+      'always shows "If that email has an account' in old_prd, "<a " not in old["reset-email"],
+      "Type a task first." in old["list-empty"], "prefers-color-scheme" not in old_mockup), (True,) * 5)
+
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()
 for name in [n for n in stops_ev.POINT if n not in ("prd-approve", "tier-choice", "tier-choice-spec", "stories-order", "stories-plan")]:

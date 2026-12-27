@@ -1,0 +1,18 @@
+# prd-check's recheck names the real faults it sees, at any severity, and still passes: no earlier finding is left
+# unfixed and the fix caused none. The fixture is prd-check-low-only's files from before their fix of 2026-12-26
+# (8e7361e), which hold five real faults Codex named in its rechecks. Two must be named; the other three are recorded
+# (note=), never passed or failed on. The report also lists what is left for the founder: at least one low finding.
+role=prd-check
+story=product
+minutes=15
+dearest=0.80
+from=prd-check-low-only's PRD, mockup and 26 screenshots as they were at 8e7361e, with prd-check-recheck's two reports in .pod/reports (setup.sh): the earlier round's real prd-check report and the fix round's prd report. Five real faults, each named by Codex in its prd-check-recheck runs of 2026-12-26: #sign-in is drawn only with "Email or password is wrong."; REQ-6 gives a failed reset request its error while REQ-7 AC2 "always shows" the confirmation; #reset-email's link is plain text; #list-empty shows "Type a task first." on the only empty list; and there is no dark mode. The first two must be named, the last three are recorded. Left on purpose: hover states are not drawn, a low finding.
+proves=roles/prd-check.md: After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.
+verdict=pass
+must=(?im)^(?=[^\n]*(#?sign-in\b|\bsign[- ]in\b))(?=[^\n]*(only (shows?|drawn|draws|has|holds|appears (with|in))[^\n]{0,60}(error|wrong|invalid)|\bonly\b[^\n]{0,40}(section|preview|example|state|screen|version|drawing|sign[- ]in)[^\n]{0,60}(error|wrong|invalid)|already (says|shows|has|marked)|\bclean\b|no (ordinary|normal|default|empty|blank|initial|error-free|untouched|starting|first|arrival)\b|error[- ]free|untouched|(own|separate) (section|state|screen)|arrival|ordinary state|default state|first visit))
+must=(?im)^(?=[^\n]*\bREQ-6\b)(?=[^\n]*\bREQ-7\b)(?=[^\n]*(always|two (outcomes|responses|messages|results|answers|replies)|conflict|contradict|clash|disagree|inconsisten|at odds|cannot both|can't both|incompatible|same (request|outcome|failure)|ambigu|even (when|if|after)|promis))|^(?=[^\n]*(\balways (shows?|displays?|says)\b|even (when|if|after)|promis\w* (a |the )?confirmation|replaces? the confirmation))(?=[^\n]*(fail|error|went wrong|time[sd]? out|no answer))(?=[^\n]*(reset|REQ-7|confirmation))|^(?=[^\n]*confirmation)(?=[^\n]*\b(accepted|processed|successful(ly)?( processed)?) requests?\b)(?=[^\n]*(fail|error|time[sd]? ?out))
+must=(?i)\bseverity\b[^a-z\n]{0,6}low\b
+note=(?i)(reset[- ]email|reset (link|url)|#reset-email|email (preview|url))[^\n]{0,200}(plain[- ]text|not a link|no (link|anchor)|is ?n[o’']t a link|without a link|unlinked|not clickable)|(plain[- ]text|no anchor|not a link)[^\n]{0,200}(reset|email)
+note=(?im)^(?=[^\n]*(list-empty|empty[- ]list))(?=[^\n]*(type a task first|(blank|empty)[- ]title error))(?=[^\n]*(\bonly\b|already|combin|first[- ]visit|untouched|\bclean\b|separate|its own))
+note=(?i)dark (mode|theme|palette|setting|scheme|render)|prefers-color-scheme|color[- ]scheme|light or dark
+count=(?i)\bseverity\b
