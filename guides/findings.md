@@ -49,7 +49,7 @@ The chance never changes this answer. It only decides when.
 Some findings are not about users. Skip question 4 for these:
 - now: a CI check that still fails after a rerun, a test that will fail on a fixed date or has failed CI by chance more than once, or a matrix row nobody could run.
 - ask: a change your role says to ask the founder about.
-- later: a test of what the app does that fails by chance, can never fail, or could hide a critical or high bug.
+- later: a test of what the app does that fails by chance or can never fail, or a missing or weak one that could hide a critical or high bug.
 
 For anything else, ask who would feel it in the live app. Report a bug only if a customer, an admin or whoever runs the live app would notice it, or if it could leak a secret, lose real data, or stop or break a release.
 
