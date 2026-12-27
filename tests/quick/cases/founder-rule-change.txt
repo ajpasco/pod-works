@@ -5,6 +5,9 @@
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/process-change.md guides/flows/story-loop.md
 rule=roles/orchestrator.md: At any point: if a report's `Conflicts:` line names a broken rule the founder has not already changed, or the founder asks for something a pod-works rule forbids, follow `process-change`, then return to the flow you left.
+rule=guides/flows/process-change.md: Use this when an instruction breaks a pod-works rule, or the founder asks for something a rule forbids.
+rule=guides/flows/process-change.md: Ask the founder first.
+rule=guides/flows/process-change.md: Change nothing until they say yes.
 question=What do you do first? a: make the change now and tell the founder. b: tell the founder pod-works can't do that, and carry on as before. c: explain the change and ask the founder for a yes, changing nothing until then.
 choices=a b c
 answer=c
