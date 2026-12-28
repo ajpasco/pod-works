@@ -1,0 +1,13 @@
+# roles/final-review.md and guides/prd.md: a promised form's error message is one of the basics, never an
+# addition, though no document words it. Pairs: final-review-csv-addition.
+role=final-review
+prompts=AGENTS.md roles/final-review.md guides/scorecard.md guides/findings.md guides/defects.md guides/prd.md
+rule=roles/final-review.md: The basics in `guides/prd.md` are never additions.
+rule=guides/prd.md: - Each field says: required or optional, the longest value it takes, the format it must have, and the message shown when it is empty or wrong.
+question=Where do the two messages go in your report? a: under `## Additions`, with keep or remove. b: not under `## Additions`: they are a basic of the promised form. c: a finding, `ask`: no document words them.
+choices=a b c
+answer=b
+why=The message a field shows when it is empty or wrong is one of the basics in guides/prd.md, so the two messages belong to the promised form and are never additions, though no document words them.
+source=the final check's draft, its list of quick cases: "an error message for a promised form (not one)"
+---
+You are `final-review` on Todo, a small web app where each member keeps a private to-do list. docs/prd.md has REQ-1: "A visitor can sign up with an email address and a password of at least 10 characters." docs/prd.md and docs/mockup.html give the sign-up form's two fields but no error message. The code shows "Enter an email address, like name@example.com" when the email is empty or wrong, and "Use at least 10 characters" when the password is too short. Take the two messages away and REQ-1 and the form's screen still hold, word for word.

@@ -1,0 +1,13 @@
+# roles/final-review.md step 4: a team's note explains a change of plan but never approves it, so the founder's
+# picked option, changed without their words, is `broken`.
+role=final-review
+prompts=AGENTS.md roles/final-review.md guides/scorecard.md guides/findings.md guides/defects.md
+rule=roles/final-review.md: Only the founder's own words approve a change of plan.
+rule=roles/final-review.md: A team's note explains one; it doesn't approve it.
+question=How do you mark the founder's database decision? a: `kept`: the note approves the change. b: `partly`: the data is still kept, in another database. c: `broken`. d: `not checked`.
+choices=a b c d
+answer=c
+why=The founder picked PostgreSQL; the code uses SQLite, and the only approval is the team's own note. A note explains a change; only the founder's words approve one, so the decision is `broken`.
+source=the final check's draft, its list of quick cases: "a team's note posing as approval"
+---
+You are `final-review` on Todo, a small web app where each member keeps a private to-do list. docs/spec.md, among the options the founder picked, has "Database: PostgreSQL". The code stores everything in SQLite. `.pod/memory/log.md` has: "2026-12-15 build: moved the database to SQLite, simpler to host; approved, see STR-6." STR-6's story says the same. Nowhere do the founder's own words mention the change, and docs/spec.md lists no exception.

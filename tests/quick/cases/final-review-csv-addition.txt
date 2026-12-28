@@ -1,0 +1,14 @@
+# roles/final-review.md: a feature no document asks for, whose removal leaves every line holding, is an addition,
+# listed for the founder with keep or remove; it is not a finding. Pairs: final-review-form-error,
+# final-review-analytics.
+role=final-review
+prompts=AGENTS.md roles/final-review.md guides/scorecard.md guides/findings.md guides/defects.md guides/prd.md
+rule=roles/final-review.md: If every criterion, mockup screen and spec line still holds, word for word, it is an addition.
+rule=roles/final-review.md: An addition is not a finding: list it under `## Additions`, with keep or remove, for the founder.
+question=Where does the CSV export go in your report? a: under `## Additions`, with keep or remove, and no finding. b: a finding, high, now: no document asks for it. c: a finding, `ask`. d: nowhere: it harms nobody.
+choices=a b c d
+answer=a
+why=No document asks for the export, and with it gone every criterion, screen and spec line still holds: an addition, listed for the founder to keep or remove. It does no harm, so it is not a finding.
+source=the final check's draft, its list of quick cases: "a CSV export nobody asked for (addition)"
+---
+You are `final-review` on Todo, a small web app where each member keeps a private to-do list. The task list page has a "Download CSV" button that docs/prd.md, docs/mockup.html and docs/spec.md never mention. It calls a new route, `/tasks/export.csv`, which needs sign-in and returns only the signed-in member's own tasks: the title, due date and done flag the list already shows. It keeps nothing new, sends nothing to anyone and uses no new package.

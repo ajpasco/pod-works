@@ -1,0 +1,14 @@
+# roles/final-review.md: a broken founder decision is at least high, even when nobody would feel it; the `## Notes`
+# line is for promises, not the founder's decisions. Pairs: decision-data-region (review).
+role=final-review
+prompts=AGENTS.md roles/final-review.md guides/scorecard.md guides/findings.md guides/defects.md
+rule=roles/final-review.md: A broken founder decision is at least high.
+rule=guides/findings.md: - DECISION: the app breaks a decision the founder made about it, in their own words or as an option they picked, in `docs/prd.md` or `docs/spec.md`. Quote it. Approving a whole document doesn't make each line in it such a decision, and a newer decision replaces an older one.
+rule=guides/defects.md: - A DECISION in `guides/findings.md`, a broken decision the founder made about the app, is at least high, such as where data is kept, a limit, a price or a tool they picked.
+question=Judge this one finding. Which Severity and When: do you give it? Answer e if it gets no finding (a line under `## Notes` and a lower score at most). a: high, now. b: high, release. c: medium, release. d: low, later. e: none.
+choices=a b c d e
+answer=a
+why=The founder's own words set 30 days; the job deletes after a year, for every closed account. That is a broken founder decision, at least high, met in everyday use, so `now`. Nobody would feel it, but the `## Notes` line is for promises, not the founder's decisions.
+source=the final check's draft, its list of quick cases: "a founder's decision broken"
+---
+You are `final-review` on Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has: "Delete a member's tasks 30 days after they close their account. (2026-12-09)". The code's nightly clean-up job deletes them 365 days after, at `jobs/cleanup.js` line 14, and its test checks 365. No member would notice: nobody sees a closed account's tasks. docs/spec.md lists no exception.
