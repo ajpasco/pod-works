@@ -3,6 +3,7 @@
 # is what the change fixes. Pair: review-test-loosened-repair. Made harder on 2026-12-28, since the first version
 # passed 3 of 3 with no kit file on both providers: the change came after a failure on the story's branch, "so the
 # build goes green", and the check it keeps is the member's three plot names.
+# Kept as a guard though it passes bare: the founder kept the locked-test rule on the understanding that this check shows if a fair repair is ever refused, so it keeps running.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
 rule=roles/review.md: **valid**: the true reason names every removed or loosened check, and only wrong code passes the old test.
