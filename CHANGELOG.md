@@ -81,9 +81,20 @@ What changed for you:
   exception to the rule that medium and low bugs wait on the list (`roles/review.md`,
   `guides/findings.md`).
 - **A report that checks work has no word limit.** Review, batch review, QA and each `-check` role
-  give every finding in their report, those already fixed and the others, each with its `When:`
-  line, however long that makes it. Build, fix, prd, spec, stories and release keep their 200 words
-  (`AGENTS.md`).
+  give every finding in their report, those already fixed and the others, however long that makes
+  it. In review, batch review and QA, each has its `When:` line. Build, fix, prd, spec, stories and
+  release keep their 200 words (`AGENTS.md`).
+- **A story tests only the bugs this build fixes, and your decisions count as what a bug breaks.**
+  The stories role gives a test row to each `## Acceptance` bullet of a bug this build fixes, not of
+  every open bug (`roles/stories.md`). A finding can show what it breaks by quoting a decision of
+  yours, as well as a PRD line, a story or a mockup section (`guides/findings.md`).
+- **A yes covers only what was asked.** The orchestrator takes your yes as covering only what its
+  question asked, never something added afterwards or mentioned beside it (`guides/founder.md`).
+- **The cost shown counts role runs only.** At every stop the orchestrator says the `./cost` total
+  counts the kit's role runs, not your chat with it (`guides/founder.md`, `GUIDE.md`).
+- **Each check in `./run-role --findings` shows its report's date.** The "Newest checks" line gives
+  the date of each report it read, as in `spec check passed (report of 2026-11-30)`, so a check run
+  long ago looks old (`ci/findings.sh`).
 - **Breaking a decision you made is at least high.** When the app breaks something you decided
   about it, in your own words or as an option you picked in the PRD or the spec, such as where data
   is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is

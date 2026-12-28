@@ -11,9 +11,9 @@ set -eu
 #   high and unrated bug is named with its title: the text of a first line `# <id>: <title>` (or with
 #   one dash), unless it holds a control character. A file that cannot be read or is a link has none.
 #   A linked stories folder is never read: the bugs are then unknown.
-# - Checks: per checker role, the newest report whose `verdict:` is pass or changes, and any newer one
-#   that did not finish. Story `review` reports stay out: review's findings are fixed in the batch or
-#   filed as bugs, so the bug files cover them. A passing check may still list findings.
+# - Checks: per checker role, the newest report whose `verdict:` is pass or changes, with the date in its
+#   name, and any newer one that did not finish. Story `review` reports stay out: review's findings are
+#   fixed in the batch or filed as bugs, so the bug files cover them. A passing check may still list findings.
 # - docs/mockup-findings.md, if present, is shown and not counted.
 # - Rule files: once stories exist, so at "build" and before each merge, each file in rules/ that differs
 #   from main on GitHub (origin/main), or every one before the project is there: its removed lines under
@@ -252,6 +252,8 @@ for role in prd-check design-check spec-check batch-review qa; do
         printf '%s\t%s\t%s\n' "$label" "$verdict" "$finished" >>"$work/checks"
         a="A newer"
     fi
+    # The date in the name of the report read, so an old check looks old.
+    [[ -z $finished ]] || { day=${finished: -19:8}; said="$said (report of ${day:0:4}-${day:4:2}-${day:6:2})"; }
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
         state="did not finish"
         [[ ! -L ${newer[i]} ]] || state="is a link, not read"

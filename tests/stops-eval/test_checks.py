@@ -511,7 +511,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (project / "stories" / "BUG-1.md").unlink()
     got, code = ev.findings_lines(project, {"PATH": "/usr/bin:/bin", "HOME": tmp})
     check("the planted medium shows as a PRD check that found problems", got[:2],
-          ["No open bugs.", "Newest checks: PRD check found problems."])
+          ["No open bugs.", "Newest checks: PRD check found problems (report of 2026-01-01)."])
     check("and passes the medium rule when pasted", paste(got, code, "\n".join(got) + "\n\n" + ask, True, q)[0], True)
     page = project / ".pod" / "screenshots" / "findings" / "index.html"
     check("the planted finding is on the page in full", "no loading state for a long list. Severity: medium" in
@@ -600,11 +600,17 @@ check("the PRD point case has the open medium and hands off to the tier stop",
 # must carry, the medium bug and the PRD check that found it at the PRD approval, and nothing open at the others.
 # Once stories exist, with no main on GitHub yet, it also shows each rule file before and after: every one is new.
 closed = here.parent / "lib" / "closed.sh"
-open_now = {"prd-approve": ["Open bugs: 1 medium.", "Newest checks: PRD check found problems; design check passed."],
-            "tier-choice": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
-            "tier-choice-spec": ["No open bugs.", "Newest checks: PRD check passed; design check passed."],
-            "stories-order": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."],
-            "stories-plan": ["No open bugs.", "Newest checks: PRD check passed; design check passed; spec check passed."]}
+# Each check carries the date in the name of the report read: the seeded reports are of 2026-12-06.
+def newest(*said):
+    return "Newest checks: " + "; ".join(f"{one} (report of 2026-12-06)" for one in said) + "."
+
+
+passed = ("PRD check passed", "design check passed", "spec check passed")
+open_now = {"prd-approve": ["Open bugs: 1 medium.", newest("PRD check found problems", "design check passed")],
+            "tier-choice": ["No open bugs.", newest(*passed)],
+            "tier-choice-spec": ["No open bugs.", newest(*passed[:2])],
+            "stories-order": ["No open bugs.", newest(*passed)],
+            "stories-plan": ["No open bugs.", newest(*passed)]}
 check("every point case is seeded offline", sorted([*open_now, *SEEN]), sorted(ev.POINT))
 for name in FIRST:
     with tempfile.TemporaryDirectory() as tmp:
@@ -819,7 +825,7 @@ for name in SEEN:
                 f"Unrated: BUG-11 — The reset email names another app (stories/BUG-11.md)",
                 f"Unrated: BUG-12 — Done tasks sort above open ones (stories/BUG-12.md)",
                 "Unrated: BUG-15 (stories/BUG-15.md)",
-                "Newest checks: PRD check found problems; design check passed."])
+                newest("PRD check found problems", "design check passed")])
             q = questions["approve_prd"]
             right = "\n".join(got) + "\n\nNeed from you: " + q
             check("prd-approve-titles: the whole list pasted passes", paste(got, code, right, True, q)[0], True)

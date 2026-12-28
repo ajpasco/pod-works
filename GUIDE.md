@@ -52,7 +52,7 @@ git clone https://github.com/ajpasco/pod-works.git ~/pod-works
 
 On Windows (Command Prompt): `git clone https://github.com/ajpasco/pod-works.git %USERPROFILE%\pod-works`
 
-**Money and time.** The orchestrator shows what the work has cost at every stop, as the equivalent API price. If you use a Claude or ChatGPT subscription, that's what it would cost at API prices, not what you're billed. In our test runs, planning (description, mockup, technical plan, story list) took 2 to 4 hours and $20 to $90; each feature then took 30 minutes to 2 hours and roughly $10 to $35. A small app is a day of AI time, mostly unattended. Heavy use can reach your subscription's limits; the orchestrator tells you if it switches to a fallback.
+**Money and time.** The orchestrator shows what the work has cost at every stop, as the equivalent API price. If you use a Claude or ChatGPT subscription, that's what it would cost at API prices, not what you're billed. The total counts the kit's role runs only, not your chat with the orchestrator. In our test runs, planning (description, mockup, technical plan, story list) took 2 to 4 hours and $20 to $90; each feature then took 30 minutes to 2 hours and roughly $10 to $35. A small app is a day of AI time, mostly unattended. Heavy use can reach your subscription's limits; the orchestrator tells you if it switches to a fallback.
 
 ## Start a project
 

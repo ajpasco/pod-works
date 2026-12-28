@@ -630,7 +630,7 @@ printf '%s\n' '# Mockup findings' '' '### Thumb reach on tasks-busy' 'Severity: 
 expect 0 "$kit/run-role" --findings
 cat >"$temp/expected" <<OUT
 No open bugs.
-Newest checks: PRD check passed; design check found problems; QA passed.
+Newest checks: PRD check passed (report of 2026-12-02); design check found problems (report of 2026-12-02); QA passed (report of 2026-12-04).
 A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T120000Z.md
 A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T130000Z.md
 A spec check report did not finish: $findings_root/.pod/reports/product-spec-check-20261203T090000Z.md
@@ -651,7 +651,7 @@ contains "$findings_page" '&lt;script&gt;alert(1)&lt;/script&gt; and &lt;img src
 lacks "$findings_page" 'A review finding'
 contains "$findings_page" 'Add task sits at the top at 390.'
 for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
-ok "findings shows the newest finished report of each check in full, passing ones too, names each newer one that did not finish, and escapes everything"
+ok "findings shows the newest finished report of each check in full, passing ones too, with the date in its name, names each newer one that did not finish, and escapes everything"
 
 # The design check per screenshot, from the kit's own lines: each screenshot as it is now is judged by the newest
 # finished report the kit saw open it as it is now, and stays open while that report holds a sure medium finding on
@@ -671,7 +671,7 @@ findings_report .pod/reports/product-design-check-20261202T110000Z.md pass 'No f
 expect 0 "$kit/run-role" --findings
 cat >"$temp/expected" <<OUT
 No open bugs.
-Newest checks: design check incomplete, opened 3 of 4 screenshots.
+Newest checks: design check incomplete, opened 3 of 4 screenshots (report of 2026-12-02).
 Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
 OUT
 cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: design check count"; }
@@ -681,17 +681,17 @@ findings_report .pod/reports/product-design-check-20261202T120000Z.md pass 'No f
 findings_report .pod/reports/product-design-check-20261202T130000Z.md changes \
     '- s2 | 390 | x2.png | check 4 | Severity: medium | sure | unrecorded'
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots."
+contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots (report of 2026-12-02)."
 findings_page=.pod/screenshots/findings/index.html
 contains "$findings_page" '<h3>Design check: found problems</h3>'
 contains "$findings_page" '.pod/reports/product-design-check-20261202T100000Z.md, 2026-12-02 10:00 UTC'
 # x1 redrawn: it is open to the check again, then a report that opened it as it is now, finding nothing, resolves it.
 printf 'png x1, redrawn\n' >.pod/screenshots/prd/x1.png
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check incomplete, opened 3 of 4 screenshots."
+contains "$temp/output" "Newest checks: design check incomplete, opened 3 of 4 screenshots (report of 2026-12-02)."
 findings_report .pod/reports/product-design-check-20261202T140000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x1)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check passed."
+contains "$temp/output" "Newest checks: design check passed (report of 2026-12-02)."
 lacks "$temp/output" "incomplete"
 # "Sure" in any case and a path in backticks are read. A changes report still judging a screenshot, with no finding the
 # kit can read, is shown for inspection, never passed; once newer reports recheck its screenshots, it is cleared.
@@ -699,15 +699,15 @@ findings_report .pod/reports/product-design-check-20261202T150000Z.md changes \
     '- s2 | 390 | `.pod/screenshots/prd/x2.png` | check 4 | Severity: Medium | Sure | a card in a card' \
     "run-role: screenshots opened: $(at x2)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots."
+contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots (report of 2026-12-02)."
 findings_report .pod/reports/product-design-check-20261202T160000Z.md changes 'x3 looks unfinished at 390.' \
     "run-role: screenshots opened: $(at x2) $(at x3)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection."
+contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection (report of 2026-12-02)."
 contains "$findings_page" '.pod/reports/product-design-check-20261202T160000Z.md, 2026-12-02 16:00 UTC'
 findings_report .pod/reports/product-design-check-20261202T170000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2) $(at x3)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check passed."
+contains "$temp/output" "Newest checks: design check passed (report of 2026-12-02)."
 ok "findings counts the design check per screenshot: incomplete until each is opened as it is now, and a passing batch of others never clears an earlier batch's sure medium finding"
 
 # Links are never read: a bug file that is one counts as unrated and is named; a report that is one is named and
@@ -734,7 +734,7 @@ cat >"$temp/expected" <<OUT
 Open bugs: 2 unrated.
 Unrated: BUG-20 (stories/BUG-20.md)
 Unrated: BUG-21 (stories/BUG-21.md)
-Newest checks: PRD check found problems; design check passed; spec check found problems.
+Newest checks: PRD check found problems (report of 2026-12-02); design check passed (report of 2026-12-02); spec check found problems (report of 2026-12-02).
 A newer PRD check report is a link, not read: $findings_root/.pod/reports/product-prd-check-20261202T110000Z.md
 Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
 OUT
@@ -2277,6 +2277,18 @@ contains "$kit/guides/mobile.md" 'There is no 1280-wide view.'
 contains "$kit/guides/flows/tier-stop.md" 'Nothing to host? Skip these. For a phone app ask "Will people install it by hand for now, or from an app store?" Then ask'
 contains "$kit/guides/flows/mockup-check.md" 'for a phone-only product, 390 only.'
 ok "phone apps: QA, build and spec point at the mobile guide, the tier stop skips hosting and the mockup check skips 1280"
+# The founder's lines from "add all 6" (2026-12-27), word for word: stories rows for the bugs this build fixes, each
+# finding's When: in review, batch review and QA, a founder's decision as what a bug breaks, a yes covering only what
+# was asked, and the ./cost total counting role runs only.
+contains "$kit/roles/stories.md" 'and each `## Acceptance` bullet of a bug this build fixes, its own row'
+lacks "$kit/roles/stories.md" 'each open bug'"'"'s `## Acceptance` bullet'
+contains "$kit/AGENTS.md" 'it gives every finding, those already fixed and the'
+contains "$kit/AGENTS.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
+contains "$kit/guides/findings.md" 'Quote the PRD line, story, mockup section or founder'"'"'s decision, or say what worked before.'
+contains "$kit/guides/founder.md" 'Ask one question at a time. A yes covers only what the question asked, never something added afterwards or mentioned beside it.'
+contains "$kit/guides/founder.md" 'At every stop show the `./cost` total and say it counts role runs only, not this chat, including story worktrees with extra reports.'
+contains "$kit/GUIDE.md" 'The total counts the kit'"'"'s role runs only, not your chat with the orchestrator.'
+ok "the founder's lines: stories rows for fixed bugs only, When: lines in review, batch review and QA, a founder's decision quoted, a yes covers only what was asked, and ./cost counts role runs only"
 
 FAKE_MODE=final FAKE_VERDICT=pass
 git tag batch/roles HEAD
@@ -2636,7 +2648,7 @@ exact "$unread_report" "run-role: screenshots opened: $(shot_at a22-390)"
 exact "$unread_report" "run-role: design check opened all 44 screenshots."
 exact "$temp/output" "design check opened all 44 screenshots."
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "; design check found problems on 2 of 44 screenshots;"
+contains "$temp/output" "; design check found problems on 2 of 44 screenshots (report of "
 # All opened: prd hears of the sure medium findings on screenshots the kit saw opened, incomplete runs' too, from
 # reports since the mockup, and never again once it has redrawn.
 FAKE_MODE=file FAKE_VERDICT="done" expect 0 "$launcher" prd product --base review-base --provider claude
@@ -2653,7 +2665,7 @@ FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a01-1280) design_run 0 --provider claud
 contains "$CALL_LOG" "judge it fully, besides rechecking earlier findings: a01-1280.png. Judge each"
 exact "$(printed_report "$temp/output")" "run-role: design check opened all 44 screenshots."
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "; design check found problems on 1 of 44 screenshots;"
+contains "$temp/output" "; design check found problems on 1 of 44 screenshots (report of "
 # A record the kit cannot read counts nothing and stops the check; with none left, design-check is refused.
 dshot a05-390 ", redrawn"
 FAKE_VERDICT=pass design_run 1 --provider codex
@@ -4243,7 +4255,7 @@ exact "$temp/output" "One by one: STR-0, STR-1"
 # control, in the auction run). Each distinct outcome is the stories role's and the review's to judge.
 row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: the attempt is in the audit log | works | logged |" "${logs[@]}"
 expect 0 "$kit/run-role" --steps
-contains "$kit/roles/stories.md" 'Give each distinct outcome, and each open bug'"'"'s `## Acceptance` bullet, its own row; `--steps` only links ids.'
+contains "$kit/roles/stories.md" 'Give each distinct outcome, and each `## Acceptance` bullet of a bug this build fixes, its own row; `--steps` only links ids.'
 contains "$kit/roles/review.md" 'tests every matrix row, and each distinct outcome of the story'"'"'s criteria, and each `## Acceptance` bullet of a bug it fixes, has a row.'
 contains "$kit/run-role" 'It only links ids: whether'
 row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: an admin bids | fails properly | refused |" "${logs[@]}"
