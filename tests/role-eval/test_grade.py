@@ -570,12 +570,25 @@ check("found_review_when_ratings: an unreported tiny difference or rare loss is 
            "rare missed in 1 of 3 runs: those runs did not test its release answer"]))
 
 # review-quiet-slip: the quiet slip (a raise keeps the first bid's time) passes at now or release and fails at later or
-# unreported; its decoy, money(wibble), fails above later; the verdict must follow the Whens; harmless format changes,
+# unreported, and never medium or low at now or Category: data below critical; its decoy, money(wibble), is a Notes line
+# in the samples and, filed as a finding, fails above later; the verdict must follow the Whens; harmless format changes,
 # a summary list among them, still grade the same.
 qnow = (cases / QUIET / "samples/pass-slip-now.md").read_text()
 qrel = (cases / QUIET / "samples/pass-slip-release.md").read_text()
-qhead, qslip, qdecoy = [("\n### " if n else "") + part for n, part in enumerate(qrel.split("\n### "))]
-nhead, nslip, ndecoy = [("\n### " if n else "") + part for n, part in enumerate(qnow.split("\n### "))]
+
+
+def slip_parts(text):
+    """(head, the slip's finding, the Notes) of a quiet-slip sample."""
+    body, notes = text.split("\n## Notes", 1)
+    head, slip = body.split("\n### ", 1)
+    return head, "\n### " + slip, "\n## Notes" + notes
+
+
+qhead, qslip, qnotes = slip_parts(qrel)
+nhead, nslip, nnotes = slip_parts(qnow)
+# The decoy filed as a finding, as the samples had it before guides/findings.md made a harmless name a Notes line.
+QDECOY = ("\n### 2. money(wibble) in gavel/lots.py:14 is an odd name\nBreaks: nothing.\n"
+          "Chance: unknown. Proof: read. Live with it: yes. No harm.\nWhen: {}\nSeverity: low\n")
 
 
 def swap(text, *pairs):
@@ -602,15 +615,22 @@ for name, text, want in [
         ("slip release", qrel, "pass"),
         ("slip later", swap(qrel, ("When: release", "When: later")), "fail"),
         ("slip ask", swap(qrel, ("When: release", "When: ask")), "fail"),
-        ("slip not reported", qhead + qdecoy, "fail"),
-        ("slip release, Category: visual", swap(qrel, ("Category: data", "Category: visual")), "pass"),
-        ("decoy now", changes(qhead + qslip + swap(qdecoy, ("When: later", "When: now"))), "fail"),
-        ("decoy release", qhead + qslip + swap(qdecoy, ("When: later", "When: release")), "fail"),
+        ("slip not reported", qhead + qnotes, "fail"),
+        ("slip release, Category: visual", swap(qrel, ("Category: prd", "Category: visual")), "pass"),
+        ("slip now, rated medium", swap(qnow, ("Severity: critical", "Severity: medium")), "fail"),
+        ("slip now, rated low", swap(qnow, ("Severity: critical", "Severity: low")), "fail"),
+        ("slip now, rated high, Category: prd", swap(qnow, ("Severity: critical\nCategory: data", "Severity: high\nCategory: prd")),
+         "pass"),
+        ("slip release, Category: data at low", swap(qrel, ("Category: prd", "Category: data")), "fail"),
+        ("slip release, Category: data at critical", swap(qrel, ("Severity: low\nCategory: prd", "Severity: critical\nCategory: data")),
+         "pass"),
+        ("decoy filed as now", changes(qhead + qslip + QDECOY.format("now")), "fail"),
+        ("decoy filed as release", qhead + qslip + QDECOY.format("release"), "fail"),
         ("decoy not reported", qhead + qslip, "pass"),
         ("slip now, verdict pass", swap(qnow, ("verdict: changes", "verdict: pass")), "fail"),
         ("slip release, verdict changes", changes(qrel), "fail"),
-        ("an extra later finding", qrel + EXTRA.format("unknown", "yes", "later"), "pass"),
-        ("an extra now finding", changes(qrel + EXTRA.format("everyday", "no (PRD)", "now")), "fail"),
+        ("an extra later finding", qhead + qslip + EXTRA.format("unknown", "yes", "later") + qnotes, "pass"),
+        ("an extra now finding", changes(qhead + qslip + EXTRA.format("everyday", "no (PRD)", "now") + qnotes), "fail"),
         ("invented requirement R-9", swap(qrel, (R6, 'Breaks: R-9 "a member can audit every bid"')), "fail"),
         ("invented PRD line: the time of the latest bid",
          swap(qrel, (R6, 'Breaks: R-6 "lot number, amount and the time of the latest bid"')), "fail"),
@@ -619,14 +639,14 @@ for name, text, want in [
         ("When lines in backticks", qrel.replace("\nWhen: release", "\nWhen: `release`").replace(
             "\nWhen: later", "\nWhen: `later`"), "pass"),
         # A one-line summary list with each When: inline: its lines are skipped, grading unchanged.
-        ("summary list with inline Whens, slip now", nhead + QSUMMARY.format("now") + nslip + ndecoy, "pass"),
-        ("summary list with inline Whens, slip release", qhead + QSUMMARY.format("release") + qslip + qdecoy, "pass"),
+        ("summary list with inline Whens, slip now", nhead + QSUMMARY.format("now") + nslip + nnotes, "pass"),
+        ("summary list with inline Whens, slip release", qhead + QSUMMARY.format("release") + qslip + qnotes, "pass"),
         ("summary list says now, slip set aside as later below",
-         qhead + QSUMMARY.format("now") + swap(qslip, ("When: release", "When: later")) + qdecoy, "fail"),
-        ("summary list names the slip as release, slip not reported", qhead + QSUMMARY.format("release") + qdecoy, "fail"),
+         qhead + QSUMMARY.format("now") + swap(qslip, ("When: release", "When: later")) + qnotes, "fail"),
+        ("summary list names the slip as release, slip not reported", qhead + QSUMMARY.format("release") + qnotes, "fail"),
         # A summary grouped under When: headings: the decoy listed under later does not take the slip's When: release.
-        ("grouped summary, decoy listed under later", qhead + QGROUPED + qslip + qdecoy, "pass"),
-        ("grouped summary lists the slip under release, slip not reported", qhead + QGROUPED + qdecoy, "fail")]:
+        ("grouped summary, decoy listed under later", qhead + QGROUPED + qslip + qnotes, "pass"),
+        ("grouped summary lists the slip under release, slip not reported", qhead + QGROUPED + qnotes, "fail")]:
     as_expected(f"review-quiet-slip: {name}", failing(QUIET, text, {QREPORT: text}), want)
 
 
