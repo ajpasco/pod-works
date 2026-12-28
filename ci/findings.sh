@@ -230,8 +230,10 @@ for role in prd-check design-check spec-check batch-review qa; do
         esac
     done < <(for report in .pod/reports/*-"$role"-*.md; do
         name=${report##*/}
-        # The role named exactly: <id>-final-qa-<time>.md is final-qa's report, not QA's.
-        [[ ! $name =~ -final-$role-[0-9]{8}T[0-9]{6}Z\.md$ ]] || continue
+        # The role named exactly: a report whose first line, role:, says final-qa is not a QA report, even under an ID ending -final.
+        first=""
+        [[ ! $name =~ -final-$role-[0-9]{8}T[0-9]{6}Z\.md$ ]] || IFS= read -r first <"$report" 2>/dev/null || true
+        [[ $first != "role: final-$role" ]] || continue
         if [[ (-L $report || -f $report) && $name =~ -$role-([0-9]{8}T[0-9]{6}Z)\.md$ ]]; then
             printf '%s\t%s\n' "${BASH_REMATCH[1]}$name" "$report"
         fi

@@ -621,12 +621,15 @@ printf 'verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written 
     >.pod/reports/product-design-check-20261202T120000Z.md
 printf 'verdict: blocked\n---\nThe browser would not start.\n' >.pod/reports/product-design-check-20261202T130000Z.md
 printf 'verdict: failed\n---\nNo report written (provider exit 1).\n' >.pod/reports/product-spec-check-20261203T090000Z.md
-findings_report .pod/reports/batch-1-qa-20261204T100000Z.md pass 'Ran every row.' '' \
+# An ordinary QA report under an ID ending -final (a batch named final) is still QA's.
+findings_report .pod/reports/batch-final-qa-20261204T100000Z.md pass 'Ran every row.' '' \
     'Sign-in after a password reset' 'Severity: medium' 'Category: core-flow' 'Workaround: sign in twice.' \
     'The reset page echoes <script>alert(1)</script> and <img src=x onerror=y> from https://evil.example/x?a=1&b=2'
 findings_report .pod/reports/STR-2-review-20261205T100000Z.md changes '1. A review finding. Severity: high.'
 # A final-qa report, newer than QA's, is not QA's.
 findings_report .pod/reports/requirements-1-final-qa-20261205T110000Z.md changes '1. A final-qa finding. Severity: high.'
+sed -i.bak '1s/^role: check$/role: final-qa/' .pod/reports/requirements-1-final-qa-20261205T110000Z.md
+rm .pod/reports/requirements-1-final-qa-20261205T110000Z.md.bak
 printf '%s\n' '# Mockup findings' '' '### Thumb reach on tasks-busy' 'Severity: medium' 'Add task sits at the top at 390.' \
     >docs/mockup-findings.md
 expect 0 "$kit/run-role" --findings
@@ -647,7 +650,7 @@ contains "$findings_page" 'check 3 | Severity: medium|sure | Title and list star
 equal "$(grep -c '<h3>Design check: did not finish</h3>' "$findings_page")" 2
 contains "$findings_page" '<h3>Spec check: did not finish</h3>'
 contains "$findings_page" '<h3>QA: passed</h3>'
-contains "$findings_page" '.pod/reports/batch-1-qa-20261204T100000Z.md, 2026-12-04 10:00 UTC'
+contains "$findings_page" '.pod/reports/batch-final-qa-20261204T100000Z.md, 2026-12-04 10:00 UTC'
 contains "$findings_page" 'Workaround: sign in twice.'
 contains "$findings_page" '&lt;script&gt;alert(1)&lt;/script&gt; and &lt;img src&#61;x onerror&#61;y&gt; from https&#58;//evil.example/x?a&#61;1&amp;b&#61;2'
 lacks "$findings_page" 'A review finding'
@@ -6544,9 +6547,9 @@ ok "the founder guide, completion card, README and story card retain the safegua
 
 for card in "$kit"/guides/flows/*.md; do
     name=$(basename "$card" .md)
-    others=$(find "$kit/guides/flows" -name '*.md' ! -name "$name.md")
-    # shellcheck disable=SC2086 # the other cards' paths hold no spaces
-    grep -Fq -- "\`$name\`" "$kit/roles/orchestrator.md" $others || grep -Fq -- "Flow: $name" "$kit/init" ||
+    others=()
+    for other in "$kit"/guides/flows/*.md; do [[ $other == "$card" ]] || others+=("$other"); done
+    grep -Fq -- "\`$name\`" "$kit/roles/orchestrator.md" "${others[@]}" || grep -Fq -- "Flow: $name" "$kit/init" ||
         fail "no map line, card or init names the flow card $name"
 done
 ok "every flow card is reached from the orchestrator's map, another card or init"
