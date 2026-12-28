@@ -3123,8 +3123,8 @@ lacks "$report_path" "run-role:"
 ok "a nonzero provider exit fails a done or pass report, and a verdict outside its role's list is failed"
 # The final check's roles (guides/flows/final-check.md): each hands back its own verdicts, outside the project, from
 # the trusted documents, final-review's with the spec. Each tests the code of the base's commit, which its report
-# names, so it runs in a worktree whose files match it. A range ID, such as requirements-1-6, gets no ports of its
-# own; break-1 gets those of any ID ending in -1.
+# names, so it runs in a worktree whose files match it. Each ID gets the ports and test database of its last number,
+# a range ID such as requirements-1-6 too.
 final_run() {
     local expected=$1 at=$2 actual=0
     shift 2
@@ -3144,8 +3144,8 @@ exact "$CALL_LOG" --dangerously-skip-permissions
 contains "$CALL_LOG" 'Use trusted docs from'
 lacks "$CALL_LOG" 'docs/spec.md,'
 lacks "$CALL_LOG.cwd" "$batch_root"
-exact "$CALL_LOG.env" POD_PORT=
-exact "$CALL_LOG.env" POD_DATABASE=
+exact "$CALL_LOG.env" POD_PORT=20060
+exact "$CALL_LOG.env" POD_DATABASE=pod_requirements_1_6
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-review product --provider claude
 exact "$report_path" 'run-role: "done" is not a final-review verdict (pass, changes or failed), so the verdict is failed'
 exact "$report_path" "commit: $check_head"
@@ -3155,6 +3155,8 @@ FAKE_VERDICT=pass final_run 0 "$batch_root" final-review product --provider clau
 exact "$report_path" "verdict: pass"
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1-25 --provider claude
 exact "$report_path" 'run-role: "done" is not a final-qa verdict (pass, changes, blocked or failed), so the verdict is failed'
+exact "$CALL_LOG.env" POD_PORT=20250
+exact "$CALL_LOG.env" POD_DATABASE=pod_screens_1_25
 FAKE_VERDICT=pass final_run 0 "$batch_root" final-qa break-1 --provider claude
 exact "$CALL_LOG.env" POD_PORT=20010
 exact "$CALL_LOG.env" POD_DATABASE=pod_break_1
@@ -3166,7 +3168,7 @@ FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider clau
 exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1-6 \
     "$batch_root"/.pod/screenshots/screens-1-25 "$batch_root"/.pod/screenshots/break-1
-ok "the final check's roles hand back their own verdicts from the trusted documents and test the base's commit, named in the report"
+ok "the final check's roles hand back their own verdicts from the trusted documents, get ports and a test database for each ID and test the base's commit, named in the report"
 FAKE_VERDICT=pass FAKE_MODE=final
 printf "test first, loosened again\n" >feature-test
 git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
@@ -6418,7 +6420,7 @@ exact "$kit/pod.config" 'role.final-review=top high read 120'
 exact "$kit/pod.config" 'role.codex.final-qa=strong high'
 exact "$kit/pod.config" 'role.codex.final-review=top high'
 contains "$kit/tests/README.md" 'a refused row is `not checked`, never a pass.'
-contains "$kit/tests/README.md" 'two projects can'"'"'t run final checks at once unless'
+lacks "$kit/tests/README.md" 'two projects can'"'"'t run final checks at once'
 ok "the final check's card, roles and scorecard keep the approved and ruled lines, the scorecard counts 100 points, and its roles have their settings"
 
 # Adoption: one card with the product question, the confirmation before anything is filed, the baseline question from

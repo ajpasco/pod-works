@@ -201,12 +201,12 @@ if [[ ${1:-} == --wait ]]; then
     done
 fi
 # Graph builds. Each story has its own ports and test database, so the stories of a graph step can run
-# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3, gets
-# POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then again), and POD_DATABASE,
-# the ID in lower case with _ for -, after pod_: pod_str_3.
+# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3 or the final
+# check's requirements-1-6, gets POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then
+# again), and POD_DATABASE, the ID in lower case with _ for -, after pod_: pod_str_3, pod_requirements_1_6.
 case ${1:-} in --tests) pod_id=${2:-} ;; -*) pod_id="" ;; *) pod_id=${2:-} ;; esac
-if [[ $pod_id =~ ^[A-Za-z]+-([0-9]{1,9})$ ]]; then
-    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[1]} % 4000)))
+if [[ $pod_id =~ ^[A-Za-z]+(-[0-9]{1,9})?-([0-9]{1,9})$ ]]; then
+    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[2]} % 4000)))
     POD_DATABASE=pod_$(printf %s "$pod_id" | LC_ALL=C tr 'A-Z-' 'a-z_')
     export POD_DATABASE
 fi

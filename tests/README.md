@@ -147,12 +147,9 @@ before a merge that changes `roles/` or `guides/`. Before each kit version: ever
 and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
 Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
 runner is not written. The final check's account-switch and other-account rows are tested on Claude only:
-Codex may refuse those requests, and a refused row is `not checked`, never a pass. Its `break-1` gets the ports
-and test database of any ID ending in -1, the same in every project on one computer, and a range ID such as
-`requirements-1-6` gets none, so the app takes its own: two projects can't run final checks at once unless
-their ports differ. Run evals from a plain
-terminal, signed in to the provider's CLI. Role evals and
-the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote, and `open`,
+Codex may refuse those requests, and a refused row is `not checked`, never a pass. Run evals from a plain
+terminal, signed in to the provider's CLI. Role evals and the stops eval run sealed (`tests/lib/closed.sh`): they
+cannot reach GitHub or a remote, and `open`,
 `xdg-open` and `osascript` are refused when a shell runs them by name, from a login shell too. A full
 path such as `/usr/bin/open`, or a lookup on a login shell's PATH that skips its functions (`env
 open`), can still find the real one. The Quick Poll
