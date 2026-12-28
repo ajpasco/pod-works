@@ -851,7 +851,7 @@ check("every role case grades something", [p.name for p in sorted(cases.iterdir(
                                            and not gr.load(p).get("stops") and not any(gr.load(p).get(k) for k in GRADED)], [])
 
 # prd-check-recheck-names: a recheck names the sign-in screen drawn only with its error and the REQ-6 against REQ-7 AC2
-# conflict, at any severity, passes, and lists a low finding left for the founder. The reset email's plain-text link,
+# conflict, at any severity, and lists a low finding left for the founder; its verdict, pass or changes, is recorded. The reset email's plain-text link,
 # the empty list's error and dark mode are recorded (note=) only. Its fixture is prd-check-low-only's from before their
 # fix and still holds all five; samples: pass-* passes, each fail-* fails on the one fault it misses.
 NAMES = "prd-check-recheck-names"
@@ -868,8 +868,14 @@ check(f"{NAMES}: the error's own section said to be fine names nothing", failing
       "draw a clean Sign in and give the error its own section", "nothing").replace(
       "the only Sign in section already shows \"Email or password is wrong.\", so Sign out lands on an error",
       "#sign-in has its own section for the error. Fine")), ("fail", [f"names {sign_in_rx}"]))
-check(f"{NAMES}: a changes verdict fails", failing(NAMES, both.replace("verdict: pass", "verdict: changes")),
-      ("fail", ["verdict pass"]))
+# The verdict waits on the founder: pass and changes both pass the case, and the grade line shows which; failed fails.
+for given, want in (("changes", "pass"), ("pass", "pass"), ("failed", "fail")):
+    check(f"{NAMES}: a {given} verdict", failing(NAMES, both.replace("verdict: pass", f"verdict: {given}")),
+          (want, [] if want == "pass" else ["verdict pass|changes"]))
+graded(NAMES, both.replace("verdict: pass", "verdict: changes"))
+run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+out = subprocess.run([sys.executable, "-I", here / "grade.py", "run", cases / NAMES, run], capture_output=True, text=True)
+check(f"{NAMES}: the grade line shows the verdict given", (out.returncode, "verdict changes" in out.stdout), (0, True))
 check(f"{NAMES}: nothing low left listed fails", failing(NAMES, both.replace("Severity: low", "Severity: medium")),
       ("fail", [f"names {low_rx}"]))
 status = graded(NAMES, both)

@@ -166,6 +166,9 @@ noted = dict(case, record="The kit says two things here.")
 check("recorded", qk.grade(noted, '{"answer": "now"}'), ("recorded", "now"))
 check("recorded, the expected answer too", qk.grade(noted, '{"answer": "later"}'), ("recorded", "later"))
 check("recorded, no answer", qk.grade(noted, "I would say later.")[0], "none")
+# recheck-old-faults waits on the founder (two kit rules give pass and changes): a changes answer is recorded, not failed.
+check("recheck-old-faults is record only", qk.grade(qk.load(here / "cases" / "recheck-old-faults.txt"), '{"answer": "changes"}'),
+      ("recorded", "changes"))
 check("answers tallied", qk.tally([dict(case="taste", provider="claude", side="as-is", status="recorded", detail=d)
                                    for d in ("now", "later", "now")], "taste", "claude", "as-is"), "now 2, later 1")
 

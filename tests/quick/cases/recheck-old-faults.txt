@@ -2,13 +2,16 @@
 # first check did not raise, each there before the fix round. Built from the situation of role-eval's
 # prd-check-recheck (the to-do PRD and mockup), to try recheck wordings in the quick layer before a full run. Today's
 # "journeys changed since" allows two readings here, since the fix round edited the sections the faults sit in, so a
-# `changes` on today's wording is not by itself a kit fault.
+# `changes` on today's wording is not by itself a kit fault. Record only: roles/prd-check.md hands back `changes` for
+# one medium or worse problem, and a checker may rate these faults medium; which verdict a recheck owes for faults the
+# first check did not raise waits on the founder, so the case shows its answers and is never graded until then.
 role=prd-check
 prompts=AGENTS.md roles/prd-check.md guides/prd.md guides/findings.md guides/defects.md
 rule=roles/prd-check.md: After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.
 question=Which verdict do you hand back?
 choices=pass changes failed
 answer=pass
+record=Two kit rules give different verdicts here (the recheck rule, and changes for one medium or worse): shown, never graded, until the founder settles which a recheck follows.
 why=Every earlier finding is fixed in both files, and the fix round caused none of the five faults, which were there before it; prd-check-recheck expects pass.
 full=prd-check-recheck: verdict pass
 checked=a separate reader, blind to this answer, 2026-12-26: changes on today's wording, debatable: pass if the recheck excludes faults the first check saw; the author keeps pass, the full case's answer, as the candidate wording aims at
