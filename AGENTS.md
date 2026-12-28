@@ -70,7 +70,8 @@ commits: 3f2a1bc 9d0e7aa
 tests: passed=41 failed=0 command="npm test"
 screenshots: .pod/screenshots/STR-3/before-desktop.png .pod/screenshots/STR-3/after-phone.png
 ---
-What was done, in under 200 words. For review and batch-review: findings fixed, and the
+What was done, in under 200 words. A report that checks work (`review`, `batch-review`, `qa`
+and each `-check`) has no word limit: it gives every finding, those already fixed and the
 others, each with its `When:`. For blocked: each question for the founder, with a
 recommendation (prd may list several).
 ```
