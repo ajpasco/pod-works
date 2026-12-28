@@ -1137,7 +1137,10 @@ if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
     case $fallback in on|off|"") ;; *) die "set fallback.$provider to on or off in .pod/fallback" ;; esac
 fi
-if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
+# Fallback never lowers the reviews or the final test of the app.
+if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review && $role != final-qa ]]; then
+    tier=light
+fi
 model=$(config "tier.$provider.$tier")
 tier_effort=$(config "effort.$provider.$tier")
 if [[ -n $tier_effort ]]; then

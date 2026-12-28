@@ -3124,7 +3124,7 @@ ok "a nonzero provider exit fails a done or pass report, and a verdict outside i
 # The final check's roles (guides/flows/final-check.md): each hands back its own verdicts, outside the project, from
 # the trusted documents, final-review's with the spec, and is told its ID. Each tests the code of the base's commit,
 # which its report names, so it runs in a worktree whose files match it. Each ID gets the ports and test database of
-# its last number, a range ID such as requirements-1-6 too.
+# its last number, a range ID such as requirements-1-6 too. With fallback on, final-qa keeps its model.
 final_run() {
     local expected=$1 at=$2 actual=0
     shift 2
@@ -3159,9 +3159,12 @@ FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1-25 --provider c
 exact "$report_path" 'run-role: "done" is not a final-qa verdict (pass, changes, blocked or failed), so the verdict is failed'
 exact "$CALL_LOG.env" POD_PORT=20250
 exact "$CALL_LOG.env" POD_DATABASE=pod_screens_1_25
+printf "fallback.claude=on\n" >"$batch_root/.pod/fallback"
 FAKE_VERDICT=pass final_run 0 "$batch_root" final-qa break-1 --provider claude
 exact "$CALL_LOG.env" POD_PORT=20010
 exact "$CALL_LOG.env" POD_DATABASE=pod_break_1
+exact "$CALL_LOG" claude-opus-5-5
+rm "$batch_root/.pod/fallback"
 # In a worktree at another commit than the base's, both are refused.
 [[ $(git -C "$temp/roles" rev-parse HEAD) != "$check_head" ]] || fail "the main worktree is at the batch's commit"
 FAKE_VERDICT=pass final_run 2 "$temp/roles" final-qa break-1 --provider claude
@@ -3170,7 +3173,7 @@ FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider clau
 exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1-6 \
     "$batch_root"/.pod/screenshots/screens-1-25 "$batch_root"/.pod/screenshots/break-1
-ok "the final check's roles hand back their own verdicts from the trusted documents, know their ID, get ports and a test database for each ID and test the base's commit, named in the report"
+ok "the final check's roles hand back their own verdicts from the trusted documents, know their ID, get ports and a test database for each ID, keep final-qa's model under fallback and test the base's commit, named in the report"
 FAKE_VERDICT=pass FAKE_MODE=final
 printf "test first, loosened again\n" >feature-test
 git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
