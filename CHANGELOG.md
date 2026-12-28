@@ -71,7 +71,8 @@ What changed for you:
   answer is written into its file as `Founder's words:`, so it no longer holds the release. A bug
   where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
   is marked on that list and still holds the release until you answer for it by its ID. A marked bug
-  filed before 0.6.7, with no `When:` line, gets `When: release` there, so it holds the release too.
+  filed before 0.6.7, with no `When:` line, gets `When: release` there, so it holds the release too,
+  and so does a marked bug filed as `later`.
 - **Questions you put off come back.** At each batch stop the orchestrator brings back every review or
   QA question you answered "later" since the last batch, with your own words from the log: fix it
   now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).
@@ -81,14 +82,32 @@ What changed for you:
   exception to the rule that medium and low bugs wait on the list (`roles/review.md`,
   `guides/findings.md`).
 - **A report that checks work has no word limit.** Review, batch review, QA and each `-check` role
-  give every finding in their report, those already fixed and the others, each with its `When:`
-  line, however long that makes it. Build, fix, prd, spec, stories and release keep their 200 words
-  (`AGENTS.md`).
+  give every finding in their report, those already fixed and the others, however long that makes
+  it. In review, batch review and QA, each has its `When:` line. Build, fix, prd, spec, stories and
+  release keep their 200 words (`AGENTS.md`).
+- **A story tests only the bugs this build fixes, and your decisions count as what a bug breaks.**
+  The stories role gives a test row to each `## Acceptance` bullet of a bug this build fixes, not of
+  every open bug (`roles/stories.md`). A finding can show what it breaks by quoting a decision of
+  yours, as well as a PRD line, a story or a mockup section (`guides/findings.md`).
+- **A yes covers only what was asked.** The orchestrator takes your yes as covering only what its
+  question asked, never something added afterwards or mentioned beside it (`guides/founder.md`).
+- **The cost shown counts role runs only.** At every stop the orchestrator says the `./cost` total
+  counts the kit's role runs, not your chat with it (`guides/founder.md`, `GUIDE.md`).
+- **Each check in `./run-role --findings` shows its report's date.** The "Newest checks" line gives
+  the date of each report it read, as in `spec check passed (report of 2026-11-30)`, so a check run
+  long ago looks old (`ci/findings.sh`).
 - **Breaking a decision you made is at least high.** When the app breaks something you decided
   about it, in your own words or as an option you picked in the PRD or the spec, such as where data
   is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
   rated at least high. Approving a whole document doesn't make every line in it such a decision,
   and a newer decision replaces an older one (`guides/findings.md`, `guides/defects.md`).
+- **Your own coding rules file is kept word for word.** If you give your own rules file for a
+  stack, the spec saves it exactly as you wrote it and changes a line only after your yes to that
+  line. Where the app needs something one of your rules doesn't allow, your file stays as it is and
+  `docs/spec.md` lists it under `## Exceptions to the founder's rules`: your rule quoted, then what
+  the app does instead and why. The spec check confirms your file is unchanged and each exception is
+  listed, and the tier stop asks you about each exception on its own (`guides/spec.md`,
+  `roles/spec-check.md`, `guides/flows/tier-stop.md`).
 - **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
   drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
   only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.

@@ -4,7 +4,7 @@ Your job is to find real problems for users and the system, not to find more wor
 Answer all six questions for every finding.
 
 1. What does it break?
-Quote the PRD line, story or mockup section, or say what worked before. If it breaks none of these, name the harm. If you can't do either, don't report it. Never invent a requirement.
+Quote the PRD line, story, mockup section or founder's decision, or say what worked before. If it breaks none of these, name the harm. If you can't do either, don't report it. Never invent a requirement.
 
 2. What's the chance?
 Say what has to happen, and who does it. Then pick one:

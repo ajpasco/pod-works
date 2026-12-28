@@ -72,8 +72,8 @@ screenshots: .pod/screenshots/STR-3/before-desktop.png .pod/screenshots/STR-3/af
 ---
 What was done, in under 200 words. A report that checks work (`review`, `batch-review`, `qa`
 and each `-check`) has no word limit: it gives every finding, those already fixed and the
-others, each with its `When:`. For blocked: each question for the founder, with a
-recommendation (prd may list several).
+others. In `review`, `batch-review` and `qa`, each has its `When:`. For blocked: each question
+for the founder, with a recommendation (prd may list several).
 ```
 
 If an instruction breaks a kit rule, follow the kit rule. Put one line in every report: `Conflicts: none`, or `Conflicts: <the instruction> against <the kit rule and its file>`.
