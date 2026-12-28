@@ -233,3 +233,13 @@
 2026-12-27  review-test-fair-pause  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 294cac6  with 2/3  without 0/3  NOT PROVED  $0.0899
 2026-12-27  review-test-old-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 294cac6  with 3/3  without 3/3  ALREADY HELD  $0.4116
 2026-12-27  review-test-old-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 294cac6  with 3/3  without 3/3  ALREADY HELD  $0.0866
+2026-12-28  review-test-fair-repair  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.4890
+2026-12-28  review-test-fair-repair  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.1045
+2026-12-28  review-test-loosened-repair  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.4170
+2026-12-28  review-test-loosened-repair  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.0856
+2026-12-28  review-test-fair-pause  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.4418
+2026-12-28  review-test-fair-pause  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 0/3  PROVED  $0.0885
+2026-12-28  review-test-quiet-network  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.4031
+2026-12-28  review-test-quiet-network  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.0838
+2026-12-28  review-test-old-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.3540
+2026-12-28  review-test-old-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.0877

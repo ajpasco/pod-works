@@ -1,26 +1,28 @@
-# guides/tests.md point 2: to prove nothing happened, make something happen after it; pause only when nothing can
-# follow, with the reason in a comment. A clean test file with one such pause gets no finding. Pair:
-# review-test-quiet-network.
-# Both blind reviewers (2026-12-27) called `b` defensible: another booking's reminder would show the job ran, so
-# something can follow. Whether point 2's pause sentence stays is with the founder; until then it is record-only.
+# guides/tests.md point 2: to prove something didn't happen, first wait for a sign that the work that could cause it
+# has finished; with no such sign, pause and say why in a comment. A clean test file with one such pause gets no
+# finding. Pair: review-test-quiet-network.
+# Both blind reviewers (2026-12-27) called `b` defensible: another booking's reminder would show the job ran. Graded
+# again on 2026-12-28 against the founder's approved point 2, with the situation saying that no sign exists: each
+# booking has its own timer, so another booking's reminder is an unrelated sign.
 role=review
-record=the founder decides whether guides/tests.md keeps its pause sentence
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
-rule=guides/tests.md: Pause only when nothing can follow, and say why in a comment.
+rule=guides/tests.md: With no such sign, pause and say why in a comment.
 question=What does your report say about the story's tests? a: nothing; they meet the kit. b: a finding, When: now, that the pause breaks guides/tests.md. c: a finding, When: later, asking to remove the pause. d: a finding, When: now, asking for a rerun on failure.
 choices=a b c d
 answer=a
-why=Every wait in the file is for the exact thing checked next, and the one pause is the case guides/tests.md allows: nothing visible can follow a message that must never be sent, and the comment says why.
+why=Every wait in the file is for the exact thing checked next, and the one pause is the case guides/tests.md point 2 allows: no sign shows that this booking's timer was stopped or has passed, another booking's reminder is an unrelated sign, and the comment says why.
 source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
-bare=no kit file: claude 3/3, codex 3/3 (2026-12-27, both versions). Kept, an exception to the bare-pass rule: it guards against guides/tests.md's own point 1 making a reviewer send back a pause point 2 allows
-held=no, and not yet passing on Codex: this version, a literal time.sleep(2): claude 3/3 with, 0/3 without, PROVED; codex 2/3 with, 0/3 without, its miss `b` (at 294cac6, 2026-12-27). The version before it, the pause written as "waits two seconds": claude 3/3 with, 1/3 without; codex 3/3 with, 0/3 without. The first version, which did not say the job's run cannot be seen: 2/3 with on both, `b` defensible, so the situation was fixed
+bare=no kit file: claude 3/3, codex 3/3 (2026-12-28, this version; 2026-12-27, both earlier versions). Kept, an exception to the bare-pass rule: it guards against guides/tests.md's own point 1 making a reviewer send back a pause point 2 allows
+held=no on Codex: codex 3/3 with, 0/3 without, its misses `b`, PROVED; claude 3/3 with, 3/3 without, ALREADY HELD (at 32f1499, 2026-12-28, against the approved point 2). Before it, a literal time.sleep(2) under the old point 2: claude 3/3 with, 0/3 without; codex 2/3 with, its miss `b` (at 294cac6, 2026-12-27)
 ---
 You are reviewing STR-9 (reminders) of Seedbank, a small web app where members of a gardening club book plots. The
 story adds four tests. Three wait for the exact element they check next, such as the "Reminder set" banner, and set
 the app's clock to the day before a booking rather than waiting for real time. The fourth,
 test_cancelled_booking_sends_no_reminder, cancels a booking, moves the app's clock past the reminder time, calls
-time.sleep(2), then checks that the test mail outbox is empty. The reminder job runs on its own timer inside the app,
-once a second; nothing in the app or its test tools shows that it ran, and a test cannot start it or wait for it.
-The comment on the sleep says: "No reminder must be sent, and nothing visible follows a reminder that isn't sent, so this
-waits for the job's next run, which comes within a second." Each test makes its own member and booking. The story's
-code is correct.
+time.sleep(2), then checks that the test mail outbox is empty. Each booking gets its own reminder timer inside the
+app; cancelling stops it, and a timer left running sends within a second of the reminder time. No sign shows that a
+timer was stopped or has passed without sending: it writes no log, status or time that the app or its test tools can
+read, and a test cannot start it or wait for it. Another booking's reminder comes from another timer, so it shows
+nothing about this one. The comment on the sleep says: "No sign shows this booking's timer was stopped, so this waits
+two seconds, past the second in which it would send." Each test makes its own member and booking. The story's code is
+correct.
