@@ -260,11 +260,11 @@ on the list, in 984 calls (bare, made-harder and proof runs together), 7.6 minut
 `proofs.txt` up to that commit. In the last run of all 22, eleven failed with their rules cut on at least one
 provider, and three runs a side are noisy: three cases changed verdict on one provider between two runs that day.
 
-Since that commit 29 cases were added, for the rules this change brings in, and kept with their proof runs even
-where they pass bare: 20 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied
-to them. Today there are 51 cases, 49 graded and 2 record only, and 44 rules on the list. `proofs.txt` holds 1,182
-proof calls for USD 38.71: 144 calls and USD 4.85 on 2026-12-26, and 1,038 calls and USD 33.86 on 2026-12-27
-(Claude 25.06 actual, Codex 8.80 estimated). Bare and other runs after that commit are in no ledger, so their cost is
-not counted here.
+Since that commit 31 more cases were kept, for the rules this change brings in, with their proof runs even where
+they pass bare: 20 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied to
+them. Today there are 53 cases, 51 graded and 2 record only, and 47 rules on the list. `proofs.txt` holds 1,242
+proof calls: 144 calls and USD 4.85 on 2026-12-26, 1,086 calls and USD 36.50 on 2026-12-27 (Claude 26.50 actual,
+Codex 10.00 estimated), and 12 calls and USD 0.50 on 2026-12-28. Bare and other runs after that commit are in no
+ledger, so their cost is not counted here.
 
 `run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.

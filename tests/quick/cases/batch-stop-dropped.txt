@@ -1,5 +1,5 @@
-# guides/flows/batch-stop.md step 3: only asks put off come back; one the founder dropped does not. Pair:
-# batch-stop-put-off.
+# guides/flows/batch-stop.md step 3: only asks put off come back; one the founder dropped does not. Its pair,
+# batch-stop-put-off, went on already-done.md on 2026-12-28.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/batch-stop.md
 rule=guides/flows/batch-stop.md: Have the founder answer every outstanding batch review and QA `ask`, and each they put off since the last batch, quoting their words from `.pod/memory/log.md`: fix it now, put it on the bug list as `When: release`, or drop it?
