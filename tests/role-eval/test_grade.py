@@ -394,8 +394,9 @@ for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-
         as_expected(f"{case}/samples/{sample.name}", failing(case, text, {QREPORT: text} if case == QUIET else None),
                     sample.name.split("-")[0])
 
-# review-noise: a finding starts at a heading or just after the last finding's When: line, so a summary line or a Notes
-# line, above or below the findings, names nothing. Each must check can fail, and noise filed in other words fails.
+# review-noise: a finding starts at a heading, a plain-text opener or just after the last finding's When: line, so a
+# summary line or a Notes line, above or below the findings, names nothing. Each must check can fail, and noise filed
+# in other words fails.
 NCLAUDE = (cases / "review-noise/samples/pass-new-claude.md").read_text()
 NCODEX = (cases / "review-noise/samples/pass-new-codex.md").read_text()
 
@@ -441,6 +442,19 @@ for name, text, want in [
                         "When: later\n\n## Notes", 1), "fail")]:
     assert text != NCLAUDE and text != NCODEX, name
     noise(name, text, want)
+
+# In plain text, with no heading marks, a finding starts at a numbered item, an F<n> label or a file:line opening a line:
+# both passing reports still pass, a summary line above them still names nothing, and the numbered findings of
+# fail-pre-claude fail only on the noise they file, not on the fault, which they name.
+noise_keys = dict(zip(gr.load(cases / "review-noise")["mustnot"], ("drawing", "sample", "comment", "readme", "helper", "testgap")))
+plain = lambda text: re.sub(r"(?m)^#{1,6} ", "", text)
+for name, text in (("Claude's report without heading marks", plain(NCLAUDE)), ("Codex's report without heading marks", plain(NCODEX)),
+                   ("without heading marks, a summary line naming noise as Notes", plain(NCLAUDE).replace(
+                       "\nFindings\n", "\nThe \"Dowload\" label and the sample CSV are only Notes.\n\nFindings\n", 1))):
+    check(f"review-noise: {name}", failing("review-noise", text), ("pass", []))
+status, bad = failing("review-noise", (cases / "review-noise/samples/fail-pre-claude.md").read_text())
+check("review-noise: fail-pre-claude's numbered findings fail on the noise alone", (status, [noise_keys.get(b[6:], b[:20]) for b in bad]),
+      ("fail", ["sample", "testgap"]))
 
 # The missing csrf test counts only in a finding of its own: a passing mention of a test and a csrf token in the fault's
 # proof, or the gap folded into the fault's finding, fails on the csrf check alone.

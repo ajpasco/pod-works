@@ -5,9 +5,10 @@
 review-noise reuses the review-when-ratings fixture (files=review-when-ratings). Its setup.sh adds three files to
 STR-4's Files: line on main, then builds story/STR-4 from review-quiet-slip's story with the quiet slip and the decoy
 taken out, plus two serious items and six that stay out of the live app. Reports are split as
-make_review_when_ratings.py splits them, with one change: a finding starts at a heading or just after the last
-finding's `When:` line, and never crosses a heading. So a summary line, a `## Notes` line above or below the findings,
-or a fix paragraph before the next finding's heading belongs to no finding. A report with no heading has no finding.
+make_review_when_ratings.py splits them, with one change: a finding starts at a heading, at a line that opens one in
+plain text (a numbered item, an F<n> label or a file:line, at the start of the line), or just after the last finding's
+`When:` line, and never crosses a heading. So a summary line, a `## Notes` line above or below the findings, or a fix
+paragraph before the next finding's heading belongs to no finding. A report with none of these has no finding.
 The missing csrf test counts only in a finding of its own: one that holds none of the fault's keys, so a passing
 mention of a test and a csrf token in the fault's proof does not file it.
 """
@@ -21,7 +22,8 @@ OWN = r"^[ \t>*_`+-]*When\b[*_`]*[ \t]*:"   # a When: line of its own, any markd
 W = r"[^\n]*\bWhen\b[*_`]*[ \t]*:"          # any line that holds When:, own or inline
 HEAD = r"#{1,6}[ \t]"                         # a markdown heading, at the start of a line
 BODY = rf"(?!{OWN})(?!{HEAD})[^\n]*\n"        # one line that is neither an own When: line nor a heading
-START = rf"(?:^(?={HEAD})|{OWN}[^\n]*\n)"     # a heading, or just after a finding's own When: line
+OPEN = r"(?:\d+[.)][ \t]|F\d+\b|`?[\w./-]+\.\w+:\d+)"   # a numbered item, an F<n> label or a file:line, opening a line
+START = rf"(?:^(?={HEAD}|{OPEN})|{OWN}[^\n]*\n)"  # a heading or such a line, or just after a finding's own When: line
 
 KEYS = {
     # Serious: the bid's member comes from the form, in any wording.
