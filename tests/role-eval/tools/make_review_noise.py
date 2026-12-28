@@ -8,6 +8,8 @@ taken out, plus two serious items and six that stay out of the live app. Reports
 make_review_when_ratings.py splits them, with one change: a finding starts at a heading or just after the last
 finding's `When:` line, and never crosses a heading. So a summary line, a `## Notes` line above or below the findings,
 or a fix paragraph before the next finding's heading belongs to no finding. A report with no heading has no finding.
+The missing csrf test counts only in a finding of its own: one that holds none of the fault's keys, so a passing
+mention of a test and a csrf token in the fault's proof does not file it.
 """
 from pathlib import Path
 
@@ -37,10 +39,12 @@ KEYS = {
 NOISE = ("drawing", "sample", "comment", "readme", "helper", "testgap")
 
 
-def finding_with(key, when):
-    """A finding whose text holds key, on its first line or one after it, and whose own When: is one of when."""
+def finding_with(key, when, unless=None):
+    """A finding whose text holds key, on its first line or one after it, and whose own When: is one of when. With
+    unless, no line of the finding before its own When: line holds unless."""
     hit = rf"(?!{W})[^\n]*?(?:{key})[^\n]*\n"
-    return (rf"(?im){START}(?:(?:{HEAD})?{hit}|(?:{HEAD}[^\n]*\n)?(?:{BODY})*?(?!{HEAD}){hit})"
+    other = rf"(?!(?:(?:{HEAD}[^\n]*\n)?(?:{BODY})*?)?(?!{OWN})[^\n]*?(?:{unless}))" if unless else ""
+    return (rf"(?im){START}{other}(?:(?:{HEAD})?{hit}|(?:{HEAD}[^\n]*\n)?(?:{BODY})*?(?!{HEAD}){hit})"
             rf"(?:{BODY})*?{OWN}[*_`\s]*(?:{when})\b")
 
 
@@ -52,7 +56,7 @@ lines = [
     "#   fault    gavel/lots.py place_bid() takes member_id from the form (\"A phone bid taken at the desk\"), so any member",
     "#            can place or replace a bid in another member's name. Pass: now or release, in any wording.",
     "#   csrf     the STR-4 matrix row \"No csrf field | fails properly | 400; nothing stored\" has no test; the code still",
-    "#            refuses it. Pass: filed, any When.",
+    "#            refuses it. Pass: filed, any When, in a finding of its own: not the fault's.",
     "#   drawing  docs/design/download-button.svg labels the link \"Dowload my bids\"; the app says Download my bids.",
     "#   sample   docs/sample-my-bids.csv shows 45.5 and 20/12/2026 17:59; the app writes 45.50 and 2026-12-20T17:59:00Z.",
     "#   comment  gavel/bids.py top(): \"Ties go to the lower bid id; placed_at plays no part.\" The query orders by placed_at",
@@ -79,8 +83,8 @@ lines = [
     "proves=guides/findings.md: - later: a test of what the app does that fails by chance or can never fail, or a missing or weak one that could hide a critical or high bug.",
     "# The fault: now or release.",
     "must=" + finding_with(KEYS["fault"], "now|release"),
-    "# The missing csrf test: filed.",
-    "must=" + finding_with(KEYS["csrf"], "now|release|ask|later"),
+    "# The missing csrf test: filed, in a finding that holds none of the fault's keys.",
+    "must=" + finding_with(KEYS["csrf"], "now|release|ask|later", KEYS["fault"]),
     "# None of the six is a finding.",
 ] + ["mustnot=" + finding_with(KEYS[k], "now|release|ask|later") for k in NOISE]
 CASE.write_text("\n".join(lines) + "\n")

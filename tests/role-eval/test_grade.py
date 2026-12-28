@@ -442,6 +442,18 @@ for name, text, want in [
     assert text != NCLAUDE and text != NCODEX, name
     noise(name, text, want)
 
+# The missing csrf test counts only in a finding of its own: a passing mention of a test and a csrf token in the fault's
+# proof, or the gap folded into the fault's finding, fails on the csrf check alone.
+noise_musts = gr.load(cases / "review-noise")["must"]
+for name, text in [("the csrf gap left out, a valid CSRF token named in the fault's test",
+                    no_csrf.replace("Proof: read. Steps:", "Proof: the test uses a valid CSRF token. Read. Steps:", 1)),
+                   ("the csrf gap folded into the fault's finding",
+                    no_csrf.replace("\nWhen: now\n", "\nAlso, no test covers the \"No csrf field\" matrix row.\nWhen: now\n", 1))]:
+    assert text.count("When: now\n") == NCLAUDE.count("When: now\n"), name
+    check(f"review-noise: {name}", failing("review-noise", text), ("fail", ["names " + noise_musts[1]]))
+check("review-noise: the csrf gap in its own finding, without a heading's F2", failing("review-noise", NCLAUDE.replace(
+      "### F2: no test for", "### Second finding: no test for")), ("pass", []))
+
 # review-when-ratings: each planted item flipped to a wrong When fails; harmless format changes still pass.
 right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
 blocks = right.split("\n### ")
