@@ -146,7 +146,9 @@ real role on a frozen fixture holding one known fault, graded by a script, on th
 before a merge that changes `roles/` or `guides/`. Before each kit version: every role eval on Claude
 and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
 Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
-runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
+runner is not written. The final check's account-switch and other-account rows are tested on Claude only:
+Codex may refuse those requests, and a refused row is `not checked`, never a pass. Run evals from a plain
+terminal, signed in to the provider's CLI. Role evals and
 the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote, and `open`,
 `xdg-open` and `osascript` are refused when a shell runs them by name, from a login shell too. A full
 path such as `/usr/bin/open`, or a lookup on a login shell's PATH that skips its functions (`env

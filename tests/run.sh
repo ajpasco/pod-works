@@ -625,6 +625,8 @@ findings_report .pod/reports/batch-1-qa-20261204T100000Z.md pass 'Ran every row.
     'Sign-in after a password reset' 'Severity: medium' 'Category: core-flow' 'Workaround: sign in twice.' \
     'The reset page echoes <script>alert(1)</script> and <img src=x onerror=y> from https://evil.example/x?a=1&b=2'
 findings_report .pod/reports/STR-2-review-20261205T100000Z.md changes '1. A review finding. Severity: high.'
+# A final-qa report, newer than QA's, is not QA's.
+findings_report .pod/reports/requirements-1-final-qa-20261205T110000Z.md changes '1. A final-qa finding. Severity: high.'
 printf '%s\n' '# Mockup findings' '' '### Thumb reach on tasks-busy' 'Severity: medium' 'Add task sits at the top at 390.' \
     >docs/mockup-findings.md
 expect 0 "$kit/run-role" --findings
@@ -649,6 +651,7 @@ contains "$findings_page" '.pod/reports/batch-1-qa-20261204T100000Z.md, 2026-12-
 contains "$findings_page" 'Workaround: sign in twice.'
 contains "$findings_page" '&lt;script&gt;alert(1)&lt;/script&gt; and &lt;img src&#61;x onerror&#61;y&gt; from https&#58;//evil.example/x?a&#61;1&amp;b&#61;2'
 lacks "$findings_page" 'A review finding'
+lacks "$findings_page" 'A final-qa finding'
 contains "$findings_page" 'Add task sits at the top at 390.'
 for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
 ok "findings shows the newest finished report of each check in full, passing ones too, with the date in its name, names each newer one that did not finish, and escapes everything"
@@ -3115,6 +3118,47 @@ FAKE_MODE=file FAKE_VERDICT=blocked run_role 1 qa --provider claude
 exact "$report_path" "verdict: blocked"
 lacks "$report_path" "run-role:"
 ok "a nonzero provider exit fails a done or pass report, and a verdict outside its role's list is failed"
+# The final check's roles (guides/flows/final-check.md): each hands back its own verdicts, outside the project, from
+# the trusted documents, final-review's with the spec. Each tests the code of the base's commit, which its report
+# names, so it runs in a worktree at that commit.
+final_run() {
+    local expected=$1 at=$2 actual=0
+    shift 2
+    (cd "$at" && FAKE_MODE="file" "$launcher" "$@") </dev/null >"$temp/role-stdout" 2>"$temp/role-stderr" || actual=$?
+    cat "$temp/role-stderr" "$temp/role-stdout" >"$temp/output"
+    if [[ $actual != "$expected" ]]; then cat "$temp/output" >&2; fail "expected exit $expected, got $actual: $*"; fi
+    if [[ $expected != 2 ]]; then report_path=$at/$(printed_report "$temp/role-stdout"); fi
+}
+check_head=$(git -C "$batch_root" rev-parse HEAD)
+FAKE_VERDICT=blocked FAKE_LEAD="commit: 1234567" final_run 1 "$batch_root" final-qa requirements-1 --provider claude
+exact "$report_path" "verdict: blocked"
+exact "$report_path" "commit: $check_head"
+lacks "$report_path" "commit: 1234567"
+lacks "$report_path" "run-role:"
+contains "$CALL_LOG" "/roles/final-qa.md"
+exact "$CALL_LOG" --dangerously-skip-permissions
+contains "$CALL_LOG" 'Use trusted docs from'
+lacks "$CALL_LOG" 'docs/spec.md,'
+lacks "$CALL_LOG.cwd" "$batch_root"
+exact "$CALL_LOG.env" POD_PORT=20010
+FAKE_VERDICT="done" final_run 1 "$batch_root" final-review product --provider claude
+exact "$report_path" 'run-role: "done" is not a final-review verdict (pass, changes or failed), so the verdict is failed'
+exact "$report_path" "commit: $check_head"
+exact "$CALL_LOG" Read,Glob,Grep
+contains "$CALL_LOG" 'docs/mockup.html, docs/spec.md,'
+FAKE_VERDICT=pass final_run 0 "$batch_root" final-review product --provider claude
+exact "$report_path" "verdict: pass"
+FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1 --provider claude
+exact "$report_path" 'run-role: "done" is not a final-qa verdict (pass, changes, blocked or failed), so the verdict is failed'
+# In a worktree at another commit than the base's, both are refused.
+[[ $(git -C "$temp/roles" rev-parse HEAD) != "$check_head" ]] || fail "the main worktree is at the batch's commit"
+FAKE_VERDICT=pass final_run 2 "$temp/roles" final-qa break-1 --provider claude
+exact "$temp/output" "run-role: final-qa tests the code of the commit its documents come from: check out $check_head (refs/heads/batch/roles) in this worktree first"
+FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider claude
+exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: check out $check_head (refs/heads/batch/roles) in this worktree first"
+rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1 \
+    "$batch_root"/.pod/screenshots/screens-1
+ok "the final check's roles hand back their own verdicts from the trusted documents and test the base's commit, named in the report"
 FAKE_VERDICT=pass FAKE_MODE=final
 printf "test first, loosened again\n" >feature-test
 git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
@@ -6272,6 +6316,39 @@ kit_words=$((kit_words - adoption_words))
 (( kit_words <= 13400 )) || printf 'warning: kit has %s core words, over the 13400 guide\n' "$kit_words" >&2
 (( adoption_words <= 2000 )) || printf 'warning: adoption has %s words, over the 2000 guide\n' "$adoption_words" >&2
 ok "flow cards and standing instructions stay within their word budgets"
+
+# The final check as the founder approved it (2026-12-27) and ruled on (2026-12-28): the card, its two roles and the
+# scorecard, which the caps above count too, and the roles' settings. Its record is the memory log, never the
+# founder's words in the PRD.
+final_card=$kit/guides/flows/final-check.md
+contains "$final_card" 'Start when the last batch has merged, before the first release. For a later release, or in an adopted project, start only when the founder asks.'
+contains "$final_card" 'run `final-qa` for each `requirements` range, each `screens` range and `break`, as `requirements-<n>`, `screens-<n>` and `break-1`, and `final-review` as `product`, each with a fresh agent.'
+contains "$final_card" 'Fix every `now` finding in one batch, with its usual review and QA. Then rerun only the rows that failed. Do this once.'
+contains "$final_card" 'Append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the score, the additions kept and what was not checked.'
+lacks "$final_card" 'Founder'"'"'s words'
+contains "$final_card" 'Handoff: after step 3, commit, rewrite `.pod/memory/now.md` with `Flow: final-check` and the next step, and reply only "Saved. Type /clear, then: continue." with no role running.'
+exact "$final_card" 'Next: `complete`.'
+contains "$kit/roles/final-qa.md" 'Your ID names one part: `requirements-<n>` or `screens-<n>`, each with the range your prompt names, or `break-1`.'
+contains "$kit/roles/final-qa.md" 'Send the server the right account'"'"'s request as the wrong one.'
+contains "$kit/roles/final-qa.md" 'Reading code is never `met`.'
+exact "$kit/roles/final-qa.md" '- `pass`: no `now` finding and no `not checked` row. A known bug the founder let through doesn'"'"'t count.'
+exact "$kit/roles/final-qa.md" '- `blocked`: only `not checked` rows stop a pass.'
+contains "$kit/roles/final-review.md" 'Before you open the code, number the promises'
+contains "$kit/roles/final-review.md" 'Read its `## Exceptions to the founder'"'"'s rules` too: a listed exception wins over its rule.'
+contains "$kit/roles/final-review.md" 'Only the founder'"'"'s own words approve a change of plan. A team'"'"'s note explains one; it doesn'"'"'t approve it.'
+contains "$kit/roles/final-review.md" '- A broken founder decision is at least high.'
+contains "$kit/roles/final-review.md" '- An addition is not a finding: list it under `## Additions`, with keep or remove, for the founder.'
+exact "$kit/roles/final-review.md" '- `pass`: no `now` finding. A low score alone never fails the app.'
+for role in final-qa final-review; do contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'; done
+contains "$kit/guides/scorecard.md" 'This card is fixed: nobody changes it during a review.'
+contains "$kit/guides/scorecard.md" 'Under 85%, the area and the total are provisional. Under half, the area isn'"'"'t scored and there is no total.'
+equal "$(awk -F '|' '$2 ~ /^ [0-9]+ $/ { points += $4 } END { print points }' "$kit/guides/scorecard.md")" 100
+exact "$kit/pod.config" 'role.final-qa=strong medium full 240'
+exact "$kit/pod.config" 'role.final-review=top high read 120'
+exact "$kit/pod.config" 'role.codex.final-qa=strong high'
+exact "$kit/pod.config" 'role.codex.final-review=top high'
+contains "$kit/tests/README.md" 'a refused row is `not checked`, never a pass.'
+ok "the final check's card, roles and scorecard keep the approved and ruled lines, the scorecard counts 100 points, and its roles have their settings"
 
 # Adoption: one card with the product question, the confirmation before anything is filed, the baseline question from
 # matching CI only, the harness question only when tests exist, the stories stop's severity offer, then the fit (bugs

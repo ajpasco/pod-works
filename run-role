@@ -867,6 +867,16 @@ if [[ $role == batch-review ]]; then
         die "start batch-review in the batch worktree"
     content_commit=$launcher_commit
 fi
+# The final check (guides/flows/final-check.md): final-qa and final-review test the code of the commit their trusted
+# documents come from, the base's, so they run in a worktree at it, and the report names it.
+check_commit=""
+case $role in
+    final-qa|final-review)
+        check_commit=$content_commit
+        [[ $(git rev-parse --verify HEAD) == "$check_commit" ]] ||
+            die "$role tests the code of the commit its documents come from: check out $check_commit (${base:-$policy_ref}) in this worktree first"
+        ;;
+esac
 reviewing=0
 case $role in
     review|batch-review)
@@ -1048,12 +1058,12 @@ for directory in rules stories; do
 done
 trusted_docs=0
 case $role in
-    build|fix|review|batch-review) trusted_docs=1 ;;
+    build|fix|review|batch-review|final-qa|final-review) trusted_docs=1 ;;
     qa) if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ ]]; then trusted_docs=1; fi ;;
 esac
-# Review and batch review also check the code against the approved technical spec.
+# Review, batch review and the final review also check the code against the approved technical spec.
 spec_doc=
-case $role in review|batch-review) spec_doc=docs/spec.md ;; esac
+case $role in review|batch-review|final-review) spec_doc=docs/spec.md ;; esac
 if ((trusted_docs)); then
     mkdir "$policy/docs"
     for file in docs/prd.md docs/mockup.html ${spec_doc:+"$spec_doc"}; do
@@ -1185,7 +1195,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix)
+    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix|final-qa|final-review)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -2075,10 +2085,11 @@ fi
 {
     printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
         "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"
+    [[ -z $check_commit ]] || printf "commit: %s\n" "$check_commit"
     cat "$scratch/usage"
     if [[ -s $report ]]; then
         [[ -n $(verdict_of "$report") ]] || printf "verdict: failed\n"
-        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
+        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|commit|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
     else
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
@@ -2086,9 +2097,9 @@ fi
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
     build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
-    prd-check|spec-check|survey-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    prd-check|spec-check|survey-check|review|batch-review|final-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
     design-check) verdicts="pass changes incomplete failed" shown="pass, changes, incomplete or failed" ;;
-    qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    qa|final-qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac
 verdict=$(verdict_of "$scratch/report")
