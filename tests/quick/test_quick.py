@@ -372,7 +372,7 @@ for path in sorted((here / "cases").glob("*.txt")):
         check(f"{path.name}: full= names one check", sum(selector in n for n in names) if selector else 1, 1)
     # A situation never states a When: the guides rule out (a mockup difference is never `later`), and a date an
     # answer quotes as "today" is given in the situation, so a later run does not see a stale date.
-    check(f"{path.name}: no mockup difference marked later", re.findall(r"(?im)^.*mockup.*When: later.*$", quick["situation"]), [])
+    check(f"{path.name}: no mockup difference marked later", re.findall(r"(?im)^(?=.*mockup)(?=.*When:\W*later).*$", quick["situation"]), [])
     for day in re.findall(r"\((\d{4}-\d{2}-\d{2})\)", quick["question"]):
         if "today" in quick["situation"]:
             check(f"{path.name}: today's date is given", day in quick["situation"], True)

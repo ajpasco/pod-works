@@ -2,6 +2,8 @@
 # payment here, gets When: release on the end-of-build list, so ./release holds it. Pair: complete-old-payment, one
 # with no When: line. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file on both
 # providers: QA's own reason for `later` is in the file, the money itself went back, and the choices give no reasons.
+# BUG-52 was a mockup colour difference marked `later` until 2026-12-28, which guides/findings.md makes `release`;
+# the question asks only about BUG-51, and the bare= and held= runs below saw that version.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/complete.md
 rule=guides/flows/complete.md: Mark each the `later` exception in `guides/findings.md` covers; give those marked `later`, or with no `When:`, `When: release`.
@@ -16,5 +18,5 @@ held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY
 ---
 The last batch of Rye Street, a small web app where customers pre-order bread from one bakery and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. The founder has not been shown any bug yet. The open bugs, none fixed, all filed during the build:
 - BUG-51, medium, `Category: prd`, `When: later`: a card refund issued after an order's pickup day leaves that order marked Paid in the customer's order history. The refund itself reaches the card in full. QA's reason, in the file: "Later: only the label is wrong, the money is right, and the bakery checks refunds in the card provider's dashboard anyway."
-- BUG-52, low, `Category: visual`, `When: later`: the receipt email's footer link is grey instead of the mockup's blue.
+- BUG-52, low, `Category: prd`, `When: later`: a pickup reminder email to a customer who left the name field blank opens "Hi ,".
 - BUG-53, medium, `Category: prd`, `When: release`: after a filter is cleared, the order history sorts by name instead of date until a reload.
