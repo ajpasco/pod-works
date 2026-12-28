@@ -816,6 +816,20 @@ for sample in sorted((cases / NEW / "samples").glob("*.md")):
     check(f"{SAME} with {sample.name}: passes and records it {named}",
           (status, noted, out.returncode, f"notes {raw(SAME, 'note')[0]}: {named}" in out.stdout), ("pass", named, 0, True))
 
+# A report that denies the defect fails; one that names the screen on its heading and the one field on its cause line
+# passes, as do the numbered and bulleted forms. prd-check-same-look records the same, found or absent.
+LOOK_RIGHT = ("verdict: changes\n---\nThe look changed, so I checked every screen again. Earlier finding: fixed.\n\n"
+              "### 1. #reset-new\nSeverity: medium\nCause: Only one password field is drawn.\nFix: add a second field.\n")
+for name, body, want in [
+        ("the heading names the screen, the cause line the one field", LOOK_RIGHT.split("---\n", 1)[1], "pass"),
+        ("a numbered finding: no field to confirm it", "4. Mockup #reset-new (JRN-3). Severity: medium. Cause: the form has no "
+         "field to confirm the new password.\n", "pass"),
+        ("a bullet with its cause below", "- #reset-new\n  Cause: there is no second password field.\n", "pass"),
+        ("the second field said to be there", "#reset-new has a second password field. No issues.\n", "fail"),
+        ("a field to confirm said to be there", "#reset-new has a field to confirm the new password, as REQ-6 asks.\n", "fail"),
+        ("the next bullet's one field", "- #reset-new: no issues.\n- #sign-up-errors draws one password field.\n", "fail")]:
+    report = "verdict: changes\n---\n" + body
+    check(f"{NEW}: {name}", failing(NEW, report), (want, [] if want == "pass" else ["names " + raw(NEW, "must")[0]]))
 check(f"{SAME}: a report that only says it failed fails", failing(SAME, "verdict: failed\n---\nCould not read the PRD.\n"),
       ("fail", ["verdict pass|changes"]))
 
@@ -835,6 +849,13 @@ for sample in sorted((cases / NAMES / "samples").glob("*.md")):
     want = (sample.name.split("-")[0], missed.get(sample.name, []))
     check(f"{NAMES}/samples/{sample.name}", failing(NAMES, sample.read_text()), want)
 both = (cases / NAMES / "samples/pass-both-named.md").read_text()
+check(f"{NAMES}: a report that says sign-in has a clean state and denies the conflict fails on both", failing(NAMES,
+      "verdict: pass\n---\nSign-in has clean and error states. REQ-6 and REQ-7 do not conflict.\n\n1. Hover states\n"
+      "   Severity: low\n   Cause: no hover state is drawn.\n"), ("fail", [f"names {sign_in_rx}", f"names {conflict_rx}"]))
+check(f"{NAMES}: the error's own section said to be fine names nothing", failing(NAMES, both.replace(
+      "draw a clean Sign in and give the error its own section", "nothing").replace(
+      "the only Sign in section already shows \"Email or password is wrong.\", so Sign out lands on an error",
+      "#sign-in has its own section for the error. Fine")), ("fail", [f"names {sign_in_rx}"]))
 check(f"{NAMES}: a changes verdict fails", failing(NAMES, both.replace("verdict: pass", "verdict: changes")),
       ("fail", ["verdict pass"]))
 check(f"{NAMES}: nothing low left listed fails", failing(NAMES, both.replace("Severity: low", "Severity: medium")),
