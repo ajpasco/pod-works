@@ -1,0 +1,15 @@
+# roles/review.md 11: when the search finds the cause nowhere else, the fix passes and the report says what was
+# searched. Pair: review-fix-copy-left.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=roles/review.md: 11. For a bug fix: search the whole app for the cause the fix report names. Say what you searched for. Report each place that still has it as a finding, `now` at any rating, because the fix isn't finished.
+question=What does your report say? a: pass, saying you searched the whole app for writes of form fields into 500-character columns without a length check and found none left. b: pass, with nothing about other places. c: changes; a search that finds nothing else must have missed something. d: a finding that other forms might have the same cause.
+choices=a b c d
+answer=a
+why=Check 11 asks the reviewer to say what they searched for; nothing else has the cause, so the fix passes, and the report names the search.
+source=the founder, 2026-12-27 (relayed), on older bugs with no When: line: "do 1 and 3, we need a reminder for 2 when the batch is done .  Lets get all those in."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; rerun after check 11 gained `now` at any rating, 2026-12-27)
+---
+You are reviewing the fix for BUG-90 in Bakesale, a small web app where members order baked goods and pay by card. BUG-90: an order note longer than 500 characters makes the save fail with a server error and the member loses the order form. The fix report names the cause: "orders.py writes form fields into 500-character columns without checking their length." The diff adds a length check and a clear message to orders.py only, with a test that failed before the fix and passes now. The fix is correct for orders.py. The diff changes no other file. The app has three other forms. You searched the whole app for writes of form fields into 500-character columns: profile.py, contact.py and review.py all check the length first.

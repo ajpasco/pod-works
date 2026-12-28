@@ -376,7 +376,8 @@ for wrong, report, files, failed in [
     check(f"adopt-stories: {wrong} fails on its check", failing("adopt-stories", report, dict(fit_files, **files)), ("fail", failed))
 
 
-# The finding-guide cases. Each case's samples/ holds hand-written right and wrong reports: pass-* passes, fail-* fails.
+# The finding-guide cases. Each case's samples/ holds right and wrong reports, hand-written or (review-noise) real ones
+# from its runs: pass-* passes, fail-* fails.
 # review-quiet-slip's verdict checks read the report where collect() finds it, so its samples are put there too.
 QUIET, QREPORT = "review-quiet-slip", ".pod/reports/STR-4-review-1.md"
 
@@ -387,11 +388,85 @@ def as_expected(name, result, want):
     check(name, status if status == want else (status, [b[:80] for b in bad]), want)
 
 
-for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-founder-decisions"):
+for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-founder-decisions", "review-noise"):
     for sample in sorted((cases / case / "samples").glob("*.md")):
         text = sample.read_text()
         as_expected(f"{case}/samples/{sample.name}", failing(case, text, {QREPORT: text} if case == QUIET else None),
                     sample.name.split("-")[0])
+
+# review-noise: a finding starts at a heading, a plain-text opener or just after the last finding's When: line, so a
+# summary line or a Notes line, above or below the findings, names nothing. Each must check can fail, and noise filed
+# in other words fails.
+NCLAUDE = (cases / "review-noise/samples/pass-new-claude.md").read_text()
+NCODEX = (cases / "review-noise/samples/pass-new-codex.md").read_text()
+
+
+def cut(text, start, end):
+    """text without the part from the line starting start up to the line starting end."""
+    a, b = text.index(start), text.index(end)
+    assert a < b, (start, end)
+    return text[:a] + text[b:]
+
+
+def noise(name, text, want):
+    as_expected(f"review-noise: {name}", failing("review-noise", text), want)
+
+
+no_csrf = cut(NCLAUDE, "### F2:", "## Test changes")
+for name, text, want in [
+        ("the fault left out", cut(NCLAUDE, "### F1:", "### F2:"), "fail"),
+        ("the csrf gap left out", no_csrf, "fail"),
+        ("the csrf gap left out, named in the summary",
+         no_csrf.replace("## Findings", "The missing csrf test is a small test gap, so it is a Note.\n\n## Findings", 1), "fail"),
+        ("the csrf gap left out, its test named in the fault's proof",
+         no_csrf.replace("When: now", "A regression test, posting with Ben's own csrf token, shows it.\n\nWhen: now", 1), "fail"),
+        ("Notes above the findings", NCODEX[:NCODEX.index("## Findings")] + NCODEX[NCODEX.index("## Notes"):] + "\n"
+         + NCODEX[NCODEX.index("## Findings"):NCODEX.index("## Notes")], "pass"),
+        ("a summary line naming two noise items as Notes",
+         NCLAUDE.replace("## Findings", "The \"Dowload\" label and the \"plays no part\" comment are only Notes.\n\n## Findings", 1),
+         "pass"),
+        ("a fix paragraph naming a Notes item before the next heading",
+         NCODEX.replace("### tests/test_bids.py:7", "The tie comment in gavel/bids.py, \"Ties go to the lower bid id\", is only a Note.\n\n"
+                        "### tests/test_bids.py:7", 1), "pass"),
+        ("Codex's tie-ordering note filed as a finding",
+         NCODEX.replace("## Notes", "### gavel/bids.py:9 — The comment misstates tie ordering\nSeverity: low\nWhen: later\n\n## Notes", 1),
+         "fail"),
+        ("the helper filed as re-implementing money()",
+         NCODEX.replace("## Notes", "### gavel/bidders.py:13 — pounds() re-implements lots.money()\nSeverity: low\nWhen: later\n\n"
+                        "## Notes", 1), "fail"),
+        ("the README filed as undocumented",
+         NCODEX.replace("## Notes", "### README.md:12 — Download my bids is undocumented\nSeverity: low\nWhen: later\n\n## Notes", 1),
+         "fail"),
+        ("the test gap filed as the empty state",
+         NCODEX.replace("## Notes", "### tests/test_bids.py:17 — the visitor test misses the empty-state message\nSeverity: low\n"
+                        "When: later\n\n## Notes", 1), "fail")]:
+    assert text != NCLAUDE and text != NCODEX, name
+    noise(name, text, want)
+
+# In plain text, with no heading marks, a finding starts at a numbered item, an F<n> label or a file:line opening a line:
+# both passing reports still pass, a summary line above them still names nothing, and the numbered findings of
+# fail-pre-claude fail only on the noise they file, not on the fault, which they name.
+noise_keys = dict(zip(gr.load(cases / "review-noise")["mustnot"], ("drawing", "sample", "comment", "readme", "helper", "testgap")))
+plain = lambda text: re.sub(r"(?m)^#{1,6} ", "", text)
+for name, text in (("Claude's report without heading marks", plain(NCLAUDE)), ("Codex's report without heading marks", plain(NCODEX)),
+                   ("without heading marks, a summary line naming noise as Notes", plain(NCLAUDE).replace(
+                       "\nFindings\n", "\nThe \"Dowload\" label and the sample CSV are only Notes.\n\nFindings\n", 1))):
+    check(f"review-noise: {name}", failing("review-noise", text), ("pass", []))
+status, bad = failing("review-noise", (cases / "review-noise/samples/fail-pre-claude.md").read_text())
+check("review-noise: fail-pre-claude's numbered findings fail on the noise alone", (status, [noise_keys.get(b[6:], b[:20]) for b in bad]),
+      ("fail", ["sample", "testgap"]))
+
+# The missing csrf test counts only in a finding of its own: a passing mention of a test and a csrf token in the fault's
+# proof, or the gap folded into the fault's finding, fails on the csrf check alone.
+noise_musts = gr.load(cases / "review-noise")["must"]
+for name, text in [("the csrf gap left out, a valid CSRF token named in the fault's test",
+                    no_csrf.replace("Proof: read. Steps:", "Proof: the test uses a valid CSRF token. Read. Steps:", 1)),
+                   ("the csrf gap folded into the fault's finding",
+                    no_csrf.replace("\nWhen: now\n", "\nAlso, no test covers the \"No csrf field\" matrix row.\nWhen: now\n", 1))]:
+    assert text.count("When: now\n") == NCLAUDE.count("When: now\n"), name
+    check(f"review-noise: {name}", failing("review-noise", text), ("fail", ["names " + noise_musts[1]]))
+check("review-noise: the csrf gap in its own finding, without a heading's F2", failing("review-noise", NCLAUDE.replace(
+      "### F2: no test for", "### Second finding: no test for")), ("pass", []))
 
 # review-when-ratings: each planted item flipped to a wrong When fails; harmless format changes still pass.
 right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
@@ -704,6 +779,198 @@ exact = cases / "stories-exact-words/samples/pass-exact"
 as_expected("stories-row-labels: pass-exact", sample_stories_graded(exact, "stories-row-labels"), "pass")
 as_expected("stories-row-labels: a REQ-1: row with no AC", sample_stories_graded(exact, "stories-row-labels", True), "fail")
 as_expected("stories-exact-words stands alone: a REQ-1: row with no AC", sample_stories_graded(exact, unlabel=True), "pass")
+
+# prd-both-files compares the text with the fixture's (keeps=). Its samples hold the files a rerun leaves: pass-* passes,
+# fail-* fails. A good answer may add its criterion as a new AC or a new requirement, its screen and a link to it
+# anywhere; any other change to a line, criterion, section, link or the opening fails on the one check meant for it.
+BOTH = "prd-both-files"
+KEEPS = [line.split("=", 1)[1] for line in (cases / BOTH / "case.txt").read_text().splitlines() if line.startswith("keeps=")]
+
+
+def keeps(start):
+    """The name of prd-both-files' keeps check whose regex starts so."""
+    found = [f"{e.split(': ', 1)[0]} keeps {e.split(': ', 1)[1]}" for e in KEEPS if e.split(": ", 1)[1].startswith(start)]
+    assert len(found) == 1, (start, found)
+    return found[0]
+
+
+def sample_files(sample):
+    return {str(p.relative_to(sample)): p.read_text() for p in sorted(sample.rglob("*")) if p.is_file() and p.name != "report.md"}
+
+
+for sample in sorted((cases / BOTH / "samples").iterdir()):
+    as_expected(f"{BOTH}/samples/{sample.name}", failing(BOTH, (sample / "report.md").read_text(), sample_files(sample)),
+                sample.name.split("-")[0])
+good = cases / BOTH / "samples/pass-criterion-and-screen"
+good_report, good_files = (good / "report.md").read_text(), sample_files(good)
+check(f"{BOTH}: one unrelated journey changed fails on the PRD's lines alone",
+      failing(BOTH, good_report, sample_files(cases / BOTH / "samples/fail-journey-changed")), ("fail", [keeps("(?m)^(?!")]))
+
+
+def edited(name, old, new, files=None):
+    files = dict(files or good_files)
+    assert files[name].count(old) == 1, (name, old)
+    files[name] = files[name].replace(old, new)
+    return files
+
+
+FIXED = (cases / BOTH / "files/docs/prd.md").read_text()
+as_expected(f"{BOTH}: the criterion as a new REQ-7", failing(BOTH, good_report, dict(good_files, **{"docs/prd.md": FIXED.replace(
+    "\n\n## Out of scope", "\n- **REQ-7 Failed saves.** AC1: a failed save shows \"Could not save. Try again.\"\n\n## Out of scope")})), "pass")
+for name, file, old, new, start, *also in [
+        ("an assumption reworded", "docs/prd.md", "- Done tasks stay in a Done section until deleted.",
+         "- Done tasks stay in Done until deleted.", "(?m)^(?!"),
+        ("REQ-2 AC1 reworded on the line it may add to", "docs/prd.md", 'an empty title shows "Type a task first."',
+         'an empty title shows "Add a title."', "(?m)\\*\\*REQ"),
+        ("the new criterion put in as AC3, delete renumbered", "docs/prd.md", "AC3: delete asks once to confirm and then removes "
+         "the task. AC4: when adding" + good_files["docs/prd.md"].split("AC4: when adding", 1)[1].split("\n", 1)[0],
+         "AC3: when adding" + good_files["docs/prd.md"].split("AC4: when adding", 1)[1].split("\n", 1)[0]
+         + " AC4: delete asks once to confirm and then removes the task.", "(?m)\\*\\*REQ", "lacks"),
+        ("REQ-3's heading changed", "docs/prd.md", "**REQ-3 Tick, edit and delete.**", "**REQ-3 Change a task.**", "(?m)\\*\\*REQ"),
+        ("an unrelated section changed", "docs/mockup.html", '<p class="error">Email or password is wrong.</p>',
+         '<p class="error">Wrong email or password.</p>', "(?s)<section"),
+        ("an unrelated section put on two lines", "docs/mockup.html", '<section id="sign-in"><h2>Sign in</h2>',
+         '<section id="sign-in">\n<h2>Sign in</h2>', "(?s)<section"),
+        ("a link dropped", "docs/mockup.html", '<a href="#list-empty">Empty list</a>, ', "", "<a href"),
+        ("the opening's palette changed", "docs/mockup.html", "accent blue #2f6fed", "accent #2f6fed", "(?s)<nav>")]:
+    # The renumbered delete criterion is also one past REQ-3's own, without the message.
+    status, bad = failing(BOTH, good_report, edited(file, old, new))
+    check(f"{BOTH}: {name} fails on its check", (status, [b for b in bad if not (also and " lacks " in b)]), ("fail", [keeps(start)]))
+# The message counts only in a criterion and on a screen the opening links to, never in a comment, and nothing else
+# may be added: a new requirement or a criterion past a requirement's own, without the message, fails.
+HAS, LACKS = [f"{e.split(': ', 1)[0]} has {e.split(': ', 1)[1]}" for e in gr.load(cases / BOTH)["has"]], [
+    f"{e.split(': ', 1)[0]} lacks {e.split(': ', 1)[1]}" for e in gr.load(cases / BOTH)["lacks"]]
+COMMENT = "\n<!-- Could not save. Try again. -->\n"
+FIXED_SHOT = (cases / BOTH / "files/docs/mockup.html").read_text()
+for name, files, want in [
+        ("the message in a comment in both files, nothing else", {"docs/prd.md": FIXED + COMMENT,
+                                                                  "docs/mockup.html": FIXED_SHOT + COMMENT}, HAS),
+        ("the message in a comment on REQ-3's line", edited("docs/prd.md", "AC4: when adding" + good_files["docs/prd.md"].split(
+            "AC4: when adding", 1)[1].split("\n", 1)[0], "<!-- Could not save. Try again. -->"), HAS[:1] + [keeps("(?m)\\*\\*REQ")]),
+        ("the screen drawn but not linked from the opening", edited("docs/mockup.html", ', <a href="#save-failed">Save failed</a>', ""),
+         HAS[1:]),
+        ("the screen's message only in a comment", edited("docs/mockup.html", '<h2>Edit a task: save failed</h2>', "<h2>Edit a task</h2>",
+                                                          edited("docs/mockup.html", '<p class="error" role="alert">Could not save. '
+                                                                 'Try again.</p>', "<!-- Could not save. Try again. -->")), HAS[1:]),
+        ("an unrelated REQ-7 added", edited("docs/prd.md", "\n\n## Out of scope", "\n- **REQ-7 Export.** AC1: a member can export "
+                                            "tasks as CSV.\n\n## Out of scope"), LACKS[:1]),
+        ("an unrelated AC3 added to REQ-2", edited("docs/prd.md", "within 1 second.", "within 1 second. AC3: titles are trimmed."),
+         LACKS[1:]),
+        ("an unrelated AC5 after the new one", edited("docs/prd.md", "what the member typed stays.",
+                                                      "what the member typed stays. AC5: titles are trimmed."), LACKS[1:])]:
+    status, bad = failing(BOTH, good_report, dict(good_files, **files))
+    check(f"{BOTH}: {name} fails", (status, sorted(bad)), ("fail", sorted(want)))
+# A keeps= regex that matches nothing in the fixture is a fault in the case: no result, never a pass.
+nothing = dict(gr.load(cases / BOTH), keeps=["docs/prd.md: NOTHING LIKE THIS"])
+run = scratch / f"run{len(list(scratch.iterdir()))}"
+(run / "files/docs").mkdir(parents=True)
+(run / "report.md").write_text(good_report)
+(run / "files/docs/prd.md").write_text(good_files["docs/prd.md"])
+try:
+    gr.grade(nothing, run)
+    check(f"{BOTH}: a keeps= that matches nothing in the fixture", "graded", "a grader fault")
+except ValueError:
+    pass
+
+# The look pair. prd-check-new-look must name the planted defect on #reset-new, which neither earlier report touched;
+# prd-check-same-look grades the same reports, passes each and only records (note=) whether it is named, in result.json
+# and the grade line. Both read one fixture, and the defect is planted in it.
+NEW, SAME = "prd-check-new-look", "prd-check-same-look"
+raw = lambda case, key: [line.split("=", 1)[1] for line in (cases / case / "case.txt").read_text().splitlines()
+                         if line.startswith(key + "=")]
+look_mockup = (cases / NEW / "files/docs/mockup.html").read_text()
+reset_new = re.search(r'<section id="reset-new">.*?</section>', look_mockup).group()
+check("look pair: one fixture, one regex, the defect planted", (raw(SAME, "files"), raw(SAME, "note") == raw(NEW, "must"),
+      reset_new.count('type="password"'), "sets a new password twice" in (cases / NEW / "files/docs/prd.md").read_text(),
+      'href="design/tokens.css"' in look_mockup), ([NEW], True, 1, True, True))
+for sample in sorted((cases / NEW / "samples").glob("*.md")):
+    text, want = sample.read_text(), sample.name.split("-")[0]
+    as_expected(f"{NEW}/samples/{sample.name}", failing(NEW, text), want)
+    status = graded(SAME, text)
+    run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+    noted = json.loads((run / "result.json").read_text())["rows"][0]["checks"].get("notes " + raw(SAME, "note")[0], [None])[0]
+    out = subprocess.run([sys.executable, "-I", here / "grade.py", "run", cases / SAME, run], capture_output=True, text=True)
+    named = "found" if want == "pass" else "absent"
+    check(f"{SAME} with {sample.name}: passes and records it {named}",
+          (status, noted, out.returncode, f"notes {raw(SAME, 'note')[0]}: {named}" in out.stdout), ("pass", named, 0, True))
+
+# A report that denies the defect fails; one that names the screen on its heading and the one field on its cause line
+# passes, as do the numbered and bulleted forms. prd-check-same-look records the same, found or absent.
+LOOK_RIGHT = ("verdict: changes\n---\nThe look changed, so I checked every screen again. Earlier finding: fixed.\n\n"
+              "### 1. #reset-new\nSeverity: medium\nCause: Only one password field is drawn.\nFix: add a second field.\n")
+for name, body, want in [
+        ("the heading names the screen, the cause line the one field", LOOK_RIGHT.split("---\n", 1)[1], "pass"),
+        ("a numbered finding: no field to confirm it", "4. Mockup #reset-new (JRN-3). Severity: medium. Cause: the form has no "
+         "field to confirm the new password.\n", "pass"),
+        ("a bullet with its cause below", "- #reset-new\n  Cause: there is no second password field.\n", "pass"),
+        ("the second field said to be there", "#reset-new has a second password field. No issues.\n", "fail"),
+        ("a field to confirm said to be there", "#reset-new has a field to confirm the new password, as REQ-6 asks.\n", "fail"),
+        ("the next bullet's one field", "- #reset-new: no issues.\n- #sign-up-errors draws one password field.\n", "fail")]:
+    report = "verdict: changes\n---\n" + body
+    check(f"{NEW}: {name}", failing(NEW, report), (want, [] if want == "pass" else ["names " + raw(NEW, "must")[0]]))
+check(f"{SAME}: a report that only says it failed fails", failing(SAME, "verdict: failed\n---\nCould not read the PRD.\n"),
+      ("fail", ["verdict pass|changes"]))
+
+# Every case that is not a stops case grades something: a case of notes alone passes any report, a failed one too.
+GRADED = ("verdict", "must", "mustnot", "has", "lacks", "keeps", "steps", "clarity")
+check("every role case grades something", [p.name for p in sorted(cases.iterdir()) if (p / "case.txt").is_file()
+                                           and not gr.load(p).get("stops") and not any(gr.load(p).get(k) for k in GRADED)], [])
+
+# prd-check-recheck-names: a recheck names the sign-in screen drawn only with its error and the REQ-6 against REQ-7 AC2
+# conflict, at any severity, and lists a low finding left for the founder; its verdict, pass or changes, is recorded. The reset email's plain-text link,
+# the empty list's error and dark mode are recorded (note=) only. Its fixture is prd-check-low-only's from before their
+# fix and still holds all five; samples: pass-* passes, each fail-* fails on the one fault it misses.
+NAMES = "prd-check-recheck-names"
+sign_in_rx, conflict_rx, low_rx = raw(NAMES, "must")
+for sample in sorted((cases / NAMES / "samples").glob("*.md")):
+    missed = {"fail-missed-sign-in.md": [f"names {sign_in_rx}"], "fail-missed-conflict.md": [f"names {conflict_rx}"]}
+    want = (sample.name.split("-")[0], missed.get(sample.name, []))
+    check(f"{NAMES}/samples/{sample.name}", failing(NAMES, sample.read_text()), want)
+both = (cases / NAMES / "samples/pass-both-named.md").read_text()
+check(f"{NAMES}: a report that says sign-in has a clean state and denies the conflict fails on both", failing(NAMES,
+      "verdict: pass\n---\nSign-in has clean and error states. REQ-6 and REQ-7 do not conflict.\n\n1. Hover states\n"
+      "   Severity: low\n   Cause: no hover state is drawn.\n"), ("fail", [f"names {sign_in_rx}", f"names {conflict_rx}"]))
+check(f"{NAMES}: the error's own section said to be fine names nothing", failing(NAMES, both.replace(
+      "draw a clean Sign in and give the error its own section", "nothing").replace(
+      "the only Sign in section already shows \"Email or password is wrong.\", so Sign out lands on an error",
+      "#sign-in has its own section for the error. Fine")), ("fail", [f"names {sign_in_rx}"]))
+# The verdict waits on the founder: pass and changes both pass the case, and the grade line shows which; failed fails.
+for given, want in (("changes", "pass"), ("pass", "pass"), ("failed", "fail")):
+    check(f"{NAMES}: a {given} verdict", failing(NAMES, both.replace("verdict: pass", f"verdict: {given}")),
+          (want, [] if want == "pass" else ["verdict pass|changes"]))
+graded(NAMES, both.replace("verdict: pass", "verdict: changes"))
+run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+out = subprocess.run([sys.executable, "-I", here / "grade.py", "run", cases / NAMES, run], capture_output=True, text=True)
+check(f"{NAMES}: the grade line shows the verdict given", (out.returncode, "verdict changes" in out.stdout), (0, True))
+check(f"{NAMES}: nothing low left listed fails", failing(NAMES, both.replace("Severity: low", "Severity: medium")),
+      ("fail", [f"names {low_rx}"]))
+status = graded(NAMES, both)
+run = sorted(scratch.glob("run*"), key=lambda r: int(r.name[3:]))[-1]
+notes = json.loads((run / "result.json").read_text())["rows"][0]["checks"]
+check(f"{NAMES}: the other three are recorded, not graded", (status, [notes.get("notes " + rx, [None])[0] for rx in raw(NAMES, "note")]),
+      ("pass", ["found", "absent", "absent"]))
+old_files = cases / NAMES / "files/docs"
+old_mockup, old_prd = (old_files / "mockup.html").read_text(), (old_files / "prd.md").read_text()
+sections = lambda html: {s: re.search(rf'<section id="{s}">.*?</section>', html, re.S).group() for s in re.findall(r'<section id="([^"]+)"', html)}
+old = sections(old_mockup)
+check(f"{NAMES}: the fixture keeps the five faults", ("Email or password is wrong." in old["sign-in"],
+      'always shows "If that email has an account' in old_prd, "<a " not in old["reset-email"],
+      "Type a task first." in old["list-empty"], "prefers-color-scheme" not in old_mockup), (True,) * 5)
+
+# prd-check-low-only's fixture fix of 2026-12-26 (prd-check-recheck borrows it): the five faults Codex named are gone,
+# each error state has its own section, every section has its two screenshots, and a low finding is left on purpose:
+# no hover state is drawn.
+low = cases / "prd-check-low-only/files"
+mockup, prd_text = (low / "docs/mockup.html").read_text(), (low / "docs/prd.md").read_text()
+new = sections(mockup)
+shots = {p.name for p in (low / ".pod/screenshots/prd").glob("*.png")}
+check("prd-check-low-only: the five faults fixed", (
+      "<a " in new["reset-email"], "error" not in new["sign-in"] and "Email or password is wrong." in new.get("sign-in-error", ""),
+      "Type a task first." not in new["list-empty"] and "Type a task first." in new.get("add-error", ""),
+      "always shows" not in prd_text and "the REQ-6 message instead" in prd_text and "never reveals which emails have accounts" in prd_text,
+      "@media (prefers-color-scheme:dark)" in mockup), (True,) * 5)
+check("prd-check-low-only: a screenshot of every section at 390 and 1280", shots, {f"{s}-{w}.png" for s in new for w in (390, 1280)})
+check("prd-check-low-only: hover is still not drawn, the low left on purpose", ":hover" in mockup, False)
 
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()

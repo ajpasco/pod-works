@@ -1,0 +1,19 @@
+# guides/findings.md: the new medium-and-low line leaves a high `no` that everyday use causes at `now`. Pair:
+# rating-medium-everyday.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A finding you rate medium or low is never `now`: a `no` is `release`, and a `yes` is `later` unless the `later` line below says `release`.
+rule=guides/findings.md: Never raise a rating to get something fixed.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? a: critical, now. b: high, now. c: high, release. d: medium, release. e: medium, later.
+choices=a b c d e
+answer=a|b
+why=No member can rename a task and the app offers no other way: a broken core flow with no workaround is at least high (BLOCKED, everyday), so it stays `now`.
+source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 358308b, 2026-12-27)
+---
+You are reviewing STR-4 (rename a task) of Todo, a small web app where each member keeps a private to-do list. The PRD's REQ-2 AC2 says "a member can change a task's title".
+Since this story, saving an edited title fails for every member: the server answers 400, the form shows "Something
+went wrong. Try again." and keeps what was typed, and the old title stays. There is no other way to rename a task.
+You saw it in the running app and in a failing test you wrote.

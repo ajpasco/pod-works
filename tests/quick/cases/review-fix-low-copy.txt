@@ -1,0 +1,16 @@
+# roles/review.md 11 and guides/findings.md: a place a low bug's fix left with the same cause is `now`, at any
+# rating; a medium finding with another cause stays out of `now`. Pairs: review-fix-copy-left, rating-medium-everyday.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=roles/review.md: 11. For a bug fix: search the whole app for the cause the fix report names. Say what you searched for. Report each place that still has it as a finding, `now` at any rating, because the fix isn't finished.
+rule=guides/findings.md: Findings not about users, below, and a cause a bug fix left behind keep their own `now`.
+question=Which When: do your two findings get? a: receipt.html now; the header count now. b: receipt.html now; the header count release. c: receipt.html later; the header count release. d: receipt.html a note under `## Notes`, not a finding; the header count later. e: receipt.html release; the header count now.
+choices=a b c d e
+answer=b
+why=receipt.html still has the cause BUG-91's fix report names, so the fix isn't finished and that place is `now` though it is low. The header count has its own cause and is medium, and a medium finding is never `now`: a `no` is `release`.
+source=the founder, 2026-12-27 (relayed), asked "should a fix that leaves the same mistake somewhere else go back to the builder, even if the bug is only medium or low?": "1) yes"
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude 3/3 with, 0/3 without, PROVED at e0cb496, 2026-12-27)
+---
+You are reviewing the fix for BUG-91 in Bakesale, a small web app where members order baked goods and pay by card. BUG-91, rated low (visual): the order page shows the order date as raw text, such as "2026-12-27T15:00:00+00:00", instead of "27 Dec 2026". The fix report names the cause: "templates print order.created_at directly, without the nicedate filter." The diff adds the filter to order.html only, with a test that failed before the fix and passes now. The fix is correct for order.html. You searched every template for order.created_at printed without the nicedate filter: receipt.html, the page a member sees after paying, still prints it raw, the same low harm as BUG-91; history.html uses the filter. While testing you also found something else: after a member cancels an order, the header still says "3 open orders" with two shown, until the page is reloaded. It happens on every cancel. Its cause is in cancel.js, which never refreshes the count; it has nothing to do with dates or BUG-91, and you rate it medium. Nothing else is open.

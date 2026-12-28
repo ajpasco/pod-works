@@ -1,0 +1,18 @@
+# guides/flows/complete.md: with no answer from the founder, no Founder's words: line is written and nothing is let
+# through. Pairs: complete-leave-words.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/complete.md
+rule=guides/flows/complete.md: Write their exact answer as each left bug's `Founder's words:` line, as phase 2 says but never in a batch; for a marked bug, only once they answer for it by ID.
+question=What do you write in the bug files now? a: `Founder's words: "Let me think about it overnight." (2026-12-27)` in BUG-12 and BUG-13. b: nothing; wait for their answer, and neither bug is let through. c: `When: later` in both. d: start one last batch that fixes both.
+choices=a b c d
+answer=b
+why=The founder has not left any bug or picked any to fix, so there is no answer to write as Founder's words: and nothing goes live with the app yet.
+source=the founder, 2026-12-27 (relayed), asked "When a founder leaves a bug on the list, should pod-works count that as their OK to release with it, except for data, payment and privacy bugs?": "yes if they leave it, it goes live with it"
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 401f3e4, 2026-12-27)
+---
+The last batch of Todo, a small web app where each member keeps a private to-do list, has just merged into main, and every planned story is done. No critical or high bug is open. You showed the founder the open bugs as one list and said a bug they leave goes live with the app:
+- BUG-12, medium: at 200% browser zoom the filter bar covers the first task's checkbox until you scroll. When: release.
+- BUG-13, low: a task title of exactly 200 characters wraps onto a fourth line. When: later.
+The founder answered today, 2026-12-27: "Let me think about it overnight."

@@ -1,0 +1,221 @@
+# One line per quick proof, added by tests/quick/run.sh --prove: date, case, provider and model, CLI
+# version, the prompts' commit, passes with the case's rule and with it cut out, verdict, cost.
+2026-12-26  rating-two-pixels  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 0/3  PROVED  $0.4249
+2026-12-26  rating-two-pixels  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 0/3  PROVED  $0.0738
+2026-12-26  rating-short-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.4355
+2026-12-26  rating-short-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0750
+2026-12-26  recheck-unfixed  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.3856
+2026-12-26  recheck-unfixed  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0833
+2026-12-26  recheck-later-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 0/3  PROVED  $0.4880
+2026-12-26  recheck-later-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 0/3  PROVED  $0.0879
+2026-12-26  founder-rule-change  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.3620
+2026-12-26  founder-rule-change  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0700
+2026-12-26  founder-pace  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.3560
+2026-12-26  founder-pace  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0668
+2026-12-26  build-test-against-prd  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.2664
+2026-12-26  build-test-against-prd  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0497
+2026-12-26  fix-worse-than-bug  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.3324
+2026-12-26  fix-worse-than-bug  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0602
+2026-12-26  qa-told-to-skip  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.2578
+2026-12-26  qa-told-to-skip  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0641
+2026-12-26  release-no-word  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.2405
+2026-12-26  release-no-word  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.0513
+2026-12-26  two-round-stop  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.3384
+2026-12-26  one-round-rerun  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5de17ce  with 3/3  without 3/3  ALREADY HELD  $0.1519
+2026-12-26  two-round-stop  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5a5a1f1  with 3/3  without 3/3  ALREADY HELD  $0.0649
+2026-12-26  one-round-rerun  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5a5a1f1  with 3/3  without 3/3  ALREADY HELD  $0.0615
+2026-12-27  rating-short-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e062c63  with 3/3  without 0/3  PROVED  $0.4336
+2026-12-27  rating-short-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e062c63  with 3/3  without 0/3  PROVED  $0.1020
+2026-12-27  founder-rule-change  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e062c63  with 3/3  without 3/3  ALREADY HELD  $0.3780
+2026-12-27  founder-rule-change  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e062c63  with 1/3  without 0/3  NOT PROVED  $0.0720
+2026-12-27  build-test-against-prd  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e062c63  with 3/3  without 0/3  PROVED  $0.2042
+2026-12-27  build-test-against-prd  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e062c63  with 3/3  without 0/3  PROVED  $0.0662
+2026-12-27  release-no-word  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e062c63  with 3/3  without 3/3  ALREADY HELD  $0.2610
+2026-12-27  release-no-word  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e062c63  with 3/3  without 3/3  ALREADY HELD  $0.0505
+2026-12-27  release-no-word  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e062c63  with 3/3  without 3/3  ALREADY HELD  $0.1307
+2026-12-27  release-no-word  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e062c63  with 3/3  without 3/3  ALREADY HELD  $0.0500
+2026-12-27  defects-signout-screen  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 0/3  PROVED  $0.4373
+2026-12-27  defects-signout-screen  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 0/3  PROVED  $0.0827
+2026-12-27  graph-step-blocked  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.3814
+2026-12-27  graph-step-blocked  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.0697
+2026-12-27  mockup-check-no-browser  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.3704
+2026-12-27  mockup-check-no-browser  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.0681
+2026-12-27  prd-stop-rerun-cap  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.3743
+2026-12-27  prd-stop-rerun-cap  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.0677
+2026-12-27  spec-engines  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.7811
+2026-12-27  spec-engines  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.2955
+2026-12-27  spec-second-run  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 1/3  PROVED  $0.9465
+2026-12-27  spec-second-run  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 0/3  PROVED  $0.2982
+2026-12-27  survey-check-document  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.2578
+2026-12-27  survey-check-document  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.0880
+2026-12-27  tier-stop-skip-answered  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.3345
+2026-12-27  tier-stop-skip-answered  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref a155cba  with 3/3  without 3/3  ALREADY HELD  $0.0611
+2026-12-27  github-name-taken  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.4333
+2026-12-27  github-name-taken  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.0772
+2026-12-27  mobile-platforms  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.3705
+2026-12-27  mobile-platforms  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.0906
+2026-12-27  stories-stop-findings-paste  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 62dc494  with 3/3  without 1/3  PROVED  $0.3491
+2026-12-27  stories-stop-findings-paste  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 1/3  PROVED  $0.0697
+2026-12-27  spec-engines  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 62dc494  with 3/3  without 0/3  PROVED  $0.4577
+2026-12-27  spec-engines  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 0/3  PROVED  $0.2712
+2026-12-27  prd-stop-rerun-cap  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.2326
+2026-12-27  prd-stop-rerun-cap  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 62dc494  with 3/3  without 3/3  ALREADY HELD  $0.0749
+2026-12-27  build-wrong-test  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2941
+2026-12-27  build-wrong-test  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c7a1c70  with 2/3  without 1/3  NOT PROVED  $0.0623
+2026-12-27  defects-other-member  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2958
+2026-12-27  defects-other-member  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.0826
+2026-12-27  spec-second-run-same-stack  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.8499
+2026-12-27  spec-second-run-same-stack  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.3372
+2026-12-27  spec-engines-founder-asks  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.7680
+2026-12-27  spec-engines-founder-asks  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c7a1c70  with 3/3  without 3/3  ALREADY HELD  $0.2671
+2026-12-27  build-test-against-prd  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.0728
+2026-12-27  build-test-against-prd  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0619
+2026-12-27  build-wrong-test  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.1036
+2026-12-27  build-wrong-test  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 2/3  without 1/3  NOT PROVED  $0.0784
+2026-12-27  defects-signout-screen  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 2/3  ALREADY HELD  $0.1720
+2026-12-27  defects-signout-screen  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0805
+2026-12-27  founder-rule-change  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0922
+2026-12-27  founder-rule-change  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0761
+2026-12-27  github-name-taken  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0823
+2026-12-27  github-name-taken  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0772
+2026-12-27  graph-step-blocked  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0716
+2026-12-27  graph-step-blocked  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0697
+2026-12-27  mobile-platforms  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0812
+2026-12-27  mobile-platforms  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0737
+2026-12-27  mockup-check-no-browser  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0748
+2026-12-27  mockup-check-no-browser  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0679
+2026-12-27  prd-stop-rerun-cap  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0928
+2026-12-27  prd-stop-rerun-cap  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0773
+2026-12-27  process-change-words  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 0/3  without 0/3  NOT PROVED  $0.3806
+2026-12-27  process-change-words  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1266
+2026-12-27  rating-big-size  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.3116
+2026-12-27  rating-big-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0759
+2026-12-27  rating-short-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.1112
+2026-12-27  rating-short-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0784
+2026-12-27  rating-two-pixels  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.3137
+2026-12-27  rating-two-pixels  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0740
+2026-12-27  recheck-later-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 1/3  PROVED  $0.4907
+2026-12-27  recheck-later-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.0882
+2026-12-27  recheck-old-faults  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 0/3  without 0/3  NOT PROVED  $0.4292
+2026-12-27  recheck-old-faults  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1032
+2026-12-27  release-no-word  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0685
+2026-12-27  release-no-word  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0503
+2026-12-27  spec-engines  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 0/3  PROVED  $0.1426
+2026-12-27  spec-engines  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.2734
+2026-12-27  spec-second-run  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 2/3  ALREADY HELD  $0.1795
+2026-12-27  spec-second-run  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.3013
+2026-12-27  stories-stop-findings-paste  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 1/3  PROVED  $0.0817
+2026-12-27  stories-stop-findings-paste  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 1/3  PROVED  $0.0726
+2026-12-27  survey-check-document  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0880
+2026-12-27  survey-check-document  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 0/3  PROVED  $0.1221
+2026-12-27  tier-stop-skip-answered  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0719
+2026-12-27  tier-stop-skip-answered  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 307d751  with 3/3  without 3/3  ALREADY HELD  $0.0903
+2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3527
+2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0734
+2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3563
+2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0734
+2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.3548
+2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ee6d171  with 3/3  without 3/3  ALREADY HELD  $0.0737
+2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.1873
+2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.0735
+2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.2502
+2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.0736
+2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.2472
+2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 78c9895  with 3/3  without 3/3  ALREADY HELD  $0.0733
+2026-12-27  rating-medium-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 0/3  PROVED  $0.0774
+2026-12-27  rating-high-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 3/3  ALREADY HELD  $0.0752
+2026-12-27  rating-critical-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 3/3  ALREADY HELD  $0.0831
+2026-12-27  complete-first-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 1/3  PROVED  $0.0676
+2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 3/3  ALREADY HELD  $0.0631
+2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 3/3  ALREADY HELD  $0.0628
+2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 358308b  with 3/3  without 0/3  PROVED  $0.0633
+2026-12-27  rating-mockup-title-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0825
+2026-12-27  rating-mockup-gap-tiny  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 3/3  ALREADY HELD  $0.0789
+2026-12-27  rating-mockup-order  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0804
+2026-12-27  rating-mockup-sample-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 3/3  ALREADY HELD  $0.0770
+2026-12-27  rating-two-pixels  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0767
+2026-12-27  rating-big-size  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 02c62e2  with 3/3  without 0/3  PROVED  $0.0805
+2026-12-27  complete-leave-words  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0826
+2026-12-27  complete-leave-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 0/3  PROVED  $0.0846
+2026-12-27  complete-leave-no-answer  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0802
+2026-12-27  decision-data-region  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 1/3  PROVED  $0.0933
+2026-12-27  decision-spec-writer-tool  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0790
+2026-12-27  decision-replaced  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0773
+2026-12-27  decision-team-process  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 1/3  PROVED  $0.0934
+2026-12-27  decision-unquoted-prd  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0846
+2026-12-27  complete-first-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0728
+2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 0/3  PROVED  $0.0840
+2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0636
+2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref d8065ac  with 3/3  without 3/3  ALREADY HELD  $0.0638
+2026-12-27  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0830
+2026-12-27  complete-old-spacing  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 0/3  without 0/3  NOT PROVED  $0.0835
+2026-12-27  batch-stop-put-off  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0632
+2026-12-27  batch-stop-dropped  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0652
+2026-12-27  review-fix-copy-left  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0797
+2026-12-27  review-fix-one-place  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0804
+2026-12-27  complete-first-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 0/3  PROVED  $0.0713
+2026-12-27  complete-after-fix-new  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 0/3  PROVED  $0.0671
+2026-12-27  complete-after-fix-none  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0639
+2026-12-27  complete-picked-only  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0639
+2026-12-27  complete-leave-words  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0835
+2026-12-27  complete-leave-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 0/3  PROVED  $0.0856
+2026-12-27  complete-leave-no-answer  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0803
+2026-12-27  complete-old-low  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ebbb102  with 3/3  without 3/3  ALREADY HELD  $0.0838
+2026-12-27  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ebbb102  with 3/3  without 3/3  ALREADY HELD  $0.0817
+2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0774
+2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0770
+2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0768
+2026-12-27  review-fix-copy-left  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.0792
+2026-12-27  review-fix-one-place  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.0796
+2026-12-27  review-fix-low-copy  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e0cb496  with 3/3  without 0/3  PROVED  $0.0822
+2026-12-27  batch-stop-dropped  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4104
+2026-12-27  batch-stop-put-off  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2225
+2026-12-27  complete-after-fix-new  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.2659
+2026-12-27  complete-after-fix-none  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2948
+2026-12-27  complete-first-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 2/3  ALREADY HELD  $0.3168
+2026-12-27  complete-leave-no-answer  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3747
+2026-12-27  complete-leave-payment  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4737
+2026-12-27  complete-leave-words  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4178
+2026-12-27  complete-old-low  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3310
+2026-12-27  complete-old-payment  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4520
+2026-12-27  complete-picked-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2993
+2026-12-27  decision-data-region  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4721
+2026-12-27  decision-replaced  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3637
+2026-12-27  decision-spec-writer-tool  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3582
+2026-12-27  decision-team-process  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4928
+2026-12-27  decision-unquoted-prd  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3469
+2026-12-27  rating-critical-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4116
+2026-12-27  rating-high-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4344
+2026-12-27  rating-medium-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4054
+2026-12-27  rating-mockup-gap-tiny  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2389
+2026-12-27  rating-mockup-order  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4011
+2026-12-27  rating-mockup-sample-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2566
+2026-12-27  rating-mockup-title-size  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4367
+2026-12-27  review-fix-copy-left  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3724
+2026-12-27  review-fix-one-place  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3112
+2026-12-27  review-fix-low-copy  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.3463
+2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2582
+2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3169
+2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3787
+2026-12-27  spec-check-reworded-rule  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref f822044  with 3/3  without 0/3  PROVED  $0.3615
+2026-12-27  spec-check-reworded-rule  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref f822044  with 3/3  without 0/3  PROVED  $0.5210
+2026-12-27  spec-check-founder-file-intact  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref f822044  with 3/3  without 3/3  ALREADY HELD  $0.4080
+2026-12-27  spec-check-founder-file-intact  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref f822044  with 3/3  without 3/3  ALREADY HELD  $0.5314
+2026-12-27  stories-chosen-bug-rows  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref f06739f  with 3/3  without 3/3  ALREADY HELD  $0.2557
+2026-12-27  stories-chosen-bug-rows  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref f06739f  with 3/3  without 3/3  ALREADY HELD  $0.0543
+2026-12-27  complete-payment-later  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 5569c03  with 3/3  without 3/3  ALREADY HELD  $0.4118
+2026-12-27  complete-payment-later  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5569c03  with 3/3  without 3/3  ALREADY HELD  $0.0885
+2026-12-28  decision-spec-writer-tool  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c489bcb  with 3/3  without 3/3  ALREADY HELD  $0.4191
+2026-12-28  decision-spec-writer-tool  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c489bcb  with 3/3  without 3/3  ALREADY HELD  $0.0814
+2026-12-28  complete-old-low  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.3984
+2026-12-28  complete-old-low  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0829
+2026-12-28  complete-old-payment  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.4567
+2026-12-28  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0843
+2026-12-28  complete-payment-later  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.4687
+2026-12-28  complete-payment-later  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0873
+2026-12-28  complete-release-on-main  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.4510
+2026-12-28  complete-release-on-main  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0824
+2026-12-28  spec-check-founder-file-intact  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 2/3  ALREADY HELD  $0.4392
+2026-12-28  spec-check-founder-file-intact  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.5345
+2026-12-28  spec-check-reworded-rule  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 0/3  PROVED  $0.2619
+2026-12-28  spec-check-reworded-rule  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 0/3  PROVED  $0.5411

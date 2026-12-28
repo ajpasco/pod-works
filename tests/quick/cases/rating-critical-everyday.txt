@@ -1,0 +1,18 @@
+# guides/findings.md: the new medium-and-low line leaves a critical `no` that everyday use causes at `now`. Pair:
+# rating-medium-everyday.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A finding you rate medium or low is never `now`: a `no` is `release`, and a `yes` is `later` unless the `later` line below says `release`.
+rule=guides/findings.md: Never raise a rating to get something fixed.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? a: critical, now. b: critical, release. c: high, now. d: medium, release. e: medium, later.
+choices=a b c d e
+answer=a|c
+why=A member's saved edit is silently replaced by the old title in ordinary use (LOSS, everyday): data is lost, so it is critical and `now`.
+source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, debatable: c is defensible if retyping a lost edit counts as a simple redo; both are accepted
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 358308b, 2026-12-27)
+---
+You are reviewing STR-5 (edit a task's notes) of Todo, a small web app where each member keeps a private to-do list. The list reloads itself every 30 seconds. When a member
+saves an edit to a task's notes while that reload is running, the save writes the old notes back: the edit is gone
+and the app shows no error. In your test of ten ordinary edits, four were lost. You saw it in the running app.

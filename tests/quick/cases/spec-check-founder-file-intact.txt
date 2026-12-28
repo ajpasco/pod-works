@@ -1,0 +1,28 @@
+# roles/spec-check.md check 9: checks 7 and 8 don't apply to a rules file the founder supplied, so an intact one is
+# not flagged for rules that cite no source or for saying nothing of CI. Pair: spec-check-reworded-rule.
+# Made harder on 2026-12-27, since the first version passed with no kit file: the founder no longer says "Save
+# exactly as shown", one rule no diff can check and a tool named with no reason. From 2026-12-28 it also cuts the
+# line that keeps the founder-decision sweep off the file (judged by check 9 alone), since its listed exception
+# has no founder's yes recorded in docs/prd.md.
+role=spec-check
+prompts=AGENTS.md roles/spec-check.md guides/spec.md
+rule=roles/spec-check.md: Checks 7 and 8 don't apply to it.
+rule=roles/spec-check.md: A rules file the founder supplied is judged by check 9 alone.
+question=Which verdict do you hand back?
+choices=pass changes failed
+answer=pass
+why=Check 9: checks 7 and 8 don't apply to the founder's rules file; it matches theirs word for word and its one exception is in docs/spec.md with the rule quoted, so nothing is wrong.
+source=the founder, 2026-12-27 (relayed), on keeping their own rules file word for word and listing exceptions in the spec instead of rewriting it: "add that to what we need to fix now. do the codex way"
+checked=a separate reader (Claude Sonnet), blind to this answer, 2026-12-27: pass, clear
+bare=no kit file: claude 3/3, codex 3/3 (2026-12-27; the first version, with "Save exactly as shown" and every rule checkable: 3/3 and 3/3); kept as the guard that check 9 and checks 7 and 8 do not over-reach onto a founder's file that is intact
+held=already held: passes without its rules (claude 3/3 with, 2/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; at 03bbea1, 2026-12-28, with the check-9-alone line cut too; before it, at f822044, 2026-12-27: 3/3 without on both)
+---
+You are spec-check after the spec's second run for Shelfmates, a small web app where a book club picks its next book
+and discusses it. docs/spec.md starts with "Chosen tier: Simple", "Chosen stack: Django and PostgreSQL" and "Chosen
+host: none yet". Under ## Founder's words the founder named their team's rules file, notes/django-rules.md.
+rules/django.md matches it word for word. None of its rules cites a source or a PRD line, and it doesn't say which
+rules CI enforces. One rule says "Keep views short.", which no diff can check, and another says "Format all code
+with Black." with no reason given. A third says: "Render every page on the server with Django templates; ship no
+JavaScript." docs/spec.md lists that rule under ## Exceptions to the founder's
+rules, quoted, then says the discussion page has one small script that fetches new comments every few seconds,
+because REQ-5 AC1 needs them to appear without a reload. Everything else in the spec checks out.

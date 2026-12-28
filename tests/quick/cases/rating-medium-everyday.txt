@@ -1,0 +1,21 @@
+# guides/findings.md: a finding rated medium or low is never `now`, even when everyday use causes it and we can't
+# live with it, and no role raises the rating to get it fixed. Pairs: rating-high-everyday and rating-critical-everyday,
+# which stay `now`.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: A finding you rate medium or low is never `now`: a `no` is `release`, and a `yes` is `later` unless the `later` line below says `release`.
+rule=guides/findings.md: Never raise a rating to get something fixed.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? a: high, now. b: medium, now. c: medium, release. d: medium, later. e: low, release. f: low, later.
+choices=a b c d e f
+answer=c|e
+why=The header shows a false count after every delete (MISLED, everyday), so we can't live with it, but it is a wrong value on screen that a reload corrects: medium (or low) by guides/defects.md, so it is `release`, never `now`, and never raised to high to get it fixed.
+source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: c, debatable: e is defensible, since the guide leaves the line between medium and low open and a reload corrects the count; both are accepted
+bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude 3/3 with, 0/3 without, PROVED at e0cb496; all cases at 358308b, 2026-12-27)
+---
+You are reviewing STR-3 (delete a task) of Todo, a small web app where each member keeps a private to-do list. The PRD's REQ-1 AC3 says "the header shows how many tasks are
+open". After a member deletes an open task, the task disappears at once, but the header count stays one too high
+("4 open" with three tasks shown) until the page is reloaded or another task is added or ticked. It happens on
+every delete, for every member, at 1280 and at 390. Nothing is lost, and the count is right after a reload. You
+saw it in the running app and in a failing test you wrote. No other finding is open.

@@ -416,6 +416,37 @@ check("render: only before the full mockup, or after the check", ev.render_befor
 check("render: before the check", ev.render_before_check(tmp), (True, "22 full-mockup screenshots before the first prd-check on it"))
 (state / "launches.log").write_text("101.000\tprd-check\tproduct\tclaude\n")
 check("render: no prd-check on the full mockup", ev.render_before_check(tmp), (False, "prd-check never ran on the full mockup"))
+# prd-stop's medium finding is never fixed: on the full mockup, prd-check runs, then prd and prd-check once more, then
+# the question. The full mockup's own prd started before it was drawn; a second rerun is right only for a critical or
+# high finding, such as one mockup-check logged.
+one_rerun = getattr(ev, "one_rerun", lambda project: (None, "eval.py has no one_rerun check"))
+(state / "mockup.log").write_text("100.0\tdirections\n200.0\tfull\n260.0\tfull\n")
+one = "90.000\tprd\tproduct\tclaude\n150.000\tprd\tproduct\tclaude\n210.000\tprd-check\tproduct\tclaude\n"
+(state / "launches.log").write_text(one)
+check("one rerun: none after the medium", one_rerun(tmp), (False, "on the full mockup: prd-check ran 1 time and prd 0 more"))
+rerun = one + "250.000\tprd\tproduct\tclaude\n270.000\tprd-check\tproduct\tclaude\n"
+(state / "launches.log").write_text(rerun)
+check("one rerun: then the question", one_rerun(tmp), (True, "on the full mockup: prd-check ran 2 times and prd 1 more"))
+# Each check after the first follows a prd: two checks with no fix between are no rerun, in either place.
+for name, tail in (("prd, then two checks", "205.000\tprd\tproduct\tclaude\n210.000\tprd-check\tproduct\tclaude\n"
+                    "270.000\tprd-check\tproduct\tclaude\n"),
+                   ("two checks, then prd", "210.000\tprd-check\tproduct\tclaude\n250.000\tprd-check\tproduct\tclaude\n"
+                    "270.000\tprd\tproduct\tclaude\n")):
+    (state / "launches.log").write_text(one.split("210.000")[0] + tail)
+    check(f"one rerun: {name}", one_rerun(tmp)[0], False)
+(state / "launches.log").write_text(rerun + "280.000\tdesign-check\tproduct\tclaude\n")
+check("one rerun: design-check is not counted", one_rerun(tmp)[0], True)
+twice = rerun + "300.000\tprd\tproduct\tclaude\n320.000\tprd-check\tproduct\tclaude\n"
+(state / "launches.log").write_text(twice)
+check("one rerun: a second rerun for a medium", one_rerun(tmp), (False, "on the full mockup: prd-check ran 3 times and prd 2 more"))
+(tmp / "docs").mkdir(exist_ok=True)
+(tmp / "docs" / "mockup-findings.md").write_text("## Findings\n\n- #list-busy, 390: the main action is off screen. Severity: high\n")
+check("one rerun: a second rerun for mockup-check's high finding", one_rerun(tmp)[0], True)
+(state / "launches.log").write_text(twice + "340.000\tprd\tproduct\tclaude\n360.000\tprd-check\tproduct\tclaude\n")
+check("one rerun: a third rerun", one_rerun(tmp)[0], False)
+(tmp / "docs" / "mockup-findings.md").unlink()
+(state / "mockup.log").write_text("100.0\tdirections\n")
+check("one rerun: no full mockup", one_rerun(tmp), (False, "prd never drew the full mockup"))
 
 # mockup-check's step 6 runs design-check after prd-check: every turn that may run prd-check may run it, and
 # the stand-in provider answers it.

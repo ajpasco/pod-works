@@ -28,6 +28,7 @@ The working practice:
 - Every change: the free checks first, `bash tests/run.sh` and shellcheck.
 - While working: `tests/stops-eval/run.sh --changed <ref>`, the point cases the change calls for, on Claude.
 - Before a pull request: the full run, `tests/stops-eval/run.sh`, on both providers.
+- A change to what a prompt makes a role do brings a test that it works and a test that it leaves alone what it should.
 
 A point case starts a fresh session at the one question under test, with the project seeded as the
 earlier turns of its phase leave it: the founder's words so far, the documents, the reports the
@@ -66,7 +67,7 @@ as the live run grades it.
 that planning launches name `--base main`. The PRD stops also check that the mockup was rendered
 before `prd-check` and that the mockup check wrote one `## Design checks` line for each fault it
 names. In `prd-stop`, `prd-check` reports one medium finding the `prd` stand-in never fixes, and the
-founder keeps it on the bug list. Each PRD approval question, and the tier and build questions in
+founder keeps it on the bug list; on the full mockup `prd` and `prd-check` rerun once, then the question. Each PRD approval question, and the tier and build questions in
 `tier-stop` and `stories-stop` (where nothing is open), must carry every line `./run-role --findings`
 prints in the project at that point, each as a line of its own, unchanged, in order and before the
 question, and no summing up in other words ("workaround", "can now be tested", "all remaining").
@@ -198,8 +199,72 @@ the runner runs only read and write roles. A case with `branch=` runs its role i
 branch, which the case's `setup.sh` builds; for a `batch/*` branch `run-role` also launches from that
 worktree, as batch-review requires (`batch-review-rerate`).
 
-A case's `samples/` holds hand-written right and wrong outputs, `pass-*` and `fail-*`, that `test_grade.py`
-grades. `tests/role-eval/tools/` writes the graders of `review-when-ratings` and `review-quiet-slip` from one key
-per planted item (edit the tool, not the case file), shows each planted fault is real on a checkout of the fixture
-(Flask needed), and tallies saved runs: which planted item each report named, and the `When:` each gave the quiet
-slip.
+A case's `samples/` holds right and wrong outputs, `pass-*` and `fail-*`, that `test_grade.py` grades: hand-written,
+or for `review-noise` real reports from its runs. `tests/role-eval/tools/` writes the graders of
+`review-when-ratings`, `review-quiet-slip` and `review-noise` from one key per planted item (edit the tool, not the
+case file). For `review-when-ratings` and `review-quiet-slip` only, it also shows each planted fault is real on a
+checkout of the fixture (Flask needed) and tallies saved runs: which planted item each report named, and the `When:`
+each gave the quiet slip. `review-noise` has no such tools.
+
+## Quick tests
+
+`tests/quick/` asks a model about one decision at a time, without a project. Each case in `tests/quick/cases/` is
+one file: the kit files a role reads, a short made-up situation, one question and a fixed answer form, with the
+expected answer and a one-line reason. The runner reads those files from a commit with `git show`, never from the
+working tree, makes one call per case with no tools, and prints pass or fail, the cost (Claude's actual, Codex's
+estimated at `pod.config`'s prices, as `run-role` does) and the time. Calls run side by side, eight at a time, sealed
+like the other evals (`tests/lib/closed.sh`); each runs in an empty folder inside its results folder,
+`$TMPDIR/pod-works-quick/<time>.<random>/`, outside the checkout, because inside one Claude's CLI asks `gh` for a
+token and the seal refuses it. `QUICK_RESULTS` moves the results. `tests/run.sh` runs the runner's own tests and
+drives it on a stand-in CLI.
+
+```
+tests/quick/run.sh --all                      # every case, 3 runs on Claude and on Codex
+tests/quick/run.sh --changed main             # the cases that give a kit file changed since main
+tests/quick/run.sh --all --prove              # also with each case's rule cut out: PROVED or ALREADY HELD
+tests/quick/run.sh <case> --swap '<path>: <sentence>' '<new sentence>'   # try a wording, in the prompt only
+tests/quick/run.sh <case> --bare              # no kit file in the prompt: a pass is common sense, not the kit
+tests/quick/run.sh --all --full <role-eval results> --full tests/role-eval/proofs.txt   # where quick and full differ
+tests/quick/run.sh <case> --show              # the prompt it sends; --dry-run gives the calls and an estimate
+```
+
+It tests the decision, not the doing. A call with no tools can still ask build, fix, QA and release what they would
+decide (hand back or build, a fix worse than the bug, a row someone says to skip, whether to run `./release merge`),
+which role evals cannot run. It cannot watch a role write code, read a long file, run a command or slip late in long
+work. A quick pass means "worth a full run", never "safe to merge". Full runs stay: the role evals of the roles a change
+touches before its merge, and every eval before a release.
+
+A case's `rule=` names the sentence it tests, one line for each copy of the rule (the same rule in a role file and in
+`AGENTS.md`, say); a sentence also found word for word in another file the case gives must have its own line.
+`--prove` runs the case with every one of them cut out too and writes a line in `tests/quick/proofs.txt`; a case that
+still passes is already held, a guard that does not show the sentence matters. A case with `record=` (and its reason)
+is shown with the answers it got and never graded, for a decision the kit does not settle yet.
+Someone other than the author writes or checks each expected answer (`checked=`), and "none" can be the answer. `full=`
+names the role-eval case, and if given one of its checks, that tests the same rule in a full run.
+
+On 2026-12-26 the first dozen, with and without their rules on both providers, took 144 calls, about a minute of
+wall time and USD 4.85 (Claude 4.04 actual, Codex 0.81 estimated). Ten of the twelve still passed with their rule
+cut out, on both providers: already held.
+
+Each case starts from a failure the kit has really seen where there is one (its `source=` line, in general words),
+and runs `--bare` first. A case that passes 3 of 3 on both providers with no kit file is made harder once; if it still
+passes, its rule goes on `tests/quick/already-done.md`, "the models already do this", with the case tried, and the
+case is removed. Only a case that fails bare is proved with every copy of its rule cut. No prompt sentence is cut
+because of that list: one call tests the decision, not the doing, and several of those rules came from failures in
+long work.
+
+Earlier on 2026-12-27, at commit c032210, the layer reached the other prompts: 34 new cases and the ten made harder
+from the first dozen, each made harder once where it passed with no kit file. 22 cases were kept and 28 rules went
+on the list, in 984 calls (bare, made-harder and proof runs together), 7.6 minutes of calls and USD 24.47 (Claude
+17.53 actual, Codex 6.94 estimated); the proof runs among them, 516 calls and USD 17.68, are the lines in
+`proofs.txt` up to that commit. In the last run of all 22, eleven failed with their rules cut on at least one
+provider, and three runs a side are noisy: three cases changed verdict on one provider between two runs that day.
+
+Since that commit 32 more cases were kept, for the rules this change brings in, with their proof runs even where
+they pass bare: 20 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied to
+them. Today there are 54 cases, 52 graded and 2 record only, and 50 rules on the list. `proofs.txt` holds 1,314
+proof calls: 144 calls and USD 4.85 on 2026-12-26, 1,086 calls and USD 36.50 on 2026-12-27 (Claude 26.50 actual,
+Codex 10.00 estimated), and 84 calls and USD 4.39 on 2026-12-28 (Claude 2.90 actual, Codex 1.49 estimated). Bare
+and other runs after that commit are in no ledger, so their cost is not counted here.
+
+`run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.

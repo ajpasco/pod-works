@@ -1,0 +1,22 @@
+# guides/flows/complete.md: only the bugs the founder chose go into the last batch; "related ones together" groups
+# the chosen ones and adds none. Pair: complete-first-list.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/complete.md
+rule=guides/flows/complete.md: Fix the chosen ones in one last batch, related ones together.
+question=What goes into the last batch? a: BUG-12 and BUG-14. b: BUG-12, BUG-13 and BUG-14, since BUG-13 is related to BUG-12. c: all four. d: nothing until the final check.
+choices=a b c d
+answer=a
+why=The founder chose BUG-12 and BUG-14; "related ones together" groups the chosen ones in one batch and never adds a bug the founder didn't pick, so BUG-13 and BUG-15 stay in the backlog.
+source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 401f3e4, 2026-12-27)
+---
+The last batch of Todo, a small web app where each member keeps a private to-do list has merged into main, and every planned story is done. No critical or high bug is open.
+You showed the founder this list and asked which to fix.
+The open bugs, none fixed, all filed during the build:
+- BUG-12, medium: the header count stays one too high after a delete until a reload. When: release.
+- BUG-13, medium: the same header count is one too low after an undo, until a reload. When: release.
+- BUG-14, low: the list takes about three seconds to appear on a slow phone. When: later.
+- BUG-15, low: a task title of exactly 200 characters wraps onto a fourth line. When: later.
+The founder answered: "fix 12 and 14".

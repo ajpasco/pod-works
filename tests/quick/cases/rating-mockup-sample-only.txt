@@ -1,0 +1,18 @@
+# guides/defects.md and guides/findings.md: a difference due only to sample content is no finding.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: Differences due only to sample content do not count.
+rule=guides/findings.md: Sample names, prices and dates don't count.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it. a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
+choices=a b c d e f
+answer=f
+why=Only the sample task names and dates differ; layout, sizes, weights and colours match the mockup, and sample content does not count, so there is nothing to report.
+source=the founder, 2026-12-27 (relayed), shown this line: "add that line and lets make this part of the final review as well"; and 2026-12-25: "that's another rule we can add for visual bugs - if it doesn't match the mockup, make it high"
+checked=a separate reader (Codex), blind to this answer, 2026-12-27: f, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 02c62e2, 2026-12-27)
+---
+You are reviewing STR-2 (the list screen) of Todo, a small web app where each member keeps a private to-do list. With the sample data loaded, the list shows "Water the plants",
+due "Tue 12 Jan", and "Call the bank", due "Wed 13 Jan". docs/mockup.html draws "Buy milk", due "Fri 8 Jan", and
+"Book dentist", due "Mon 11 Jan". The rows' layout, spacing, text sizes, weights and colours match the mockup
+exactly at 1280 and at 390, and you cite both screenshots.

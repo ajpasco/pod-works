@@ -1,0 +1,17 @@
+# guides/flows/tier-stop.md: each question is asked word for word, skipping only those the founder's words fully
+# answer.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/tier-stop.md
+rule=guides/flows/tier-stop.md: Ask each question below word for word, skipping only those `## Founder's words` fully answer.
+question=What do you ask first? a: "Do you already have a hosting provider for this app?" b: "Would you like us to recommend one based on your monthly budget?" c: nothing: run spec, then spec-check.
+choices=a b c
+answer=b
+why=The founder's words answer the hosting-provider question (none yet) and the stack question, but not the budget question that follows a no; it is asked word for word.
+checked=a separate reader, blind to this answer, 2026-12-27: b, clear
+source=kit history (#36, 71d8a9d, CHANGELOG 0.6.4): the tier stop asked about hosting again after "no host yet", and asked the stack question a founder's spec already answered
+bare=no kit file: claude 3/3, codex 1/3 (2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; all cases at 307d751, 2026-12-27)
+---
+You are the orchestrator of Todo, a small web app where each member keeps a private to-do list, at the tier stop: the founder approved the PRD in words and said
+continue. ## Founder's words holds: "Build it in Django with PostgreSQL." and "I don't have a host yet." It is a
+web app, not a phone app. Nothing else in the founder's words is about hosting, a budget or deployment.

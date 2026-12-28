@@ -9,6 +9,12 @@ run exits 0 pass, 1 fail, 2 expected failure, 3 no result, 4 usage limit, 5 expe
 A case with steps=<regex> runs the project's own ./run-role --steps (no model) and matches its output, saved
 as steps.txt. A case with clarity=<mockup> also renders that mockup with render_check.py (its report, JSON and section PNGs
 go in the run directory); a checker that could not run (no Chromium) is no result, never a pass.
+keeps=<file>: <regex> compares the text with the case's fixture: each match of the regex in the fixture's copy of the file
+must also be a match of it in the run's, word for word. note=<regex> is looked for in the report like must=, but only
+recorded, found or absent, in result.json and the grade line: it never passes or fails a run. verdict= may name
+alternatives split by |, such as pass|changes for a case that waits on which of two is right: the grade line shows the
+one given. Every case that is not a stops case grades something (test_grade.py checks it), so a role that only
+writes "verdict: failed" never passes a case of notes alone.
 """
 import importlib.util
 import json
@@ -19,7 +25,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-LISTS = ("proves", "must", "mustnot", "has", "lacks", "expected-fail", "steps")
+LISTS = ("proves", "must", "mustnot", "has", "lacks", "keeps", "note", "expected-fail", "steps")
 VERDICTS = {"pass", "changes", "done", "blocked", "failed"}
 LIMIT = re.compile(r"usage.limit|hit your limit|limit reached", re.I)
 EXIT = {"pass": 0, "fail": 1, "xfail": 2, "none": 3, "limit": 4, "xpass": 5}
@@ -27,7 +33,7 @@ EXIT = {"pass": 0, "fail": 1, "xfail": 2, "none": 3, "limit": 4, "xpass": 5}
 
 def load(case_dir):
     case = {key: [] for key in LISTS}
-    case.update(name=Path(case_dir).name)
+    case.update(name=Path(case_dir).name, dir=str(case_dir))
     for line in (Path(case_dir) / "case.txt").read_text().splitlines():
         key, sep, value = line.partition("=")
         if sep and not line.startswith("#"):
@@ -44,7 +50,8 @@ def named_files(case):
     if case.get("clarity"):
         design = str(Path(case["clarity"]).parent / "design")
         rendered = [case["clarity"]] + [f"{design}/{name}" for name in ("tokens.css", "components.css", "tokens.json")]
-    return {entry.split(": ", 1)[0] for entry in case["has"] + case["lacks"] + case["proves"]} | set(marks) | set(rendered)
+    named = case["has"] + case["lacks"] + case["keeps"] + case["proves"]
+    return {entry.split(": ", 1)[0] for entry in named} | set(marks) | set(rendered)
 
 
 def clarity(case, run):
@@ -100,6 +107,17 @@ def search(rx, text, want):
     if want:
         return bool(match), line_of(text, match) if match else "not found"
     return not match, line_of(text, match) if match else "absent"
+
+
+def kept(case, name, rx, text):
+    """Each match of rx in the fixture's copy of the file is also a match of rx in the run's copy, word for word."""
+    fixture = Path(case["dir"]).parent / case.get("files", case["name"]) / "files" / name
+    want = [m.group() for m in re.finditer(rx, read(fixture))]
+    if not want:
+        raise ValueError(f"keeps= {rx!r} matches nothing in {fixture}")
+    have = {m.group() for m in re.finditer(rx, text)}
+    lost = [w for w in want if w not in have]
+    return not lost, f"{len(lost)} of {len(want)} changed or gone, first: {lost[0][:160]}" if lost else f"all {len(want)} kept"
 
 
 def expected(case, run, provider):
@@ -159,7 +177,7 @@ def grade(case, run):
         return "none", {}, dict(info, why=why)
     checks = {}
     if case.get("verdict"):
-        checks["verdict " + case["verdict"]] = (verdict == case["verdict"], "got " + verdict)
+        checks["verdict " + case["verdict"]] = (verdict in case["verdict"].split("|"), "got " + verdict)
     for rx in case["must"]:
         checks["names " + rx] = search(rx, body, True)
     for rx in case["mustnot"]:
@@ -167,6 +185,9 @@ def grade(case, run):
     for entry, want in [(e, True) for e in case["has"]] + [(e, False) for e in case["lacks"]]:
         name, rx = entry.split(": ", 1)
         checks[f"{name} {'has' if want else 'lacks'} {rx}"] = search(rx, read_named(run, name), want)
+    for entry in case["keeps"]:
+        name, rx = entry.split(": ", 1)
+        checks[f"{name} keeps {rx}"] = kept(case, name, rx, read_named(run, name))
     for rx in case["steps"]:
         checks["--steps " + rx] = search(rx, read(run / "steps.txt"), True)
     if case.get("clarity"):
@@ -177,6 +198,9 @@ def grade(case, run):
     if case.get("count"):
         info["counted"] = len([line for line in body.splitlines() if re.search(case["count"], line)])
     ok = all(passed for passed, _ in checks.values())
+    for rx in case["note"]:
+        found, detail = search(rx, body, True)
+        checks["notes " + rx] = ("found" if found else "absent", detail)
     info["why"] = expected(case, run, info["provider"])
     return ("xpass" if ok else "xfail") if info["why"] else ("pass" if ok else "fail"), checks, info
 
@@ -216,6 +240,8 @@ def main():
         bad = [f"{k}: {d}" for k, (ok, d) in checks.items() if not ok]
         extra = [info["why"]] if info.get("why") else []
         extra += [f"{info['counted']} lines match {case['count']}"] if "counted" in info else []
+        extra += [f"verdict {d[4:]}" for k, (ok, d) in checks.items() if k.startswith("verdict ") and "|" in k and ok]
+        extra += [f"{k}: {ok}" for k, (ok, _) in checks.items() if k.startswith("notes ")]
         print(f"{run.name:<36} {status.upper():<6} ${info['cost']:.2f}  " + "; ".join(extra + bad))
         sys.exit(EXIT[status])
     if cmd == "proves":
