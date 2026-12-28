@@ -36,11 +36,11 @@ Try each of these on every flow with money, saved data or private data, then the
 
 ## Judge each finding
 
-Answer the six questions in `guides/findings.md` and add Severity and Category. The proof is a picture, as in step 4 of `roles/qa.md`, or the exact output.
+Answer the six questions in `guides/findings.md`, write its five lines, and add Severity and Category. The proof is a picture, as in step 4 of `roles/qa.md`, or the exact output.
 
 ## Report
 
-The table, with proof on every row; for `break`, what you tried and what held up. `Not checked`: why, and what the founder must do. End with two counts, in the range and with a row; they must match.
+The table, with a verdict and proof on every row; for `break`, what you tried and what held up. `Not checked`: why, and what the founder must do. End with two counts, in the range and with a row; they must match.
 
 ## Hand back
 

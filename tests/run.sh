@@ -6326,7 +6326,7 @@ ok "flow cards and standing instructions stay within their word budgets"
 # scorecard, which the caps above count too, and the roles' settings. Its record is the memory log, never the
 # founder's words in the PRD.
 final_card=$kit/guides/flows/final-check.md
-contains "$final_card" 'Start when the last batch has merged, before the first release. For a later release, or in an adopted project, start only when the founder asks.'
+contains "$final_card" 'Start from `complete`, once the bugs the founder picked are fixed and merged, before the first release. For a later release, or in an adopted project, start only when the founder asks.'
 contains "$final_card" 'run `final-qa` for each range and `break-1`, and `final-review` as `product`, each with a fresh agent.'
 contains "$final_card" 'Each range starts right after the last one ends, and the last ends at the last one there is. Before the results are shown, check there is no gap.'
 contains "$final_card" 'The two counts that end each `final-qa` report, in the range and with a row, must match'
