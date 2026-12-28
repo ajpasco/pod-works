@@ -80,6 +80,10 @@ What changed for you:
   it as a finding to fix now, whatever its rating, because the fix isn't finished. It is the one
   exception to the rule that medium and low bugs wait on the list (`roles/review.md`,
   `guides/findings.md`).
+- **A report that checks work has no word limit.** Review, batch review, QA and each `-check` role
+  give every finding in their report, those already fixed and the others, each with its `When:`
+  line, however long that makes it. Build, fix, prd, spec, stories and release keep their 200 words
+  (`AGENTS.md`).
 - **Breaking a decision you made is at least high.** When the app breaks something you decided
   about it, in your own words or as an option you picked in the PRD or the spec, such as where data
   is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
