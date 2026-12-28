@@ -658,6 +658,19 @@ lacks "$findings_page" 'A final-qa finding'
 contains "$findings_page" 'Add task sits at the top at 390.'
 for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
 ok "findings shows the newest finished report of each check in full, passing ones too, with the date in its name, names each newer one that did not finish, and escapes everything"
+# A pipe named like a final-qa report is never opened: reading it would wait for a writer forever.
+pipe=.pod/reports/requirements-2-final-qa-20261205T120000Z.md
+if mkfifo "$pipe" 2>/dev/null; then
+    "$kit/run-role" --findings >"$temp/output" 2>&1 </dev/null &
+    finder=$!
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 "$finder" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$finder" 2>/dev/null; then kill "$finder"; : >"$pipe"; fail "findings opened a pipe named like a final-qa report"; fi
+    wait "$finder" || fail "findings failed beside a pipe named like a final-qa report"
+    rm "$pipe"
+    ok "findings never opens a pipe named like a final-qa report"
+else
+    ok "findings never opens a pipe named like a final-qa report (skipped: no mkfifo)"
+fi
 
 # The design check per screenshot, from the kit's own lines: each screenshot as it is now is judged by the newest
 # finished report the kit saw open it as it is now, and stays open while that report holds a sure medium finding on
