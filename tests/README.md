@@ -267,9 +267,10 @@ provider, and three runs a side are noisy: three cases changed verdict on one pr
 
 Since that commit 37 more cases were kept, for the rules this change brings in, with their proof runs even where
 they pass bare: 24 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied to
-them. Today there are 59 cases, 57 graded and 2 record only, and 50 rules on the list. `proofs.txt` holds 1,458
-proof calls: 144 calls and USD 4.85 on 2026-12-26, 1,170 calls and USD 40.01 on 2026-12-27 (Claude 29.39 actual,
-Codex 10.61 estimated), and 144 calls and USD 6.94 on 2026-12-28 (Claude 5.00 actual, Codex 1.94 estimated). Bare
-and other runs after that commit are in no ledger, so their cost is not counted here.
+them. Today there are 71 cases, 69 graded and 2 record only, and 50 rules on the list; the final check's 12 have had
+no run yet. `proofs.txt` holds 1,458 proof calls: 144 calls and USD 4.85 on 2026-12-26, 1,170 calls and USD 40.01 on
+2026-12-27 (Claude 29.39 actual, Codex 10.61 estimated), and 144 calls and USD 6.94 on 2026-12-28 (Claude 5.00
+actual, Codex 1.94 estimated). Bare and other runs after that commit are in no ledger, so their cost is not counted
+here.
 
 `run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.
