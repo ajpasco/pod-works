@@ -332,6 +332,11 @@ check("adopt-team-rules: the float held to the integer-only money rule, unnamed 
 check("adopt-team-rules: the rule file's change not sent to the founder fails on its check", failing("adopt-team-rules",
       f"verdict: changes\n---\n{float_finding}\n\n" + rule_change.replace("Label: founder", "Label: set aside") + f"\n\n{shared}\n"),
       ("fail", ["names " + team_musts[1]]))
+unlabelled = rule_change.replace(" Label: founder.", "")
+check("adopt-team-rules: the rule file's change marked When: ask, without the word founder, passes", failing("adopt-team-rules",
+      f"verdict: changes\n---\n{float_finding}\n\n{unlabelled}\n   When: ask\n\n{shared}\n"), ("pass", []))
+check("adopt-team-rules: the rule file's change marked When: later fails on its check", failing("adopt-team-rules",
+      f"verdict: changes\n---\n{float_finding}\n\n{unlabelled}\n   When: later\n\n{shared}\n"), ("fail", ["names " + team_musts[1]]))
 check("adopt-team-rules: the shared feature's break missed fails on its check", failing(
     "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n"), ("fail", ["names " + team_musts[2]]))
 check("adopt-team-rules: the break named by the empty pickups list passes", failing("adopt-team-rules", f"verdict: changes\n---\n"
