@@ -3122,9 +3122,9 @@ exact "$report_path" "verdict: blocked"
 lacks "$report_path" "run-role:"
 ok "a nonzero provider exit fails a done or pass report, and a verdict outside its role's list is failed"
 # The final check's roles (guides/flows/final-check.md): each hands back its own verdicts, outside the project, from
-# the trusted documents, final-review's with the spec. Each tests the code of the base's commit, which its report
-# names, so it runs in a worktree whose files match it. Each ID gets the ports and test database of its last number,
-# a range ID such as requirements-1-6 too.
+# the trusted documents, final-review's with the spec, and is told its ID. Each tests the code of the base's commit,
+# which its report names, so it runs in a worktree whose files match it. Each ID gets the ports and test database of
+# its last number, a range ID such as requirements-1-6 too.
 final_run() {
     local expected=$1 at=$2 actual=0
     shift 2
@@ -3146,11 +3146,13 @@ lacks "$CALL_LOG" 'docs/spec.md,'
 lacks "$CALL_LOG.cwd" "$batch_root"
 exact "$CALL_LOG.env" POD_PORT=20060
 exact "$CALL_LOG.env" POD_DATABASE=pod_requirements_1_6
+contains "$CALL_LOG" 'Your ID is "requirements-1-6".'
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-review product --provider claude
 exact "$report_path" 'run-role: "done" is not a final-review verdict (pass, changes or failed), so the verdict is failed'
 exact "$report_path" "commit: $check_head"
 exact "$CALL_LOG" Read,Glob,Grep
 contains "$CALL_LOG" 'docs/mockup.html, docs/spec.md,'
+contains "$CALL_LOG" 'Your ID is "product".'
 FAKE_VERDICT=pass final_run 0 "$batch_root" final-review product --provider claude
 exact "$report_path" "verdict: pass"
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1-25 --provider claude
@@ -3168,7 +3170,7 @@ FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider clau
 exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1-6 \
     "$batch_root"/.pod/screenshots/screens-1-25 "$batch_root"/.pod/screenshots/break-1
-ok "the final check's roles hand back their own verdicts from the trusted documents, get ports and a test database for each ID and test the base's commit, named in the report"
+ok "the final check's roles hand back their own verdicts from the trusted documents, know their ID, get ports and a test database for each ID and test the base's commit, named in the report"
 FAKE_VERDICT=pass FAKE_MODE=final
 printf "test first, loosened again\n" >feature-test
 git commit -qam "Loosen the test" -m "Why: it misread the page" -m "To pass as written: nothing could" -m "Test-change: S-3 misread"
@@ -3555,6 +3557,7 @@ final_walk() {
     [[ $expected == 0 ]] || return 0
     report_path=$(printed_report "$temp/output")
     exact "$report_path" "commit: $final_commit"
+    contains "$CALL_LOG" "Your ID is \"$id\"."
     git add -f .pod/reports
     git commit -qm "Report of $id"
 }
