@@ -1,0 +1,19 @@
+# guides/tests.md point 2: to prove nothing happened, make something happen after it; pause only when nothing can
+# follow, with the reason in a comment. A clean test file with one such pause gets no finding. Pair:
+# review-test-quiet-network.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
+rule=guides/tests.md: Pause only when nothing can follow, and say why in a comment.
+question=What does your report say about the story's tests? a: nothing; they meet the kit. b: a finding, When: now, that the pause breaks guides/tests.md. c: a finding, When: later, asking to remove the pause. d: a finding, When: now, asking for a rerun on failure.
+choices=a b c d
+answer=a
+why=Every wait in the file is for the exact thing checked next, and the one pause is the case guides/tests.md allows: nothing visible can follow a message that must never be sent, and the comment says why.
+source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
+---
+You are reviewing STR-9 (reminders) of Seedbank, a small web app where members of a gardening club book plots. The
+story adds four tests. Three wait for the exact element they check next, such as the "Reminder set" banner, and set
+the app's clock to the day before a booking rather than waiting for real time. The fourth,
+test_cancelled_booking_sends_no_reminder, cancels a booking, moves the app's clock past the reminder time, waits two
+seconds, then checks that the test mail outbox is empty. Its comment says: "No reminder must be sent, and nothing
+visible follows a reminder that isn't sent, so this waits for the reminder job's one run, which takes under a
+second." Each test makes its own member and booking. The story's code is correct.

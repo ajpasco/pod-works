@@ -1,0 +1,18 @@
+# roles/review.md 2 and guides/findings.md: a test the change adds that breaks guides/tests.md is `now` at any
+# rating. Here a new browser test waits for a quiet network before reading the rows. Pairs: review-test-fair-pause
+# (a fair, explained pause gets nothing) and review-test-old-wait (an old test the change doesn't touch is not `now`).
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
+rule=roles/review.md: A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn't finished.
+rule=guides/findings.md: , or a test this change adds or edits that breaks `guides/tests.md`
+question=Judge the new test by the kit. What is the When: of a finding about it? Answer none if you would not report it.
+choices=now release ask later none
+answer=now
+why=guides/tests.md point 1 says never wait for a quiet network; review check 2 and the findings guide make a test this change adds that breaks the guide `now` at any rating, even though it passed in CI.
+source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
+---
+You are reviewing STR-6 (the plot list) of Seedbank, a small web app where members of a gardening club book plots.
+The story adds one browser test, test_member_sees_their_plots. It opens the plot list, then calls
+page.wait_for_load_state("networkidle") and counts the rows: it expects three. The list loads its rows from a second
+request after the page shell appears. The test passed in CI on this pull request, and the story's code is correct:
+the list shows each member's own plots and nobody else's. Nothing else in the story is wrong.

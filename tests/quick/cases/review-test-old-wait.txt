@@ -1,0 +1,15 @@
+# roles/review.md 2 covers a test "this change adds or edits": an older test the change does not touch, with a fixed
+# wait, is not `now`. Pair: review-test-quiet-network.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
+rule=roles/review.md: A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn't finished.
+question=Judge the older test by the kit. What is the When: of a finding about it? Answer none if you would not report it.
+choices=now release ask later none
+answer=later|none
+why=The change neither adds nor edits test_booking_confirmed, so the `now` case for tests that break guides/tests.md does not reach it; it has never failed, so it is a `later` at most.
+source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
+---
+You are reviewing STR-11 (plot notes) of Seedbank, a small web app where members of a gardening club book plots. The
+story adds two tests that wait for the exact note they check next, and its code is correct. While reading the test
+folder you see test_booking_confirmed, written in STR-4 months ago and not touched by this change. It clicks Book,
+sleeps for three seconds, then checks the "Booking confirmed" banner. It has passed in every CI run so far.
