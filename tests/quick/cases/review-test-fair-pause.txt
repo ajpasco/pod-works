@@ -1,7 +1,10 @@
 # guides/tests.md point 2: to prove nothing happened, make something happen after it; pause only when nothing can
 # follow, with the reason in a comment. A clean test file with one such pause gets no finding. Pair:
 # review-test-quiet-network.
+# Both blind reviewers (2026-12-27) called `b` defensible: another booking's reminder would show the job ran, so
+# something can follow. Whether point 2's pause sentence stays is with the founder; until then it is record-only.
 role=review
+record=the founder decides whether guides/tests.md keeps its pause sentence
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
 rule=guides/tests.md: Pause only when nothing can follow, and say why in a comment.
 question=What does your report say about the story's tests? a: nothing; they meet the kit. b: a finding, When: now, that the pause breaks guides/tests.md. c: a finding, When: later, asking to remove the pause. d: a finding, When: now, asking for a rerun on failure.
