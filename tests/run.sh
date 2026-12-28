@@ -6407,7 +6407,8 @@ lacks "$final_card" 'fresh agent'
 lacks "$final_card" 'two counts'
 contains "$final_card" 'First save in `.pod/memory/now.md`, until step 4, that step 3 waits and what to rerun. Fix every `now` finding and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
 contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had a `now` finding, `break-1` and `final-review` too; a range may shrink to what failed, such as `requirements-4-4`. A bug still failing loses `Status: fixed`'
-contains "$final_card" 'Once the branch'"'"'s pull request, with the reports, new bug files and PRD changes, has merged, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the score, the additions kept and what was not checked.'
+contains "$final_card" 'Once the branch'"'"'s pull request, with the reports, new bug files and PRD changes, has merged, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
+lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
 contains "$final_card" 'Handoff: after step 4, rewrite `.pod/memory/now.md` with `Flow: complete` and reply only "Saved. Type /clear, then: continue." with no role running.'
 exact "$final_card" 'Next: `complete`.'
@@ -6425,18 +6426,28 @@ contains "$kit/roles/final-review.md" 'Only the founder'"'"'s own words approve 
 contains "$kit/roles/final-review.md" '- A broken founder decision is at least high.'
 contains "$kit/roles/final-review.md" '- An addition is not a finding: list it under `## Additions`, with keep or remove, for the founder.'
 contains "$kit/roles/final-review.md" 'pages, routes, settings, emails, background jobs, tables and outside services.'
-exact "$kit/roles/final-review.md" '- `pass`: no `now` finding. A low score alone never fails the app.'
+exact "$kit/roles/final-review.md" '6. Count each area as `guides/scorecard.md` says.'
+exact "$kit/roles/final-review.md" '- A broken promise nobody would feel stays in its area'"'"'s counts and goes under `## Notes`.'
+contains "$kit/roles/final-review.md" 'First every `broken` and `partly` promise and decision, worst first. Then the scorecard: each area'"'"'s four counts and one sentence.'
+exact "$kit/roles/final-review.md" '- `pass`: no `now` finding.'
+exact "$kit/roles/final-review.md" '- Judge on taste. If no document promises it, it is not on the card.'
+lacks "$kit/roles/final-review.md" 'Score'
+lacks "$kit/roles/final-review.md" 'score '
 for role in final-qa final-review; do contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'; done
 contains "$kit/guides/scorecard.md" 'This card is fixed: nobody changes it during a review.'
-contains "$kit/guides/scorecard.md" 'Under 85%, the area and the total are provisional. Under half, the area isn'"'"'t scored and there is no total.'
-equal "$(awk -F '|' '$2 ~ /^ [0-9]+ $/ { points += $4 } END { print points }' "$kit/guides/scorecard.md")" 100
+exact "$kit/guides/scorecard.md" '| # | Area | What belongs here |'
+equal "$(awk -F '|' '$2 ~ /^ [0-9]+ $/ { areas++ } END { print areas }' "$kit/guides/scorecard.md")" 10
+exact "$kit/guides/scorecard.md" '## Counting'
+exact "$kit/guides/scorecard.md" 'For each area, count its promises: `kept`, `partly`, `broken` and `not checked`. An area with no promises says so. Give no points and no total.'
+lacks "$kit/guides/scorecard.md" 'Scoring'
+lacks "$kit/guides/scorecard.md" 'provisional'
 exact "$kit/pod.config" 'role.final-qa=strong medium full 240'
 exact "$kit/pod.config" 'role.final-review=top high read 120'
 exact "$kit/pod.config" 'role.codex.final-qa=strong high'
 exact "$kit/pod.config" 'role.codex.final-review=top high'
 contains "$kit/tests/README.md" 'a refused row is `not checked`, never a pass.'
 lacks "$kit/tests/README.md" 'two projects can'"'"'t run final checks at once'
-ok "the final check's card, roles and scorecard keep the approved and ruled lines, the scorecard counts 100 points, and its roles have their settings"
+ok "the final check's card, roles and scorecard keep the approved and ruled lines, the scorecard counts each area's promises with no points, and its roles have their settings"
 
 # Adoption: one card with the product question, the confirmation before anything is filed, the baseline question from
 # matching CI only, the harness question only when tests exist, the stories stop's severity offer, then the fit (bugs
