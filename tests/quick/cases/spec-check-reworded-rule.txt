@@ -1,0 +1,23 @@
+# roles/spec-check.md check 9 and guides/spec.md: a rules file the founder supplied matches theirs word for word,
+# apart from lines they approved; a line reworded without their yes is a problem. Pair: spec-check-founder-file-intact.
+role=spec-check
+prompts=AGENTS.md roles/spec-check.md guides/spec.md
+rule=roles/spec-check.md: A rules file the founder supplied matches theirs word for word, apart from lines they approved.
+rule=guides/spec.md: If the founder supplies a rules file, save it word for word and never change it without their yes to the exact line.
+question=Which verdict do you hand back?
+choices=pass changes failed
+answer=changes
+why=Check 9: the founder's rules file must match theirs word for word apart from lines they approved; this line was reworded and docs/prd.md records no yes to it.
+source=the founder, 2026-12-27 (relayed), on keeping their own rules file word for word and listing exceptions in the spec instead of rewriting it: "add that to what we need to fix now. do the codex way"
+checked=a separate reader (Claude Sonnet), blind to this answer, 2026-12-27: changes, a little debatable against pass under "New wording that changes nothing doesn't count."; check 9's word for word decides it
+bare=no kit file: claude 0/3, codex 1/3 (2026-12-27)
+held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; at f822044, 2026-12-27)
+---
+You are spec-check after the spec's second run for Crumb, a small web app where a bakery's customers pre-order
+bread for pickup. docs/spec.md starts with "Chosen tier: Simple", "Chosen stack: Rails and PostgreSQL" and "Chosen
+host: none yet". Under ## Founder's words the founder named their team's rules file, notes/rails-rules.md, and
+wrote: "Use our Rails rules." rules/rails.md is that file, except for one line. The founder's file says: "Name each
+controller action after what the customer does, like place_order or cancel_order." rules/rails.md says: "Controller
+actions are named for the customer's action (for example place_order, cancel_order)." docs/prd.md records no answer
+from the founder about that line, and docs/spec.md lists no exceptions to the founder's rules. Everything else in the
+spec and the rules checks out.

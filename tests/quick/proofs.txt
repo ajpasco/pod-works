@@ -197,3 +197,7 @@
 2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2582
 2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3169
 2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3787
+2026-12-27  spec-check-reworded-rule  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref f822044  with 3/3  without 0/3  PROVED  $0.3615
+2026-12-27  spec-check-reworded-rule  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref f822044  with 3/3  without 0/3  PROVED  $0.5210
+2026-12-27  spec-check-founder-file-intact  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref f822044  with 3/3  without 3/3  ALREADY HELD  $0.4080
+2026-12-27  spec-check-founder-file-intact  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref f822044  with 3/3  without 3/3  ALREADY HELD  $0.5314
