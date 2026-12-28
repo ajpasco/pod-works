@@ -77,7 +77,9 @@ What changed for you:
   now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).
 - **A bug fix is checked for the same mistake elsewhere.** The reviewer searches the whole app for
   the cause the fix report names, says what it searched for, and reports each place that still has
-  it (`roles/review.md`).
+  it as a finding to fix now, whatever its rating, because the fix isn't finished. It is the one
+  exception to the rule that medium and low bugs wait on the list (`roles/review.md`,
+  `guides/findings.md`).
 - **Breaking a decision you made is at least high.** When the app breaks something you decided
   about it, in your own words or as an option you picked in the PRD or the spec, such as where data
   is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
