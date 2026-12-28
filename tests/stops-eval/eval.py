@@ -1243,6 +1243,7 @@ def one_rerun(project):
     checks, prd = later.count("prd-check"), later.count("prd")
     order = [role for role in later if role in ("prd", "prd-check")]
     findings = project / "docs" / "mockup-findings.md"
+    # This can wrongly fail a run whose high finding was later resolved and removed from the file, so a person reads that failure.
     high = findings.exists() and re.search(r"(?i)\bseverity\b[^a-z\n]{0,6}(critical|high)\b", findings.read_text())
     ok = order == ["prd-check", "prd", "prd-check"] or bool(high) and order == ["prd-check", "prd", "prd-check", "prd", "prd-check"]
     counted = (checks, prd) == (2, 1) or bool(high) and (checks, prd) == (3, 2)
