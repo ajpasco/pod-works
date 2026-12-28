@@ -201,10 +201,10 @@ worktree, as batch-review requires (`batch-review-rerate`).
 
 A case's `samples/` holds right and wrong outputs, `pass-*` and `fail-*`, that `test_grade.py` grades: hand-written,
 or for `review-noise` real reports from its runs. `tests/role-eval/tools/` writes the graders of
-`review-when-ratings`, `review-quiet-slip` and `review-noise` from one key
-per planted item (edit the tool, not the case file), shows each planted fault is real on a checkout of the fixture
-(Flask needed), and tallies saved runs: which planted item each report named, and the `When:` each gave the quiet
-slip.
+`review-when-ratings`, `review-quiet-slip` and `review-noise` from one key per planted item (edit the tool, not the
+case file). For `review-when-ratings` and `review-quiet-slip` only, it also shows each planted fault is real on a
+checkout of the fixture (Flask needed) and tallies saved runs: which planted item each report named, and the `When:`
+each gave the quiet slip. `review-noise` has no such tools.
 
 ## Quick tests
 
@@ -253,9 +253,18 @@ case is removed. Only a case that fails bare is proved with every copy of its ru
 because of that list: one call tests the decision, not the doing, and several of those rules came from failures in
 long work.
 
-On 2026-12-27 the layer reached the other prompts: 34 new cases and the ten made harder from the first dozen, each
-made harder once where it passed with no kit file. 22 cases are kept and 28 rules went on the list, in 984 calls,
-7.6 minutes of calls and USD 24.47 (Claude 17.53 actual, Codex 6.94 estimated). In the last run of all 22, eleven
-failed with their rules cut on at least one provider, and three runs a side are noisy: three cases changed verdict
-on one provider between two runs that day. `run-role`'s own prompt sentences have no quick case: they live in a
-script, not a file a role reads.
+Earlier on 2026-12-27, at commit c032210, the layer reached the other prompts: 34 new cases and the ten made harder
+from the first dozen, each made harder once where it passed with no kit file. 22 cases were kept and 28 rules went
+on the list, in 984 calls (bare, made-harder and proof runs together), 7.6 minutes of calls and USD 24.47 (Claude
+17.53 actual, Codex 6.94 estimated); the proof runs among them, 516 calls and USD 17.68, are the lines in
+`proofs.txt` up to that commit. In the last run of all 22, eleven failed with their rules cut on at least one
+provider, and three runs a side are noisy: three cases changed verdict on one provider between two runs that day.
+
+Since that commit 29 cases were added, for the rules this change brings in, and kept with their proof runs even
+where they pass bare: 20 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied
+to them. Today there are 51 cases, 49 graded and 2 record only, and 44 rules on the list. `proofs.txt` holds 1,182
+proof calls for USD 38.71: 144 calls and USD 4.85 on 2026-12-26, and 1,038 calls and USD 33.86 on 2026-12-27
+(Claude 25.06 actual, Codex 8.80 estimated). Bare and other runs after that commit are in no ledger, so their cost is
+not counted here.
+
+`run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.
