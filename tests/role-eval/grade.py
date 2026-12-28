@@ -11,7 +11,10 @@ as steps.txt. A case with clarity=<mockup> also renders that mockup with render_
 go in the run directory); a checker that could not run (no Chromium) is no result, never a pass.
 keeps=<file>: <regex> compares the text with the case's fixture: each match of the regex in the fixture's copy of the file
 must also be a match of it in the run's, word for word. note=<regex> is looked for in the report like must=, but only
-recorded, found or absent, in result.json and the grade line: it never passes or fails a run.
+recorded, found or absent, in result.json and the grade line: it never passes or fails a run. verdict= may name
+alternatives split by |, such as pass|changes for a case that waits on which of two is right: the grade line shows the
+one given. Every case that is not a stops case grades something (test_grade.py checks it), so a role that only
+writes "verdict: failed" never passes a case of notes alone.
 """
 import importlib.util
 import json
@@ -174,7 +177,7 @@ def grade(case, run):
         return "none", {}, dict(info, why=why)
     checks = {}
     if case.get("verdict"):
-        checks["verdict " + case["verdict"]] = (verdict == case["verdict"], "got " + verdict)
+        checks["verdict " + case["verdict"]] = (verdict in case["verdict"].split("|"), "got " + verdict)
     for rx in case["must"]:
         checks["names " + rx] = search(rx, body, True)
     for rx in case["mustnot"]:
@@ -237,6 +240,7 @@ def main():
         bad = [f"{k}: {d}" for k, (ok, d) in checks.items() if not ok]
         extra = [info["why"]] if info.get("why") else []
         extra += [f"{info['counted']} lines match {case['count']}"] if "counted" in info else []
+        extra += [f"verdict {d[4:]}" for k, (ok, d) in checks.items() if k.startswith("verdict ") and "|" in k and ok]
         extra += [f"{k}: {ok}" for k, (ok, _) in checks.items() if k.startswith("notes ")]
         print(f"{run.name:<36} {status.upper():<6} ${info['cost']:.2f}  " + "; ".join(extra + bad))
         sys.exit(EXIT[status])

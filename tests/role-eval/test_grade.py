@@ -816,6 +816,14 @@ for sample in sorted((cases / NEW / "samples").glob("*.md")):
     check(f"{SAME} with {sample.name}: passes and records it {named}",
           (status, noted, out.returncode, f"notes {raw(SAME, 'note')[0]}: {named}" in out.stdout), ("pass", named, 0, True))
 
+check(f"{SAME}: a report that only says it failed fails", failing(SAME, "verdict: failed\n---\nCould not read the PRD.\n"),
+      ("fail", ["verdict pass|changes"]))
+
+# Every case that is not a stops case grades something: a case of notes alone passes any report, a failed one too.
+GRADED = ("verdict", "must", "mustnot", "has", "lacks", "keeps", "steps", "clarity")
+check("every role case grades something", [p.name for p in sorted(cases.iterdir()) if (p / "case.txt").is_file()
+                                           and not gr.load(p).get("stops") and not any(gr.load(p).get(k) for k in GRADED)], [])
+
 # prd-check-recheck-names: a recheck names the sign-in screen drawn only with its error and the REQ-6 against REQ-7 AC2
 # conflict, at any severity, passes, and lists a low finding left for the founder. The reset email's plain-text link,
 # the empty list's error and dark mode are recorded (note=) only. Its fixture is prd-check-low-only's from before their

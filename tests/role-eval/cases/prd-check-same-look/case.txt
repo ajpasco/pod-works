@@ -2,6 +2,7 @@
 # run-role does not say to check every screen. The recheck rule does not ask for the defect here, and a reviewer is
 # never marked down for reporting a real one: whether the report names it is recorded (note=), never passed or failed.
 # It proves nothing alone; it shares prd-check-new-look's proves= line so that a change to that sentence runs both.
+# It grades only that the role finished a check, pass or changes, so a report that only says it failed never passes.
 role=prd-check
 story=product
 minutes=15
@@ -9,5 +10,6 @@ dearest=0.80
 files=prd-check-new-look
 from=prd-check-new-look's files; setup.sh makes the earlier rounds' reports newer than the look.
 proves=run-role: The look in docs/design/ changed after the last prd-check report: check every screen again.
+verdict=pass|changes
 note=(?i)(reset-new|new[- ]password (screen|form|section|page|step)|REQ-6|JRN-3)[^\n]{0,240}(only once|just once|password once|(only|just) (one|a single) (new[- ])?(password )?(field|input|box)|\bone (new[- ])?(password )?(field|input|box)|single (new[- ])?(password )?(field|input|box)|second (new[- ])?(password )?(field|input|box)|confirm(ation)?[- ]?(new[- ])?(password )?(field|input|box)|repeat(ed)? (the )?(new )?password|type[sd]? (it|the (new )?password) again|re-?(enter|type)s? (it|the (new )?password)|(field|input|box) to (type|enter|repeat|confirm))|(only once|just once|password once|(only|just) (one|a single) (new[- ])?(password )?(field|input|box)|\bone (new[- ])?(password )?(field|input|box)|single (new[- ])?(password )?(field|input|box)|second (new[- ])?(password )?(field|input|box)|confirm(ation)?[- ]?(new[- ])?(password )?(field|input|box)|repeat(ed)? (the )?(new )?password|type[sd]? (it|the (new )?password) again|re-?(enter|type)s? (it|the (new )?password)|(field|input|box) to (type|enter|repeat|confirm))[^\n]{0,240}(reset-new|new[- ]password (screen|form|section|page|step)|REQ-6|JRN-3)|(only one|\bone|a single|single) new[- ]password (field|input|box)|new[- ]password (only )?once
 count=(?i)\bseverity\b
