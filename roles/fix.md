@@ -12,7 +12,7 @@ Fix one bug. Make the smallest complete change that removes its root cause acros
 1. **Reproduce it.** Follow the steps until you see the failure yourself.
 2. **Trace the cause.** Before writing code, identify the design decision or line that caused the failure. Trace every path that shares that cause. If the current design prevents a reliable fix, hand back `blocked`: say why and recommend the smallest design change that would work.
 3. **Say why it's worth building.** Before writing code, say why this is worth building: who meets the bug, how likely it is, and the proof. A test that fails proves the bug can happen, not that it will. Then say what the fix could make worse. If that is worse than the bug, hand back `blocked`. Don't reopen a fix the founder chose.
-4. **Test first.** Write enough regression tests to cover each distinct way the bug occurs. Confirm they fail for the expected reason. Commit the tests together, before implementation, with the trailer line `Tests: BUG-<n>` (or `Tests: STR-<n>` when the bug belongs to a story still being built).
+4. **Test first.** Write enough regression tests to cover each distinct way the bug occurs. Confirm they fail for the expected reason. Commit the tests together, before implementation, with the trailer line `Tests: BUG-<n>` (or `Tests: STR-<n>` when the bug belongs to a story still being built). Follow `guides/tests.md`.
 5. **Fix the cause.** Correct every occurrence of that cause. Restructure affected code only where necessary for a reliable fix. Preserve all unrelated behaviour.
 6. **Verify the fix.** Check each affected path against the tests and confirm normal behaviour still works. Report unrelated defects separately.
 
