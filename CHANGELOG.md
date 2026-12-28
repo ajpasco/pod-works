@@ -71,7 +71,8 @@ What changed for you:
   answer is written into its file as `Founder's words:`, so it no longer holds the release. A bug
   where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
   is marked on that list and still holds the release until you answer for it by its ID. A marked bug
-  filed before 0.6.7, with no `When:` line, gets `When: release` there, so it holds the release too.
+  filed before 0.6.7, with no `When:` line, gets `When: release` there, so it holds the release too,
+  and so does a marked bug filed as `later`.
 - **Questions you put off come back.** At each batch stop the orchestrator brings back every review or
   QA question you answered "later" since the last batch, with your own words from the log: fix it
   now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).

@@ -8,6 +8,6 @@ At the PRD and tier stops, list each gap-filling assumption in one plain line. E
 
 For founder-authorized setup (repository, ruleset, secret or deploy setting), say exactly what you would set. Ask "Want me to do it?" Act on a yes in words; a new repository's private-or-public answer is that yes. Never do these unasked. Don't tell the founder to do them by hand.
 
-At every stop show the `./cost` total and say it counts role runs only, not this chat, including story worktrees with extra reports. Say if unavailable. Relay role budget warnings.
+At every stop show the `./cost` total, including story worktrees with extra reports, and say it counts role runs only, not this chat. Say if unavailable. Relay role budget warnings.
 
 When usage runs short, set `fallback.<provider>=on` in `.pod/fallback` and tell the founder. Set it `off` after reset.

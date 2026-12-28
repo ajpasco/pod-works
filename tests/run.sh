@@ -2278,17 +2278,18 @@ contains "$kit/guides/flows/tier-stop.md" 'Nothing to host? Skip these. For a ph
 contains "$kit/guides/flows/mockup-check.md" 'for a phone-only product, 390 only.'
 ok "phone apps: QA, build and spec point at the mobile guide, the tier stop skips hosting and the mockup check skips 1280"
 # The founder's lines from "add all 6" (2026-12-27), word for word: stories rows for the bugs this build fixes, each
-# finding's When: in review, batch review and QA, a founder's decision as what a bug breaks, a yes covering only what
-# was asked, and the ./cost total counting role runs only.
+# finding's When: in review, batch review and QA, a founder's decision as what a bug breaks, When: release at the end
+# for a marked bug filed as later, a yes covering only what was asked, and the ./cost total counting role runs only.
 contains "$kit/roles/stories.md" 'and each `## Acceptance` bullet of a bug this build fixes, its own row'
 lacks "$kit/roles/stories.md" 'each open bug'"'"'s `## Acceptance` bullet'
 contains "$kit/AGENTS.md" 'it gives every finding, those already fixed and the'
 contains "$kit/AGENTS.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
 contains "$kit/guides/findings.md" 'Quote the PRD line, story, mockup section or founder'"'"'s decision, or say what worked before.'
+contains "$kit/guides/flows/complete.md" 'Mark each the `later` exception in `guides/findings.md` covers; give those marked `later`, or with no `When:`, `When: release`.'
 contains "$kit/guides/founder.md" 'Ask one question at a time. A yes covers only what the question asked, never something added afterwards or mentioned beside it.'
-contains "$kit/guides/founder.md" 'At every stop show the `./cost` total and say it counts role runs only, not this chat, including story worktrees with extra reports.'
+contains "$kit/guides/founder.md" 'At every stop show the `./cost` total, including story worktrees with extra reports, and say it counts role runs only, not this chat. Say if unavailable.'
 contains "$kit/GUIDE.md" 'The total counts the kit'"'"'s role runs only, not your chat with the orchestrator.'
-ok "the founder's lines: stories rows for fixed bugs only, When: lines in review, batch review and QA, a founder's decision quoted, a yes covers only what was asked, and ./cost counts role runs only"
+ok "the founder's lines: stories rows for fixed bugs only, When: lines in review, batch review and QA, a founder's decision quoted, a marked later bug held at the end, a yes covers only what was asked, and ./cost counts role runs only"
 
 FAKE_MODE=final FAKE_VERDICT=pass
 git tag batch/roles HEAD
