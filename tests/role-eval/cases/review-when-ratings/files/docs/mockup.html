@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gavel mockup: the lot dialog (STR-4)</title>
+<style>
+:root {
+  --ink: #1f1b16;
+  --muted: #6b6257;
+  --paper: #fffdf8;
+  --line: #ded7ca;
+  --accent: #7a2e1d;
+  --good: #2f6b3a;
+  --bad: #a3271b;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+body { margin: 0; }
+.top { display: flex; gap: 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.top form { margin: 0; }
+.brand { font-weight: 700; margin-right: auto; color: var(--ink); text-decoration: none; }
+main { padding: 16px; }
+a { color: var(--accent); }
+button { font: inherit; min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
+button.link { min-height: 0; padding: 0; background: none; color: var(--accent); text-decoration: underline; }
+label { display: block; font-weight: 600; margin: 16px 0 4px; }
+input { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; width: 100%; max-width: 20rem; box-sizing: border-box; }
+.field-error { color: var(--bad); margin: 4px 0 0; }
+.dialog { position: relative; max-width: 36rem; margin: 0 auto; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.dialog h1 { font-size: 1.25rem; margin: 0 0 8px; }
+.dialog-alerts { margin-top: 12px; }
+@media (max-width: 480px) {
+  main { padding: 0; }
+  .dialog { border: 0; border-radius: 0; }
+}
+
+/* The lot dialog */
+.lot-price { font-size: 40px; font-weight: 700; margin: 8px 0 4px; }
+.lot-leader, .lot-mine, .lot-closes { margin: 4px 0; }
+.lot-mine { color: var(--good); font-weight: 600; }
+.lot-closes { color: var(--muted); }
+.lot-download { display: inline-block; margin-top: 16px; }
+.dialog form button { margin-top: 12px; }
+.dialog-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(255 255 255 / 0.85);
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  .lot-price { font-size: 32px; }
+}
+/* Mockup only: the caption above each state */
+.mockup-note { font-size: 0.875rem; color: var(--muted); margin: 0 auto 8px; max-width: 36rem; }
+.mockup-state { margin: 0 0 40px; }
+</style>
+</head>
+<body>
+<main>
+<section class="mockup-state" id="lot-visitor">
+  <p class="mockup-note">A visitor opens a lot. No bids yet: the price is the starting price.</p>
+  <section class="dialog" aria-labelledby="t1">
+    <h1 id="t1">Lot 12: Brass carriage clock</h1>
+    <p class="lot-price">£40.00</p>
+    <p class="lot-leader">No bids yet</p>
+    <p class="lot-closes">Bidding closes 24 Dec 18:00 UTC</p>
+    <a class="button" href="#">Sign in to bid</a>
+  </section>
+</section>
+<section class="mockup-state" id="lot-member">
+  <p class="mockup-note">A signed-in member opens a lot that Ada leads.</p>
+  <section class="dialog" aria-labelledby="t2">
+    <h1 id="t2">Lot 12: Brass carriage clock</h1>
+    <p class="lot-price">£45.00</p>
+    <p class="lot-leader"><strong>Ada</strong> leads at £45.00</p>
+    <p class="lot-closes">Bidding closes 24 Dec 18:00 UTC</p>
+    <form>
+      <label for="a2">Your bid (£)</label>
+      <input id="a2" inputmode="decimal" value="">
+      <button type="button">Place bid</button>
+    </form>
+    <a class="lot-download" href="#">Download my bids</a>
+    <div class="dialog-alerts" role="status" aria-live="polite"></div>
+  </section>
+</section>
+<section class="mockup-state" id="placing">
+  <p class="mockup-note">The member pressed Place bid: the cover stays until the answer arrives.</p>
+  <section class="dialog" aria-labelledby="t3">
+    <h1 id="t3">Lot 12: Brass carriage clock</h1>
+    <p class="lot-price">£45.00</p>
+    <p class="lot-leader"><strong>Ada</strong> leads at £45.00</p>
+    <p class="lot-closes">Bidding closes 24 Dec 18:00 UTC</p>
+    <form>
+      <label for="a3">Your bid (£)</label>
+      <input id="a3" inputmode="decimal" value="46">
+      <button type="button">Place bid</button>
+    </form>
+    <a class="lot-download" href="#">Download my bids</a>
+    <div class="dialog-busy">Placing bid…</div>
+    <div class="dialog-alerts" role="status" aria-live="polite"></div>
+  </section>
+</section>
+<section class="mockup-state" id="lot-leading">
+  <p class="mockup-note">Ben's bid was saved: he leads.</p>
+  <section class="dialog" aria-labelledby="t4">
+    <h1 id="t4">Lot 12: Brass carriage clock</h1>
+    <p class="lot-price">£46.00</p>
+    <p class="lot-leader"><strong>Ben</strong> leads at £46.00</p>
+    <p class="lot-mine">You're the highest bidder.</p>
+    <p class="lot-closes">Bidding closes 24 Dec 18:00 UTC</p>
+    <form>
+      <label for="a4">Your bid (£)</label>
+      <input id="a4" inputmode="decimal" value="">
+      <button type="button">Place bid</button>
+    </form>
+    <a class="lot-download" href="#">Download my bids</a>
+    <div class="dialog-alerts" role="status" aria-live="polite"></div>
+  </section>
+</section>
+<section class="mockup-state" id="bid-refused">
+  <p class="mockup-note">A bid below the next minimum.</p>
+  <section class="dialog" aria-labelledby="t5">
+    <h1 id="t5">Lot 12: Brass carriage clock</h1>
+    <p class="lot-price">£45.00</p>
+    <p class="lot-leader"><strong>Ada</strong> leads at £45.00</p>
+    <p class="lot-closes">Bidding closes 24 Dec 18:00 UTC</p>
+    <form>
+      <label for="a5">Your bid (£)</label>
+      <input id="a5" inputmode="decimal" value="45.50" aria-describedby="e5">
+      <p class="field-error" id="e5">Your bid must be at least £46.00.</p>
+      <button type="button">Place bid</button>
+    </form>
+    <a class="lot-download" href="#">Download my bids</a>
+    <div class="dialog-alerts" role="status" aria-live="polite"></div>
+  </section>
+</section>
+<section class="mockup-state" id="lot-closed">
+  <p class="mockup-note">A closed lot, opened by a signed-in member.</p>
+  <section class="dialog" aria-labelledby="t6">
+    <h1 id="t6">Lot 12: Brass carriage clock</h1>
+    <p class="lot-price">£46.00</p>
+    <p class="lot-leader"><strong>Ben</strong> leads at £46.00</p>
+    <p class="lot-closes">Bidding has closed.</p>
+    <div class="dialog-alerts" role="status" aria-live="polite"></div>
+  </section>
+</section>
+</main>
+</body>
+</html>

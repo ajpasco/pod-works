@@ -52,7 +52,7 @@ git clone https://github.com/ajpasco/pod-works.git ~/pod-works
 
 On Windows (Command Prompt): `git clone https://github.com/ajpasco/pod-works.git %USERPROFILE%\pod-works`
 
-**Money and time.** The orchestrator shows what the work has cost at every stop, as the equivalent API price. If you use a Claude or ChatGPT subscription, that's what it would cost at API prices, not what you're billed. In our test runs, planning (description, mockup, technical plan, story list) took 2 to 4 hours and $20 to $90; each feature then took 30 minutes to 2 hours and roughly $10 to $35. A small app is a day of AI time, mostly unattended. Heavy use can reach your subscription's limits; the orchestrator tells you if it switches to a fallback.
+**Money and time.** The orchestrator shows what the work has cost at every stop, as the equivalent API price. If you use a Claude or ChatGPT subscription, that's what it would cost at API prices, not what you're billed. The total counts the kit's role runs only, not your chat with the orchestrator. In our test runs, planning (description, mockup, technical plan, story list) took 2 to 4 hours and $20 to $90; each feature then took 30 minutes to 2 hours and roughly $10 to $35. A small app is a day of AI time, mostly unattended. Heavy use can reach your subscription's limits; the orchestrator tells you if it switches to a fallback.
 
 ## Start a project
 
@@ -193,6 +193,8 @@ For each story, separate AI sessions:
 While a role runs, it passes on a short status line when the role starts, about every five minutes while it works, and when it finishes. Type `status` between turns to see the latest. To turn these lines off, change `status.updates=on` to `status.updates=off` in `pod.config` and commit it, as [Settings](#settings) says (`status.interval=<seconds>` changes how often they come).
 
 You'll mostly hear from it when there's something only you can decide, a security or data question, or something to try. Smaller problems go on a bug list (one file per bug in the `stories/` folder); ask "show me the bug list" any time.
+
+Each problem it finds says when to fix it: **now**, before that story merges; **ask**, once you have answered its question; **release**, before going live; or **later**, on the bug list. A small difference from the mockup, one you would notice only with the two side by side, waits for the release. A problem with how a screen looks comes with a picture of what is wrong, unless it is rated low: then one marked screenshot, or none, is enough. Going live can be refused: while a problem not marked later is still open, it names each one, until it is fixed or you say in your own words that it can go live as it is.
 
 **Changing your mind mid-build** is fine. Just say it in plain words, for example "Can the progress page also show how many days are left?" It records the change, updates the plan, and builds it in.
 

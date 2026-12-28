@@ -1,0 +1,42 @@
+diff --git a/e2e/test_claim.py b/e2e/test_claim.py
+index b4c710b..0d74b91 100644
+--- a/e2e/test_claim.py
++++ b/e2e/test_claim.py
+@@ -84,9 +84,9 @@ class ClaimBrowserTests(BrowserTestCase):
+             button = card.get_by_role("button", name="Claim a slot")
+             button.click()
+             wait_for(held, page)
+-            waiting = card.locator("button")
++            waiting = card.get_by_role("button", name="Claiming…")
++            expect(waiting).to_be_visible()
+             expect(waiting).to_be_disabled()
+-            expect(waiting).to_have_text("Claiming…")
+             expect(waiting.locator(".spin")).to_be_visible()
+             expect(card.get_by_text(ON_IT)).to_have_count(0)
+             expect(card.get_by_text("Jordan Kim")).to_have_count(0)
+@@ -239,7 +239,7 @@ class ClaimBrowserTests(BrowserTestCase):
+             card.get_by_role("button", name="Claim a slot").click()
+             wait_for(hung, page)
+             page.wait_for_timeout(13_000)
+-            expect(card.locator("button")).to_have_text("Claiming…")
++            expect(card.get_by_role("button", name="Claiming…")).to_be_visible()
+             expect(card.get_by_role("alert")).to_have_count(0)
+             expect(card.get_by_role("alert")).to_have_text(R21_NETWORK, timeout=5_000)
+             expect(card.get_by_role("button", name="Claim a slot")).to_be_enabled()
+@@ -267,7 +267,7 @@ class ClaimBrowserTests(BrowserTestCase):
+                     page.route(CLAIM, lambda route: held.append(route))
+                     card.get_by_role("button", name="Claim a slot").click()
+                     wait_for(held, page)
+-                    expect(card.locator("button")).to_have_text("Claiming…")
++                    expect(card.get_by_role("button", name="Claiming…")).to_be_visible()
+                     problems += [f"{tag} claiming: {p}" for p in layout_problems(page, width)]
+                     held[0].continue_()
+                     expect(card.get_by_text(ON_IT)).to_be_visible()
+@@ -282,6 +282,7 @@ class ClaimBrowserTests(BrowserTestCase):
+                     page.locator("article.shift", has_text="Lincoln").get_by_role(
+                         "button", name="Claim a slot"
+                     ).click()
++                    expect(page.get_by_text("Lincoln Elementary")).to_have_count(0)  # refreshed
+                     expect(page.get_by_role("alert")).to_have_text(GONE)
+                     problems += [f"{tag} gone: {p}" for p in layout_problems(page, width)]
+                     context.close()

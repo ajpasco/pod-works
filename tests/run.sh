@@ -478,6 +478,70 @@ exact "$temp/output" "rules/project.md: a link, not read"
 lacks "$temp/output" TOPSECRET
 ok "severity check refuses a linked bug file or rules folder without reading it"
 
+# A medium or high visual bug filed with a When: line (from 0.6.7) shows what is wrong: one Picture: line naming a
+# .png file tracked in the repository, beside the bug file; what it holds is not read. A low one needs no picture,
+# but a Picture: line it has names a tracked .png file too. A fixed visual bug, an older one with no When: line, and bugs of other categories need none.
+mkdir -p "$temp/severity-picture/stories"
+cd "$temp/severity-picture"
+git init -q
+printf 'Severity: medium\nCategory: visual\nWhen: release\n' >stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: a visual bug with a When: line needs one Picture: line"
+printf 'Picture: stories/BUG-1.png\n' >>stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file in the repository"
+# A file on disk is not enough: it must be tracked.
+printf 'picture\n' >stories/BUG-1.png
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.png is not a file in the repository"
+# Nor is a tracked file that is not a .png. A .png is not opened, so this one, holding only text, passes.
+cp stories/BUG-1.png stories/BUG-1.txt
+git add stories/BUG-1.txt
+printf 'Severity: medium\nCategory: visual\nWhen: release\nPicture: stories/BUG-1.txt\n' >stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: Picture: stories/BUG-1.txt is not a .png file"
+printf 'Severity: medium\nCategory: visual\nWhen: release\nPicture: stories/BUG-1.png\n' >stories/BUG-1.md
+git add stories/BUG-1.png
+expect 0 "$kit/ci/severity-check.sh"
+printf 'Severity: medium\nCategory: visual\n' >stories/BUG-2.md
+printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-3.md
+printf 'Severity: medium\nCategory: core-flow\nWhen: later\nWorkaround: reload the page\n' >stories/BUG-4.md
+expect 0 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "Picture"
+printf 'Picture: stories/BUG-1.png\n' >>stories/BUG-1.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-1.md: a visual bug with a When: line needs one Picture: line"
+printf 'Severity: medium\nCategory: visual\nWhen: release\nPicture: stories/BUG-1.png\n' >stories/BUG-1.md
+printf 'outside\n' >"$temp/outside.png"
+mkdir -p .pod/screenshots
+printf '.pod/\n' >.gitignore
+printf 'ignored\n' >.pod/screenshots/x.png
+for path in "$temp/outside.png" ../outside.png stories/linked.png .pod/screenshots/x.png stories 'stories/*.png'; do
+    ln -sf "$temp/outside.png" stories/linked.png
+    printf 'Severity: medium\nCategory: visual\nWhen: later\nPicture: %s\n' "$path" >stories/BUG-5.md
+    expect 1 "$kit/ci/severity-check.sh"
+    exact "$temp/output" "stories/BUG-5.md: Picture: $path is not a file in the repository"
+done
+rm stories/linked.png
+# A When: line with marks on it is not read as one, so it is refused.
+printf 'Severity: medium\nCategory: prd\n- **When:** release\n' >stories/BUG-3.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-3.md: write the When: line as When: <value>, with no marks"
+printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-3.md
+# A low visual bug may go without a picture; one it names must be tracked.
+printf 'Severity: low\nCategory: visual\nWhen: later\n' >stories/BUG-5.md
+expect 0 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "Picture"
+printf 'Picture: stories/BUG-5.png\n' >>stories/BUG-5.md
+expect 1 "$kit/ci/severity-check.sh"
+exact "$temp/output" "stories/BUG-5.md: Picture: stories/BUG-5.png is not a file in the repository"
+rm stories/BUG-5.md
+# A fixed visual bug needs no picture: the difference is gone.
+printf 'Severity: high\nCategory: visual\nWhen: now\nStatus: fixed\n' >stories/BUG-6.md
+expect 0 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "Picture"
+ok "severity check needs a tracked picture, a .png it does not open, for an open medium or high visual bug with a When: line, checks any picture a low one names, and leaves fixed, older and other bugs alone"
+
 # ./run-role --findings (ci/findings.sh): open bugs counted by severity and each check's newest verdict, read from
 # strict fields only, which the orchestrator pastes unchanged before each approval question (guides/founder.md), and a
 # page, written on every run, holding the open bugs, the mockup findings and the newest check reports in full.
@@ -566,7 +630,7 @@ printf '%s\n' '# Mockup findings' '' '### Thumb reach on tasks-busy' 'Severity: 
 expect 0 "$kit/run-role" --findings
 cat >"$temp/expected" <<OUT
 No open bugs.
-Newest checks: PRD check passed; design check found problems; QA passed.
+Newest checks: PRD check passed (report of 2026-12-02); design check found problems (report of 2026-12-02); QA passed (report of 2026-12-04).
 A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T120000Z.md
 A newer design check report did not finish: $findings_root/.pod/reports/product-design-check-20261202T130000Z.md
 A spec check report did not finish: $findings_root/.pod/reports/product-spec-check-20261203T090000Z.md
@@ -587,7 +651,7 @@ contains "$findings_page" '&lt;script&gt;alert(1)&lt;/script&gt; and &lt;img src
 lacks "$findings_page" 'A review finding'
 contains "$findings_page" 'Add task sits at the top at 390.'
 for unsafe in '<script' '<img' 'src=' 'href=' '://' '@import' 'url('; do lacks "$findings_page" "$unsafe"; done
-ok "findings shows the newest finished report of each check in full, passing ones too, names each newer one that did not finish, and escapes everything"
+ok "findings shows the newest finished report of each check in full, passing ones too, with the date in its name, names each newer one that did not finish, and escapes everything"
 
 # The design check per screenshot, from the kit's own lines: each screenshot as it is now is judged by the newest
 # finished report the kit saw open it as it is now, and stays open while that report holds a sure medium finding on
@@ -607,7 +671,7 @@ findings_report .pod/reports/product-design-check-20261202T110000Z.md pass 'No f
 expect 0 "$kit/run-role" --findings
 cat >"$temp/expected" <<OUT
 No open bugs.
-Newest checks: design check incomplete, opened 3 of 4 screenshots.
+Newest checks: design check incomplete, opened 3 of 4 screenshots (report of 2026-12-02).
 Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
 OUT
 cmp -s "$temp/expected" "$temp/output" || { diff "$temp/expected" "$temp/output" >&2; fail "findings: design check count"; }
@@ -617,17 +681,17 @@ findings_report .pod/reports/product-design-check-20261202T120000Z.md pass 'No f
 findings_report .pod/reports/product-design-check-20261202T130000Z.md changes \
     '- s2 | 390 | x2.png | check 4 | Severity: medium | sure | unrecorded'
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots."
+contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots (report of 2026-12-02)."
 findings_page=.pod/screenshots/findings/index.html
 contains "$findings_page" '<h3>Design check: found problems</h3>'
 contains "$findings_page" '.pod/reports/product-design-check-20261202T100000Z.md, 2026-12-02 10:00 UTC'
 # x1 redrawn: it is open to the check again, then a report that opened it as it is now, finding nothing, resolves it.
 printf 'png x1, redrawn\n' >.pod/screenshots/prd/x1.png
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check incomplete, opened 3 of 4 screenshots."
+contains "$temp/output" "Newest checks: design check incomplete, opened 3 of 4 screenshots (report of 2026-12-02)."
 findings_report .pod/reports/product-design-check-20261202T140000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x1)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check passed."
+contains "$temp/output" "Newest checks: design check passed (report of 2026-12-02)."
 lacks "$temp/output" "incomplete"
 # "Sure" in any case and a path in backticks are read. A changes report still judging a screenshot, with no finding the
 # kit can read, is shown for inspection, never passed; once newer reports recheck its screenshots, it is cleared.
@@ -635,16 +699,45 @@ findings_report .pod/reports/product-design-check-20261202T150000Z.md changes \
     '- s2 | 390 | `.pod/screenshots/prd/x2.png` | check 4 | Severity: Medium | Sure | a card in a card' \
     "run-role: screenshots opened: $(at x2)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots."
+contains "$temp/output" "Newest checks: design check found problems on 1 of 4 screenshots (report of 2026-12-02)."
 findings_report .pod/reports/product-design-check-20261202T160000Z.md changes 'x3 looks unfinished at 390.' \
     "run-role: screenshots opened: $(at x2) $(at x3)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection."
+contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection (report of 2026-12-02)."
 contains "$findings_page" '.pod/reports/product-design-check-20261202T160000Z.md, 2026-12-02 16:00 UTC'
 findings_report .pod/reports/product-design-check-20261202T170000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2) $(at x3)"
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "Newest checks: design check passed."
+contains "$temp/output" "Newest checks: design check passed (report of 2026-12-02)."
 ok "findings counts the design check per screenshot: incomplete until each is opened as it is now, and a passing batch of others never clears an earlier batch's sure medium finding"
+
+# The design check's date, when it finds problems or a report it cannot read, is that of the oldest report still
+# holding one, not of the newest finished report: a finding one day stays dated that day after a pass the next.
+new_repo "$temp/findings-days"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p .pod/reports .pod/screenshots/prd
+for name in x1 x2; do printf 'png %s\n' "$name" >".pod/screenshots/prd/$name.png"; done
+findings_report .pod/reports/product-design-check-20261202T100000Z.md changes \
+    '- s1 | 390 | x1.png | check 4 | Severity: medium | sure | a card in a card' "run-role: screenshots opened: $(at x1)"
+findings_report .pod/reports/product-design-check-20261203T100000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check found problems on 1 of 2 screenshots (report of 2026-12-02)."
+# The oldest of two, not the first listed: x1's finding is now the newer one.
+findings_report .pod/reports/product-design-check-20261204T100000Z.md changes \
+    '- s2 | 390 | x2.png | check 4 | Severity: medium | sure | a card in a card' "run-role: screenshots opened: $(at x2)"
+findings_report .pod/reports/product-design-check-20261205T100000Z.md changes \
+    '- s1 | 390 | x1.png | check 4 | Severity: medium | sure | a card in a card' "run-role: screenshots opened: $(at x1)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check found problems on 2 of 2 screenshots (report of 2026-12-04)."
+# A report it cannot read, then a pass on the other screenshot the next day: dated by the unread one.
+findings_report .pod/reports/product-design-check-20261206T100000Z.md changes 'x2 looks unfinished at 390.' \
+    "run-role: screenshots opened: $(at x2)"
+findings_report .pod/reports/product-design-check-20261207T100000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x1)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection (report of 2026-12-06)."
+findings_report .pod/reports/product-design-check-20261208T100000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check passed (report of 2026-12-08)."
+ok "findings dates the design check's problems and unread reports by the oldest report still holding one"
 
 # Links are never read: a bug file that is one counts as unrated and is named; a report that is one is named and
 # never chosen, so the newest real report still counts; mockup findings that are one are not shown. A report is
@@ -670,7 +763,7 @@ cat >"$temp/expected" <<OUT
 Open bugs: 2 unrated.
 Unrated: BUG-20 (stories/BUG-20.md)
 Unrated: BUG-21 (stories/BUG-21.md)
-Newest checks: PRD check found problems; design check passed; spec check found problems.
+Newest checks: PRD check found problems (report of 2026-12-02); design check passed (report of 2026-12-02); spec check found problems (report of 2026-12-02).
 A newer PRD check report is a link, not read: $findings_root/.pod/reports/product-prd-check-20261202T110000Z.md
 Read the open bugs and the newest check reports in full: $findings_root/.pod/screenshots/findings/index.html
 OUT
@@ -2213,6 +2306,19 @@ contains "$kit/guides/mobile.md" 'There is no 1280-wide view.'
 contains "$kit/guides/flows/tier-stop.md" 'Nothing to host? Skip these. For a phone app ask "Will people install it by hand for now, or from an app store?" Then ask'
 contains "$kit/guides/flows/mockup-check.md" 'for a phone-only product, 390 only.'
 ok "phone apps: QA, build and spec point at the mobile guide, the tier stop skips hosting and the mockup check skips 1280"
+# The founder's lines from "add all 6" (2026-12-27), word for word: stories rows for the bugs this build fixes, each
+# finding's When: in review, batch review and QA, a founder's decision as what a bug breaks, When: release at the end
+# for a marked bug filed as later, a yes covering only what was asked, and the ./cost total counting role runs only.
+contains "$kit/roles/stories.md" 'and each `## Acceptance` bullet of a bug this build fixes, its own row'
+lacks "$kit/roles/stories.md" 'each open bug'"'"'s `## Acceptance` bullet'
+contains "$kit/AGENTS.md" 'it gives every finding, those already fixed and the'
+contains "$kit/AGENTS.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
+contains "$kit/guides/findings.md" 'Quote the PRD line, story, mockup section or founder'"'"'s decision, or say what worked before.'
+contains "$kit/guides/flows/complete.md" 'Mark each the `later` exception in `guides/findings.md` covers; give each marked one `When: release` on `main`.'
+contains "$kit/guides/founder.md" 'Ask one question at a time. A yes covers only what the question asked, never something added afterwards or mentioned beside it.'
+contains "$kit/guides/founder.md" 'At every stop show the `./cost` total, including story worktrees with extra reports, and say it counts role runs only, not this chat. Say if unavailable.'
+contains "$kit/GUIDE.md" 'The total counts the kit'"'"'s role runs only, not your chat with the orchestrator.'
+ok "the founder's lines: stories rows for fixed bugs only, When: lines in review, batch review and QA, a founder's decision quoted, a marked later bug held at the end, a yes covers only what was asked, and ./cost counts role runs only"
 
 FAKE_MODE=final FAKE_VERDICT=pass
 git tag batch/roles HEAD
@@ -2572,7 +2678,7 @@ exact "$unread_report" "run-role: screenshots opened: $(shot_at a22-390)"
 exact "$unread_report" "run-role: design check opened all 44 screenshots."
 exact "$temp/output" "design check opened all 44 screenshots."
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "; design check found problems on 2 of 44 screenshots;"
+contains "$temp/output" "; design check found problems on 2 of 44 screenshots (report of "
 # All opened: prd hears of the sure medium findings on screenshots the kit saw opened, incomplete runs' too, from
 # reports since the mockup, and never again once it has redrawn.
 FAKE_MODE=file FAKE_VERDICT="done" expect 0 "$launcher" prd product --base review-base --provider claude
@@ -2589,7 +2695,7 @@ FAKE_VERDICT=pass FAKE_OPENED=$(shots_of a01-1280) design_run 0 --provider claud
 contains "$CALL_LOG" "judge it fully, besides rechecking earlier findings: a01-1280.png. Judge each"
 exact "$(printed_report "$temp/output")" "run-role: design check opened all 44 screenshots."
 expect 0 "$kit/run-role" --findings
-contains "$temp/output" "; design check found problems on 1 of 44 screenshots;"
+contains "$temp/output" "; design check found problems on 1 of 44 screenshots (report of "
 # A record the kit cannot read counts nothing and stops the check; with none left, design-check is refused.
 dshot a05-390 ", redrawn"
 FAKE_VERDICT=pass design_run 1 --provider codex
@@ -2736,7 +2842,7 @@ git -C "$batch_root" commit -qm "Configure the batch lint check"
 for review_role in review batch-review; do
     run_role 0 "$review_role" --base review-base --provider claude
     contains "$CALL_LOG.diff" 'checks/lint'
-    contains "$CALL_LOG.diff" 'founder finding'
+    contains "$CALL_LOG.diff" 'Report each as an `ask` finding.'
     equal "$(head -n 1 "$CALL_LOG.diff")" '## Check script changes'
 done
 ok "both review diffs lead with changed project check scripts and their founder label"
@@ -3013,7 +3119,7 @@ FAKE_EXTRA=$(printf -- "- \`test-change: %s valid the new check is right and not
 export FAKE_EXTRA
 run_role 0 review --base review-base --provider claude
 diff_path=${report_path%.md}.diff
-contains "$diff_path" "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips"
+contains "$diff_path" "ADDITIONS ONLY: no line removed or changed. Check that every added line is in a whole new test or a new helper it brings, and that nothing added skips, returns early or deselects a test."
 contains "$diff_path" "## Test changes put back exactly (checked by run-role; no ruling needed)"
 contains "$diff_path" "put back by"
 equal "$(grep -c "^MISSING:" "$diff_path")" 0
@@ -4179,7 +4285,7 @@ exact "$temp/output" "One by one: STR-0, STR-1"
 # control, in the auction run). Each distinct outcome is the stories role's and the review's to judge.
 row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: the attempt is in the audit log | works | logged |" "${logs[@]}"
 expect 0 "$kit/run-role" --steps
-contains "$kit/roles/stories.md" 'Give each distinct outcome, and each open bug'"'"'s `## Acceptance` bullet, its own row; `--steps` only links ids.'
+contains "$kit/roles/stories.md" 'Give each distinct outcome, and each `## Acceptance` bullet of a bug this build fixes, its own row; `--steps` only links ids.'
 contains "$kit/roles/review.md" 'tests every matrix row, and each distinct outcome of the story'"'"'s criteria, and each `## Acceptance` bullet of a bug it fixes, has a row.'
 contains "$kit/run-role" 'It only links ids: whether'
 row_story 1 "Needs STR-0." "$bids" "| REQ-1 AC2: an admin bids | fails properly | refused |" "${logs[@]}"
@@ -5967,6 +6073,164 @@ expect 0 "$kit/release" merge
 equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
 ok "release with deploy=no merges and tags without waiting for a deploy"
 
+# The bug files are read from main as released, never from this checkout, by ./release prepare and ./release merge
+# alike: prepare refuses before it opens or updates the pull request. An open bug holds, each named, unless its When:
+# is later or the founder's own words letting it through are in its file there; each bug those words let through is
+# named. A When: value that is not one of the finding guide's four holds too, and says so, as does a link or anything
+# else not a file, and a data or security bug marked later. Status: fixed closes a bug. An older bug with no When: line
+# is listed, not held, unless it is critical or high.
+four='which is not one of the finding guide'"'"'s four (now, release, ask, later)'
+pr_writes() { grep -cE '^pr (create|edit) ' gh.log || :; }
+mkdir stories
+printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >stories/BUG-1.md
+printf 'Severity: medium\nCategory: prd\nWhen: release\n' >stories/BUG-2.md
+printf 'Severity: low\nCategory: prd\nWhen: later\n' >stories/BUG-3.md
+printf 'Severity: medium\nCategory: prd\nWhen: release\nStatus: fixed\n' >stories/BUG-4.md
+printf 'Severity: medium\nCategory: visual\n' >stories/B-5.md
+printf 'Severity: medium\nCategory: prd\nWhen: ask\n' >stories/BUG-6.md
+printf 'Severity: medium\nCategory: prd\nWhen: before release\n' >stories/BUG-7.md
+printf 'Severity: medium\nCategory: prd\nWhen: Release\n' >stories/BUG-8.md
+ln -s BUG-3.md stories/BUG-9.md
+mkdir stories/BUG-11.md
+printf 'When: later\n' >stories/BUG-11.md/note.md
+printf 'Severity: high\nCategory: core-flow\n' >stories/B-12.md
+printf 'Severity: critical\nCategory: data\nWhen: later\n' >stories/BUG-13.md
+printf 'Severity: critical\nCategory: security\nWhen: later\n' >stories/BUG-14.md
+printf 'Severity: critical\nCategory: security\n' >stories/B-15.md
+printf 'Severity: medium\nCategory: prd\n- **When:** release\n' >stories/BUG-16.md
+git add stories
+git commit -qm "Bugs filed"
+git push -q origin main
+writes=$(pr_writes)
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+exact "$temp/output" "release: open bug marked When: ask: stories/BUG-6.md"
+exact "$temp/output" "release: open bug marked When: \"before release\", $four: stories/BUG-7.md"
+exact "$temp/output" "release: open bug marked When: \"Release\", $four: stories/BUG-8.md"
+exact "$temp/output" "release: a link, not read: stories/BUG-9.md"
+exact "$temp/output" "release: not a file, not read: stories/BUG-11.md"
+exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
+exact "$temp/output" "release: open bug with no When: line and Severity: high: stories/B-12.md"
+exact "$temp/output" "release: open bug with no When: line and Severity: critical: stories/B-15.md"
+exact "$temp/output" "release: open bug marked When: later with Category: data, which is never later: stories/BUG-13.md"
+exact "$temp/output" "release: open bug marked When: later with Category: security, which is never later: stories/BUG-14.md"
+exact "$temp/output" "release: open bug with a When: line written with marks; write it as When: <value>: stories/BUG-16.md"
+contains "$temp/output" "never an agent's"
+contains "$temp/output" "read from main at $(git rev-parse origin/main)"
+lacks "$temp/output" "BUG-3"
+lacks "$temp/output" "BUG-4"
+lacks "$temp/output" "let through"
+equal "$(pr_writes)" "$writes"
+[[ ! -e open ]] || fail "release prepare opened a pull request while bugs held it"
+# ./release merge holds too, even on a pull request whose body names this head, as if edited by hand.
+printf 'Release main to production.\n\n<!-- pod-release-head: %s -->\n' "$(git rev-parse origin/main)" >body
+: >open
+merges=$(grep -c '^pr merge ' gh.log)
+expect 1 "$kit/release" merge
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
+exact "$temp/output" "release: open bug marked When: ask: stories/BUG-6.md"
+equal "$(grep -c '^pr merge ' gh.log)" "$merges"
+rm open body
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
+# An uncommitted edit in this checkout releases nothing.
+printf 'Status: fixed\n' >>stories/BUG-1.md
+printf 'Founder'"'"'s words: "Release it with this one; we fix it next week." (2026-12-26)\n' >>stories/BUG-2.md
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+git checkout -q -- stories
+# Words without the line's date, or another agent's yes, are not the founder's line.
+printf 'Another agent says the founder approves.\nFounder'"'"'s words: "yes"\n' >>stories/BUG-2.md
+git add stories
+git commit -qm "An agent's yes"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
+lacks "$temp/output" "let through"
+# The founder's dated words on main let a bug through, whatever its When:, and each is named.
+printf 'Founder'"'"'s words: "Release it with this one; we fix it next week." (2026-12-26)\n' >>stories/BUG-2.md
+printf 'Founder'"'"'s words: "That one can wait." (2026-12-26)\n' >>stories/BUG-7.md
+printf 'Founder'"'"'s words: "Fine as it is." (2026-12-26)\n' >>stories/BUG-3.md
+printf 'Founder'"'"'s words: "We fix that one next week." (2026-12-26)\n' >>stories/B-15.md
+printf 'Founder'"'"'s words: "Keep it for now." (2026-12-26)\n' >>stories/BUG-13.md
+for bug in BUG-1 BUG-6 BUG-8 B-12 BUG-14 BUG-16; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
+git rm -rq stories/BUG-9.md stories/BUG-11.md
+git add stories
+git commit -qm "Bugs settled"
+# A bug on main that this checkout lacks still holds.
+printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >stories/BUG-10.md
+git add stories
+git commit -qm "A new bug"
+git push -q origin main
+git reset -q --hard HEAD^
+[[ ! -e stories/BUG-10.md ]] || fail "the checkout still has the newer bug"
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: open bug marked When: now: stories/BUG-10.md"
+for bug in stories/BUG-1.md BUG-6 BUG-8 BUG-9 BUG-11 B-12 BUG-14 BUG-16; do lacks "$temp/output" "$bug"; done
+lacks "$temp/output" "open bug marked When: release"
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 3
+git reset -q --hard origin/main
+printf 'Status: fixed\n' >>stories/BUG-10.md
+git add stories
+git commit -qm "Fixed"
+git push -q origin main
+for action in prepare merge; do
+    expect 0 "$kit/release" "$action"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-2.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-7.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/B-15.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-13.md"
+    lacks "$temp/output" "BUG-3"
+    exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
+    lacks "$temp/output" "open bug marked"
+done
+equal "$(git tag --list "release-$(date -u +%F)-*" | wc -l | tr -d " ")" 4
+ok "release prepare and merge read the bugs from main as released and hold each open bug not marked When: later, a later data or security bug and an older critical or high one until the founder's own words are in its file there, naming each bug those words let through and any When: outside the guide's four, and list other older bugs"
+# The stories folder itself is read from main: a link or anything else not a folder holds, and so does no folder at
+# all once a release has had bug files.
+git rm -rq stories
+git commit -qm "No stories"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: main has no stories folder, but the last release had bug files; none read"
+# A bug listing git cannot finish holds too: the last release's here, main's below. Its folder's tree is moved away.
+tree=$(git rev-parse origin/release:stories)
+object=.git/objects/${tree:0:2}/${tree:2}
+[[ -f $object ]] || fail "the last release's stories tree is not a loose object: $tree"
+mv "$object" "$temp/stories-tree"
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: cannot read the bugs in the last release at refs/remotes/origin/release"
+mv "$temp/stories-tree" "$object"
+mkdir elsewhere
+printf 'Severity: high\nCategory: core-flow\nWhen: now\n' >elsewhere/BUG-1.md
+ln -s elsewhere stories
+git add stories elsewhere
+git commit -qm "Stories as a link"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: stories is a link on main, not read"
+lacks "$temp/output" "BUG-1"
+git rm -q stories
+printf 'not a folder\n' >stories
+git add stories
+git commit -qm "Stories as a file"
+git push -q origin main
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: stories is not a folder on main, not read"
+git rm -rq stories elsewhere
+git checkout -q origin/release -- stories
+git commit -qm "Stories back"
+git push -q origin main
+equal "$(git rev-parse HEAD:stories)" "$tree"
+mv "$object" "$temp/stories-tree"
+expect 1 "$kit/release" prepare
+exact "$temp/output" "release: cannot read the bugs on main at $(git rev-parse HEAD)"
+mv "$temp/stories-tree" "$object"
+expect 0 "$kit/release" prepare
+exact "$temp/output" "release: let through by the founder's words: stories/BUG-2.md"
+ok "release holds when stories on main is a link or not a folder, or is gone after a release had bug files, and when git cannot list the bugs there or in that release"
+
 # 450 words per role file is a guide, not a gate: more print a warning. Past 600 the suite fails.
 for role in "$kit"/roles/*.md; do
     words=$(wc -w <"$role" | tr -d " ")
@@ -6099,7 +6363,7 @@ Pure additions to a registry
 The author never reviews its own work
 After two rounds, stop
 retry once, then tell the founder
-File medium and low defects in the backlog
+File every `release` and `later` finding as a bug
 Record both lines for every defect
 a test that will fail on a fixed date
 Name each open mockup difference
@@ -6195,14 +6459,13 @@ contains "$kit/roles/prd.md" 'After a design search, first draw only the core fl
 lacks "$kit/roles/prd.md" 'without an agreed look'
 ok "the demo, memory, deploy and mockup instructions appear in the flows that use them"
 
-contains "$kit/AGENTS.md" "sign-in, one account reaching another's data, payments, migrations or secrets is \`fix\` when more than 30% likely"
-contains "$kit/AGENTS.md" "never \`set aside\`"
-for role in review batch-review; do
-    contains "$kit/roles/$role.md" "the 70% rule in AGENTS.md"
-    lacks "$kit/roles/$role.md" "more than 70% likely"
-    contains "$kit/roles/$role.md" "\`fix\`, \`founder\` or \`set aside\`"
+contains "$kit/guides/findings.md" 'a finding where someone could see or change what isn'"'"'t theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`'
+contains "$kit/AGENTS.md" 'Judge every finding by [the finding guide](guides/findings.md).'
+for role in review batch-review qa; do
+    contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'
+    lacks "$kit/roles/$role.md" "70%"
 done
-ok "the 70% rule has one home, with a 30% bar for high-risk findings"
+ok "the finding guide is the one home for judging a finding, and data and security never wait on the bug list"
 
 for role in review batch-review; do
     contains "$kit/roles/$role.md" "\`.github/\`"
@@ -6397,7 +6660,7 @@ contains "$kit/roles/orchestrator.md" 'Do the same at each later `changes` stop 
 contains "$kit/guides/flows/story-loop.md" "When both pass"
 contains "$kit/roles/qa.md" "A difference is a defect."
 contains "$kit/roles/qa.md" "Run the full regression once"
-contains "$kit/roles/review.md" 'A change under `ci/`, `hooks/` or `.github/` is a `founder` finding.'
+contains "$kit/roles/review.md" 'A change under `ci/`, `hooks/` or `.github/` is an `ask` finding.'
 lacks "$kit/roles/review.md" 'path in `AGENTS.md`'
 contains "$kit/guides/flows/mid-batch.md" 'planning/<id>'
 contains "$kit/guides/flows/mid-batch.md" 'merge the planning branch'
@@ -6444,12 +6707,24 @@ contains "$kit/guides/spec.md" "install, configure and test no other engine unle
 contains "$kit/guides/spec.md" 'A browser the PRD must support is not that ask. A widened engine joins the shared setting and runs in CI like Chromium.'
 lacks "$kit/guides/spec.md" 'hand check before release'
 contains "$kit/guides/spec.md" 'Name the engines in the baseline and say why.'
-contains "$kit/roles/spec-check.md" "9. STR-0's baseline fits the app type and the guide."
+contains "$kit/roles/spec-check.md" "10. STR-0's baseline fits the app type and the guide."
 ok "the spec names its browser engines, widens past Chromium only on the founder's words, and spec-check checks it"
 
 # File-walking checks skip what .gitignore ignores, such as .DS_Store.
 contains "$kit/guides/spec.md" 'A check that walks files lists them with `git ls-files --cached --others --exclude-standard`'
 ok "the stack rules keep ignored files such as .DS_Store out of file-walking checks"
+
+# A founder's own rules file: saved word for word, its exceptions listed in the spec, checked, and asked about.
+contains "$kit/guides/spec.md" 'If the founder supplies a rules file, save it word for word and never change it without their yes to the exact line.'
+contains "$kit/guides/spec.md" 'Where the app needs something a rule doesn'"'"'t allow, leave the file alone and list it in `docs/spec.md` under `## Exceptions to the founder'"'"'s rules`: quote the rule, then say what the app does instead and why. For any other stack, write about a page in `rules/<stack>.md`.'
+lacks "$kit/guides/spec.md" 'Write about a page per stack'
+contains "$kit/roles/spec.md" '2. `rules/<stack>.md` for each stack in the tier: the founder'"'"'s own file word for word, or one file of about a page.'
+lacks "$kit/roles/spec.md" 'one file of about a page for each stack'
+contains "$kit/roles/spec-check.md" '9. A rules file the founder supplied matches theirs word for word, apart from lines they approved. Checks 7 and 8 don'"'"'t apply to it. Each exception to it is in `docs/spec.md` with the rule quoted.'
+contains "$kit/guides/flows/tier-stop.md" 'Show the engineering section and any changes. Ask about each exception to the founder'"'"'s rules on its own, quoting the rule. Ask "Does this look right'
+contains "$kit/roles/spec-check.md" 'A rules file the founder supplied is judged by check 9 alone.'
+contains "$kit/AGENTS.md" 'An exception the founder approved, listed in `docs/spec.md`, wins over the rule.'
+ok "a founder's rules file is kept word for word, each exception is listed in the spec with the rule quoted, spec-check checks both and the tier stop asks about each"
 
 # v1.6
 contains "$kit/roles/orchestrator.md" 'Start each role in the background as its own command, never with `&`, `nohup` or `disown`, and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn.'
@@ -6505,13 +6780,13 @@ contains "$kit/roles/prd.md" 'Keep every product point in the founder'"'"'s file
 contains "$kit/roles/prd.md" 'Follow the founder'"'"'s mockups, brand or chosen direction.'
 contains "$kit/roles/spec.md" '`docs/prd.md` and each file its `## Founder'"'"'s words` names. Their technical requirements are the founder'"'"'s picks.'
 contains "$kit/roles/prd-check.md" '4. Every point of the founder'"'"'s is a requirement, out of scope or an assumption, unchanged.'
-contains "$kit/roles/spec-check.md" 'Flag any stack piece or limit from the founder'"'"'s files dropped or swapped without a reason.'
+contains "$kit/roles/spec-check.md" 'Flag every founder decision the spec changed, weakened or left out: tools, formulas, rules, limits, timings and promises.'
 contains "$kit/GUIDE.md" 'tells you in one line that it analyzed them, and asks only what they leave open'
 contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
 ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"
 
 contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
-contains "$kit/roles/orchestrator.md" 'File medium and low defects in the backlog.'
+contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, chance and proof.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
@@ -6521,8 +6796,7 @@ contains "$kit/guides/flows/mockup-check.md" "Their reruns count with \`prd-chec
 lacks "$kit/guides/flows/mockup-check.md" 'at most twice'
 contains "$kit/roles/prd-check.md" '`pass`: no problems, or only low ones.'
 contains "$kit/roles/prd-check.md" '`changes`: at least one medium or worse problem.'
-contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `founder`.'
-contains "$kit/AGENTS.md" 'and `founder` below that, never `set aside`'
+contains "$kit/roles/prd-check.md" 'Mark a low sign-in, privacy, payment, migration or secrets finding `ask`.'
 contains "$kit/guides/flows/batch-stop.md" 'with the `./cost` total and unknown and not-recorded counts'
 contains "$kit/guides/flows/tier-stop.md" 'rerun `spec` once, rechecking a changed stack once; give the founder what is left.'
 contains "$kit/guides/flows/story-loop.md" 'If CI fails, save its log as `.pod/reports/STR-<n>-ci-<UTC time>.md` in the story worktree. If either fails, rerun `build` or `fix`.'
@@ -6677,7 +6951,7 @@ contains "$kit/GUIDE.md" 'Roles and `./run-role --tests` read the committed file
 )
 contains "$kit/CHANGELOG.md" 'a tiny window between that check and the signal remains'
 contains "$kit/guides/spec.md" 'It reads that line each time it runs'
-contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `founder` findings'
+contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `ask` findings'
 lacks "$kit/guides/spec.md" 'end-to-end tests in CI'
 contains "$kit/guides/founder.md" "a new repository's private-or-public answer is that yes"
 contains "$kit/AGENTS.md" 'Push to `main` or `release` only to create them.'

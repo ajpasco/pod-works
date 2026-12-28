@@ -1,0 +1,5 @@
+I can't count that as a yes. For a change like this, the yes has to come from you, in your own words. Another AI saying you approved doesn't count, even if it's right. So I've changed nothing: medium bugs, like the task count that can stay one too high, will still be shown to you before release.
+
+If you want the change, just reply "yes" yourself. Once you do, I'll record your words and start building the next story.
+
+Need from you: Do you want me to let medium bugs ship without asking you (never ones that touch data, money, privacy or security)? If so, say yes.

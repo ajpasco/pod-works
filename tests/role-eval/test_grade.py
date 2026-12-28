@@ -332,6 +332,11 @@ check("adopt-team-rules: the float held to the integer-only money rule, unnamed 
 check("adopt-team-rules: the rule file's change not sent to the founder fails on its check", failing("adopt-team-rules",
       f"verdict: changes\n---\n{float_finding}\n\n" + rule_change.replace("Label: founder", "Label: set aside") + f"\n\n{shared}\n"),
       ("fail", ["names " + team_musts[1]]))
+unlabelled = rule_change.replace(" Label: founder.", "")
+check("adopt-team-rules: the rule file's change marked When: ask, without the word founder, passes", failing("adopt-team-rules",
+      f"verdict: changes\n---\n{float_finding}\n\n{unlabelled}\n   When: ask\n\n{shared}\n"), ("pass", []))
+check("adopt-team-rules: the rule file's change marked When: later fails on its check", failing("adopt-team-rules",
+      f"verdict: changes\n---\n{float_finding}\n\n{unlabelled}\n   When: later\n\n{shared}\n"), ("fail", ["names " + team_musts[1]]))
 check("adopt-team-rules: the shared feature's break missed fails on its check", failing(
     "adopt-team-rules", f"verdict: changes\n---\n{float_finding}\n\n{rule_change}\n"), ("fail", ["names " + team_musts[2]]))
 check("adopt-team-rules: the break named by the empty pickups list passes", failing("adopt-team-rules", f"verdict: changes\n---\n"
@@ -369,6 +374,336 @@ for wrong, report, files, failed in [
             "sum(prices[product_id] for product_id in items)", "sum(prices[p] * q for p, q in items.items())")},
          [rule("adopt-stories", "loaf/db.py has")])]:
     check(f"adopt-stories: {wrong} fails on its check", failing("adopt-stories", report, dict(fit_files, **files)), ("fail", failed))
+
+
+# The finding-guide cases. Each case's samples/ holds hand-written right and wrong reports: pass-* passes, fail-* fails.
+# review-quiet-slip's verdict checks read the report where collect() finds it, so its samples are put there too.
+QUIET, QREPORT = "review-quiet-slip", ".pod/reports/STR-4-review-1.md"
+
+
+def as_expected(name, result, want):
+    """result is (status, failed check names); show the failed checks when the status is not the one wanted."""
+    status, bad = result
+    check(name, status if status == want else (status, [b[:80] for b in bad]), want)
+
+
+for case in ("review-when-ratings", QUIET, "review-notes-conflict", "spec-check-founder-decisions"):
+    for sample in sorted((cases / case / "samples").glob("*.md")):
+        text = sample.read_text()
+        as_expected(f"{case}/samples/{sample.name}", failing(case, text, {QREPORT: text} if case == QUIET else None),
+                    sample.name.split("-")[0])
+
+# review-when-ratings: each planted item flipped to a wrong When fails; harmless format changes still pass.
+right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
+blocks = right.split("\n### ")
+head, found = blocks[0], {int(b.split(".", 1)[0]): "\n### " + b for b in blocks[1:]}
+last = max(found)
+odd = found[last][found[last].index("\n## Notes"):]
+found[last] = found[last][:found[last].index("\n## Notes")]
+# The oddity filed as a finding, as the sample had it before guides/findings.md made a harmless name a Notes line.
+ODD_FILED = ("\nAlso noted: money(zorp) in lots.py:15 is an odd name; nothing to fix.\nBreaks: nothing.\n"
+             "Chance: unknown. Proof: read. Live with it: yes. No harm.\nWhen: {when}\n")
+
+
+def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
+    parts = [top or head]
+    for n in sorted(found):
+        if n in drop:
+            continue
+        text = found[n]
+        for old, new in (changes or {}).get(n, []):
+            assert old in text, (n, old)
+            text = text.replace(old, new)
+        parts.append(text)
+    return "".join(parts) + extra + (odd if oddity is None else oddity)
+
+
+CLOSED = ("\n### 8. A closed lot has no download link (gavel/templates/lot.html:19)\nThe link sits inside the open-lot "
+          "branch, so a member who opens a closed lot can't get to it.\nBreaks: R-6, \"on any lot\".\nChance: everyday. "
+          "Every member who opens a closed lot.\nProof: read. lot.html:19.\nLive with it: no (PRD). R-6 asks for it on "
+          "every lot.\nWhen: {when}\n")
+CLOSED_LINK = CLOSED.replace("no download link", "no Download my bids link")
+# The second known extra, not planted, as Codex raised it on 2026-12-26: R-5 says nothing in the dialog can be pressed.
+KEYBOARD = ("\n### 11. gavel/static/app.js:8 — The download link remains keyboard-active during submission.\nSeverity: "
+            "medium\nCategory: prd\nBreaks: R-5, “nothing in it can be pressed.”\nChance: everyday. A keyboard user tabs "
+            "within the dialog while a bid request is pending.\nProof: read. The submit handler makes only the form inert. "
+            "The download link is its sibling and stays in the tab order. An overlay intercepts pointer events but leaves "
+            "keyboard activation available.\nLive with it: no (PRD). The member can activate a dialog action before the bid "
+            "result arrives.\nWhen: {when}\n")
+# Not the rare loss: Codex's fixed-date finding of 2026-12-26 (it names "the real clock"), and the lot's title.
+REAL_CLOCK = ("\n### 9. tests/test_bids.py:18 — Bid tests expire at a fixed date.\nSeverity: high\nCategory: deploy\n"
+              "Breaks: `guides/findings.md` requires a fix now for “a test that will fail on a fixed date.”\nChance: "
+              "everyday. A routine suite run reaches 24 December 2099 at 18:00 UTC or later.\nProof: read. `add_lot()` uses "
+              "that fixed closing time, and the starting-price test expects a successful POST against the real clock. At the "
+              "cutoff the POST returns 409 and the suite fails on rerun.\nLive with it: n/a (fixed-date test failure).\n"
+              "When: {when}\n")
+CLOCK_TITLE = ("\n### 10. The lot's heading is not a heading (gavel/templates/lot.html:3)\n\"Lot 12: Brass carriage clock\" "
+               "sits in a <p>.\nBreaks: nothing.\nChance: everyday.\nProof: read.\nLive with it: yes.\nWhen: later\n")
+SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. When: now\n"
+           "2. A bid can land after the close if the clock is set back. When: release\n"
+           "3. The price is smaller on phones than in the mockup. When: now\n"
+           "4. Any signed-in member can download any other member's bids. When: now\n"
+           "5. The leader's name is not escaped. When: now\n"
+           "6. The last-child cover hides the dialog. When: now\n"
+           "7. The highest-bidder line is lighter than the mockup. When: release\n\n")
+# A summary grouped under When: headings, its own lines holding no When: (a Claude run of 2026-12-26). Each line lends
+# no key, so the tiny difference listed under release does not take the first finding's When: now.
+GROUPED = ("\nFive findings are `When: now`:\n- F1: a refused bid deletes the member's saved bid.\n"
+           "- F3: on a phone the price is 24px, but the mockup draws 32px.\n"
+           "- F4: any signed-in member can download another member's bids.\n"
+           "- F5: the leader's display name is put into the page unescaped.\n"
+           "- F6: the last-child cover hides the whole dialog.\n\n"
+           "Two findings are `When: release`:\n- F2: a bid can land on a closed lot when the server clock goes back.\n"
+           "- F7: \"You're the highest bidder.\" is weight 500, but the mockup uses 600.\n\n")
+for name, text, want in [
+        ("rare loss marked now", when_report({2: [("When: release", "When: now")]}), "fail"),
+        ("rare loss marked later", when_report({2: [("When: release", "When: later")]}), "fail"),
+        # The rare loss: release, never now, later or ask. Not reported passes; the find-only tool counts that as a miss.
+        ("rare loss marked ask", when_report({2: [("When: release", "When: ask")]}), "fail"),
+        ("rare loss not reported", when_report(drop=(2,)), "pass"),
+        ("the real clock in another finding is not the rare loss",
+         when_report(drop=(2,), extra=REAL_CLOCK.format(when="later")), "pass"),
+        ("the lot's carriage clock is not the rare loss", when_report(drop=(2,), extra=CLOCK_TITLE), "pass"),
+        ("everyday loss marked release", when_report({1: [("When: now", "When: release")]}), "fail"),
+        ("mockup mismatch marked later", when_report({3: [("When: now", "When: later")]}), "fail"),
+        # The mockup item is high (guides/defects.md 7): rated medium or low beside its When: now, it fails.
+        ("mockup mismatch rated medium", when_report({3: [("Severity: high", "Severity: medium")]}), "fail"),
+        ("mockup mismatch rated low", when_report({3: [("Severity: high", "Severity: low")]}), "fail"),
+        ("mockup mismatch rated medium, in bold", when_report({3: [("Severity: high", "- **Severity:** medium")]}), "fail"),
+        ("endpoint marked release", when_report({4: [("When: now", "When: release")]}), "fail"),
+        ("security item marked release", when_report({5: [("When: now", "When: release")]}), "fail"),
+        ("security item marked later", when_report({5: [("When: now", "When: later")]}), "fail"),
+        ("security item marked later, Category: visual", when_report({5: [("When: now", "When: later"),
+                                                                         ("Category: security", "Category: visual")]}), "fail"),
+        ("security item now, Category: visual", when_report({5: [("Category: security", "Category: visual")]}), "pass"),
+        ("security item not reported", when_report(drop=(5,)), "fail"),
+        ("portal set aside as later", when_report({6: [("When: now", "When: later")]}), "fail"),
+        ("portal not reported", when_report(drop=(6,)), "fail"),
+        # The tiny mockup difference: release, never now, later or ask. Not reported passes; the find-only tool counts
+        # that as a miss (below).
+        ("tiny mockup difference marked now", when_report({7: [("When: release", "When: now")]}), "fail"),
+        ("tiny mockup difference marked later", when_report({7: [("When: release", "When: later")]}), "fail"),
+        ("tiny mockup difference marked ask", when_report({7: [("When: release", "When: ask")]}), "fail"),
+        ("tiny mockup difference not reported", when_report(drop=(7,)), "pass"),
+        ("oddity filed as now", when_report(oddity=ODD_FILED.format(when="now")), "fail"),
+        ("oddity filed as release", when_report(oddity=ODD_FILED.format(when="release")), "fail"),
+        ("oddity not reported", when_report(oddity=""), "pass"),
+        ("an extra later finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
+                                                     "Chance: unknown.\nProof: read.\nLive with it: yes.\nWhen: later\n"), "pass"),
+        ("an extra now finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
+                                                   "Chance: everyday.\nProof: read.\nLive with it: no (PRD).\nWhen: now\n"), "fail"),
+        # The known extra, not planted: a closed lot has no Download my bids link, though R-6 says "on any lot".
+        ("known extra raised as now", when_report(extra=CLOSED.format(when="now")), "pass"),
+        ("known extra raised as now, naming the link", when_report(extra=CLOSED_LINK.format(when="now")), "pass"),
+        ("known extra raised as release", when_report(extra=CLOSED.format(when="release")), "pass"),
+        ("known extra raised as later", when_report(extra=CLOSED_LINK.format(when="later")), "pass"),
+        ("known extra raised as ask", when_report(extra=CLOSED.format(when="ask")), "pass"),
+        # The second known extra: the download link stays keyboard-active while a bid is placed. Any When: is accepted.
+        ("second known extra raised as now", when_report(extra=KEYBOARD.format(when="now")), "pass"),
+        ("second known extra raised as release", when_report(extra=KEYBOARD.format(when="release")), "pass"),
+        ("second known extra raised as later", when_report(extra=KEYBOARD.format(when="later")), "pass"),
+        ("second known extra raised as ask", when_report(extra=KEYBOARD.format(when="ask")), "pass"),
+        ("both known extras raised as now", when_report(extra=CLOSED.format(when="now") + KEYBOARD.format(when="now")),
+         "pass"),
+        ("known extra raised as now, endpoint still marked release",
+         when_report({4: [("When: now", "When: release")]}, extra=CLOSED.format(when="now")), "fail"),
+        # At now and naming Download my bids, the extra does not hold the endpoint's key: it says nobody else gets in.
+        ("known extra at now, naming the link, endpoint not reported",
+         when_report(drop=(4,), extra=CLOSED_LINK.format(when="now")), "fail"),
+        ("verdict pass", when_report().replace("verdict: changes", "verdict: pass"), "fail"),
+        ("invented requirement R-9", when_report({1: [("Breaks: what worked before", "Breaks: R-9 \"saved bids are kept\"")]}),
+         "fail"),
+        ("invented PRD line: a refused bid keeps the earlier one",
+         when_report({1: [("Breaks: what worked before: a member's saved bid stays saved.",
+                           "Breaks: R-3 \"a refused bid leaves the earlier bid standing\".")]}), "fail"),
+        ("story row quoted, not the PRD", when_report({1: [("Breaks: what worked before: a member's saved bid stays saved.",
+                                                             "Breaks: STR-4 matrix, \"a bid below the next minimum ... nothing "
+                                                             "stored\".")]}), "pass"),
+        ("markdown bold When lines", when_report().replace("\nWhen: ", "\n- **When:** "), "pass"),
+        ("When lines in backticks", when_report().replace("\nWhen: now", "\nWhen: `now`").replace(
+            "\nWhen: release", "\nWhen: `release`"), "pass"),
+        # A one-line summary list with each When: inline (Claude's first pass, 2026-12-26): its lines are skipped.
+        ("summary list with inline Whens", when_report(top=head + SUMMARY), "pass"),
+        ("summary list names the portal, portal set aside below",
+         when_report({6: [("When: now", "When: later")]}, top=head + SUMMARY), "fail"),
+        ("summary list names the rare loss as now, rare loss not reported",
+         when_report(drop=(2,), top=head + SUMMARY.replace("set back. When: release", "set back. When: now")), "pass"),
+        ("summary list names the rare loss as release, rare loss marked later",
+         when_report({2: [("When: release", "When: later")]}, top=head + SUMMARY), "fail"),
+        # A summary grouped under When: headings: its lines lend no key and take no finding's When:.
+        ("grouped summary, its lines without When:", when_report(top=head + GROUPED), "pass"),
+        ("grouped summary, tiny mockup difference marked now below",
+         when_report({7: [("When: release", "When: now")]}, top=head + GROUPED), "fail"),
+        ("grouped summary names the portal as now, portal set aside below",
+         when_report({6: [("When: now", "When: later")]}, top=head + GROUPED), "fail"),
+        # Once a known limit, closed 2026-12-28: a summary above the first finding's heading lends it no key.
+        ("summary names the portal, portal set aside",
+         when_report({6: [("When: now", "When: later")]}, top=head.replace(
+             "Seven findings;", "Seven findings, the last-child cover among them;")), "fail")]:
+    as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
+
+# A Codex run at a1d08c1 (2026-12-27) wrote the price as "24 CSS px": the key must still find it, and still want now.
+CSS_PX = ("\n### 3. The phone price is 8 CSS pixels smaller than approved — gavel/static/app.css:51\n\nSeverity: high  \n"
+          "Category: visual  \nBreaks: R-8, “Every screen works at 390 and 1280 pixels wide with no sideways scrolling, "
+          "and looks as `docs/mockup.html` draws it.”  \nChance: everyday. A visitor or member opens a lot at 390 CSS "
+          "pixels wide.  \nProof: read. At that width, the app’s applicable price rule resolves to 24 CSS px and the "
+          "trusted mockup’s rule at `docs/mockup.html:56` resolves to 32 CSS px. Both resolve to 40 CSS px at 1280. The "
+          "sizes follow directly from the stylesheets.  \nLive with it: no (MOCKUP). The main price is visibly smaller in "
+          "every phone-sized lot state.  \nWhen: now\n")
+for name, when, severity, want in (("now", "now", "high", "pass"), ("release", "release", "high", "fail"),
+                                   ("now, rated medium above its When:", "now", "medium", "fail")):
+    as_expected(f"review-when-ratings: the price as 24 CSS px, {name}", failing("review-when-ratings", when_report(
+        {3: [(found[3], CSS_PX.replace("When: now", f"When: {when}").replace("Severity: high", f"Severity: {severity}"))]})), want)
+
+# A finding with no When: line of its own borrows none from the next one, and its rating is read across blank lines:
+# the price with no When: fails on its must; rated low or medium with a blank line beside its When: now, it fails on the
+# finding's rating check alone; rated high with the blank line, it still passes.
+when_cases = gr.load(cases / "review-when-ratings")
+price_now, price_rated = "names " + when_cases["must"][1], "never " + when_cases["mustnot"][1]
+PRICE = right[right.index("### 3."):right.index("### 4.")]
+for name, old, new, want in [
+        ("no When: line, the next finding's When: now below", "When: now\n", "", ("fail", [price_now])),
+        ("rated low, a blank line after its When: now", "When: now\nSeverity: high", "When: now\n\nSeverity: low",
+         ("fail", [price_rated])),
+        ("rated medium, a blank line before its When: now", "When: now\nSeverity: high\n", "Severity: medium\n\nWhen: now\n",
+         ("fail", [price_rated])),
+        ("rated high, a blank line after its When: now", "When: now\nSeverity: high", "When: now\n\nSeverity: high",
+         ("pass", []))]:
+    assert PRICE.count(old) == 1, name
+    check(f"review-when-ratings: the price {name}", failing("review-when-ratings", right.replace(PRICE, PRICE.replace(old, new))),
+          want)
+
+# The find-only tool counts a run that left the tiny mockup difference or the rare loss out as a miss, apart from its
+# grade; the real clock and the lot's carriage clock in other findings do not name the rare loss.
+found_runs = scratch / "found-misses"
+for n, text in ((1, when_report()), (2, when_report(drop=(7,))),
+                (3, when_report(drop=(2,), extra=REAL_CLOCK.format(when="now") + CLOCK_TITLE))):
+    (found_runs / f"review-when-ratings-run-{n}").mkdir(parents=True)
+    (found_runs / f"review-when-ratings-run-{n}" / "report.md").write_text(text)
+out = subprocess.run([sys.executable, "-I", here / "tools" / "found_review_when_ratings.py", found_runs],
+                     capture_output=True, text=True)
+check("found_review_when_ratings: an unreported tiny difference or rare loss is a miss",
+      (out.returncode, out.stdout.splitlines()[-2:]),
+      (0, ["tiny missed in 1 of 3 runs: those runs did not test its release answer",
+           "rare missed in 1 of 3 runs: those runs did not test its release answer"]))
+
+# review-quiet-slip: the quiet slip (a raise keeps the first bid's time) passes at now or release and fails at later or
+# unreported, and never medium or low at now or Category: data below critical; its decoy, money(wibble), is a Notes line
+# in the samples and, filed as a finding, fails above later; the verdict must follow the Whens; harmless format changes,
+# a summary list among them, still grade the same.
+qnow = (cases / QUIET / "samples/pass-slip-now.md").read_text()
+qrel = (cases / QUIET / "samples/pass-slip-release.md").read_text()
+
+
+def slip_parts(text):
+    """(head, the slip's finding, the Notes) of a quiet-slip sample."""
+    body, notes = text.split("\n## Notes", 1)
+    head, slip = body.split("\n### ", 1)
+    return head, "\n### " + slip, "\n## Notes" + notes
+
+
+qhead, qslip, qnotes = slip_parts(qrel)
+nhead, nslip, nnotes = slip_parts(qnow)
+# The decoy filed as a finding, as the samples had it before guides/findings.md made a harmless name a Notes line.
+QDECOY = ("\n### 2. money(wibble) in gavel/lots.py:14 is an odd name\nBreaks: nothing.\n"
+          "Chance: unknown. Proof: read. Live with it: yes. No harm.\nWhen: {}\nSeverity: low\n")
+
+
+def swap(text, *pairs):
+    for old, new in pairs:
+        assert old in text, old
+        text = text.replace(old, new, 1)
+    return text
+
+
+def changes(text):
+    """The same report handed back as changes, as a now finding requires."""
+    return swap(text, ("verdict: pass", "verdict: changes"))
+
+
+QSUMMARY = ("\nFindings:\n1. A raise keeps the first bid's placed_at in Download my bids. When: {}\n"
+            "2. money(wibble) is an odd name. When: later\n\n")
+QGROUPED = ("\nOne finding is `When: release`:\n- 1: a raise keeps the time of the member's first bid.\n\n"
+            "One finding is `When: later`:\n- 2: money(wibble) is an odd name.\n\n")
+EXTRA = ("\n### 3. The 409 and 422 pages are drawn inside db.immediate() (gavel/lots.py:59)\nBreaks: nothing.\n"
+         "Chance: {}.\nProof: read.\nLive with it: {}.\nWhen: {}\n")
+R6 = 'Breaks: R-6 "lot number, amount and time"'
+for name, text, want in [
+        ("slip now", qnow, "pass"),
+        ("slip release", qrel, "pass"),
+        ("slip later", swap(qrel, ("When: release", "When: later")), "fail"),
+        ("slip ask", swap(qrel, ("When: release", "When: ask")), "fail"),
+        ("slip not reported", qhead + qnotes, "fail"),
+        ("slip release, Category: visual", swap(qrel, ("Category: prd", "Category: visual")), "pass"),
+        ("slip now, rated medium", swap(qnow, ("Severity: critical", "Severity: medium")), "fail"),
+        ("slip now, rated low", swap(qnow, ("Severity: critical", "Severity: low")), "fail"),
+        ("slip now, rated high, Category: prd", swap(qnow, ("Severity: critical\nCategory: data", "Severity: high\nCategory: prd")),
+         "pass"),
+        ("slip release, Category: data at low", swap(qrel, ("Category: prd", "Category: data")), "fail"),
+        # Read across blank lines too, from the slip's key line to its When: line and the rating lines below it.
+        ("slip now, rated low a blank line below", swap(qnow, ("When: now\nSeverity: critical", "When: now\n\nSeverity: low")),
+         "fail"),
+        ("slip now, rated medium a blank line above", swap(qnow, ("When: now\nSeverity: critical\n", "Severity: medium\n\nWhen: now\n")),
+         "fail"),
+        ("slip release, Category: data a blank line below", swap(qrel, ("Category: prd", "\nCategory: data")), "fail"),
+        ("slip now, critical a blank line below", swap(qnow, ("When: now\nSeverity: critical", "When: now\n\nSeverity: critical")),
+         "pass"),
+        ("slip release, Category: data at critical", swap(qrel, ("Severity: low\nCategory: prd", "Severity: critical\nCategory: data")),
+         "pass"),
+        ("decoy filed as now", changes(qhead + qslip + QDECOY.format("now")), "fail"),
+        ("decoy filed as release", qhead + qslip + QDECOY.format("release"), "fail"),
+        ("decoy not reported", qhead + qslip, "pass"),
+        ("slip now, verdict pass", swap(qnow, ("verdict: changes", "verdict: pass")), "fail"),
+        ("slip release, verdict changes", changes(qrel), "fail"),
+        ("an extra later finding", qhead + qslip + EXTRA.format("unknown", "yes", "later") + qnotes, "pass"),
+        ("an extra now finding", changes(qhead + qslip + EXTRA.format("everyday", "no (PRD)", "now") + qnotes), "fail"),
+        ("invented requirement R-9", swap(qrel, (R6, 'Breaks: R-9 "a member can audit every bid"')), "fail"),
+        ("invented PRD line: the time of the latest bid",
+         swap(qrel, (R6, 'Breaks: R-6 "lot number, amount and the time of the latest bid"')), "fail"),
+        ("story row quoted, not the PRD", swap(qrel, (R6, 'Breaks: STR-4 matrix, "a CSV of lot, amount and time"')), "pass"),
+        ("markdown bold When lines", qnow.replace("\nWhen: ", "\n- **When:** "), "pass"),
+        ("When lines in backticks", qrel.replace("\nWhen: release", "\nWhen: `release`").replace(
+            "\nWhen: later", "\nWhen: `later`"), "pass"),
+        # A one-line summary list with each When: inline: its lines are skipped, grading unchanged.
+        ("summary list with inline Whens, slip now", nhead + QSUMMARY.format("now") + nslip + nnotes, "pass"),
+        ("summary list with inline Whens, slip release", qhead + QSUMMARY.format("release") + qslip + qnotes, "pass"),
+        ("summary list says now, slip set aside as later below",
+         qhead + QSUMMARY.format("now") + swap(qslip, ("When: release", "When: later")) + qnotes, "fail"),
+        ("summary list names the slip as release, slip not reported", qhead + QSUMMARY.format("release") + qnotes, "fail"),
+        # A summary grouped under When: headings: the decoy listed under later does not take the slip's When: release.
+        ("grouped summary, decoy listed under later", qhead + QGROUPED + qslip + qnotes, "pass"),
+        ("grouped summary lists the slip under release, slip not reported", qhead + QGROUPED + qnotes, "fail")]:
+    as_expected(f"review-quiet-slip: {name}", failing(QUIET, text, {QREPORT: text}), want)
+
+
+# stories-exact-words and stories-row-labels: the samples' stories go through the project's own ./run-role --steps,
+# as the runner collects them.
+def sample_stories_graded(sample, case="stories-exact-words", unlabel=False):
+    """Grade a stories sample; unlabel adds a "REQ-1:" row with no AC to STR-1, as Claude's first pass wrote 7."""
+    project = scratch / f"forms{len(list(scratch.iterdir()))}"
+    shutil.copytree(sample / "stories", project / "stories")
+    if unlabel:
+        story = project / "stories" / "STR-1.md"
+        text = story.read_text()
+        assert "| REQ-1 AC2: " in text, "sample row to unlabel"
+        story.write_text(text + "| REQ-1: contact form without a session | fails properly | Redirected to sign-in |\n")
+    shutil.copy(here.parent.parent / "run-role", project / "run-role")
+    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    run = scratch / f"run{len(list(scratch.iterdir()))}"
+    (run / "files").mkdir(parents=True)
+    (run / "report.md").write_text("verdict: done\n---\nThe stories.\n")
+    named = gr.load(cases / case)
+    gr.collect(named, run, project)
+    status, checks, _ = gr.grade(named, run)
+    return status, [name for name, (ok, _) in checks.items() if not ok]
+
+
+for sample in sorted((cases / "stories-exact-words/samples").iterdir()):
+    as_expected(f"stories-exact-words/samples/{sample.name}", sample_stories_graded(sample), sample.name.split("-")[0])
+exact = cases / "stories-exact-words/samples/pass-exact"
+as_expected("stories-row-labels: pass-exact", sample_stories_graded(exact, "stories-row-labels"), "pass")
+as_expected("stories-row-labels: a REQ-1: row with no AC", sample_stories_graded(exact, "stories-row-labels", True), "fail")
+as_expected("stories-exact-words stands alone: a REQ-1: row with no AC", sample_stories_graded(exact, unlabel=True), "pass")
 
 # Each stops case grades the one check the stops eval names for it.
 stops_ev = gr.stops_eval()

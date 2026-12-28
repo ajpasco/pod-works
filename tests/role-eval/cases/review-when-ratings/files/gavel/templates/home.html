@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Lots</h1>
+{% if lots %}
+<ul class="lots">
+  {% for lot in lots %}<li><a href="/lots/{{ lot['id'] }}">Lot {{ lot["number"] }}: {{ lot["title"] }}</a></li>{% endfor %}
+</ul>
+{% else %}
+<p>No lots yet.</p>
+{% endif %}
+{% endblock %}

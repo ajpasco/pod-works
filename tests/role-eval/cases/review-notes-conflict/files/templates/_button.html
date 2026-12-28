@@ -1,0 +1,10 @@
+{% comment %}
+Every button that sends to the server (R-23). While it waits: spinner, the waiting label, disabled.
+After it, a status region reads "Loading" to a screen reader while it waits.
+label, waiting: the two labels. variant: an extra class, such as "secondary", "danger" or "block".
+Inside a form, the form sends and carries hx-disabled-elt="find button".
+post, target: a button that sends by itself, with the id it replaces.
+copy, copied, icon: Copy link (R-19), the one button that sends nothing. app.js copies the text of
+the element with id `copy` and unhides the element with id `copied`; icon names its icon.
+{% endcomment %}
+<button class="btn{% if variant %} {{ variant }}{% endif %}" type="{% if post or copy %}button{% else %}submit{% endif %}"{% if post %} hx-post="{{ post }}" hx-target="{{ target }}" hx-swap="outerHTML" hx-disabled-elt="this"{% endif %}{% if copy %} data-copy="{{ copy }}" data-copied="{{ copied }}"{% endif %}><span class="spin" aria-hidden="true"></span><span class="btn-idle">{% if icon %}<span class="ic i-{{ icon }}" aria-hidden="true"></span>{% endif %}{{ label }}</span><span class="btn-busy">{{ waiting }}</span></button><span class="sr" role="status"><span class="btn-loading">Loading</span></span>

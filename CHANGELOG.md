@@ -45,6 +45,116 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
+  now answer six questions from `guides/findings.md` for each finding: what it breaks, how likely it
+  is, the proof, whether you can live with it, when to fix it, and whether it could be wrong. Each
+  ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and holds the
+  release; `ask` waits for your answer, and the story doesn't merge until you give it; `later` goes on
+  the bug list. A finding where someone could see or change what isn't theirs, or where a saved
+  record or a payment could end up lost or wrong, is never `later`, and a test that will fail on a
+  fixed date, or has failed by chance more than once, is `now`. This replaces the 70% rule and the `Likely:`
+  percentages below. Every report also ends with a `Conflicts:` line, and a role given an
+  instruction that breaks a kit rule follows the rule. When you ask for something a rule forbids, the
+  orchestrator explains the change in under 150 plain words and waits for your own yes, never another
+  AI's (`guides/flows/process-change.md`). The spec check flags every decision from your files that
+  the spec changed, weakened or left out, even one it gives a reason for, and the tier stop asks you
+  which to keep. Stories copy the PRD's and the mockup's words exactly. Before writing code, the fix
+  role says why the fix is worth building and what it could make worse, and stops when that is worse
+  than the bug. In the role evals on Claude and Codex the reports got clearer, but the new wording
+  was not shown to catch more bugs. Six new role evals and one new stops eval point case,
+  `process-change-ask`, cover it; the fix and QA wording is not tested yet.
+- **Medium and low bugs never send work back; you pick which to fix at the end.** A finding rated
+  medium or low is never `now`: it is filed as `release` or `later`, and no role raises a rating to
+  get something fixed. Once the last batch has merged, the orchestrator shows you every open medium
+  and low bug as one plain list and fixes only the ones you choose, in one last batch
+  (`guides/findings.md`, `guides/flows/complete.md`). A bug you leave goes live with the app: your
+  answer is written into its file as `Founder's words:`, so it no longer holds the release. A bug
+  where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
+  is marked on that list and still holds the release until you answer for it by its ID. Each marked
+  bug gets `When: release` on `main`, so it holds the release too.
+- **Questions you put off come back.** At each batch stop the orchestrator brings back every review or
+  QA question you answered "later" since the last batch, with your own words from the log: fix it
+  now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).
+- **A bug fix is checked for the same mistake elsewhere.** The reviewer searches the whole app for
+  the cause the fix report names, says what it searched for, and reports each place that still has
+  it as a finding to fix now, whatever its rating, because the fix isn't finished. It is the one
+  exception to the rule that medium and low bugs wait on the list (`roles/review.md`,
+  `guides/findings.md`).
+- **A report that checks work has no word limit.** Review, batch review, QA and each `-check` role
+  give every finding in their report, those already fixed and the others, however long that makes
+  it. In review, batch review and QA, each has its `When:` line. Build, fix, prd, spec, stories and
+  release keep their 200 words (`AGENTS.md`).
+- **A story tests only the bugs this build fixes, and your decisions count as what a bug breaks.**
+  The stories role gives a test row to each `## Acceptance` bullet of a bug this build fixes, not of
+  every open bug (`roles/stories.md`). A finding can show what it breaks by quoting a decision of
+  yours, as well as a PRD line, a story or a mockup section (`guides/findings.md`).
+- **A yes covers only what was asked.** The orchestrator takes your yes as covering only what its
+  question asked, never something added afterwards or mentioned beside it (`guides/founder.md`).
+- **The cost shown counts role runs only.** At every stop the orchestrator says the `./cost` total
+  counts the kit's role runs, not your chat with it (`guides/founder.md`, `GUIDE.md`).
+- **Each check in `./run-role --findings` shows its report's date.** The "Newest checks" line gives
+  the date of each report it read, as in `spec check passed (report of 2026-11-30)`, so a check run
+  long ago looks old (`ci/findings.sh`).
+- **Breaking a decision you made is at least high.** When the app breaks something you decided
+  about it, in your own words or as an option you picked in the PRD or the spec, such as where data
+  is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
+  rated at least high. Approving a whole document doesn't make every line in it such a decision,
+  and a newer decision replaces an older one (`guides/findings.md`, `guides/defects.md`).
+- **Your own coding rules file is kept word for word.** If you give your own rules file for a
+  stack, the spec saves it exactly as you wrote it and changes a line only after your yes to that
+  line. Where the app needs something one of your rules doesn't allow, your file stays as it is and
+  `docs/spec.md` lists it under `## Exceptions to the founder's rules`: your rule quoted, then what
+  the app does instead and why. The spec check confirms your file is unchanged and each exception is
+  listed, and the tier stop asks you about each exception on its own (`guides/spec.md`,
+  `roles/spec-check.md`, `guides/flows/tier-stop.md`). Your file is judged by that check alone, and
+  an exception you approved and that is listed in the spec wins over the rule when work is reviewed
+  (`AGENTS.md`).
+- **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
+  drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
+  only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.
+  A wrong setting or deployment instruction is a bug when following it could fail a release, stop the
+  app or its payments, or keep users waiting. A test that fails by chance or can never fail, or a
+  missing or weak one that could hide a critical or high bug, is still filed, as `later`.
+- **A new requirement is in the PRD before any story uses it.** Mid-batch, a new or changed
+  requirement becomes a numbered criterion in `docs/prd.md` before a story uses it; a feature file
+  the PRD links may hold its detail, and the stories role reads it. A story's notes never change or
+  override the PRD, a kit rule or a severity. Any app may keep feature files, and the PRD check
+  confirms that everything you asked for since its last check is in the PRD, as a criterion, or in
+  the mockup, if it is about how the app looks.
+- **A tiny mockup difference waits for the release.** A difference from the mockup that none of the defect
+  guide's seven visual points covers, and that covers or misstates nothing you need, is low and no
+  longer sends the story back. It is filed for the release; before going live,
+  one story fixes them all, unless you keep the app's version of one, and then the mockup is
+  updated. Any other difference you would notice without the two side by side, such as a different
+  order, weight or colour, or text 2 pixels or more larger or smaller, is high and is fixed now.
+  When in doubt, it isn't tiny.
+- **A visual bug shows what is wrong in a picture.** For a medium or high visual bug, QA makes one
+  picture: the app beside the mockup with each difference marked and numbered, or the mockup alone
+  when the mockup itself is wrong, with made-up data only; for a low one, one marked screenshot
+  where it can, or none. The bug is filed at once and its picture committed beside it as
+  `stories/BUG-<n>.png`. A screenshot from you counts if it shows only made-up data; otherwise the
+  next QA run makes it, the batch's at the latest. Before the batch pull request opens,
+  `./ci/severity-check.sh` refuses an open medium or high visual bug with no picture, and any
+  picture that isn't a `.png` file tracked in the repository. Fixed bugs, and bugs filed before this
+  version, are left alone.
+- **A harmful bug stops the release until it is fixed or you let it through.** `./release prepare`
+  and `./release merge` read the bugs as they are on `main`, never from a copy on this computer, and
+  refuse, naming each, while an open bug is marked anything but `later`, a data or security bug is
+  marked `later`, or an older bug with no `When:` line is critical or high. A `When:` value that
+  isn't one of the four is named as such, and a `stories` folder that is a link, or gone after a
+  release had bugs, holds too, as does a bug list git cannot read. The only way past is your own
+  words in the bug's file, as `Founder's words: "<your exact words>" (YYYY-MM-DD)`, never an agent's
+  yes, reaching `main` in a pull request you merge. Each bug your words let through is named, and
+  quoted back to you before every release. Batch review asks you about any bug file that loses its
+  `When:` line, changes it to `later`, gains your words or is marked fixed with nothing in the batch
+  fixing it, and about a new bug filed with no `When:` line. At each batch stop you see every open
+  bug not marked `later` and choose which to fix, and answer every question batch review and QA
+  asked, before you merge.
+- **A locked test is never edited to add checks.** Write a new test instead. A whole new test in a
+  locked file, with no line removed or changed and nothing added inside an existing test, still needs
+  `Test-change:`, but with just the `Why:` line. It may go inside an existing group and bring its own
+  helpers; changing a helper other tests use is a test change. The review now checks that every added
+  line is in a whole new test or a new helper it brings.
 - **A warning from Bash after the report path no longer fails a detached role.** On macOS, Bash can
   print `child setpgid (...): Operation not permitted` after a run's last line. `./run-role --detach`
   took the last line of a role that ended before the launch saw it start as its report path, so the

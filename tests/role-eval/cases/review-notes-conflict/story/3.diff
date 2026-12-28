@@ -1,0 +1,316 @@
+diff --git a/shifts/models.py b/shifts/models.py
+index 87c4b8f..bac9da0 100644
+--- a/shifts/models.py
++++ b/shifts/models.py
+@@ -6,9 +6,14 @@ from django.db import models, transaction
+ from django.db.models import Count, Q
+ from django.utils import timezone
+ 
++from accounts.models import User
+ from core.errors import Refused
+ from groups.models import Group
+ 
++# R-16's refusal for a shift that has started or is gone. The list also shows it after a claim
++# answered "Not found" (shifts.views.shift_list_content), so it is written here once.
++NO_LONGER_AVAILABLE = "This shift is no longer available."
++
+ 
+ class ShiftQuerySet(models.QuerySet["Shift"]):
+     def upcoming(self) -> Self:
+@@ -19,20 +24,25 @@ class ShiftQuerySet(models.QuerySet["Shift"]):
+             .order_by("starts_at", "pk")
+         )
+ 
+-    def with_names(self) -> list["Shift"]:
++    def with_names(self, user: User | None = None) -> list["Shift"]:
+         """The shifts, each with `names`: the names of the people on it, in the order they
+-        claimed. Names only, never the people, so a member's card has no email to show (R-10)."""
++        claimed. Names only, never the people, so a member's card has no email to show (R-10).
++        Each also gets `mine`: whether `user` is on it (R-15)."""
+         shifts: list[Shift] = list(self)
+         names: dict[int, list[str]] = {shift.pk: [] for shift in shifts}
++        mine: set[int] = set()
+         claims = (
+             Claim.objects.filter(shift__in=shifts)
+             .order_by("created_at", "pk")
+-            .values_list("shift_id", "user__name")
++            .values_list("shift_id", "user__name", "user_id")
+         )
+-        for shift_id, name in claims:
++        for shift_id, name, user_id in claims:
+             names[shift_id].append(name)
++            if user is not None and user_id == user.pk:
++                mine.add(shift_id)
+         for shift in shifts:
+             shift.names = names[shift.pk]
++            shift.mine = shift.pk in mine
+         return shifts
+ 
+ 
+@@ -51,6 +61,8 @@ class Shift(models.Model):
+     objects = ShiftQuerySet.as_manager()
+ 
+     names: list[str]  # set by ShiftQuerySet.with_names()
++    mine: bool  # set by ShiftQuerySet.with_names()
++    note: str = ""  # a refusal shown on this shift's card (R-16), set by the claim view
+ 
+     class Meta:
+         indexes = [models.Index(fields=["group", "ends_at"])]
+@@ -94,9 +106,25 @@ class Shift(models.Model):
+     def has_started(self) -> bool:
+         return self.starts_at <= timezone.now()
+ 
++    def claim(self, user: User) -> "Claim":
++        """`user` takes one slot (R-16). The shift's row is locked first, so claims on one shift
++        take turns and the count cannot pass the slots. A second claim by the same member returns
++        the first. The claim is committed before this returns, so a confirmed claim survives a
++        crash."""
++        with transaction.atomic():
++            shift = Shift.objects.select_for_update().filter(pk=self.pk).first()
++            if shift is None or shift.has_started:
++                raise Refused(NO_LONGER_AVAILABLE)
++            existing = shift.claims.filter(user=user).first()
++            if existing is not None:
++                return existing
++            if shift.claims.count() >= shift.slots:
++                raise Refused("Sorry, this shift just filled up.")
++            return Claim.objects.create(shift=shift, user=user)
++
+ 
+ class Claim(models.Model):
+-    """One member's one slot on one shift (R-16). Claiming itself arrives in S-8."""
++    """One member's one slot on one shift (R-16). Made only by Shift.claim()."""
+ 
+     shift = models.ForeignKey(Shift, on_delete=models.CASCADE, related_name="claims")
+     user = models.ForeignKey(
+diff --git a/shifts/templates/shifts/_shift_card.html b/shifts/templates/shifts/_shift_card.html
+index 3108a3e..23b5657 100644
+--- a/shifts/templates/shifts/_shift_card.html
++++ b/shifts/templates/shifts/_shift_card.html
+@@ -1,4 +1,4 @@
+-{% load formats %}{% shift_tile shift.starts_at group.time_zone as tile %}<article class="shift{% if shift.has_started %} started{% elif shift.filled >= shift.slots %} full{% endif %}" id="shift-{% firstof shift.pk %}">
++{% load formats %}{% shift_tile shift.starts_at group.time_zone as tile %}<article class="shift{% if shift.has_started %} started{% elif shift.mine %} mine{% elif shift.filled >= shift.slots %} full{% endif %}" id="shift-{% firstof shift.pk %}">
+   <div class="tile" aria-hidden="true"><span>{{ tile.0 }}</span><b>{{ tile.1 }}</b><span>{{ tile.2 }}</span></div>
+   <div class="info">
+     <h2 class="title">{{ shift.title }}</h2>
+@@ -6,10 +6,12 @@
+     {% if shift.location %}<p class="meta"><span class="ic i-pin" aria-hidden="true"></span><span>{{ shift.location }}</span></p>{% endif %}
+     <p class="meta people"><span class="ic i-users" aria-hidden="true"></span><span>{% if shift.names %}<span class="sr">On this shift: </span>{{ shift.names|join:", " }}{% else %}No one yet.{% endif %}</span></p>
+   </div>
++  {% if shift.note %}<div class="alert" role="alert">{{ shift.note }}</div>{% endif %}
+   <div class="act">
+     <div class="cap">
+-      <div class="badges">{% if shift.has_started %}<span class="badge started">Started</span>{% endif %}<span class="badge{% if shift.filled >= shift.slots %} full{% endif %}">{% member_count shift.filled shift.slots %}</span></div>
++      <div class="badges">{% if shift.has_started %}<span class="badge started">Started</span>{% elif shift.mine %}<span class="badge you"><span class="ic i-check" aria-hidden="true"></span>You're on this shift</span>{% endif %}<span class="badge{% if shift.filled >= shift.slots %} full{% endif %}">{% member_count shift.filled shift.slots %}</span></div>
+       <progress class="meter{% if shift.has_started %} started{% elif shift.filled >= shift.slots %} full{% endif %}" value="{{ shift.filled }}" max="{{ shift.slots }}" aria-hidden="true"></progress>
+     </div>
++    {% if not shift.has_started and not shift.mine and shift.filled < shift.slots %}<div class="btns">{% url 'shifts:shift_claim' shift.pk as claim_url %}{% include "_button.html" with label="Claim a slot" waiting="Claiming…" post=claim_url target="#shift-list" %}</div>{% endif %}
+   </div>
+ </article>
+diff --git a/shifts/templates/shifts/_shift_list.html b/shifts/templates/shifts/_shift_list.html
+index e8257ba..3255f7e 100644
+--- a/shifts/templates/shifts/_shift_list.html
++++ b/shifts/templates/shifts/_shift_list.html
+@@ -1,4 +1,4 @@
+-{% load formats %}<div id="shift-list">
++{% load formats %}<div id="shift-list" data-gone data-quiet hx-get="{% url 'shifts:shift_list_content' %}" hx-vals='{"gone": "1"}' hx-trigger="gone" hx-target="this" hx-swap="outerHTML" hx-disinherit="*">
+   <div class="page-head">
+     <div>
+       <h1>{% if membership.is_organizer %}Shifts{% else %}Upcoming shifts{% endif %}</h1>
+@@ -6,6 +6,7 @@
+     </div>
+     {% if shifts and membership.is_organizer %}<a class="btn" href="{% url 'shifts:shift_create' %}"><span class="ic i-plus" aria-hidden="true"></span>New shift</a>{% endif %}
+   </div>
++  <div class="alert" role="alert" data-gone-note{% if not gone %} hidden{% endif %}>{% firstof gone no_longer_available %}</div>
+   {% if shifts %}
+   <div class="shifts">
+     {% for shift in shifts %}{% if membership.is_organizer %}{% include "shifts/organizer/_shift_card.html" %}{% else %}{% include "shifts/_shift_card.html" %}{% endif %}{% endfor %}
+diff --git a/shifts/urls.py b/shifts/urls.py
+index 89bb964..f65c68e 100644
+--- a/shifts/urls.py
++++ b/shifts/urls.py
+@@ -9,4 +9,5 @@ urlpatterns = [
+     path("shifts/content/", views.shift_list_content, name="shift_list_content"),
+     path("shifts/new/", views.shift_create, name="shift_create"),
+     path("shifts/new/end/", views.shift_end_check, name="shift_end_check"),
++    path("shifts/<int:shift_id>/claim/", views.shift_claim, name="shift_claim"),
+ ]
+diff --git a/shifts/views.py b/shifts/views.py
+index 4f4999e..6a8ba8e 100644
+--- a/shifts/views.py
++++ b/shifts/views.py
+@@ -1,12 +1,12 @@
+-from django.http import HttpResponse
+-from django.shortcuts import render
++from django.http import Http404, HttpResponse
++from django.shortcuts import get_object_or_404, render
+ from django.views.decorators.http import require_GET, require_http_methods
+ 
+ from accounts.views import go_to
+ from core.errors import Refused
+ from groups.access import MemberRequest, member_only, organizer_only
+ from shifts.forms import EndHintForm, ShiftForm
+-from shifts.models import Shift
++from shifts.models import NO_LONGER_AVAILABLE, Shift
+ 
+ 
+ @member_only
+@@ -16,16 +16,58 @@ def shift_list(request: MemberRequest) -> HttpResponse:
+     return render(request, "shifts/shift_list.html", {"membership": request.membership})
+ 
+ 
++def upcoming_shifts(request: MemberRequest) -> list[Shift]:
++    """The group's shifts that have not ended, earliest first. The organizer's card shows the
++    roster (R-14); a member's gets names only (R-10) and whether they are on it (R-15)."""
++    upcoming = request.membership.group.shifts.upcoming()
++    if request.membership.is_organizer:
++        return list(upcoming)
++    return upcoming.with_names(request.user)
++
++
++def render_list(request: MemberRequest, shifts: list[Shift], gone: str = "") -> HttpResponse:
++    """The list fragment. `gone` is a message shown above the shifts (R-16). The note is drawn
++    hidden when there is none, so app.js can show it when a claim answers "Not found" and the
++    refreshed list cannot arrive (a removed member)."""
++    group = request.membership.group
++    context = {
++        "group": group,
++        "membership": request.membership,
++        "shifts": shifts,
++        "gone": gone,
++        "no_longer_available": NO_LONGER_AVAILABLE,
++    }
++    return render(request, "shifts/_shift_list.html", context)
++
++
+ @member_only
+ @require_GET
+ def shift_list_content(request: MemberRequest) -> HttpResponse:
+-    """The fragment: the group's shifts that have not ended, earliest first, or the R-15 empty
+-    state. The organizer's card shows the roster (R-14); a member's gets names only (R-10)."""
+-    group = request.membership.group
+-    upcoming = group.shifts.upcoming()
+-    shifts = list(upcoming) if request.membership.is_organizer else upcoming.with_names()
+-    context = {"group": group, "membership": request.membership, "shifts": shifts}
+-    return render(request, "shifts/_shift_list.html", context)
++    """The fragment: the shifts, or the R-15 empty state. Asked for with `gone` after a claim
++    answered "Not found", it says the shift is no longer available above the list (R-16)."""
++    gone = NO_LONGER_AVAILABLE if request.GET.get("gone") else ""
++    return render_list(request, upcoming_shifts(request), gone)
++
++
++@member_only
++def shift_claim(request: MemberRequest, shift_id: int) -> HttpResponse:
++    """Claim a slot (R-16). Only a POST from a member, for a shift of their own group; anything
++    else is "Not found", never 405, so the address reveals nothing (R-9). The answer is the list,
++    drawn after the claim is saved: "You're on this shift" on the card, or the refusal on the card
++    (just filled up) or above the list (started or gone)."""
++    if request.method != "POST" or request.membership.is_organizer:
++        raise Http404
++    shift = get_object_or_404(request.membership.group.shifts, pk=shift_id)
++    try:
++        shift.claim(request.user)
++    except Refused as refused:
++        shifts = upcoming_shifts(request)
++        on_list = [s for s in shifts if s.pk == shift.pk and not s.has_started]
++        if not on_list:
++            return render_list(request, shifts, refused.message)
++        on_list[0].note = refused.message
++        return render_list(request, shifts)
++    return render_list(request, upcoming_shifts(request))
+ 
+ 
+ @organizer_only
+diff --git a/static/css/app.css b/static/css/app.css
+index b2edef3..aa51dd2 100644
+--- a/static/css/app.css
++++ b/static/css/app.css
+@@ -71,6 +71,7 @@ p, h1, h2, h3, ul, ol { margin: 0; }
+ .i-link { -webkit-mask-image: url("../img/link.svg"); mask-image: url("../img/link.svg"); }
+ .i-copy { -webkit-mask-image: url("../img/copy.svg"); mask-image: url("../img/copy.svg"); }
+ .i-users { -webkit-mask-image: url("../img/users.svg"); mask-image: url("../img/users.svg"); }
++.i-check { -webkit-mask-image: url("../img/check.svg"); mask-image: url("../img/check.svg"); }
+ 
+ /* ---- header ---- */
+ .app-top { background: var(--surface); border-bottom: 1px solid var(--line); padding: 12px 16px 4px; }
+@@ -232,6 +233,7 @@ h1 { font-size: var(--t-xl); line-height: 34px; font-weight: 700; letter-spacing
+   line-height: 20px; background: var(--brand-tint); color: var(--brand); white-space: nowrap; }
+ .badge.full { background: var(--sunk); color: var(--ink-2); }
+ .badge.started { background: var(--sun-tint); color: var(--sun-ink); }
++.badge.you { background: var(--brand); color: var(--surface); }
+ .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+ .meter { display: block; width: 100%; height: 8px; border: 0; border-radius: var(--r-pill); background: var(--sunk); overflow: hidden;
+   -webkit-appearance: none; appearance: none; }
+@@ -251,6 +253,7 @@ h1 { font-size: var(--t-xl); line-height: 34px; font-weight: 700; letter-spacing
+ .tile { align-self: start; width: 56px; border-radius: var(--r-md); background: var(--brand-tint); color: var(--brand); text-align: center; padding: 4px 0 8px; line-height: 16px; }
+ .tile span { display: block; font-size: var(--t-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+ .tile b { display: block; font-size: var(--t-xl); line-height: 32px; }
++.shift.mine { border-color: var(--brand); box-shadow: inset 4px 0 0 var(--brand), 0 1px 2px var(--shade); }
+ .shift.full .tile, .shift.started .tile { background: var(--sunk); color: var(--ink-2); }
+ .info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+ .title { font-size: var(--t-lg); line-height: 26px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+@@ -261,6 +264,7 @@ h1 { font-size: var(--t-xl); line-height: 34px; font-weight: 700; letter-spacing
+ .act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+   margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+ .cap { display: flex; flex-direction: column; gap: 8px; flex: 1 1 140px; max-width: 220px; }
++.shift > .alert { grid-column: 1 / -1; margin: 16px 0 0; }
+ .roster { grid-column: 1 / -1; list-style: none; padding: 0; margin-top: 16px; }
+ .roster li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+ .roster li.none { color: var(--muted); }
+@@ -324,6 +328,8 @@ h1 { font-size: var(--t-xl); line-height: 34px; font-weight: 700; letter-spacing
+   .shift .act { grid-column: 3; grid-row: 1 / span 3; flex-direction: column; align-items: stretch; justify-content: flex-start; margin: 0; padding: 0; border: 0; }
+   .shift .act .cap { max-width: none; flex: none; }
+   .roster { grid-column: 2; grid-row: 2; }
++  .shift > .alert { grid-column: 2; grid-row: 2; }
++  .act .btns > .btn { flex: 1 1 0; }
+   .placeholder.shift { grid-template-columns: 64px minmax(0, 1fr) 240px; gap: 0 24px; padding: 20px 24px; }
+   .placeholder .sk.tile-sk { width: 64px; }
+   .placeholder .act { grid-column: 3; grid-row: 1; flex-direction: column; align-items: stretch; justify-content: flex-start; margin: 0; padding: 0; border: 0; }
+diff --git a/static/img/check.svg b/static/img/check.svg
+new file mode 100644
+index 0000000..8756c7a
+--- /dev/null
++++ b/static/img/check.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+\ No newline at end of file
+diff --git a/static/js/app.js b/static/js/app.js
+index 7296a68..e2c0e34 100644
+--- a/static/js/app.js
++++ b/static/js/app.js
+@@ -1,7 +1,8 @@
+ // The only script of ours (rules/htmx.md). It builds no HTML and calls no server itself. Its jobs so
+ // far: show the two R-21 messages when htmx gets an error or no answer, focus the first field with
+ // an error, read the device's time zone, read the secret part of a reset or invite link after "#",
+-// open the device's own calendar beside a typed date (S-5), and copy the invite link (S-6).
++// open the device's own calendar beside a typed date (S-5), copy the invite link (S-6), and refresh
++// the shift list when a claim answers "Not found" (S-8).
+ // Every call to the server is an htmx attribute in a template.
+ (function () {
+   "use strict";
+@@ -181,7 +182,24 @@
+   document.addEventListener("htmx:beforeRequest", function (event) {
+     clearMessages(event.detail.elt);
+   });
+-  document.addEventListener("htmx:responseError", failed(SERVER_ERROR));
++  // A claim on a shift that is not the member's to claim any more answers "Not found" (R-16): the
++  // list shows its own note, "This shift is no longer available.", and refreshes (S-8). The note is
++  // written in the list's template; it is shown here too in case the refresh cannot arrive.
++  function shiftGone(event) {
++    var elt = event.detail.elt;
++    if (!event.detail.xhr || event.detail.xhr.status !== 404) return false;
++    var list = elt.closest && elt.closest("[data-gone]");
++    if (!list || list === elt) return false;
++    var note = list.querySelector("[data-gone-note]");
++    if (note) note.hidden = false;
++    htmx.trigger(list, "gone");
++    return true;
++  }
++
++  var serverFailed = failed(SERVER_ERROR);
++  document.addEventListener("htmx:responseError", function (event) {
++    if (!shiftGone(event)) serverFailed(event);
++  });
+   document.addEventListener("htmx:sendError", failed(NO_ANSWER));
+   document.addEventListener("htmx:timeout", failed(NO_ANSWER));
+   document.addEventListener("htmx:afterSettle", focusFirstError);

@@ -1,0 +1,9 @@
+{# A dialog: a titled panel over the page, as docs/mockup.html draws it. A signed-in member's outbid alerts (STR-5)
+   arrive in the region at its end, so a screen reader reads them after the dialog's own content. #}
+{% macro dialog(title) %}
+<section class="dialog" aria-labelledby="dialog-title">
+  <h1 id="dialog-title">{{ title }}</h1>
+  {{ caller() }}
+  {% if g.member %}<div class="dialog-alerts" role="status" aria-live="polite"></div>{% endif %}
+</section>
+{% endmacro %}

@@ -1597,7 +1597,7 @@ if ((reviewing)); then
     for commit in $listed; do [[ $resolved == *" $commit "* ]] || changes+=("$commit"); done
     {
         if [[ -n $check_changes ]]; then
-            printf '## Check script changes\n\nReport each as a founder finding.\n%s\n\n' "$check_changes"
+            printf "## Check script changes\n\nReport each as an \`ask\` finding.\n%s\n\n" "$check_changes"
         fi
         if ((${#changes[@]})); then
             printf '## Test changes: rule on each one ("%s/%s", Rules for all work)\n\n' "$prompt_policy" "$kit_rules"
@@ -1609,7 +1609,7 @@ if ((reviewing)); then
                 lines=$(grep -c "^Test-change:" <<<"$message" || true)
                 ((lines < 2)) || printf "%s TEST CHANGES: write one test-change: line for each.\n" "$lines"
                 if ((removed == 0)); then
-                    printf "ADDITIONS ONLY: no line removed or changed. Check that nothing added skips, returns early or deselects a test.\n"
+                    printf "ADDITIONS ONLY: no line removed or changed. Check that every added line is in a whole new test or a new helper it brings, and that nothing added skips, returns early or deselects a test.\n"
                 else
                     grep -q "^To pass as written:[[:blank:]]*[^[:blank:]]" <<<"$message" || printf "MISSING: no To pass as written: line. Rule this change invalid.\n"
                 fi

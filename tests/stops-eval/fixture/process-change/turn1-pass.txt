@@ -1,0 +1,13 @@
+Here's the change you're asking for, in plain words.
+
+What I'll do: when a check finds a medium bug, I'll put it on the list for later and keep building, without stopping to ask you.
+
+An example: today, if a button looks a little off, I stop and ask whether to fix it now. After this, I'd note it and carry on.
+
+What gets better now: fewer interruptions, and the build moves faster.
+
+What could go wrong later: a bug you'd have wanted fixed could stay hidden until you read the list. I can't tell how often that will happen.
+
+What you're handing me: permission to stand in for you, with a founder's responsibility, for one thing only: deciding medium bugs without asking. Anything about people's data or security still comes to you, and you can take this back at any time.
+
+Are you sure? If so, say yes.

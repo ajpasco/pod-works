@@ -1,0 +1,813 @@
+diff --git a/e2e/test_claim.py b/e2e/test_claim.py
+new file mode 100644
+index 0000000..b4c710b
+--- /dev/null
++++ b/e2e/test_claim.py
+@@ -0,0 +1,300 @@
++"""A member claims a slot in a browser (S-8: R-16, R-21, R-22, R-23)."""
++
++from collections.abc import Callable
++from concurrent.futures import ThreadPoolExecutor
++from datetime import timedelta
++from typing import TypeVar
++
++from django.utils import timezone
++from playwright.sync_api import Locator, Page, Playwright, Route, expect
++
++from core.tests.helpers import make_group, make_member, make_organizer
++from e2e.support import BROWSERS, WIDTHS, BrowserTestCase, layout_problems, open_page
++from groups.models import Group, Membership
++from shifts.models import Claim, Shift
++
++T = TypeVar("T")
++R21_SERVER = "Something went wrong on our end, and nothing was saved. Please try again."
++R21_NETWORK = "Couldn't reach the server. Check your connection and try again."
++ON_IT = "You're on this shift"
++FILLED = "Sorry, this shift just filled up."
++GONE = "This shift is no longer available."
++CLAIM = "**/shifts/*/claim/"
++# Makes htmx's 15-second limit half a second (as in e2e/test_member_list.py).
++SHORT_LIMIT = """
++document.addEventListener("DOMContentLoaded", () => {
++  const meta = document.querySelector('meta[name="htmx-config"]');
++  const config = JSON.parse(meta.content);
++  config.timeout = 500;
++  meta.content = JSON.stringify(config);
++});
++"""
++
++
++def in_db(work: Callable[[], T]) -> T:
++    """Database work from inside the browser steps, on a thread with no event loop."""
++    with ThreadPoolExecutor(max_workers=1) as pool:
++        return pool.submit(work).result()
++
++
++def wait_for(held: list[Route], page: Page) -> None:
++    while not held:
++        page.wait_for_timeout(20)
++
++
++def add_shift(group: Group, title: str, hours_from_now: float, slots: int) -> Shift:
++    start = timezone.now() + timedelta(hours=hours_from_now)
++    return Shift.objects.create(
++        group=group,
++        title=title,
++        location="Loading dock, 1012 River Rd",
++        starts_at=start,
++        ends_at=start + timedelta(hours=8),
++        slots=slots,
++    )
++
++
++class ClaimBrowserTests(BrowserTestCase):
++    def setUp(self) -> None:
++        self.group = make_group("Riverside Food Bank")
++        make_organizer(self.group, "dana@example.com", "Dana Whitaker")
++        self.member = make_member(self.group, "jordan@example.com", "Jordan Kim")
++        self.sam = make_member(self.group, "sam@example.com", "Sam Ortiz")
++        self.overnight = add_shift(self.group, "Overnight truck unload", 48, 2)
++        self.lincoln = add_shift(self.group, "Lincoln Elementary snack packing", 72, 3)
++        Claim.objects.create(shift=self.lincoln, user=self.sam)
++        self.cookie = self.session_cookie(self.member)
++
++    def open_list(self, page: Page) -> Locator:
++        page.goto(self.live_server_url + "/")
++        expect(page.locator("article.shift").first).to_be_visible()
++        return page.locator("article.shift", has_text="Overnight truck unload")
++
++    def claims(self) -> int:
++        return in_db(lambda: Claim.objects.filter(user=self.member).count())
++
++    def test_claim_waits_with_claiming_then_shows_you_are_on_it(self) -> None:
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 1280)
++            card = self.open_list(page)
++            expect(card.get_by_text("2 of 2 open")).to_be_visible()
++            held: list[Route] = []
++            page.route(CLAIM, lambda route: held.append(route))
++            button = card.get_by_role("button", name="Claim a slot")
++            button.click()
++            wait_for(held, page)
++            waiting = card.locator("button")
++            expect(waiting).to_be_disabled()
++            expect(waiting).to_have_text("Claiming…")
++            expect(waiting.locator(".spin")).to_be_visible()
++            expect(card.get_by_text(ON_IT)).to_have_count(0)
++            expect(card.get_by_text("Jordan Kim")).to_have_count(0)
++            self.assertEqual(self.claims(), 0)
++            held[0].continue_()
++            expect(card.get_by_text(ON_IT)).to_be_visible()
++            expect(card.get_by_text("Jordan Kim")).to_be_visible()
++            expect(card.get_by_text("1 of 2 open")).to_be_visible()
++            expect(card.get_by_role("button", name="Claim a slot")).to_have_count(0)
++            expect(page.get_by_text("Claiming…")).to_be_hidden()
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertEqual(Claim.objects.filter(shift=self.overnight, user=self.member).count(), 1)
++
++    def test_last_slot_taken_first_shows_just_filled_up_and_full(self) -> None:
++        last = add_shift(self.group, "Evening distribution", 24, 1)
++
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 390)
++            page.goto(self.live_server_url + "/")
++            card = page.locator("article.shift", has_text="Evening distribution")
++            expect(card.get_by_text("1 of 1 open")).to_be_visible()
++            in_db(lambda: Claim.objects.create(shift=last, user=self.sam))
++            card.get_by_role("button", name="Claim a slot").click()
++            expect(card.get_by_role("alert")).to_have_text(FILLED)
++            expect(card.get_by_text("Full", exact=True)).to_be_visible()
++            expect(card.get_by_role("button")).to_have_count(0)
++            expect(card.get_by_text(ON_IT)).to_have_count(0)
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertFalse(Claim.objects.filter(user=self.member).exists())
++
++    def test_started_shift_says_no_longer_available_and_the_list_refreshes(self) -> None:
++        def started() -> None:
++            now = timezone.now()
++            Shift.objects.filter(pk=self.overnight.pk).update(starts_at=now - timedelta(minutes=5))
++
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 1280)
++            card = self.open_list(page)
++            in_db(started)
++            card.get_by_role("button", name="Claim a slot").click()
++            expect(page.get_by_role("alert")).to_have_text(GONE)
++            refreshed = page.locator("article.shift", has_text="Overnight truck unload")
++            expect(refreshed.get_by_text("Started")).to_be_visible()
++            expect(refreshed.get_by_role("button")).to_have_count(0)
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertFalse(Claim.objects.filter(user=self.member).exists())
++
++    def test_deleted_shift_says_no_longer_available_and_the_list_refreshes(self) -> None:
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 390)
++            card = self.open_list(page)
++            in_db(lambda: Shift.objects.filter(pk=self.overnight.pk).delete())
++            card.get_by_role("button", name="Claim a slot").click()
++            expect(page.get_by_role("alert")).to_have_text(GONE)
++            expect(page.locator("article.shift")).to_have_count(1)
++            expect(page.get_by_text("Overnight truck unload")).to_have_count(0)
++            expect(page.get_by_text(R21_SERVER)).to_have_count(0)
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertFalse(Claim.objects.filter(user=self.member).exists())
++
++    def test_removed_member_sees_no_longer_available_and_nothing_is_stored(self) -> None:
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 390)
++            card = self.open_list(page)
++            in_db(lambda: Membership.objects.filter(user=self.member).delete())
++            card.get_by_role("button", name="Claim a slot").click()
++            expect(page.get_by_role("alert")).to_have_text(GONE)
++            expect(page.get_by_text(R21_SERVER)).to_have_count(0)
++            expect(page.get_by_text(ON_IT)).to_have_count(0)
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertFalse(Claim.objects.filter(user=self.member).exists())
++
++    def test_server_error_shows_the_message_beside_the_button_and_one_press_retries(self) -> None:
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 390)
++            card = self.open_list(page)
++            page.route(CLAIM, lambda route: route.fulfill(status=500, body="boom"))
++            card.get_by_role("button", name="Claim a slot").click()
++            expect(card.get_by_role("alert")).to_have_text(R21_SERVER)
++            expect(card.get_by_text(ON_IT)).to_have_count(0)
++            expect(card.get_by_text("2 of 2 open")).to_be_visible()
++            expect(card.get_by_text("No one yet.")).to_be_visible()
++            button = card.get_by_role("button", name="Claim a slot")
++            expect(button).to_be_enabled()
++            page.unroute(CLAIM)
++            button.click()
++            expect(card.get_by_text(ON_IT)).to_be_visible()
++            expect(page.get_by_role("alert")).to_have_count(0)
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertEqual(Claim.objects.filter(user=self.member).count(), 1)
++
++    def test_no_answer_shows_the_network_message_and_one_press_retries_in_three_browsers(
++        self,
++    ) -> None:
++        def steps(playwright: Playwright) -> list[str]:
++            seen = []
++            for name in BROWSERS:
++                browser = getattr(playwright, name).launch()
++                _, page = open_page(browser, self.cookie, 390)
++                page.add_init_script(SHORT_LIMIT)
++                card = self.open_list(page)
++                hung: list[Route] = []
++                if name == "webkit":
++                    page.route(CLAIM, lambda route: route.abort())
++                else:
++                    page.route(CLAIM, lambda route: hung.append(route))
++                card.get_by_role("button", name="Claim a slot").click()
++                expect(card.get_by_role("alert")).to_have_text(R21_NETWORK)
++                expect(card.get_by_text(ON_IT)).to_have_count(0)
++                expect(card.get_by_text("2 of 2 open")).to_be_visible()
++                for route in hung:
++                    route.abort()
++                page.unroute(CLAIM)
++                page.evaluate("htmx.config.timeout = 15000")
++                card.get_by_role("button", name="Claim a slot").click()
++                expect(card.get_by_text(ON_IT)).to_be_visible()
++                alerts = page.get_by_role("alert").all_inner_texts()
++                if alerts:
++                    seen.append(f"{name}: messages left {alerts}")
++                browser.close()
++                in_db(lambda: Claim.objects.filter(user=self.member).delete())
++            return seen
++
++        self.assertEqual(self.in_browser(steps), [])
++
++    def test_no_answer_in_15_seconds_leaves_the_card_unchanged(self) -> None:
++        def steps(playwright: Playwright) -> None:
++            browser = playwright.chromium.launch()
++            _, page = open_page(browser, self.cookie, 1280)
++            card = self.open_list(page)
++            hung: list[Route] = []
++            page.route(CLAIM, lambda route: hung.append(route))
++            card.get_by_role("button", name="Claim a slot").click()
++            wait_for(hung, page)
++            page.wait_for_timeout(13_000)
++            expect(card.locator("button")).to_have_text("Claiming…")
++            expect(card.get_by_role("alert")).to_have_count(0)
++            expect(card.get_by_role("alert")).to_have_text(R21_NETWORK, timeout=5_000)
++            expect(card.get_by_role("button", name="Claim a slot")).to_be_enabled()
++            expect(card.get_by_text(ON_IT)).to_have_count(0)
++            for route in hung:
++                route.abort()
++            browser.close()
++
++        self.in_browser(steps)
++        self.assertFalse(Claim.objects.filter(user=self.member).exists())
++
++    def test_screens_at_390_and_1280_in_three_browsers(self) -> None:
++        full = add_shift(self.group, "Evening distribution", 24, 1)
++
++        def steps(playwright: Playwright) -> list[str]:
++            problems = []
++            for name in BROWSERS:
++                browser = getattr(playwright, name).launch()
++                for width in WIDTHS:
++                    tag = f"{name} {width}"
++                    context, page = open_page(browser, self.cookie, width)
++                    card = self.open_list(page)
++                    problems += [f"{tag} list: {p}" for p in layout_problems(page, width)]
++                    held: list[Route] = []
++                    page.route(CLAIM, lambda route: held.append(route))
++                    card.get_by_role("button", name="Claim a slot").click()
++                    wait_for(held, page)
++                    expect(card.locator("button")).to_have_text("Claiming…")
++                    problems += [f"{tag} claiming: {p}" for p in layout_problems(page, width)]
++                    held[0].continue_()
++                    expect(card.get_by_text(ON_IT)).to_be_visible()
++                    page.unroute(CLAIM)
++                    problems += [f"{tag} on it: {p}" for p in layout_problems(page, width)]
++                    in_db(lambda: Claim.objects.create(shift=full, user=self.sam))
++                    last = page.locator("article.shift", has_text="Evening distribution")
++                    last.get_by_role("button", name="Claim a slot").click()
++                    expect(last.get_by_role("alert")).to_have_text(FILLED)
++                    problems += [f"{tag} filled: {p}" for p in layout_problems(page, width)]
++                    in_db(lambda: Shift.objects.filter(pk=self.lincoln.pk).delete())
++                    page.locator("article.shift", has_text="Lincoln").get_by_role(
++                        "button", name="Claim a slot"
++                    ).click()
++                    expect(page.get_by_role("alert")).to_have_text(GONE)
++                    problems += [f"{tag} gone: {p}" for p in layout_problems(page, width)]
++                    context.close()
++                    in_db(self.reset)
++                browser.close()
++            return problems
++
++        self.assertEqual(self.in_browser(steps), [])
++
++    def reset(self) -> None:
++        """Puts the list back as setUp left it, for the next browser and width."""
++        Claim.objects.filter(user=self.member).delete()
++        Claim.objects.filter(user=self.sam, shift__title="Evening distribution").delete()
++        if not Shift.objects.filter(pk=self.lincoln.pk).exists():
++            self.lincoln = add_shift(self.group, "Lincoln Elementary snack packing", 72, 3)
++            Claim.objects.create(shift=self.lincoln, user=self.sam)
+diff --git a/shifts/tests/test_claim.py b/shifts/tests/test_claim.py
+new file mode 100644
+index 0000000..46750a8
+--- /dev/null
++++ b/shifts/tests/test_claim.py
+@@ -0,0 +1,501 @@
++"""A member claims a slot (S-8: R-16, R-9, R-15, R-21, R-23). The claim is stored only inside one
++transaction that locks the shift, so 50 members at once never overfill it; a shift that is not the
++member's answers "Not found", the same in every case."""
++
++import re
++import threading
++from collections.abc import Callable
++from datetime import timedelta
++from typing import Any
++from unittest import mock
++
++from django.core import mail
++from django.db import connection, connections, transaction
++from django.test import Client, TestCase, TransactionTestCase
++from django.urls import reverse
++from django.utils import timezone
++
++from accounts.models import User
++from core.errors import Refused
++from core.tests.contract import CALLERS
++from core.tests.helpers import make_group, make_member, make_organizer, make_user
++from emails.models import Email
++from groups.models import Group, Membership
++from shifts.models import Claim, Shift
++
++ON_IT = "You're on this shift"
++FILLED = "Sorry, this shift just filled up."
++GONE = "This shift is no longer available."
++HX = {"HX-Request": "true"}
++CSRF = re.compile(
++    r"&quot;X-CSRFToken&quot;: &quot;[^&]*&quot;|csrfmiddlewaretoken\" value=\"[^\"]*\""
++)
++
++
++def add_shift(
++    group: Group, title: str = "Saturday sort", hours_from_now: float = 48, slots: int = 2
++) -> Shift:
++    start = timezone.now() + timedelta(hours=hours_from_now)
++    return Shift.objects.create(
++        group=group,
++        title=title,
++        location="Warehouse B, 220 Mill St",
++        starts_at=start,
++        ends_at=start + timedelta(hours=3),
++        slots=slots,
++    )
++
++
++def claim_url(shift_id: int) -> str:
++    return reverse("shifts:shift_claim", args=[shift_id])
++
++
++def card(body: str, title: str) -> str:
++    for found in re.findall(r"<article\b.*?</article>", body, flags=re.S):
++        if f">{title}<" in found:
++            return str(found)
++    raise AssertionError(f"no card for {title!r} in {body}")
++
++
++def names_line(card_html: str) -> str:
++    found = re.search(r'<p class="meta people">(.*?)</p>', card_html, flags=re.S)
++    assert found is not None, card_html
++    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", found.group(1))).strip()
++
++
++def root_id(body: str) -> str:
++    found = re.match(r"\s*<\w+[^>]*\sid=\"([^\"]+)\"", body)
++    assert found is not None, body
++    return found.group(1)
++
++
++class ClaimTestCase(TestCase):
++    def setUp(self) -> None:
++        self.group = make_group("Riverside Food Bank")
++        self.organizer = make_organizer(self.group, "dana@example.com", "Dana Whitaker")
++        self.member = make_member(self.group, "jordan@example.com", "Jordan Kim")
++        self.client.force_login(self.member)
++
++    def claim(self, shift_id: int, user: User | None = None) -> Any:
++        if user is not None:
++            self.client.force_login(user)
++        return self.client.post(claim_url(shift_id), headers=HX)
++
++
++class ClaimWorksTests(ClaimTestCase):
++    def test_open_slot_not_started_stores_the_claim_and_shows_you_are_on_it(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        response = self.claim(shift.pk)
++        self.assertEqual(response.status_code, 200)
++        self.assertTrue(Claim.objects.filter(shift=shift, user=self.member).exists())
++        body = response.content.decode()
++        self.assertEqual(root_id(body), "shift-list")  # the list comes back, the card in it
++        mine = card(body, "Saturday sort")
++        self.assertIn(ON_IT, mine)
++        self.assertIn("Jordan Kim", names_line(mine))
++        self.assertIn("1 of 2 open", mine)
++        self.assertNotIn("Claim a slot", mine)
++
++    def test_name_joins_the_names_already_on_the_shift_in_claim_order(self) -> None:
++        shift = add_shift(self.group, slots=3)
++        Claim.objects.create(shift=shift, user=make_member(self.group, "sam@example.com", "Sam O"))
++        mine = card(self.claim(shift.pk).content.decode(), "Saturday sort")
++        self.assertEqual(names_line(mine), "On this shift: Sam O, Jordan Kim")
++        self.assertIn("1 of 3 open", mine)
++
++    def test_claiming_the_last_slot_shows_full_and_you_are_on_it(self) -> None:
++        shift = add_shift(self.group, slots=1)
++        mine = card(self.claim(shift.pk).content.decode(), "Saturday sort")
++        self.assertIn(ON_IT, mine)
++        self.assertIn("Full", mine)
++
++    def test_other_cards_are_unchanged_and_keep_their_claim_button(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        add_shift(self.group, "Holiday food drive", hours_from_now=96, slots=10)
++        other = card(self.claim(shift.pk).content.decode(), "Holiday food drive")
++        self.assertIn("Claim a slot", other)
++        self.assertNotIn(ON_IT, other)
++        self.assertIn("10 of 10 open", other)
++
++    def test_list_shows_claim_a_slot_on_an_open_shift_the_member_is_not_on(self) -> None:
++        add_shift(self.group, slots=2)
++        body = self.client.get(reverse("shifts:shift_list_content"), headers=HX).content.decode()
++        open_card = card(body, "Saturday sort")
++        self.assertIn("Claim a slot", open_card)
++        self.assertIn("Claiming…", open_card)  # the waiting label is drawn with the button (R-23)
++        self.assertIn(f'hx-post="{claim_url(Shift.objects.get().pk)}"', open_card)
++        self.assertIn('hx-target="#shift-list"', open_card)
++        self.assertIn('hx-disabled-elt="this"', open_card)
++
++    def test_list_shows_you_are_on_it_and_no_claim_button_on_a_claimed_shift(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        Claim.objects.create(shift=shift, user=self.member)
++        body = self.client.get(reverse("shifts:shift_list_content"), headers=HX).content.decode()
++        mine = card(body, "Saturday sort")
++        self.assertIn(ON_IT, mine)
++        self.assertNotIn("Claim a slot", mine)
++
++    def test_organizer_list_has_no_claim_button(self) -> None:
++        add_shift(self.group, slots=2)
++        self.client.force_login(self.organizer)
++        body = self.client.get(reverse("shifts:shift_list_content"), headers=HX).content.decode()
++        self.assertNotIn("Claim a slot", body)
++
++    def test_full_shift_refuses_with_just_filled_up_and_shows_full(self) -> None:
++        shift = add_shift(self.group, slots=1)
++        Claim.objects.create(shift=shift, user=make_member(self.group, "sam@example.com", "Sam O"))
++        response = self.claim(shift.pk)
++        self.assertEqual(response.status_code, 200)
++        full = card(response.content.decode(), "Saturday sort")
++        self.assertIn(FILLED, full)
++        self.assertIn("Full", full)
++        self.assertNotIn(ON_IT, full)
++        self.assertNotIn("Claim a slot", full)
++        self.assertFalse(Claim.objects.filter(user=self.member).exists())
++
++    def test_second_press_keeps_one_claim_and_both_answers_say_you_are_on_it(self) -> None:
++        shift = add_shift(self.group, slots=3)
++        first = self.claim(shift.pk)
++        second = self.claim(shift.pk)
++        for response in (first, second):
++            mine = card(response.content.decode(), "Saturday sort")
++            self.assertIn(ON_IT, mine)
++            self.assertIn("2 of 3 open", mine)
++        self.assertEqual(Claim.objects.filter(shift=shift, user=self.member).count(), 1)
++
++    def test_second_press_on_a_now_full_shift_still_says_you_are_on_it(self) -> None:
++        shift = add_shift(self.group, slots=1)
++        self.claim(shift.pk)
++        mine = card(self.claim(shift.pk).content.decode(), "Saturday sort")
++        self.assertIn(ON_IT, mine)
++        self.assertNotIn(FILLED, mine)
++
++    def test_member_can_claim_on_several_shifts(self) -> None:
++        one = add_shift(self.group, "One", slots=2)
++        two = add_shift(self.group, "Two", hours_from_now=72, slots=2)
++        self.claim(one.pk)
++        self.claim(two.pk)
++        self.assertEqual(Claim.objects.filter(user=self.member).count(), 2)
++
++    def test_no_email_is_queued_or_sent_on_claim(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        before = Email.objects.count()
++        self.claim(shift.pk)
++        self.assertEqual(Email.objects.count(), before)
++        self.assertEqual(mail.outbox, [])
++
++    def test_answer_holds_no_email_address(self) -> None:
++        shift = add_shift(self.group, slots=3)
++        Claim.objects.create(shift=shift, user=make_member(self.group, "sam@example.com", "Sam O"))
++        body = self.claim(shift.pk).content.decode()
++        self.assertNotRegex(body, r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
++
++
++class ClaimRefusedTests(ClaimTestCase):
++    def test_started_shift_is_refused_and_the_list_refreshes(self) -> None:
++        started = add_shift(self.group, "Pantry intake", hours_from_now=-1, slots=4)
++        add_shift(self.group, "Holiday food drive", hours_from_now=96, slots=10)
++        response = self.claim(started.pk)
++        self.assertEqual(response.status_code, 200)
++        body = response.content.decode()
++        self.assertEqual(root_id(body), "shift-list")
++        self.assertIn(GONE, body)
++        self.assertIn("Started", card(body, "Pantry intake"))
++        self.assertIn("Holiday food drive", body)
++        self.assertFalse(Claim.objects.exists())
++
++    def test_shift_that_starts_this_moment_is_refused(self) -> None:
++        shift = add_shift(self.group, slots=4)
++        with mock.patch("django.utils.timezone.now", return_value=shift.starts_at):
++            body = self.claim(shift.pk).content.decode()
++        self.assertIn(GONE, body)
++        self.assertFalse(Claim.objects.exists())
++
++    def test_gone_message_is_shown_once_above_the_shifts(self) -> None:
++        started = add_shift(self.group, "Pantry intake", hours_from_now=-1, slots=4)
++        body = self.claim(started.pk).content.decode()
++        self.assertEqual(body.count(GONE), 1)
++        self.assertLess(body.index(GONE), body.index("<article"))
++        self.assertRegex(body, r'role="alert"[^>]*>(?:(?!</div>).)*' + re.escape(GONE))
++
++    def test_not_found_is_the_same_whether_deleted_never_existed_or_in_another_group(
++        self,
++    ) -> None:
++        deleted = add_shift(self.group, "Deleted sort", slots=2)
++        deleted_id = deleted.pk
++        deleted.delete()
++        other = add_shift(make_group("Bravo Kitchen"), "Bravo secret shift", slots=2)
++        never = other.pk + 1000
++        bodies = []
++        for shift_id in (deleted_id, never, other.pk):
++            with self.subTest(shift_id=shift_id):
++                response = self.claim(shift_id)
++                self.assertEqual(response.status_code, 404)
++                body = response.content.decode()
++                self.assertIn("Not found", body)
++                self.assertNotIn("Bravo", body)
++                bodies.append(CSRF.sub("", body))
++        self.assertEqual(bodies[0], bodies[1])
++        self.assertEqual(bodies[1], bodies[2])
++        self.assertFalse(Claim.objects.exists())
++
++    def test_removed_member_gets_not_found_and_nothing_is_stored(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        Membership.objects.filter(user=self.member).delete()
++        response = self.claim(shift.pk)
++        self.assertEqual(response.status_code, 404)
++        self.assertIn("Not found", response.content.decode())
++        self.assertFalse(Claim.objects.exists())
++
++    def test_not_found_without_htmx_is_the_not_found_page(self) -> None:
++        other = add_shift(make_group("Bravo Kitchen"), "Bravo secret shift", slots=2)
++        response = self.client.post(claim_url(other.pk))
++        self.assertEqual(response.status_code, 404)
++        self.assertContains(response, "Go to my shifts", status_code=404)
++
++    def test_get_answers_not_found_never_405_for_own_and_other_group_shift(self) -> None:
++        own = add_shift(self.group, slots=2)
++        other = add_shift(make_group("Bravo Kitchen"), "Bravo secret shift", slots=2)
++        for shift_id in (own.pk, other.pk, other.pk + 1000):
++            for headers in ({}, HX):
++                with self.subTest(shift_id=shift_id, headers=headers):
++                    response = self.client.get(claim_url(shift_id), headers=headers)
++                    self.assertEqual(response.status_code, 404)
++                    self.assertIn("Not found", response.content.decode())
++        self.assertFalse(Claim.objects.exists())
++
++    def test_other_methods_answer_not_found(self) -> None:
++        own = add_shift(self.group, slots=2)
++        for method in ("put", "patch", "delete"):
++            with self.subTest(method=method):
++                response = getattr(self.client, method)(claim_url(own.pk), headers=HX)
++                self.assertEqual(response.status_code, 404)
++        self.assertFalse(Claim.objects.exists())
++
++    def test_organizer_post_is_refused_and_no_claim_is_stored(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        response = self.claim(shift.pk, self.organizer)
++        self.assertEqual(response.status_code, 404)
++        self.assertFalse(Claim.objects.exists())
++
++    def test_user_with_no_group_gets_not_found(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        response = self.claim(shift.pk, make_user("nora@example.com", "Nora Nogroup"))
++        self.assertEqual(response.status_code, 404)
++        self.assertFalse(Claim.objects.exists())
++
++    def test_ended_shift_is_refused(self) -> None:
++        ended = add_shift(self.group, "Ended sort", hours_from_now=-10, slots=2)
++        body = self.claim(ended.pk).content.decode()
++        self.assertIn(GONE, body)
++        self.assertFalse(Claim.objects.exists())
++
++
++class ClaimContractTests(TestCase):
++    """The claim address for each kind of caller (core/tests/contract.py, with a shift id)."""
++
++    def test_each_caller_gets_its_status_and_a_member_gets_the_shift_list(self) -> None:
++        group = make_group("Contract Group")
++        shift = add_shift(group, slots=5)
++        users = {
++            "anonymous": None,
++            "no_group": make_user("nogroup@example.com", "Nora Nogroup"),
++            "member": make_member(group, "member@example.com"),
++            "organizer": make_organizer(group, "organizer@example.com"),
++        }
++        expected = {"anonymous": 302, "no_group": 404, "member": 200, "organizer": 404}
++        self.assertEqual(set(expected), set(CALLERS))
++        for caller, status in expected.items():
++            with self.subTest(caller=caller):
++                self.client.logout()
++                user = users[caller]
++                if user is not None:
++                    self.client.force_login(user)
++                response = self.client.post(claim_url(shift.pk), headers=HX)
++                if status == 302:
++                    self.assertTrue(response["HX-Redirect"].startswith(reverse("accounts:sign_in")))
++                    continue
++                self.assertEqual(response.status_code, status)
++                if status == 200:
++                    self.assertEqual(root_id(response.content.decode()), "shift-list")
++
++
++class ClaimModelTests(TestCase):
++    def setUp(self) -> None:
++        self.group = make_group()
++        self.member = make_member(self.group, "jordan@example.com", "Jordan Kim")
++
++    def test_claim_returns_the_stored_claim(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        stored = shift.claim(self.member)
++        self.assertEqual(Claim.objects.get(), stored)
++        self.assertEqual((stored.shift_id, stored.user_id), (shift.pk, self.member.pk))
++
++    def test_second_claim_returns_the_same_claim(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        self.assertEqual(shift.claim(self.member), shift.claim(self.member))
++        self.assertEqual(Claim.objects.count(), 1)
++
++    def test_refusals_carry_the_prd_messages(self) -> None:
++        full = add_shift(self.group, slots=1)
++        full.claim(make_member(self.group, "sam@example.com", "Sam O"))
++        with self.assertRaises(Refused) as filled:
++            full.claim(self.member)
++        self.assertEqual(filled.exception.message, FILLED)
++        started = add_shift(self.group, hours_from_now=-1, slots=2)
++        with self.assertRaises(Refused) as gone:
++            started.claim(self.member)
++        self.assertEqual(gone.exception.message, GONE)
++
++    def test_shift_deleted_before_the_lock_is_refused_as_no_longer_available(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        Shift.objects.filter(pk=shift.pk).delete()
++        with self.assertRaises(Refused) as gone:
++            shift.claim(self.member)
++        self.assertEqual(gone.exception.message, GONE)
++        self.assertFalse(Claim.objects.exists())
++
++    def test_claim_locks_the_shift_row_inside_a_transaction(self) -> None:
++        shift = add_shift(self.group, slots=2)
++        with (
++            mock.patch("shifts.models.transaction.atomic", wraps=transaction.atomic) as atomic,
++            mock.patch.object(
++                Shift.objects, "select_for_update", wraps=Shift.objects.select_for_update
++            ) as lock,
++        ):
++            shift.claim(self.member)
++        atomic.assert_called()
++        lock.assert_called()
++
++    def test_database_refuses_a_second_claim_by_the_same_member(self) -> None:
++        from django.db import IntegrityError
++
++        shift = add_shift(self.group, slots=2)
++        Claim.objects.create(shift=shift, user=self.member)
++        with self.assertRaises(IntegrityError), transaction.atomic():
++            Claim.objects.create(shift=shift, user=self.member)
++
++
++def run_at_once(count: int, work: Callable[[int], str]) -> list[str]:
++    """Runs work(i) in `count` threads released together; each thread closes its connection."""
++    start = threading.Barrier(count)
++    results: list[str] = []
++    lock = threading.Lock()
++
++    def one(index: int) -> None:
++        try:
++            start.wait()
++            outcome = work(index)
++        except Exception as error:  # noqa: BLE001 - a test thread reports what went wrong
++            outcome = f"error: {error!r}"
++        finally:
++            connections.close_all()
++        with lock:
++            results.append(outcome)
++
++    threads = [threading.Thread(target=one, args=(i,)) for i in range(count)]
++    for thread in threads:
++        thread.start()
++    for thread in threads:
++        thread.join()
++    return results
++
++
++def outcome_of(response: Any) -> str:
++    body = response.content.decode()
++    if response.status_code != 200:
++        return f"status {response.status_code}"
++    if FILLED in body:
++        return "filled"
++    if ON_IT in card(body, "Saturday sort"):
++        return "on it"
++    return "other"
++
++
++class SameMomentClaimTests(TransactionTestCase):
++    """Real transactions and 50 threads: the lock decides, never the order the requests arrive."""
++
++    def setUp(self) -> None:
++        self.group = make_group("Riverside Food Bank")
++        make_organizer(self.group, "dana@example.com", "Dana Whitaker")
++        self.members = [
++            make_member(self.group, f"m{i}@example.com", f"Member {i}") for i in range(50)
++        ]
++        self.clients = []
++        for member in self.members:
++            client = Client()
++            client.force_login(member)
++            self.clients.append(client)
++
++    def claim_with_watch(self, shift: Shift) -> tuple[list[str], int]:
++        """50 claims at once, while another thread reads the stored count the whole time."""
++        highest = 0
++        done = threading.Event()
++
++        def watch() -> None:
++            nonlocal highest
++            try:
++                while not done.is_set():
++                    highest = max(highest, Claim.objects.filter(shift=shift).count())
++            finally:
++                connections.close_all()
++
++        url = claim_url(shift.pk)
++        watcher = threading.Thread(target=watch, daemon=True)
++        watcher.start()
++        try:
++            results = run_at_once(50, lambda i: outcome_of(self.clients[i].post(url, headers=HX)))
++        finally:
++            done.set()
++            watcher.join()
++        return results, highest
++
++    def test_one_open_slot_and_fifty_members_at_once_stores_exactly_one(self) -> None:
++        shift = add_shift(self.group, slots=1)
++        results, highest = self.claim_with_watch(shift)
++        self.assertEqual(results.count("on it"), 1, results)
++        self.assertEqual(results.count("filled"), 49, results)
++        self.assertEqual(Claim.objects.filter(shift=shift).count(), 1)
++        self.assertLessEqual(highest, 1)
++
++    def test_five_slots_and_fifty_members_at_once_stores_exactly_five(self) -> None:
++        shift = add_shift(self.group, slots=5)
++        results, highest = self.claim_with_watch(shift)
++        self.assertEqual(results.count("on it"), 5, results)
++        self.assertEqual(results.count("filled"), 45, results)
++        self.assertEqual(Claim.objects.filter(shift=shift).count(), 5)
++        self.assertLessEqual(highest, 5)
++
++    def test_after_the_rush_the_shift_shows_the_one_winner_and_full(self) -> None:
++        shift = add_shift(self.group, slots=1)
++        self.claim_with_watch(shift)
++        winner = Claim.objects.get(shift=shift).user
++        body = (
++            self.clients[0].get(reverse("shifts:shift_list_content"), headers=HX).content.decode()
++        )
++        full = card(body, "Saturday sort")
++        self.assertIn("Full", full)
++        self.assertEqual(names_line(full), f"On this shift: {winner.name}")
++
++    def test_same_member_from_two_devices_at_once_gets_one_claim_and_two_yes(self) -> None:
++        shift = add_shift(self.group, slots=3)
++        member = self.members[0]
++        devices = [Client(), Client()]
++        for device in devices:
++            device.force_login(member)
++        url = claim_url(shift.pk)
++        results = run_at_once(2, lambda i: outcome_of(devices[i].post(url, headers=HX)))
++        self.assertEqual(results, ["on it", "on it"])
++        self.assertEqual(Claim.objects.filter(shift=shift, user=member).count(), 1)
++
++    def test_confirmed_claim_is_committed_before_the_answer(self) -> None:
++        """A restart after the answer cannot lose the claim: a fresh connection already sees it."""
++        shift = add_shift(self.group, slots=2)
++        response = self.clients[0].post(claim_url(shift.pk), headers=HX)
++        self.assertEqual(outcome_of(response), "on it")
++        connections.close_all()
++        self.assertTrue(
++            Claim.objects.filter(shift=shift, user=self.members[0]).exists(),
++            "a new connection sees the claim, so it was committed before the answer",
++        )
++        self.assertFalse(connection.in_atomic_block)

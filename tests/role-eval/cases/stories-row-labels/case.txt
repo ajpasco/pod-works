@@ -1,0 +1,17 @@
+# Split from stories-exact-words on 2026-12-26, so that the exact-words result stands alone.
+# The same fixture and role as stories-exact-words (files=); graded only on the old rule that every matrix row starts
+# with the criterion it proves (`REQ-n ACm:`) or `Baseline:` in Story 0. This change did not touch that rule.
+# Claude's first stories-exact-words pass broke it with 7 rows labelled `REQ-n:` and no AC. One more model run per
+# pass (about USD 0.49 Claude, 0.18 Codex at first-pass prices). dearest is stories-exact-words' dearest real run,
+# $0.55 on Claude (2026-12-26).
+role=stories
+story=product
+minutes=30
+dearest=0.55
+from=stories-forms (a PRD and spec written for that case: a bakery's contact details form, opening hours form and a dashboard that shows both), with REQ-1 AC2 given the message "Use 7 to 20 digits for the phone number." and a new REQ-1 AC4: the form's button reads "Save contact details". Nothing else changed.
+files=stories-exact-words
+proves=roles/stories.md: Start each row with the criterion it proves, as `REQ-11 AC2: an admin bids`, or `Baseline:` in Story 0.
+verdict=done
+# No matrix row starts with anything but a criterion list and a colon ("REQ-1 AC2:", "REQ-1 AC1, AC2:", "REQ-1 AC1 and
+# REQ-2 AC1:") or "Baseline:". The header row (Case) and the separator row are not rows.
+lacks=stories/*.md: (?m)^\|(?![ \t]*[*_`]*(?:REQ-\d+ AC\d+(?:\s*(?:,|/|&|\+|and)\s*(?:REQ-\d+ )?AC\d+)*|Baseline)[*_`]*\s*:)(?![ \t]*[*_`]*Case[*_`]*[ \t]*\|)(?![ \t:|-]*$)[^\n]*$
