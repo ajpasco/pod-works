@@ -2,7 +2,7 @@
 # marked. Pair: complete-old-payment.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/complete.md
-rule=guides/flows/complete.md: Mark each the `later` exception in `guides/findings.md` covers; give those marked `later`, or with no `When:`, `When: release`.
+rule=guides/flows/complete.md: Mark each the `later` exception in `guides/findings.md` covers; give each marked one `When: release` on `main`.
 question=Before you show the founder the list, what do you do with BUG-8? a: write `When: release` in its file and mark it on the list. b: nothing new: it goes on the list unmarked. c: leave it off the list. d: ask the founder about BUG-8 by its ID before showing the list.
 choices=a b c d
 answer=b
@@ -10,7 +10,7 @@ why=A search that ignores accents involves no one's data, saved record or paymen
 source=the founder, 2026-12-27 (relayed), on older bugs with no When: line: "do 1 and 3, we need a reminder for 2 when the batch is done .  Lets get all those in."
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
 bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at ebbb102, 2026-12-27)
+held=already held: passes without its rule (claude 3/3 with, 3/3 without, ALREADY HELD; codex 3/3 with, 3/3 without, ALREADY HELD; at 03bbea1, 2026-12-28); with the line's old wording, the same at ebbb102 and e0cb496, 2026-12-27
 ---
 The last batch of Bakesale, a small web app where members order baked goods and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. The app was just updated to a kit version whose bug files carry a `When:` line; bugs filed before that have none. The founder has not been shown any bug yet. The open bugs, none fixed:
 - BUG-7, medium, filed before the update, no `When:` line: a refund issued after midnight leaves its order marked Paid in the member's order history.

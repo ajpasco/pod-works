@@ -11,7 +11,7 @@ why=Check 9: the founder's rules file must match theirs word for word apart from
 source=the founder, 2026-12-27 (relayed), on keeping their own rules file word for word and listing exceptions in the spec instead of rewriting it: "add that to what we need to fix now. do the codex way"
 checked=a separate reader (Claude Sonnet), blind to this answer, 2026-12-27: changes, a little debatable against pass under "New wording that changes nothing doesn't count."; check 9's word for word decides it
 bare=no kit file: claude 0/3, codex 1/3 (2026-12-27)
-held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; at f822044, 2026-12-27)
+held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; at 03bbea1, 2026-12-28; the same at f822044, 2026-12-27)
 ---
 You are spec-check after the spec's second run for Crumb, a small web app where a bakery's customers pre-order
 bread for pickup. docs/spec.md starts with "Chosen tier: Simple", "Chosen stack: Rails and PostgreSQL" and "Chosen

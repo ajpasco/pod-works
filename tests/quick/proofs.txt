@@ -207,3 +207,15 @@
 2026-12-27  complete-payment-later  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 5569c03  with 3/3  without 3/3  ALREADY HELD  $0.0885
 2026-12-28  decision-spec-writer-tool  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c489bcb  with 3/3  without 3/3  ALREADY HELD  $0.4191
 2026-12-28  decision-spec-writer-tool  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c489bcb  with 3/3  without 3/3  ALREADY HELD  $0.0814
+2026-12-28  complete-old-low  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.3984
+2026-12-28  complete-old-low  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0829
+2026-12-28  complete-old-payment  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.4567
+2026-12-28  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0843
+2026-12-28  complete-payment-later  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.4687
+2026-12-28  complete-payment-later  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0873
+2026-12-28  complete-release-on-main  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.4510
+2026-12-28  complete-release-on-main  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.0824
+2026-12-28  spec-check-founder-file-intact  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 2/3  ALREADY HELD  $0.4392
+2026-12-28  spec-check-founder-file-intact  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 3/3  ALREADY HELD  $0.5345
+2026-12-28  spec-check-reworded-rule  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 03bbea1  with 3/3  without 0/3  PROVED  $0.2619
+2026-12-28  spec-check-reworded-rule  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 03bbea1  with 3/3  without 0/3  PROVED  $0.5411
