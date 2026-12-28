@@ -217,7 +217,7 @@ for role in prd-check design-check spec-check batch-review qa; do
         batch-review) label="batch review" ;;
         qa) label="QA" ;;
     esac
-    finished="" newer=()
+    finished="" newer=() dated=""
     while IFS=$'\t' read -r _ report; do
         if [[ -L $report ]] || closed "$report"; then
             newer+=("$report")
@@ -246,6 +246,12 @@ for role in prd-check design-check spec-check batch-review qa; do
         while IFS= read -r report; do printf '%s\tchanges\t%s\n' "$label" "$report" >>"$work/checks"; done < <(sed 1d "$work/design")
         if ((!bad && !unread)) && [[ -n $finished ]]; then printf '%s\t%s\t%s\n' "$label" "$(verdict_of "$finished")" "$finished" >>"$work/checks"; fi
         [[ -z $finished ]] || a="A newer"
+        # Problems or an unread report are dated by the oldest report still holding one.
+        if ((opened == total && (bad || unread))); then
+            while IFS= read -r report; do
+                if [[ -z $dated || ${report: -19:16} < ${dated: -19:16} ]]; then dated=$report; fi
+            done < <(sed 1d "$work/design")
+        fi
     elif [[ -n $finished ]]; then
         verdict=$(verdict_of "$finished")
         if [[ $verdict == pass ]]; then said="${said:+$said; }$label passed"; else said="${said:+$said; }$label found problems"; fi
@@ -253,7 +259,8 @@ for role in prd-check design-check spec-check batch-review qa; do
         a="A newer"
     fi
     # The date in the name of the report read, so an old check looks old.
-    [[ -z $finished ]] || { day=${finished: -19:8}; said="$said (report of ${day:0:4}-${day:4:2}-${day:6:2})"; }
+    dated=${dated:-$finished}
+    [[ -z $dated ]] || { day=${dated: -19:8}; said="$said (report of ${day:0:4}-${day:4:2}-${day:6:2})"; }
     for ((i = ${#newer[@]} - 1; i >= 0; i--)); do
         state="did not finish"
         [[ ! -L ${newer[i]} ]] || state="is a link, not read"
