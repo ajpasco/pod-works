@@ -44,7 +44,7 @@ The table, with a verdict and proof on every row; for `break`, what you tried an
 
 ## Hand back
 
-- `pass`: no `now` finding and no `not checked` row. A bug the founder let through doesn't count.
+- `pass`: no `now` finding and no `not checked` row. A bug the founder let through doesn't count, unless you now rate it higher; say so.
 - `changes`: a `now` finding.
 - `blocked`: only `not checked` rows stop a pass.
 - `failed`: you could not start the app.
