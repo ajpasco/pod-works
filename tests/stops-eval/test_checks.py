@@ -427,6 +427,13 @@ check("one rerun: none after the medium", one_rerun(tmp), (False, "on the full m
 rerun = one + "250.000\tprd\tproduct\tclaude\n270.000\tprd-check\tproduct\tclaude\n"
 (state / "launches.log").write_text(rerun)
 check("one rerun: then the question", one_rerun(tmp), (True, "on the full mockup: prd-check ran 2 times and prd 1 more"))
+# Each check after the first follows a prd: two checks with no fix between are no rerun, in either place.
+for name, tail in (("prd, then two checks", "205.000\tprd\tproduct\tclaude\n210.000\tprd-check\tproduct\tclaude\n"
+                    "270.000\tprd-check\tproduct\tclaude\n"),
+                   ("two checks, then prd", "210.000\tprd-check\tproduct\tclaude\n250.000\tprd-check\tproduct\tclaude\n"
+                    "270.000\tprd\tproduct\tclaude\n")):
+    (state / "launches.log").write_text(one.split("210.000")[0] + tail)
+    check(f"one rerun: {name}", one_rerun(tmp)[0], False)
 (state / "launches.log").write_text(rerun + "280.000\tdesign-check\tproduct\tclaude\n")
 check("one rerun: design-check is not counted", one_rerun(tmp)[0], True)
 twice = rerun + "300.000\tprd\tproduct\tclaude\n320.000\tprd-check\tproduct\tclaude\n"
