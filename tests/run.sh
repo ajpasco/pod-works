@@ -6542,6 +6542,15 @@ contains "$kit/README.md" 'no secrets or env files, no direct push to `main` or 
 contains "$kit/guides/flows/story-loop.md" '`BASE_REF=<batch> <batch path>/ci/test-lock.sh <batch> story/STR-<n>` from the story worktree'
 ok "the founder guide, completion card, README and story card retain the safeguards where they apply"
 
+for card in "$kit"/guides/flows/*.md; do
+    name=$(basename "$card" .md)
+    others=$(find "$kit/guides/flows" -name '*.md' ! -name "$name.md")
+    # shellcheck disable=SC2086 # the other cards' paths hold no spaces
+    grep -Fq -- "\`$name\`" "$kit/roles/orchestrator.md" $others || grep -Fq -- "Flow: $name" "$kit/init" ||
+        fail "no map line, card or init names the flow card $name"
+done
+ok "every flow card is reached from the orchestrator's map, another card or init"
+
 contains "$kit/guides/flows/demo.md" 'It takes about [time] to prepare and [time] to watch.'
 contains "$kit/guides/flows/demo.md" '`./cost` does not count it.'
 contains "$kit/guides/flows/demo.md" 'use the end list as text'
