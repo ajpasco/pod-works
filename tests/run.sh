@@ -3550,7 +3550,8 @@ ok "the planning launch each card writes runs from main and a planning worktree;
 # The final check as its card runs it: from a planning/final-check worktree off updated main, each part runs as
 # <main checkout>/run-role <role> <id> --base main and its report is committed after each run, and all name the one
 # commit of origin/main. A changed app file, committed or not, is refused; the branch's bug files and PRD changes
-# are not, so the reruns after the fix batch run there once main is merged in.
+# are not. The fix batch starts from the worktree's tip, so fix BUG-1 launched from it reads the bug file and the
+# changed PRD, and the reruns after it run there once main is merged in.
 new_repo "$temp/final check project"
 cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
 grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
@@ -3595,14 +3596,23 @@ printf 'When: release\n' >stories/BUG-1.md
 printf 'REQ-1 AC2: kept\n' >>docs/prd.md
 git add stories docs
 git commit -qm "File BUG-1 and record a kept addition"
-(cd "$final_main" && printf 'fixed\n' >>src/app.js && git commit -qam "Merge the fix batch" && git push -q origin main && git fetch -q origin)
+git worktree add -qb batch/final-fixes "$temp/final check batch" HEAD
+cd "$temp/final check batch"
+rm -f "$CALL_LOG.story" "$CALL_LOG.prd"
+FAKE_MODE=file FAKE_VERDICT="done" expect 0 ./run-role fix BUG-1 --provider claude
+exact "$CALL_LOG.story" "When: release"
+exact "$CALL_LOG.prd" "REQ-1 AC2: kept"
+printf 'fixed\n' >>src/app.js
+git commit -qam "Fix BUG-1"
+(cd "$final_main" && git merge -q --no-ff -m "Merge the fix batch" batch/final-fixes && git push -q origin main && git fetch -q origin)
+cd "$temp/final check worktree"
 git fetch -q origin
 git merge -q --no-edit origin/main
 final_commit=$(git rev-parse origin/main)
 final_walk 0 final-qa requirements-4-4
 final_walk 0 final-review product
 cd "$round_project"
-ok "the final check runs each part from a planning worktree off main, names one commit across committed reports, refuses a changed app file, committed or not, and reruns there once main is merged in"
+ok "the final check runs each part from a planning worktree off main, names one commit across committed reports, refuses a changed app file, committed or not, starts its fix batch from the worktree's tip, where fix BUG-1 reads its bug file and the changed PRD, and reruns there once main is merged in"
 # Role status lines: start, a line about every status.interval seconds, finish; --wait relays them.
 rm -rf .pod/status
 expect 0 ./run-role --wait 0
