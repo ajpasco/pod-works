@@ -268,6 +268,50 @@ other = dict(case, name="qa-case", prompts="AGENTS.md roles/qa.md")
 check("changed", qk.changed(repo, "HEAD~1", "HEAD", [case, other]), ["qa-case"])
 check("changed since the first", qk.changed(repo, first, "HEAD", [case, other]), ["taste", "qa-case"])
 
+# The summary: a side that did not answer every run it asked for is no result (exit 3), the comparison's sides and a
+# record= case's too. The calls are stood in for in memory.
+(repo / "pod.config").write_text("tier.claude.strong=m\nrole.review=strong high read 60\n")
+(repo / "roles" / "review.md").write_text(qk.show(repo, first, "roles/review.md"))
+git(repo, "add", "-A")
+git(repo, "commit", "-qm", "four")
+(scratch / "cases").mkdir()
+(scratch / "cases" / "taste.txt").write_text(CASE)
+(scratch / "cases" / "noted.txt").write_text(CASE.replace("why=Taste is not harm.", "why=Taste is not harm.\nrecord=Unsettled."))
+
+
+def summary(args, answered_sides):
+    """(exit, the summary's case lines) of a run whose calls answer only on answered_sides."""
+    def call(self, job):
+        case, provider, side, n, _ = job
+        ok = side in answered_sides
+        return self.done(dict(case=case["name"], provider=provider, model="m", effort="", side=side, run=n, cost=0.0,
+                              seconds=0.0, status=("recorded" if case.get("record") else "pass") if ok else "none",
+                              detail="later" if ok else "", why="" if ok else "no answer within 300 seconds"))
+    saved = qk.KIT, qk.Runner.call, dict(qk.os.environ)
+    qk.KIT, qk.Runner.call = repo, call
+    qk.os.environ.update(QUICK_CASES=str(scratch / "cases"), QUICK_BIN="/bin/false", QUICK_LEDGER=str(scratch / "ledger.txt"))
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            code = qk.main(args + ["--runs", "1", "--provider", "claude", "--results", str(scratch / f"results{len(fails)}-{id(out)}")])
+    finally:
+        qk.KIT, qk.Runner.call = saved[:2]
+        qk.os.environ.clear()
+        qk.os.environ.update(saved[2])
+    return code, [line.split(None, 3)[3] for line in out.getvalue().splitlines() if line.startswith("quick:   ")]
+
+
+SWAP = ["--swap", "roles/review.md: Edit code.", "Edit only tests."]
+check("every side answered", summary(["taste", "--prove"], ("as-is", "without")),
+      (0, ["1/1  without 1/1  ALREADY HELD  (expected later|none)"]))
+check("the without side unanswered", summary(["taste", "--prove"], ("as-is",)),
+      (3, ["1/1  without 0/0 (1 no result)  (expected later|none)"]))
+check("the swapped side unanswered", summary(["taste", *SWAP], ("as-is",)),
+      (3, ["1/1  swapped 0/0 (1 no result)  (expected later|none)"]))
+check("a record= case's without side unanswered", summary(["noted", "--prove"], ("as-is",)),
+      (3, ["recorded later 1  without  (1 no result)  (record only, never graded; the case expects later|none)"]))
+check("the as-is side unanswered", summary(["taste", "--prove"], ("without",))[0], 3)
+
 # Every committed case loads, its rule is in its file at HEAD exactly once, and its answer is one of its choices.
 kit = here.parent.parent
 for path in sorted((here / "cases").glob("*.txt")):

@@ -515,23 +515,25 @@ def main(argv):
     ledger = Path(os.environ.get("QUICK_LEDGER") or HERE / "proofs.txt")
     for case in cases:
         for provider in providers:
-            passes, answered, total = count(records, case["name"], provider, sides[0])
-            line = f"quick:   {case['name']:<26} {provider:<6} {passes}/{answered}"
-            if case.get("record"):
-                line = f"quick:   {case['name']:<26} {provider:<6} recorded {tally(records, case['name'], provider, sides[0])}"
-            if answered < total:
-                line += f" ({total - answered} no result)"
+            # Every side, the comparison's too, answers each run it asked for, or the run is no result.
+            short = {side: args.runs - count(records, case["name"], provider, side)[1] for side in sides}
+            if any(short.values()):
                 status = status or 3
+            gap = lambda side: f" ({short[side]} no result)" if short[side] else ""
+            passes, answered, total = count(records, case["name"], provider, sides[0])
+            line = f"quick:   {case['name']:<26} {provider:<6} {passes}/{answered}" + gap(sides[0])
             if case.get("record"):
+                line = (f"quick:   {case['name']:<26} {provider:<6} recorded {tally(records, case['name'], provider, sides[0])}"
+                        + gap(sides[0]))
                 for side in sides[1:]:
-                    line += f"  {side} {tally(records, case['name'], provider, side)}"
+                    line += f"  {side} {tally(records, case['name'], provider, side)}" + gap(side)
                 print(line + f"  (record only, never graded; the case expects {case['answer']})")
                 continue
             if passes < answered:
                 status = 1
             for side in sides[1:]:
                 other, other_answered, _ = count(records, case["name"], provider, side)
-                line += f"  {side} {other}/{other_answered}"
+                line += f"  {side} {other}/{other_answered}" + gap(side)
                 if side == "without" and answered == total == args.runs and other_answered == args.runs:
                     found = verdict(passes, other, args.runs)
                     line += f"  {found}"
