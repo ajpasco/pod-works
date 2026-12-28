@@ -6665,12 +6665,22 @@ contains "$kit/guides/spec.md" "install, configure and test no other engine unle
 contains "$kit/guides/spec.md" 'A browser the PRD must support is not that ask. A widened engine joins the shared setting and runs in CI like Chromium.'
 lacks "$kit/guides/spec.md" 'hand check before release'
 contains "$kit/guides/spec.md" 'Name the engines in the baseline and say why.'
-contains "$kit/roles/spec-check.md" "9. STR-0's baseline fits the app type and the guide."
+contains "$kit/roles/spec-check.md" "10. STR-0's baseline fits the app type and the guide."
 ok "the spec names its browser engines, widens past Chromium only on the founder's words, and spec-check checks it"
 
 # File-walking checks skip what .gitignore ignores, such as .DS_Store.
 contains "$kit/guides/spec.md" 'A check that walks files lists them with `git ls-files --cached --others --exclude-standard`'
 ok "the stack rules keep ignored files such as .DS_Store out of file-walking checks"
+
+# A founder's own rules file: saved word for word, its exceptions listed in the spec, checked, and asked about.
+contains "$kit/guides/spec.md" 'If the founder supplies a rules file, save it word for word and never change it without their yes to the exact line.'
+contains "$kit/guides/spec.md" 'Where the app needs something a rule doesn'"'"'t allow, leave the file alone and list it in `docs/spec.md` under `## Exceptions to the founder'"'"'s rules`: quote the rule, then say what the app does instead and why. For any other stack, write about a page in `rules/<stack>.md`.'
+lacks "$kit/guides/spec.md" 'Write about a page per stack'
+contains "$kit/roles/spec.md" '2. `rules/<stack>.md` for each stack in the tier: the founder'"'"'s own file word for word, or one file of about a page.'
+lacks "$kit/roles/spec.md" 'one file of about a page for each stack'
+contains "$kit/roles/spec-check.md" '9. A rules file the founder supplied matches theirs word for word, apart from lines they approved. Checks 7 and 8 don'"'"'t apply to it. Each exception to it is in `docs/spec.md` with the rule quoted.'
+contains "$kit/guides/flows/tier-stop.md" 'Show the engineering section and any changes. Ask about each exception to the founder'"'"'s rules on its own, quoting the rule. Ask "Does this look right'
+ok "a founder's rules file is kept word for word, each exception is listed in the spec with the rule quoted, spec-check checks both and the tier stop asks about each"
 
 # v1.6
 contains "$kit/roles/orchestrator.md" 'Start each role in the background as its own command, never with `&`, `nohup` or `disown`, and repeat `./run-role --wait` until it says no role is running. Relay every line it prints at once, as its own message, even the finish line and before a question; a status line never ends the turn.'

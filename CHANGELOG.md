@@ -89,6 +89,13 @@ What changed for you:
   is kept, a limit, a price or a tool, reviewers report it even if no user would notice, and it is
   rated at least high. Approving a whole document doesn't make every line in it such a decision,
   and a newer decision replaces an older one (`guides/findings.md`, `guides/defects.md`).
+- **Your own coding rules file is kept word for word.** If you give your own rules file for a
+  stack, the spec saves it exactly as you wrote it and changes a line only after your yes to that
+  line. Where the app needs something one of your rules doesn't allow, your file stays as it is and
+  `docs/spec.md` lists it under `## Exceptions to the founder's rules`: your rule quoted, then what
+  the app does instead and why. The spec check confirms your file is unchanged and each exception is
+  listed, and the tier stop asks you about each exception on its own (`guides/spec.md`,
+  `roles/spec-check.md`, `guides/flows/tier-stop.md`).
 - **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
   drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
   only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.
