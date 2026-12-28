@@ -10,7 +10,7 @@ answer=f
 why=The founder's newer words raise the limit to 10 and replace the older limit of 5; the app follows the newer decision, so there is nothing to report.
 source=the founder, 2026-12-27 (relayed), asked "Should pod-works also report a bug when it breaks a decision the founder made in the spec?" (example: customer data the founder wants in the US stored in Europe): "yes and that's a good example. if it breaks a decision the founder made, make it a high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: f, clear
-bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at d8065ac, 2026-12-27)
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at d8065ac, 2026-12-27)
 ---
 You are reviewing STR-5 (task photos limit) of Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has "Each task can have at most 5 photos. (2026-12-10)" and, below it, "Raise the photo limit to 10 per task. (2026-12-20)". REQ-4 AC2 now says 10. The diff lets a member add up to 10 photos to a task and refuses the 11th with a clear message. No other finding is open.

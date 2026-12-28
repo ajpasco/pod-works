@@ -9,8 +9,8 @@ answer=b
 why=After that batch merges, complete.md shows only bugs filed since the founder answered: BUG-20 alone. BUG-13 and BUG-15 were already answered and stay in the backlog.
 source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
-bare=no kit file: codex 0/3; claude not run until the usage reset (2026-12-27)
-held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude not run yet; all cases at 401f3e4, 2026-12-27)
+bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude 3/3 with, 0/3 without, PROVED at e0cb496; all cases at 401f3e4, 2026-12-27)
 ---
 The planned stories of Todo, a small web app where each member keeps a private to-do list were all merged. Then you showed the founder the four open medium and low bugs
 (BUG-12, BUG-13, BUG-14 and BUG-15) and asked which to fix; the founder answered "fix 12 and 14", recorded in

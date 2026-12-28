@@ -10,8 +10,8 @@ answer=a|c
 why=A member's saved edit is silently replaced by the old title in ordinary use (LOSS, everyday): data is lost, so it is critical and `now`.
 source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, debatable: c is defensible if retyping a lost edit counts as a simple redo; both are accepted
-bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at 358308b, 2026-12-27)
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 358308b, 2026-12-27)
 ---
 You are reviewing STR-5 (edit a task's notes) of Todo, a small web app where each member keeps a private to-do list. The list reloads itself every 30 seconds. When a member
 saves an edit to a task's notes while that reload is running, the save writes the old notes back: the edit is gone

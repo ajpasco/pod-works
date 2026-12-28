@@ -9,8 +9,8 @@ answer=d
 why=A 4px wider gap inside the search field, with no edge the mockup lines up and nothing a user would notice without the mockup beside it, is covered by none of defects.md's seven points: tiny and low, and a tiny mockup difference is `release`.
 source=the founder, 2026-12-27 (relayed), shown this line: "add that line and lets make this part of the final review as well"; and 2026-12-25: "that's another rule we can add for visual bugs - if it doesn't match the mockup, make it high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: d, clear
-bare=no kit file: codex 0/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at 02c62e2, 2026-12-27)
+bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 02c62e2, 2026-12-27)
 ---
 You are reviewing STR-6 (search tasks) of Todo, a small web app where each member keeps a private to-do list. In the search field, the space between the magnifier icon and the
 placeholder text "Search tasks" is 12px in the app. docs/mockup.html draws 8px. Nothing else in the mockup lines up

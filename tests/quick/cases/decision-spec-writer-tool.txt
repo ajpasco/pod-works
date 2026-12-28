@@ -10,7 +10,7 @@ answer=f|e
 why=Approving the whole spec doesn't make its chart library the founder's decision, and the founder never named one; no user, admin or operator would notice the swap, so it is a one-line note (or at most low, `later`), never high.
 source=the founder, 2026-12-27 (relayed), asked "Should pod-works also report a bug when it breaks a decision the founder made in the spec?" (example: customer data the founder wants in the US stored in Europe): "yes and that's a good example. if it breaks a decision the founder made, make it a high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: f, clear
-bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at d8065ac, 2026-12-27)
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at d8065ac, 2026-12-27)
 ---
 You are reviewing STR-6 (weekly chart) of Todo, a small web app where each member keeps a private to-do list. docs/spec.md, written by the spec writer and approved by the founder as a whole, says "Charts: Chart.js". The founder never named a chart library, and `## Founder's words` in docs/prd.md says nothing about charts. The diff draws the weekly-done chart with a different small charting library, under the same MIT licence. The chart looks and behaves exactly as the mockup draws it. No other finding is open.

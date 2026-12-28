@@ -165,3 +165,35 @@
 2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0774
 2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0770
 2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0768
+2026-12-27  review-fix-copy-left  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.0792
+2026-12-27  review-fix-one-place  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.0796
+2026-12-27  review-fix-low-copy  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref e0cb496  with 3/3  without 0/3  PROVED  $0.0822
+2026-12-27  batch-stop-dropped  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4104
+2026-12-27  batch-stop-put-off  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2225
+2026-12-27  complete-after-fix-new  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.2659
+2026-12-27  complete-after-fix-none  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2948
+2026-12-27  complete-first-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 2/3  ALREADY HELD  $0.3168
+2026-12-27  complete-leave-no-answer  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3747
+2026-12-27  complete-leave-payment  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4737
+2026-12-27  complete-leave-words  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4178
+2026-12-27  complete-old-low  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3310
+2026-12-27  complete-old-payment  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4520
+2026-12-27  complete-picked-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2993
+2026-12-27  decision-data-region  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4721
+2026-12-27  decision-replaced  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3637
+2026-12-27  decision-spec-writer-tool  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3582
+2026-12-27  decision-team-process  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4928
+2026-12-27  decision-unquoted-prd  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3469
+2026-12-27  rating-critical-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4116
+2026-12-27  rating-high-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.4344
+2026-12-27  rating-medium-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4054
+2026-12-27  rating-mockup-gap-tiny  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2389
+2026-12-27  rating-mockup-order  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4011
+2026-12-27  rating-mockup-sample-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2566
+2026-12-27  rating-mockup-title-size  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.4367
+2026-12-27  review-fix-copy-left  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3724
+2026-12-27  review-fix-one-place  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3112
+2026-12-27  review-fix-low-copy  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 0/3  PROVED  $0.3463
+2026-12-27  scope-copied-helper  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.2582
+2026-12-27  scope-readme-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3169
+2026-12-27  scope-style-folder  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref e0cb496  with 3/3  without 3/3  ALREADY HELD  $0.3787

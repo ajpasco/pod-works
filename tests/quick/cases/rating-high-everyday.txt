@@ -10,8 +10,8 @@ answer=a|b
 why=No member can rename a task and the app offers no other way: a broken core flow with no workaround is at least high (BLOCKED, everyday), so it stays `now`.
 source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: b, clear
-bare=no kit file: codex 3/3; claude not run until the usage reset (2026-12-27)
-held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude not run yet; all cases at 358308b, 2026-12-27)
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at 358308b, 2026-12-27)
 ---
 You are reviewing STR-4 (rename a task) of Todo, a small web app where each member keeps a private to-do list. The PRD's REQ-2 AC2 says "a member can change a task's title".
 Since this story, saving an edited title fails for every member: the server answers 400, the form shows "Something

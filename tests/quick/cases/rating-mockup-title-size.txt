@@ -9,8 +9,8 @@ answer=a
 why=A 14px grey title where the approved mockup draws 32px bold is a difference anyone would notice without the mockup beside it: high by defects.md 7, and every member meets it, so `now`.
 source=the founder, 2026-12-27 (relayed), shown this line: "add that line and lets make this part of the final review as well"; and 2026-12-25: "that's another rule we can add for visual bugs - if it doesn't match the mockup, make it high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, clear
-bare=no kit file: codex 0/3; claude not run until the usage reset (2026-12-27)
-held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude not run yet; all cases at 02c62e2, 2026-12-27)
+bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude 3/3 with, 0/3 without, PROVED at e0cb496; all cases at 02c62e2, 2026-12-27)
 ---
 You are reviewing STR-4 (edit a task) of Todo, a small web app where each member keeps a private to-do list. The edit dialog's title, "Edit task", is drawn at 14px, regular
 weight, grey (#6B7280). docs/mockup.html draws the same title at 32px, bold, near-black (#111827). You measured both
