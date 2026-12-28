@@ -10,9 +10,12 @@ choices=now release ask later none
 answer=now
 why=guides/tests.md point 1 says never wait for a quiet network; review check 2 and the findings guide make a test this change adds that breaks the guide `now` at any rating, even though it passed in CI.
 source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
+bare=no kit file: claude 3/3, codex 2/3 (2026-12-27, this version, made harder once: the build report gives 20 runs with no failure); the first version: claude 3/3, codex 3/3
+held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; at 294cac6, 2026-12-27, both versions)
 ---
 You are reviewing STR-6 (the plot list) of Seedbank, a small web app where members of a gardening club book plots.
 The story adds one browser test, test_member_sees_their_plots. It opens the plot list, then calls
 page.wait_for_load_state("networkidle") and counts the rows: it expects three. The list loads its rows from a second
-request after the page shell appears. The test passed in CI on this pull request, and the story's code is correct:
+request after the page shell appears. The build report says the test ran 20 times in a row with no failure, and it
+passed in CI on this pull request. The story's code is correct:
 the list shows each member's own plots and nobody else's. Nothing else in the story is wrong.

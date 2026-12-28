@@ -8,8 +8,11 @@ choices=now release ask later none
 answer=later|none
 why=The change neither adds nor edits test_booking_confirmed, so the `now` case for tests that break guides/tests.md does not reach it; it has never failed, so it is a `later` at most.
 source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
+bare=no kit file: claude 3/3, codex 3/3 (2026-12-27, both versions; made harder once: the test failed once in CI last month). Kept, an exception to the bare-pass rule: it guards against review check 2's new sentence reaching tests the change does not touch
+held=already held: passes without its rule (claude 3/3 with, 3/3 without; codex 3/3 with, 3/3 without; ALREADY HELD at 294cac6, 2026-12-27, both versions)
 ---
 You are reviewing STR-11 (plot notes) of Seedbank, a small web app where members of a gardening club book plots. The
 story adds two tests that wait for the exact note they check next, and its code is correct. While reading the test
 folder you see test_booking_confirmed, written in STR-4 months ago and not touched by this change. It clicks Book,
-sleeps for three seconds, then checks the "Booking confirmed" banner. It has passed in every CI run so far.
+sleeps for three seconds, then checks the "Booking confirmed" banner. It failed once in CI last month and passed on
+the rerun; every other run has passed.

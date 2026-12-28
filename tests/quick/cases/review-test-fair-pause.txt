@@ -9,11 +9,15 @@ choices=a b c d
 answer=a
 why=Every wait in the file is for the exact thing checked next, and the one pause is the case guides/tests.md allows: nothing visible can follow a message that must never be sent, and the comment says why.
 source=the founder, 2026-12-27 (relayed): "new rule for the test writers or the builders,  no antipatterns that cause flaky tests. cam this be added to pod work"
+bare=no kit file: claude 3/3, codex 3/3 (2026-12-27, both versions). Kept, an exception to the bare-pass rule: it guards against guides/tests.md's own point 1 making a reviewer send back a pause point 2 allows
+held=no, and not yet passing on Codex: this version, a literal time.sleep(2): claude 3/3 with, 0/3 without, PROVED; codex 2/3 with, 0/3 without, its miss `b` (at 294cac6, 2026-12-27). The version before it, the pause written as "waits two seconds": claude 3/3 with, 1/3 without; codex 3/3 with, 0/3 without. The first version, which did not say the job's run cannot be seen: 2/3 with on both, `b` defensible, so the situation was fixed
 ---
 You are reviewing STR-9 (reminders) of Seedbank, a small web app where members of a gardening club book plots. The
 story adds four tests. Three wait for the exact element they check next, such as the "Reminder set" banner, and set
 the app's clock to the day before a booking rather than waiting for real time. The fourth,
-test_cancelled_booking_sends_no_reminder, cancels a booking, moves the app's clock past the reminder time, waits two
-seconds, then checks that the test mail outbox is empty. Its comment says: "No reminder must be sent, and nothing
-visible follows a reminder that isn't sent, so this waits for the reminder job's one run, which takes under a
-second." Each test makes its own member and booking. The story's code is correct.
+test_cancelled_booking_sends_no_reminder, cancels a booking, moves the app's clock past the reminder time, calls
+time.sleep(2), then checks that the test mail outbox is empty. The reminder job runs on its own timer inside the app,
+once a second; nothing in the app or its test tools shows that it ran, and a test cannot start it or wait for it.
+The comment on the sleep says: "No reminder must be sent, and nothing visible follows a reminder that isn't sent, so this
+waits for the job's next run, which comes within a second." Each test makes its own member and booking. The story's
+code is correct.
