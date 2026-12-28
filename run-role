@@ -868,13 +868,15 @@ if [[ $role == batch-review ]]; then
     content_commit=$launcher_commit
 fi
 # The final check (guides/flows/final-check.md): final-qa and final-review test the code of the commit their trusted
-# documents come from, the base's, so they run in a worktree at it, and the report names it.
+# documents come from, the base's, so they run in a worktree whose tracked files, committed or not, match it, and
+# the report names it. The check's own reports, bug files and PRD changes don't count: both read docs and stories
+# from the base.
 check_commit=""
 case $role in
     final-qa|final-review)
         check_commit=$content_commit
-        [[ $(git rev-parse --verify HEAD) == "$check_commit" ]] ||
-            die "$role tests the code of the commit its documents come from: check out $check_commit (${base:-$policy_ref}) in this worktree first"
+        git diff --quiet "$check_commit" -- . ':(exclude).pod' ':(exclude)docs' ':(exclude)stories' ||
+            die "$role tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_commit (${base:-$policy_ref}) first"
         ;;
 esac
 reviewing=0

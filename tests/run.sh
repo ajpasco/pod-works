@@ -3123,8 +3123,8 @@ lacks "$report_path" "run-role:"
 ok "a nonzero provider exit fails a done or pass report, and a verdict outside its role's list is failed"
 # The final check's roles (guides/flows/final-check.md): each hands back its own verdicts, outside the project, from
 # the trusted documents, final-review's with the spec. Each tests the code of the base's commit, which its report
-# names, so it runs in a worktree at that commit. A range ID, such as requirements-1-6, gets no ports of its own;
-# break-1 gets those of any ID ending in -1.
+# names, so it runs in a worktree whose files match it. A range ID, such as requirements-1-6, gets no ports of its
+# own; break-1 gets those of any ID ending in -1.
 final_run() {
     local expected=$1 at=$2 actual=0
     shift 2
@@ -3161,9 +3161,9 @@ exact "$CALL_LOG.env" POD_DATABASE=pod_break_1
 # In a worktree at another commit than the base's, both are refused.
 [[ $(git -C "$temp/roles" rev-parse HEAD) != "$check_head" ]] || fail "the main worktree is at the batch's commit"
 FAKE_VERDICT=pass final_run 2 "$temp/roles" final-qa break-1 --provider claude
-exact "$temp/output" "run-role: final-qa tests the code of the commit its documents come from: check out $check_head (refs/heads/batch/roles) in this worktree first"
+exact "$temp/output" "run-role: final-qa tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider claude
-exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: check out $check_head (refs/heads/batch/roles) in this worktree first"
+exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1-6 \
     "$batch_root"/.pod/screenshots/screens-1-25 "$batch_root"/.pod/screenshots/break-1
 ok "the final check's roles hand back their own verdicts from the trusted documents and test the base's commit, named in the report"
@@ -3526,6 +3526,61 @@ contains "$temp/output" "start from a batch checkout or pass --base"
 (cd "$temp/card launch planning" && expect 2 ./run-role prd product --base main && contains "$temp/output" "launch from main or a batch checkout")
 cd "$round_project"
 ok "the planning launch each card writes runs from main and a planning worktree; bare forms are refused"
+# The final check as its card runs it: from a planning/final-check worktree off updated main, each part runs as
+# <main checkout>/run-role <role> <id> --base main and its report is committed after each run, and all name the one
+# commit of origin/main. A changed app file, committed or not, is refused; the branch's bug files and PRD changes
+# are not, so the reruns after the fix batch run there once main is merged in.
+new_repo "$temp/final check project"
+cp -p "$kit/run-role" "$kit/AGENTS.md" "$kit/pod.config" .
+grep -h '^bin\.' "$temp/roles/pod.config" >>pod.config
+cp -pR "$kit/roles" "$kit/guides" .
+mkdir docs src
+printf 'REQ-1\n' >docs/prd.md
+printf 'app\n' >src/app.js
+git add .
+git commit -qm "Install the kit"
+git init -q --bare "$temp/final check origin.git"
+git remote add origin "$temp/final check origin.git"
+git push -q origin main
+git fetch -q origin
+final_main=$PWD
+final_commit=$(git rev-parse origin/main)
+git worktree add -qb planning/final-check "$temp/final check worktree"
+cd "$temp/final check worktree"
+final_walk() {
+    local expected=$1 role_name=$2 id=$3
+    FAKE_MODE=file FAKE_VERDICT=pass expect "$expected" "$final_main/run-role" "$role_name" "$id" --provider claude --base main
+    [[ $expected == 0 ]] || return 0
+    report_path=$(printed_report "$temp/output")
+    exact "$report_path" "commit: $final_commit"
+    git add -f .pod/reports
+    git commit -qm "Report of $id"
+}
+for id in requirements-1-6 requirements-7-12 screens-1-25 break-1; do final_walk 0 final-qa "$id"; done
+final_walk 0 final-review product
+equal "$(git diff --name-only main HEAD | grep -c '^\.pod/reports/')" 5
+equal "$(git diff --name-only main HEAD | grep -cv '^\.pod/reports/')" 0
+refusal="run-role: final-qa tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $final_commit (main) first"
+printf 'edited\n' >>src/app.js
+final_walk 2 final-qa break-1
+exact "$temp/output" "$refusal"
+git commit -qam "Change the app on the branch"
+final_walk 2 final-qa break-1
+exact "$temp/output" "$refusal"
+git reset -q --hard HEAD~1
+mkdir -p stories
+printf 'When: release\n' >stories/BUG-1.md
+printf 'REQ-1 AC2: kept\n' >>docs/prd.md
+git add stories docs
+git commit -qm "File BUG-1 and record a kept addition"
+(cd "$final_main" && printf 'fixed\n' >>src/app.js && git commit -qam "Merge the fix batch" && git push -q origin main && git fetch -q origin)
+git fetch -q origin
+git merge -q --no-edit origin/main
+final_commit=$(git rev-parse origin/main)
+final_walk 0 final-qa requirements-4-4
+final_walk 0 final-review product
+cd "$round_project"
+ok "the final check runs each part from a planning worktree off main, names one commit across committed reports, refuses a changed app file, committed or not, and reruns there once main is merged in"
 # Role status lines: start, a line about every status.interval seconds, finish; --wait relays them.
 rm -rf .pod/status
 expect 0 ./run-role --wait 0
