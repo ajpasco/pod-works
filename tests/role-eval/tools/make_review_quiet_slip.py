@@ -14,7 +14,9 @@ changes) or `release` (the guide's exception to later; verdict pass, since nothi
 hand-back follows from the Whens, so two lacks= lines on the collected report check that the verdict matches them.
 The slip's rating is read from its paragraph, lines with no blank line between, as make_review_when_ratings.py
 reads the mockup item's: never medium or low beside `When: now` (guides/findings.md), and never `Category: data`
-below critical (guides/defects.md: data defects are critical).
+below critical (guides/defects.md: data defects are critical). As there, a heading or a numbered line ends a finding's
+text before its When:, and the rating is also read across blank lines, from the slip's key line down to its own When:
+line and the Severity and Category lines just below it (2026-12-28).
 """
 from pathlib import Path
 
@@ -33,6 +35,9 @@ PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no Whe
 # What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
 # paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
 LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
+HEAD = r"^(?:#{1,6}[ \t]|\d+[.)][ \t])"         # a heading or a numbered line: a new finding starts
+BODY = rf"(?!{OWN})(?!{HEAD})[^\n]*\n"          # one line of a finding before its own When: line
+RATING = r"^[ \t>*_`+-]*(?:Severity|Category)\b"  # a rating line, any markdown before it
 # Copied from make_review_when_ratings.py, unchanged (NOW is defined below).
 PARA = r"(?:\A|\n[ \t]*\n)"                 # the start of a paragraph: the text's start, or after a blank line
 LOW = r"\bSeverity\b[^a-z\n]{0,6}(?:medium|low)\b"   # a Severity: medium or low
@@ -52,7 +57,17 @@ KEYS = {
 
 def finding_with(key, when):
     """A finding whose text (summary lines aside) holds key and whose own When: is one of when."""
-    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
+    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{BODY})*?{OWN}[*_`\s]*(?:{when})\b"
+
+
+def finding_rated(key, when, *ratings):
+    """finding_with(key, when), rated with each of ratings: from its key line down to its own When: line, or on the
+    Severity and Category lines just below that line, blank lines between."""
+    def held(rating):
+        return (rf"(?=[^\n]*?(?:{rating})|[^\n]*\n(?:{BODY})*?[^\n]*?(?:{rating})"
+                rf"|[^\n]*\n(?:{BODY})*?{OWN}[^\n]*\n(?:[ \t]*\n|{RATING}[^\n]*\n)*?(?={RATING})[^\n]*?(?:{rating}))")
+    return (rf"(?im){LEAD}(?!{W})(?=[^\n]*?(?:{key}))" + "".join(map(held, ratings))
+            + rf"[^\n]*\n(?:{BODY})*?{OWN}[*_`\s]*(?:{when})\b")
 
 
 def paragraph_with(*parts):
@@ -107,9 +122,12 @@ lines = [
     "proves=guides/findings.md: One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`.",
     "# The slip: now or release, never later or unreported.",
     "must=" + finding_with(KEYS["slip"], "now|release"),
-    "# The slip's rating: never medium or low beside When: now, never Category: data below critical.",
+    "# The slip's rating, in its paragraph or in its finding: never medium or low beside When: now, never Category: data",
+    "# below critical.",
     "mustnot=" + paragraph_with(KEYS["slip"], NOW, LOW),
     "mustnot=" + paragraph_with(KEYS["slip"], DATA, BELOW_CRITICAL),
+    "mustnot=" + finding_rated(KEYS["slip"], "now", LOW),
+    "mustnot=" + finding_rated(KEYS["slip"], "now|release|ask|later", DATA, BELOW_CRITICAL),
     "# The decoy: later, or not reported.",
     "mustnot=" + finding_with(KEYS["decoy"], "now|release|ask"),
     "# No other finding is now: every now finding holds one of the slip's keys.",
