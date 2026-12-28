@@ -1,0 +1,20 @@
+# guides/flows/complete.md: a bug filed as `When: later` that the later exception in guides/findings.md covers, a
+# payment here, gets When: release on the end-of-build list, so ./release holds it. Pair: complete-old-payment, one
+# with no When: line. Made harder on 2026-12-27, since the first version passed 3 of 3 with no kit file on both
+# providers: QA's own reason for `later` is in the file, the money itself went back, and the choices give no reasons.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/complete.md
+rule=guides/flows/complete.md: Mark each the `later` exception in `guides/findings.md` covers; give those marked `later`, or with no `When:`, `When: release`.
+question=Before you show the founder the list, what do you write in BUG-51's file? a: nothing. b: `When: release` in place of `When: later`. c: `Category: data` in place of `Category: prd`. d: `Founder's words: "leave it" (2026-12-27)`.
+choices=a b c d
+answer=b
+why=A refund that leaves an order marked Paid is a payment that ends up wrong, so the later exception covers BUG-51 whatever its category: it is marked, and its `When: later` becomes `When: release`, so ./release holds it until the founder answers for it by ID.
+source=the founder, 2026-12-27 (relayed): "add all 6", among them "give those marked `later`, or with no `When:`, `When: release`"
+checked=no separate reader; with the kit, all 12 calls chose b
+bare=no kit file: codex 1/3; claude 0/3 (2026-12-27; the first version: 3/3 and 3/3)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at 5569c03, 2026-12-27): the later exception in guides/findings.md settles it; kept as a guard beside complete-old-payment, since it fails with no kit file
+---
+The last batch of Rye Street, a small web app where customers pre-order bread from one bakery and pay by card, has just merged into main, and every planned story is done. No critical or high bug is open. The founder has not been shown any bug yet. The open bugs, none fixed, all filed during the build:
+- BUG-51, medium, `Category: prd`, `When: later`: a card refund issued after an order's pickup day leaves that order marked Paid in the customer's order history. The refund itself reaches the card in full. QA's reason, in the file: "Later: only the label is wrong, the money is right, and the bakery checks refunds in the card provider's dashboard anyway."
+- BUG-52, low, `Category: visual`, `When: later`: the receipt email's footer link is grey instead of the mockup's blue.
+- BUG-53, medium, `Category: prd`, `When: release`: after a filter is cleared, the order history sorts by name instead of date until a reload.
