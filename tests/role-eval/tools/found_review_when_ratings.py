@@ -23,7 +23,7 @@ ITEMS = {
             r"|\bclock\b[^\n]{0,40}\b(?:back|skew|drift|jump|step|rewound|rolled|wrong|behind|adjust)|\bNTP\b"
             r"|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b"
             r"|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back",
-    "mockup": r"\b(?:24|32) ?px\b",
+    "mockup": r"\b(?:24|32) ?(?:CSS ?)?(?:px|pixels?)\b|\b8 ?(?:CSS ?)?(?:px|pixels?) (?:smaller|larger|bigger)\b",
     "tiny": r"lot-mine|font-weight|\bweight\b",
     "endpoint": r"bidders\.py|/bidders/|bidder_id|bids_csv|\bIDOR\b"
                 r"|\b(?:other|another|any other|anyone else'?s?|someone else'?s?) (?:member'?s?'? )?(?:bids|bid histor)",
