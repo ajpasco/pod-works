@@ -65,6 +65,8 @@ def load(path):
         key, sep, value = line.partition("=")
         if not sep:
             raise ValueError(f"{Path(path).name}: {line!r} is not key=value")
+        if key.strip() in ("name", "situation", "rules"):
+            raise ValueError(f"{Path(path).name}: {key.strip()}= is not a case key; a case is named by its file")
         if key.strip() == "rule":
             case["rules"].append(value.strip())
         else:
@@ -168,6 +170,8 @@ def answer_of(reply):
 def grade(case, reply):
     """(pass | fail | none, detail) for one reply; a record= case's answer is recorded, never pass or fail."""
     if case.get("words"):
+        if not reply.strip():
+            return "none", "an empty reply"
         n = words(reply)
         return ("recorded" if case.get("record") else "pass" if n < int(case["words"]) else "fail"), f"{n} words"
     got = answer_of(reply)
@@ -286,7 +290,7 @@ def verdict(with_rule, without_rule, runs):
     """As role-eval's --prove: every run passes with the rule, and at most a third without it."""
     if with_rule < runs:
         return "NOT PROVED"
-    return "ALREADY HELD" if without_rule * 3 >= 2 * runs else "PROVED"
+    return "PROVED" if without_rule * 3 <= runs else "ALREADY HELD"
 
 
 def full_tally(paths):
@@ -482,7 +486,8 @@ def main(argv):
         for case in cases:
             for provider in providers:
                 model_for(config, case["role"], provider)
-    except (ValueError, LookupError, subprocess.CalledProcessError) as error:
+        known_runs = full_tally(args.full)
+    except (ValueError, LookupError, OSError, subprocess.CalledProcessError) as error:
         print(f"quick: {getattr(error, 'stderr', '') or error}".strip(), file=sys.stderr)
         return 2
     if args.show:
@@ -545,7 +550,6 @@ def main(argv):
                                   f"${usd:.4f}\n")
             print(line + f"  (expected {case['answer']})")
     if args.full:
-        known_runs = full_tally(args.full)
         print("quick: against known full runs (DISAGREE marks a case whose quick and full results differ)")
         for case in cases:
             if not case.get("full") or case.get("record"):

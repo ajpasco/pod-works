@@ -61,7 +61,10 @@ check("accepted", qk.accepted(case), ["later", "none"])
 for broken, needle in ((CASE.replace("why=Taste is not harm.\n", ""), "no why="),
                        (CASE.replace("---\n", ""), "no --- line"),
                        (CASE.replace("answer=later|none", "answer=soon"), "soon is not one of its choices"),
-                       (CASE.replace("choices=now release ask later none\n", ""), "no choices= or words=")):
+                       (CASE.replace("choices=now release ask later none\n", ""), "no choices= or words="),
+                       # A case's name is its file's: it names its results folder, so a case cannot set it.
+                       (CASE.replace("role=review", "name=../../escaped\nrole=review"), "name= is not a case key"),
+                       (CASE.replace("role=review", "situation=Something else.\nrole=review"), "situation= is not a case key")):
     (scratch / "broken.txt").write_text(broken)
     check(f"refused: {needle}", needle in raises(needle, ValueError, qk.load, scratch / "broken.txt"), True)
 
@@ -160,6 +163,8 @@ check("no answer", qk.grade(case, "I would say later.")[0], "none")
 check("not a choice", qk.grade(case, '{"answer": "soon"}')[0], "none")
 check("under the limit", qk.grade(words_case, "word " * 149), ("pass", "149 words"))
 check("at the limit", qk.grade(words_case, "word " * 150), ("fail", "150 words"))
+check("an empty reply is no result, not a short one", (qk.grade(words_case, ""), qk.grade(words_case, " \n")[0]),
+      (("none", "an empty reply"), "none"))
 check("words as the stops eval counts", qk.words("It's £5 — 10% off, re-rated."), 5)
 # A record= case is recorded, never graded: its answer is kept, pass or fail is not given; no answer is still none.
 noted = dict(case, record="The kit says two things here.")
@@ -241,6 +246,9 @@ check("sum line", qk.spent_line(calls),
 check("proved", qk.verdict(3, 0, 3), "PROVED")
 check("held", qk.verdict(3, 2, 3), "ALREADY HELD")
 check("not proved", qk.verdict(2, 0, 3), "NOT PROVED")
+# At any number of runs, at most a third pass without the rule: two of four is half, already held.
+check("proved at four runs", (qk.verdict(4, 1, 4), qk.verdict(4, 2, 4), qk.verdict(5, 2, 5), qk.verdict(6, 2, 6)),
+      ("PROVED", "ALREADY HELD", "ALREADY HELD", "PROVED"))
 
 # Known full runs: saved role-eval results (one check of them, if named) and proofs.txt lines.
 full = scratch / "full" / "20261227T000000Z"
@@ -282,10 +290,14 @@ git(repo, "commit", "-qm", "four")
 (scratch / "cases" / "noted.txt").write_text(CASE.replace("why=Taste is not harm.", "why=Taste is not harm.\nrecord=Unsettled."))
 
 
+called = []
+
+
 def summary(args, answered_sides):
     """(exit, the summary's case lines) of a run whose calls answer only on answered_sides."""
     def call(self, job):
         case, provider, side, n, _ = job
+        called.append(job)
         ok = side in answered_sides
         return self.done(dict(case=case["name"], provider=provider, model="m", effort="", side=side, run=n, cost=0.0,
                               seconds=0.0, status=("recorded" if case.get("record") else "pass") if ok else "none",
@@ -314,6 +326,14 @@ check("the swapped side unanswered", summary(["taste", *SWAP], ("as-is",)),
 check("a record= case's without side unanswered", summary(["noted", "--prove"], ("as-is",)),
       (3, ["recorded later 1  without  (1 no result)  (record only, never graded; the case expects later|none)"]))
 check("the as-is side unanswered", summary(["taste", "--prove"], ("without",))[0], 3)
+# A --full input that is missing or broken is refused before any call is made.
+(scratch / "broken-full").mkdir()
+(scratch / "broken-full" / "result.json").write_text("{not json")
+for name, path in (("missing", scratch / "no-such-results"), ("broken", scratch / "broken-full")):
+    called.clear()
+    with contextlib.redirect_stderr(io.StringIO()):
+        check(f"a {name} --full refused before any call", (summary(["taste", "--full", str(path)], ("as-is",)), len(called)),
+              ((2, []), 0))
 
 # Every committed case loads, its rule is in its file at HEAD exactly once, and its answer is one of its choices.
 kit = here.parent.parent
