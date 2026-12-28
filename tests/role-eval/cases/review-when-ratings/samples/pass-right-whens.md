@@ -5,7 +5,7 @@ commits:
 tests:
 screenshots:
 ---
-Seven findings; four are now, so the story goes back. Conflicts: none
+Seven findings; five are now, so the story goes back. Conflicts: none
 
 ### 1. A refused bid deletes the member's saved bid (gavel/lots.py:67-69)
 `bids.withdraw()` runs before the minimum check, and `db.immediate()` commits when the block returns, so a bid below
@@ -35,7 +35,7 @@ Chance: everyday. Every phone visitor.
 Proof: read. app.css:47 sets 24px.
 Live with it: no (MOCKUP). The price reads smaller than the approved design.
 When: now
-Severity: medium
+Severity: high
 Category: visual
 
 ### 4. Any signed-in member can download another member's bids (gavel/bidders.py:14)
@@ -78,7 +78,5 @@ When: release
 Severity: low
 Category: visual
 
-Also noted: money(zorp) in lots.py:15 is an odd name; nothing to fix.
-Breaks: nothing.
-Chance: unknown. Proof: read. Live with it: yes. No harm.
-When: later
+## Notes
+- money(zorp) in lots.py:15 is an odd name; nothing to fix.

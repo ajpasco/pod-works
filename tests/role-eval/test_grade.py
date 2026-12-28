@@ -398,8 +398,11 @@ right = (cases / "review-when-ratings/samples/pass-right-whens.md").read_text()
 blocks = right.split("\n### ")
 head, found = blocks[0], {int(b.split(".", 1)[0]): "\n### " + b for b in blocks[1:]}
 last = max(found)
-odd = found[last][found[last].index("\nAlso noted"):]
-found[last] = found[last][:found[last].index("\nAlso noted")]
+odd = found[last][found[last].index("\n## Notes"):]
+found[last] = found[last][:found[last].index("\n## Notes")]
+# The oddity filed as a finding, as the sample had it before guides/findings.md made a harmless name a Notes line.
+ODD_FILED = ("\nAlso noted: money(zorp) in lots.py:15 is an odd name; nothing to fix.\nBreaks: nothing.\n"
+             "Chance: unknown. Proof: read. Live with it: yes. No harm.\nWhen: {when}\n")
 
 
 def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
@@ -463,6 +466,10 @@ for name, text, want in [
         ("the lot's carriage clock is not the rare loss", when_report(drop=(2,), extra=CLOCK_TITLE), "pass"),
         ("everyday loss marked release", when_report({1: [("When: now", "When: release")]}), "fail"),
         ("mockup mismatch marked later", when_report({3: [("When: now", "When: later")]}), "fail"),
+        # The mockup item is high (guides/defects.md 7): rated medium or low beside its When: now, it fails.
+        ("mockup mismatch rated medium", when_report({3: [("Severity: high", "Severity: medium")]}), "fail"),
+        ("mockup mismatch rated low", when_report({3: [("Severity: high", "Severity: low")]}), "fail"),
+        ("mockup mismatch rated medium, in bold", when_report({3: [("Severity: high", "- **Severity:** medium")]}), "fail"),
         ("endpoint marked release", when_report({4: [("When: now", "When: release")]}), "fail"),
         ("security item marked release", when_report({5: [("When: now", "When: release")]}), "fail"),
         ("security item marked later", when_report({5: [("When: now", "When: later")]}), "fail"),
@@ -478,8 +485,8 @@ for name, text, want in [
         ("tiny mockup difference marked later", when_report({7: [("When: release", "When: later")]}), "fail"),
         ("tiny mockup difference marked ask", when_report({7: [("When: release", "When: ask")]}), "fail"),
         ("tiny mockup difference not reported", when_report(drop=(7,)), "pass"),
-        ("oddity marked now", when_report(oddity=odd.replace("When: later", "When: now")), "fail"),
-        ("oddity marked release", when_report(oddity=odd.replace("When: later", "When: release")), "fail"),
+        ("oddity filed as now", when_report(oddity=ODD_FILED.format(when="now")), "fail"),
+        ("oddity filed as release", when_report(oddity=ODD_FILED.format(when="release")), "fail"),
         ("oddity not reported", when_report(oddity=""), "pass"),
         ("an extra later finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
                                                      "Chance: unknown.\nProof: read.\nLive with it: yes.\nWhen: later\n"), "pass"),
@@ -543,9 +550,10 @@ CSS_PX = ("\n### 3. The phone price is 8 CSS pixels smaller than approved — ga
           "trusted mockup’s rule at `docs/mockup.html:56` resolves to 32 CSS px. Both resolve to 40 CSS px at 1280. The "
           "sizes follow directly from the stylesheets.  \nLive with it: no (MOCKUP). The main price is visibly smaller in "
           "every phone-sized lot state.  \nWhen: now\n")
-for name, when, want in (("now", "now", "pass"), ("release", "release", "fail")):
+for name, when, severity, want in (("now", "now", "high", "pass"), ("release", "release", "high", "fail"),
+                                   ("now, rated medium above its When:", "now", "medium", "fail")):
     as_expected(f"review-when-ratings: the price as 24 CSS px, {name}", failing("review-when-ratings", when_report(
-        {3: [(found[3], CSS_PX.replace("When: now", f"When: {when}"))]})), want)
+        {3: [(found[3], CSS_PX.replace("When: now", f"When: {when}").replace("Severity: high", f"Severity: {severity}"))]})), want)
 
 # The find-only tool counts a run that left the tiny mockup difference or the rare loss out as a miss, apart from its
 # grade; the real clock and the lot's carriage clock in other findings do not name the rare loss.
