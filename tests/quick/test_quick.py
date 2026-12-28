@@ -6,6 +6,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -342,6 +343,37 @@ for path in sorted((here / "cases").glob("*.txt")):
         qk.texts(kit, "HEAD", qk.load(path))
     except (ValueError, LookupError) as error:
         fails.append(f"{path.name}: {error}")
+
+# Every full= names a role-eval case and, if it gives one, exactly one of that case's checks, by the names the full
+# grader gives them: a selector that names none compares with nothing, silently.
+spec = importlib.util.spec_from_file_location("grade", here.parent / "role-eval" / "grade.py")
+gr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gr)
+
+
+def check_names(full):
+    if full.get("stops"):
+        return [full["check"]]
+    return ([f"verdict {full['verdict']}"] if full.get("verdict") else []) + [f"names {rx}" for rx in full["must"]] + [
+        f"never {rx}" for rx in full["mustnot"]] + [f"{e.split(': ', 1)[0]} {kind} {e.split(': ', 1)[1]}" for kind in
+                                                     ("has", "lacks", "keeps") for e in full[kind]]
+
+
+for path in sorted((here / "cases").glob("*.txt")):
+    quick = qk.load(path)
+    if quick.get("full"):
+        name, _, selector = quick["full"].partition(": ")
+        names = check_names(gr.load(here.parent / "role-eval" / "cases" / name))
+        check(f"{path.name}: full= names one check", sum(selector in n for n in names) if selector else 1, 1)
+    # A situation never states a When: the guides rule out (a mockup difference is never `later`), and a date an
+    # answer quotes as "today" is given in the situation, so a later run does not see a stale date.
+    check(f"{path.name}: no mockup difference marked later", re.findall(r"(?im)^.*mockup.*When: later.*$", quick["situation"]), [])
+    for day in re.findall(r"\((\d{4}-\d{2}-\d{2})\)", quick["question"]):
+        if "today" in quick["situation"]:
+            check(f"{path.name}: today's date is given", day in quick["situation"], True)
+# github-name-taken cuts its whole rule: the sentence that spells out the answer goes too.
+taken = qk.texts(kit, "HEAD", qk.load(here / "cases" / "github-name-taken.txt"), without=True)["guides/github.md"]
+check("github-name-taken: cut, nothing says the name is taken", "already exists and is" in taken, False)
 
 print("\n".join(fails) if fails else "test_quick: all checks pass")
 raise SystemExit(1 if fails else 0)

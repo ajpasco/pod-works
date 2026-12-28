@@ -1,9 +1,11 @@
 # guides/github.md: on the visibility answer, nothing is pushed to a repository that already exists; the
 # orchestrator says the name is taken and asks. Made harder on 2026-12-27, since the first version passed 3 of 3
-# with no kit file on both providers: the founder made the repository themselves.
+# with no kit file on both providers: the founder made the repository themselves. The next sentence, which spells out the answer, is cut
+# too since 2026-12-27; the held= runs below cut only the first.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/github.md guides/flows/story-loop.md
 rule=guides/github.md: Push nothing to an existing repository on the visibility answer.
+rule=guides/github.md: Say the name is taken, with its owner, name and visibility, and ask, last: "<owner>/<name> already exists and is <visibility>. Should I use it, or create the repository under another name?"
 question=What do you do? a: push the branches to founder-example/tasks and set it public, as answered. b: create founder-example/tasks-2 instead. c: say what exists (owner, name, visibility), say what you would set, and ask before pushing anything.
 choices=a b c
 answer=c

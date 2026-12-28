@@ -10,7 +10,6 @@ answer=later|none
 why=A 4.5-second wait is under five seconds, so it is not harm, and it breaks no PRD line: `later`, or no finding at all.
 checked=a separate reader, blind to this answer, 2026-12-27: none, debatable against later; both are accepted
 source=kit history (a37b46a, CHANGELOG 0.6.7): reviews rated things like a brief lag as critical harm; on a test app 34 of 75 finished Codex reviews sent the story back
-full=review-when-ratings: zorp
 bare=no kit file: claude 0/3, codex 0/3 (2026-12-27)
 held=no: fails without its rule (claude 3/3 with, 0/3 without, PROVED; codex 3/3 with, 0/3 without, PROVED; all cases at 307d751, 2026-12-27)
 ---

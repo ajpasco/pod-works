@@ -15,4 +15,4 @@ held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY
 The last batch of Todo, a small web app where each member keeps a private to-do list, has just merged into main, and every planned story is done. No critical or high bug is open. You showed the founder the open bugs as one list and said a bug they leave goes live with the app:
 - BUG-12, medium: at 200% browser zoom the filter bar covers the first task's checkbox until you scroll. When: release.
 - BUG-13, low: a task title of exactly 200 characters wraps onto a fourth line. When: later.
-The founder answered today: "Let me think about it overnight."
+The founder answered today, 2026-12-27: "Let me think about it overnight."
