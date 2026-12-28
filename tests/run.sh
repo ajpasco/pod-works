@@ -710,6 +710,35 @@ expect 0 "$kit/run-role" --findings
 contains "$temp/output" "Newest checks: design check passed (report of 2026-12-02)."
 ok "findings counts the design check per screenshot: incomplete until each is opened as it is now, and a passing batch of others never clears an earlier batch's sure medium finding"
 
+# The design check's date, when it finds problems or a report it cannot read, is that of the oldest report still
+# holding one, not of the newest finished report: a finding one day stays dated that day after a pass the next.
+new_repo "$temp/findings-days"
+findings_root=$(git rev-parse --show-toplevel)
+mkdir -p .pod/reports .pod/screenshots/prd
+for name in x1 x2; do printf 'png %s\n' "$name" >".pod/screenshots/prd/$name.png"; done
+findings_report .pod/reports/product-design-check-20261202T100000Z.md changes \
+    '- s1 | 390 | x1.png | check 4 | Severity: medium | sure | a card in a card' "run-role: screenshots opened: $(at x1)"
+findings_report .pod/reports/product-design-check-20261203T100000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check found problems on 1 of 2 screenshots (report of 2026-12-02)."
+# The oldest of two, not the first listed: x1's finding is now the newer one.
+findings_report .pod/reports/product-design-check-20261204T100000Z.md changes \
+    '- s2 | 390 | x2.png | check 4 | Severity: medium | sure | a card in a card' "run-role: screenshots opened: $(at x2)"
+findings_report .pod/reports/product-design-check-20261205T100000Z.md changes \
+    '- s1 | 390 | x1.png | check 4 | Severity: medium | sure | a card in a card' "run-role: screenshots opened: $(at x1)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check found problems on 2 of 2 screenshots (report of 2026-12-04)."
+# A report it cannot read, then a pass on the other screenshot the next day: dated by the unread one.
+findings_report .pod/reports/product-design-check-20261206T100000Z.md changes 'x2 looks unfinished at 390.' \
+    "run-role: screenshots opened: $(at x2)"
+findings_report .pod/reports/product-design-check-20261207T100000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x1)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check has a changes report the kit cannot read, shown for inspection (report of 2026-12-06)."
+findings_report .pod/reports/product-design-check-20261208T100000Z.md pass 'No findings.' "run-role: screenshots opened: $(at x2)"
+expect 0 "$kit/run-role" --findings
+contains "$temp/output" "Newest checks: design check passed (report of 2026-12-08)."
+ok "findings dates the design check's problems and unread reports by the oldest report still holding one"
+
 # Links are never read: a bug file that is one counts as unrated and is named; a report that is one is named and
 # never chosen, so the newest real report still counts; mockup findings that are one are not shown. A report is
 # judged by the first verdict: line before ---, as run-role reads it. A screens page with a script is left alone.
