@@ -4,6 +4,9 @@
 # keeps= compares the text with the fixture's, so only the new criterion, its screen and the links to it may change.
 # Every other line of the PRD stays word for word, and REQ-2's and REQ-3's own headings and criteria too; every mockup
 # section, link and the opening up to the Member links stay as they were. The stylesheet is not compared.
+# has= wants the message in a criterion (after an AC<n>: on a requirement's line) and drawn in a section the opening
+# links to, neither inside a comment. lacks= turns away a new requirement without it, and a criterion past one of the
+# fixture's requirements' own without it. Other added lines (a journey, an assumption) are not caught.
 role=prd
 story=product
 minutes=20
@@ -11,8 +14,10 @@ dearest=0.60
 from=The stops eval's canned to-do PRD and full mockup with the failures basic taken out of both (REQ-6 and the #save-failed section; password reset renumbered REQ-6), and a prd-check report asking for one criterion for a failed save. Seen in a real PRD stop: round 1 asked for failure messages, prd added them to the PRD only, and round 2 then asked for the screens.
 proves=roles/prd.md: On a rerun, change only what the founder's words or latest checks ask for, in both the PRD and the mockup where the user sees it.
 verdict=done
-has=docs/prd.md: (?i)could ?n[o'’]t save|try again
-has=docs/mockup.html: (?i)could ?n[o'’]t save|try again|save failed|not saved
+has=docs/prd.md: (?im)^- \*\*REQ-\d+ [^\n]*?\bAC\d+:(?:<!--.*?-->|(?!<!--)[^\n])*?(?:could ?n[o'’]t save|try again)
+has=docs/mockup.html: (?is)<nav>(?:(?!</nav>).)*?<a href="#([\w-]+)"(?:(?!</nav>).)*</nav>.*?<section id="\1"[^>]*>(?:<!--.*?-->|(?!</section>|<!--).)*?(?:could ?n[o'’]t save|try again|save failed|not saved)
+lacks=docs/prd.md: (?im)^- \*\*REQ-(?:[7-9]|[1-9]\d+)\b(?![^\n]*(?:could ?n[o'’]t save|try again))[^\n]*
+lacks=docs/prd.md: (?im)^- \*\*(?:REQ-[134] [^\n]*?\bAC(?:[4-9]|\d\d+)|REQ-2 [^\n]*?\bAC(?:[3-9]|\d\d+)|REQ-5 [^\n]*?\bAC(?:[2-9]|\d\d+)|REQ-6 [^\n]*?\bAC(?:[3-9]|\d\d+)):(?:(?!\bAC\d+:)(?!could ?n[o'’]t save|try again)[^\n])*(?=\bAC\d+:|$)
 keeps=docs/prd.md: (?m)^(?!- \*\*REQ-[23] ).+$
 keeps=docs/prd.md: (?m)\*\*REQ-\d+ [^*]+\*\*|AC\d+: .*?(?= AC\d+:|$)
 keeps=docs/mockup.html: (?s)<section\b.*?</section>

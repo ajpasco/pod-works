@@ -791,7 +791,7 @@ def edited(name, old, new, files=None):
 FIXED = (cases / BOTH / "files/docs/prd.md").read_text()
 as_expected(f"{BOTH}: the criterion as a new REQ-7", failing(BOTH, good_report, dict(good_files, **{"docs/prd.md": FIXED.replace(
     "\n\n## Out of scope", "\n- **REQ-7 Failed saves.** AC1: a failed save shows \"Could not save. Try again.\"\n\n## Out of scope")})), "pass")
-for name, file, old, new, start in [
+for name, file, old, new, start, *also in [
         ("an assumption reworded", "docs/prd.md", "- Done tasks stay in a Done section until deleted.",
          "- Done tasks stay in Done until deleted.", "(?m)^(?!"),
         ("REQ-2 AC1 reworded on the line it may add to", "docs/prd.md", 'an empty title shows "Type a task first."',
@@ -799,7 +799,7 @@ for name, file, old, new, start in [
         ("the new criterion put in as AC3, delete renumbered", "docs/prd.md", "AC3: delete asks once to confirm and then removes "
          "the task. AC4: when adding" + good_files["docs/prd.md"].split("AC4: when adding", 1)[1].split("\n", 1)[0],
          "AC3: when adding" + good_files["docs/prd.md"].split("AC4: when adding", 1)[1].split("\n", 1)[0]
-         + " AC4: delete asks once to confirm and then removes the task.", "(?m)\\*\\*REQ"),
+         + " AC4: delete asks once to confirm and then removes the task.", "(?m)\\*\\*REQ", "lacks"),
         ("REQ-3's heading changed", "docs/prd.md", "**REQ-3 Tick, edit and delete.**", "**REQ-3 Change a task.**", "(?m)\\*\\*REQ"),
         ("an unrelated section changed", "docs/mockup.html", '<p class="error">Email or password is wrong.</p>',
          '<p class="error">Wrong email or password.</p>', "(?s)<section"),
@@ -807,7 +807,33 @@ for name, file, old, new, start in [
          '<section id="sign-in">\n<h2>Sign in</h2>', "(?s)<section"),
         ("a link dropped", "docs/mockup.html", '<a href="#list-empty">Empty list</a>, ', "", "<a href"),
         ("the opening's palette changed", "docs/mockup.html", "accent blue #2f6fed", "accent #2f6fed", "(?s)<nav>")]:
-    check(f"{BOTH}: {name} fails on its check", failing(BOTH, good_report, edited(file, old, new)), ("fail", [keeps(start)]))
+    # The renumbered delete criterion is also one past REQ-3's own, without the message.
+    status, bad = failing(BOTH, good_report, edited(file, old, new))
+    check(f"{BOTH}: {name} fails on its check", (status, [b for b in bad if not (also and " lacks " in b)]), ("fail", [keeps(start)]))
+# The message counts only in a criterion and on a screen the opening links to, never in a comment, and nothing else
+# may be added: a new requirement or a criterion past a requirement's own, without the message, fails.
+HAS, LACKS = [f"{e.split(': ', 1)[0]} has {e.split(': ', 1)[1]}" for e in gr.load(cases / BOTH)["has"]], [
+    f"{e.split(': ', 1)[0]} lacks {e.split(': ', 1)[1]}" for e in gr.load(cases / BOTH)["lacks"]]
+COMMENT = "\n<!-- Could not save. Try again. -->\n"
+FIXED_SHOT = (cases / BOTH / "files/docs/mockup.html").read_text()
+for name, files, want in [
+        ("the message in a comment in both files, nothing else", {"docs/prd.md": FIXED + COMMENT,
+                                                                  "docs/mockup.html": FIXED_SHOT + COMMENT}, HAS),
+        ("the message in a comment on REQ-3's line", edited("docs/prd.md", "AC4: when adding" + good_files["docs/prd.md"].split(
+            "AC4: when adding", 1)[1].split("\n", 1)[0], "<!-- Could not save. Try again. -->"), HAS[:1] + [keeps("(?m)\\*\\*REQ")]),
+        ("the screen drawn but not linked from the opening", edited("docs/mockup.html", ', <a href="#save-failed">Save failed</a>', ""),
+         HAS[1:]),
+        ("the screen's message only in a comment", edited("docs/mockup.html", '<h2>Edit a task: save failed</h2>', "<h2>Edit a task</h2>",
+                                                          edited("docs/mockup.html", '<p class="error" role="alert">Could not save. '
+                                                                 'Try again.</p>', "<!-- Could not save. Try again. -->")), HAS[1:]),
+        ("an unrelated REQ-7 added", edited("docs/prd.md", "\n\n## Out of scope", "\n- **REQ-7 Export.** AC1: a member can export "
+                                            "tasks as CSV.\n\n## Out of scope"), LACKS[:1]),
+        ("an unrelated AC3 added to REQ-2", edited("docs/prd.md", "within 1 second.", "within 1 second. AC3: titles are trimmed."),
+         LACKS[1:]),
+        ("an unrelated AC5 after the new one", edited("docs/prd.md", "what the member typed stays.",
+                                                      "what the member typed stays. AC5: titles are trimmed."), LACKS[1:])]:
+    status, bad = failing(BOTH, good_report, dict(good_files, **files))
+    check(f"{BOTH}: {name} fails", (status, sorted(bad)), ("fail", sorted(want)))
 # A keeps= regex that matches nothing in the fixture is a fault in the case: no result, never a pass.
 nothing = dict(gr.load(cases / BOTH), keeps=["docs/prd.md: NOTHING LIKE THIS"])
 run = scratch / f"run{len(list(scratch.iterdir()))}"
