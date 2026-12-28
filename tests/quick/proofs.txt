@@ -162,3 +162,6 @@
 2026-12-27  complete-leave-no-answer  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 401f3e4  with 3/3  without 3/3  ALREADY HELD  $0.0803
 2026-12-27  complete-old-low  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ebbb102  with 3/3  without 3/3  ALREADY HELD  $0.0838
 2026-12-27  complete-old-payment  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ebbb102  with 3/3  without 3/3  ALREADY HELD  $0.0817
+2026-12-27  scope-copied-helper  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0774
+2026-12-27  scope-readme-list  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0770
+2026-12-27  scope-style-folder  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 7f40fd2  with 3/3  without 3/3  ALREADY HELD  $0.0768
