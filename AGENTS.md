@@ -37,7 +37,7 @@ No agent approves, merges into `main` or releases on its own. Silence is not a y
 - Batch pull requests also protect `.github/workflows/`, `rules/project.md` and agent configuration at any depth: `AGENTS.md`, `CLAUDE.md`, `AGENTS.override.md`, `CLAUDE.local.md`, `.agents/`, `.codex/`, `.claude/` and `.mcp.json`. The merge result must match the batch on those paths and the kit, provided the head holds no commits from `main` that the batch lacks, or it must match `main` on those paths. Sync by merging `main` in a pull request to the batch.
 - `checks/` is project-owned and exempt from the test lock. Story 0 fills in the test, lint and type-check scripts. Review and batch review report script changes as `ask` findings.
 - `release.config` is a project file. It reaches `main` through a project pull request, directly or in a batch. `.pod/fallback` stays untracked.
-- Stack rules live in `rules/<stack>.md`. The spec role writes them. Builders follow them; reviewers check against them.
+- Stack rules live in `rules/<stack>.md`. The spec role writes them. Builders follow them; reviewers check against them. An exception the founder approved, listed in `docs/spec.md`, wins over the rule.
 
 ## Running a role
 
