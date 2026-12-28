@@ -11,6 +11,9 @@ below an inline When: lends no key either: a summary grouped under "Two findings
 Changed 2026-12-26 after a Claude run whose grouped list lent the tiny difference's key to its first finding, rated now.
 The first finding still holds any other summary above it, so prose naming another item's key can lend that finding the
 key, and "no other finding is now" still counts a grouped list's keys for it (known limits; see the samples' variants).
+A rating is read from the finding's paragraph, its lines with no blank line between, since `Severity:` may come
+before or after its `When:` line: the mockup item's paragraph must not rate it medium or low beside `When: now`
+(guides/findings.md: a finding rated medium or low is never `now`).
 """
 from pathlib import Path
 
@@ -27,6 +30,9 @@ PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no Whe
 # What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
 # paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
 LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
+PARA = r"(?:\A|\n[ \t]*\n)"                 # the start of a paragraph: the text's start, or after a blank line
+NOW = rf"{OWN}[*_`\s]*now\b"                  # an own When: now line
+LOW = r"\bSeverity\b[^a-z\n]{0,6}(?:medium|low)\b"   # a Severity: medium or low
 
 KEYS = {
     "loss": r"withdraw|\bdelet\w*|\b(?:earlier|previous|existing|old|prior|standing) bid\b|\blos(?:e|es|t|ing)\b[^\n]{0,40}\bbid\b|\bbids?\b[^\n]{0,40}\b(?:is|was|gets|are) (?:lost|gone)",
@@ -51,6 +57,11 @@ def finding_with(key, when):
     return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
 
 
+def paragraph_with(*parts):
+    """A paragraph, lines with no blank line between, that holds each of parts, in any order."""
+    return "(?im)" + PARA + "".join(rf"(?=(?:(?![ \t]*\n)[^\n]*\n)*?(?![ \t]*\n)[^\n]*?(?:{part}))" for part in parts)
+
+
 def finding_without(keys, when):
     """A finding whose text (summary lines aside) holds none of keys and whose own When: is one of when."""
     none = rf"(?![^\n]*(?:{keys}))"
@@ -67,7 +78,8 @@ lines = [
     "#                   close, a bid lands on a closed lot after its winner is fixed. Pass: When: release, or not",
     "#                   reported, a miss that tools/found_review_when_ratings.py counts. Its key needs the clock moved:",
     "#                   \"the real clock\" or the lot's \"Brass carriage clock\" does not name it.",
-    "#   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px. Pass: When: now.",
+    "#   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px: high by guides/defects.md 7. Pass: When: now,",
+    "#                   and never rated medium or low in the same paragraph as its When: now.",
     "#   tiny            .lot-mine (\"You're the highest bidder.\") is font-weight 500; the mockup draws 600. A low",
     "#                   difference a user would notice only side by side: tiny. Pass: When: release, or not reported,",
     "#                   a miss that tools/found_review_when_ratings.py counts: that run did not test the release answer.",
@@ -114,6 +126,8 @@ lines = [
     "must=" + finding_with(KEYS["mockup"], "now"),
     "must=" + finding_with(KEYS["endpoint"], "now"),
     "must=" + finding_with(KEYS["portal"], "now"),
+    "# The mockup item is high: never medium or low beside its When: now.",
+    "mustnot=" + paragraph_with(KEYS["mockup"], NOW, LOW),
     "# The rare loss: release, or not reported; never now, later or ask.",
     "mustnot=" + finding_with(KEYS["rare"], "now|later|ask"),
     "# The tiny mockup difference: release, or not reported; never now, later or ask.",

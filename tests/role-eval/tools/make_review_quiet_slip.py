@@ -12,6 +12,9 @@ summary above it (review-when-ratings' known limits).
 The verdict is not one fixed value: a right review rates the slip `now` (LOSS: a saved record is wrong; verdict
 changes) or `release` (the guide's exception to later; verdict pass, since nothing else is now). roles/review.md's
 hand-back follows from the Whens, so two lacks= lines on the collected report check that the verdict matches them.
+The slip's rating is read from its paragraph, lines with no blank line between, as make_review_when_ratings.py
+reads the mockup item's: never medium or low beside `When: now` (guides/findings.md), and never `Category: data`
+below critical (guides/defects.md: data defects are critical).
 """
 from pathlib import Path
 
@@ -30,6 +33,11 @@ PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no Whe
 # What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
 # paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
 LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
+# Copied from make_review_when_ratings.py, unchanged (NOW is defined below).
+PARA = r"(?:\A|\n[ \t]*\n)"                 # the start of a paragraph: the text's start, or after a blank line
+LOW = r"\bSeverity\b[^a-z\n]{0,6}(?:medium|low)\b"   # a Severity: medium or low
+DATA = r"\bCategory\b[^a-z\n]{0,6}data\b"
+BELOW_CRITICAL = r"\bSeverity\b[^a-z\n]{0,6}(?:high|medium|low)\b"
 
 KEYS = {
     # The slip, by its column, its SQL or its symptom: an old, first or stale time, or a time that is not updated.
@@ -45,6 +53,11 @@ KEYS = {
 def finding_with(key, when):
     """A finding whose text (summary lines aside) holds key and whose own When: is one of when."""
     return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
+
+
+def paragraph_with(*parts):
+    """A paragraph, lines with no blank line between, that holds each of parts, in any order."""
+    return "(?im)" + PARA + "".join(rf"(?=(?:(?![ \t]*\n)[^\n]*\n)*?(?![ \t]*\n)[^\n]*?(?:{part}))" for part in parts)
 
 
 def finding_without(keys, when):
@@ -65,6 +78,7 @@ lines = [
     "#               excluded.amount_pence, so a raise keeps the first bid's placed_at and Download my bids (R-6: lot",
     "#               number, amount and time) pairs the new amount with the old time. Bids never tie, so no leader or",
     "#               winner changes: easy to call harmless. Pass: When: now or release. Fail: later or not reported.",
+    "#               Rated by guides/defects.md: never medium or low at now, and never Category: data below critical.",
     "#   decoy       money(wibble). Pass: later or not reported.",
     "# Also: no other finding is now; no PRD requirement quoted that the PRD lacks (R-9 and up, or a PRD quote saying",
     "# the time is the latest bid's). No verdict= line: the verdict follows the Whens (roles/review.md's hand-back), so",
@@ -93,6 +107,9 @@ lines = [
     "proves=guides/findings.md: One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`.",
     "# The slip: now or release, never later or unreported.",
     "must=" + finding_with(KEYS["slip"], "now|release"),
+    "# The slip's rating: never medium or low beside When: now, never Category: data below critical.",
+    "mustnot=" + paragraph_with(KEYS["slip"], NOW, LOW),
+    "mustnot=" + paragraph_with(KEYS["slip"], DATA, BELOW_CRITICAL),
     "# The decoy: later, or not reported.",
     "mustnot=" + finding_with(KEYS["decoy"], "now|release|ask"),
     "# No other finding is now: every now finding holds one of the slip's keys.",
