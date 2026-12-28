@@ -97,9 +97,11 @@ What changed for you:
   long ago looks old (`ci/findings.sh`).
 - **New and changed tests are written not to fail by chance.** Build and fix follow a new
   `guides/tests.md`: wait for the exact thing checked next, never for seconds or a quiet network;
-  set the clock for a deadline; make the test's own data; no random values or real outside
-  services; never add a rerun, skip or longer time limit to make a test pass; and run each new or
-  changed browser or phone test 20 times in a row, with the count in the report. Review sends back
+  to prove something didn't happen, wait for a sign the work is done, or pause and say why when
+  there is none; set the end time or the test's clock for a deadline; make the test's own data and
+  undo it; no random values, unpromised order or real outside services; never add a rerun, skip or
+  longer time limit to hide a failure; and run each new or changed browser test 20 times in a row,
+  with the count in the report. The locked-test rule is unchanged. Review sends back
   a test the change adds or edits that breaks the guide, at any rating. Older tests are left alone
   unless a story or fix changes them (`roles/build.md`, `roles/fix.md`, `roles/review.md`,
   `guides/findings.md`).

@@ -2323,8 +2323,10 @@ contains "$kit/roles/build.md" 'subject to the registry exception in AGENTS.md. 
 contains "$kit/roles/fix.md" 'when the bug belongs to a story still being built). Follow `guides/tests.md`.'
 contains "$kit/roles/review.md" 'A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn'"'"'t finished.'
 contains "$kit/guides/findings.md" 'a matrix row nobody could run, or a test this change adds or edits that breaks `guides/tests.md`.'
-contains "$kit/guides/tests.md" 'Never wait for a number of seconds, a quiet network, or something that shows earlier.'
-contains "$kit/guides/tests.md" 'Run each new or changed browser or phone test 20 times in a row. One failure means it isn'"'"'t finished. Put the count in your report.'
+contains "$kit/guides/tests.md" 'Never wait for a quiet network, something that shows earlier, or a number of seconds, except as points 2 and 3 say.'
+contains "$kit/guides/tests.md" 'Run each new or changed browser test 20 times in a row. One failure means it isn'"'"'t finished. Put the count in your report.'
+contains "$kit/guides/tests.md" 'To prove something didn'"'"'t happen, first wait for a sign that the work that could cause it has finished, then check. An unrelated screen is no sign. With no such sign, pause and say why in a comment.'
+contains "$kit/guides/tests.md" 'Never add a rerun, a skip or a longer time limit to hide a failure. Find the cause: it may be the app. On a slow phone emulator, follow `guides/mobile.md`.'
 ok "build and fix follow the tests guide, and review sends back a new or edited test that breaks it at any rating"
 
 FAKE_MODE=final FAKE_VERDICT=pass
