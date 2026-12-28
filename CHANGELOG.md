@@ -70,9 +70,8 @@ What changed for you:
   (`guides/findings.md`, `guides/flows/complete.md`). A bug you leave goes live with the app: your
   answer is written into its file as `Founder's words:`, so it no longer holds the release. A bug
   where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
-  is marked on that list and still holds the release until you answer for it by its ID. A marked bug
-  filed before 0.6.7, with no `When:` line, gets `When: release` there, so it holds the release too,
-  and so does a marked bug filed as `later`.
+  is marked on that list and still holds the release until you answer for it by its ID. Each marked
+  bug gets `When: release` on `main`, so it holds the release too.
 - **Questions you put off come back.** At each batch stop the orchestrator brings back every review or
   QA question you answered "later" since the last batch, with your own words from the log: fix it
   now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).
@@ -107,7 +106,9 @@ What changed for you:
   `docs/spec.md` lists it under `## Exceptions to the founder's rules`: your rule quoted, then what
   the app does instead and why. The spec check confirms your file is unchanged and each exception is
   listed, and the tier stop asks you about each exception on its own (`guides/spec.md`,
-  `roles/spec-check.md`, `guides/flows/tier-stop.md`).
+  `roles/spec-check.md`, `guides/flows/tier-stop.md`). Your file is judged by that check alone, and
+  an exception you approved and that is listed in the spec wins over the rule when work is reviewed
+  (`AGENTS.md`).
 - **Only what someone would feel in the live app is a bug.** A problem that stays inside a design
   drawing, sample data, a document, a comment, helper code, coding style, a small test gap or a tool
   only the team uses is one line under `## Notes` in the review, batch review or QA report, not a bug.

@@ -1,6 +1,6 @@
 # Complete
 
-Once the last batch has merged, show the founder every open medium and low bug but tiny mockup differences as one plain list: what a user would notice, chance, proof and picture. Mark each the `later` exception in `guides/findings.md` covers; give those marked `later`, or with no `When:`, `When: release`. Say a bug left goes live; ask which to fix. Fix the chosen ones in one last batch, related ones together. The rest stay in the backlog. Write their exact answer as each left bug's `Founder's words:` line, as phase 2 says but never in a batch; for a marked bug, only once they answer for it by ID. After that batch merges, show only those filed since their answer.
+Once the last batch has merged, show the founder every open medium and low bug but tiny mockup differences as one plain list: what a user would notice, chance, proof and picture. Mark each the `later` exception in `guides/findings.md` covers; give each marked one `When: release` on `main`. Say a bug left goes live; ask which to fix. Fix the chosen ones in one last batch, related ones together. The rest stay in the backlog. Write their exact answer as each left bug's `Founder's words:` line, as phase 2 says but never in a batch; for a marked bug, only once they answer for it by ID. After that batch merges, show only those filed since their answer.
 
 After the last batch merges, describe what users can do in up to seven plain lines. Then:
 

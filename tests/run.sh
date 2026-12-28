@@ -2314,7 +2314,7 @@ lacks "$kit/roles/stories.md" 'each open bug'"'"'s `## Acceptance` bullet'
 contains "$kit/AGENTS.md" 'it gives every finding, those already fixed and the'
 contains "$kit/AGENTS.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
 contains "$kit/guides/findings.md" 'Quote the PRD line, story, mockup section or founder'"'"'s decision, or say what worked before.'
-contains "$kit/guides/flows/complete.md" 'Mark each the `later` exception in `guides/findings.md` covers; give those marked `later`, or with no `When:`, `When: release`.'
+contains "$kit/guides/flows/complete.md" 'Mark each the `later` exception in `guides/findings.md` covers; give each marked one `When: release` on `main`.'
 contains "$kit/guides/founder.md" 'Ask one question at a time. A yes covers only what the question asked, never something added afterwards or mentioned beside it.'
 contains "$kit/guides/founder.md" 'At every stop show the `./cost` total, including story worktrees with extra reports, and say it counts role runs only, not this chat. Say if unavailable.'
 contains "$kit/GUIDE.md" 'The total counts the kit'"'"'s role runs only, not your chat with the orchestrator.'
@@ -6722,6 +6722,8 @@ contains "$kit/roles/spec.md" '2. `rules/<stack>.md` for each stack in the tier:
 lacks "$kit/roles/spec.md" 'one file of about a page for each stack'
 contains "$kit/roles/spec-check.md" '9. A rules file the founder supplied matches theirs word for word, apart from lines they approved. Checks 7 and 8 don'"'"'t apply to it. Each exception to it is in `docs/spec.md` with the rule quoted.'
 contains "$kit/guides/flows/tier-stop.md" 'Show the engineering section and any changes. Ask about each exception to the founder'"'"'s rules on its own, quoting the rule. Ask "Does this look right'
+contains "$kit/roles/spec-check.md" 'A rules file the founder supplied is judged by check 9 alone.'
+contains "$kit/AGENTS.md" 'An exception the founder approved, listed in `docs/spec.md`, wins over the rule.'
 ok "a founder's rules file is kept word for word, each exception is listed in the spec with the rule quoted, spec-check checks both and the tier stop asks about each"
 
 # v1.6
