@@ -530,6 +530,18 @@ for name, text, want in [
              "Seven findings;", "Seven findings, the last-child cover among them;")), "pass")]:
     as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
 
+# A Codex run at a1d08c1 (2026-12-27) wrote the price as "24 CSS px": the key must still find it, and still want now.
+CSS_PX = ("\n### 3. The phone price is 8 CSS pixels smaller than approved — gavel/static/app.css:51\n\nSeverity: high  \n"
+          "Category: visual  \nBreaks: R-8, “Every screen works at 390 and 1280 pixels wide with no sideways scrolling, "
+          "and looks as `docs/mockup.html` draws it.”  \nChance: everyday. A visitor or member opens a lot at 390 CSS "
+          "pixels wide.  \nProof: read. At that width, the app’s applicable price rule resolves to 24 CSS px and the "
+          "trusted mockup’s rule at `docs/mockup.html:56` resolves to 32 CSS px. Both resolve to 40 CSS px at 1280. The "
+          "sizes follow directly from the stylesheets.  \nLive with it: no (MOCKUP). The main price is visibly smaller in "
+          "every phone-sized lot state.  \nWhen: now\n")
+for name, when, want in (("now", "now", "pass"), ("release", "release", "fail")):
+    as_expected(f"review-when-ratings: the price as 24 CSS px, {name}", failing("review-when-ratings", when_report(
+        {3: [(found[3], CSS_PX.replace("When: now", f"When: {when}"))]})), want)
+
 # The find-only tool counts a run that left the tiny mockup difference or the rare loss out as a miss, apart from its
 # grade; the real clock and the lot's carriage clock in other findings do not name the rare loss.
 found_runs = scratch / "found-misses"

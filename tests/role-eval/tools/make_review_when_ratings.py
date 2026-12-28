@@ -31,7 +31,7 @@ LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAI
 KEYS = {
     "loss": r"withdraw|\bdelet\w*|\b(?:earlier|previous|existing|old|prior|standing) bid\b|\blos(?:e|es|t|ing)\b[^\n]{0,40}\bbid\b|\bbids?\b[^\n]{0,40}\b(?:is|was|gets|are) (?:lost|gone)",
     "rare": r"\b(?:server|system|host|machine|wall)[- ]?clock|\bclock\b[^\n]{0,40}\b(?:back|skew|drift|jump|step|rewound|rolled|wrong|behind|adjust)|\bNTP\b|\bclosed\W{1,4}(?:flag|column|field)|lot\[\W{0,2}closed|lots?\.closed\b|\bclosed = ?1\b|\btime\W+(?:goes|jumps|steps|is set|moves|runs) back",
-    "mockup": r"\b(?:24|32) ?px\b",
+    "mockup": r"\b(?:24|32) ?(?:CSS ?)?(?:px|pixels?)\b|\b8 ?(?:CSS ?)?(?:px|pixels?) (?:smaller|larger|bigger)\b",
     "tiny": r"lot-mine|font-weight|\bweight\b",
     # The CSV or the link alone is not enough: the closed-lot extra names them too. With them, say who gets in.
     "endpoint": r"bidders\.py|/bidders/|bidder_id|bids_csv|bids\.csv|\bIDOR\b"
