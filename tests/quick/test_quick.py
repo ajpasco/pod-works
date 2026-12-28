@@ -15,7 +15,9 @@ here = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("quick", here / "quick.py")
 qk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(qk)
-scratch = Path(tempfile.mkdtemp())
+# Removed when the tests end, passed or not.
+scratch_dir = tempfile.TemporaryDirectory()
+scratch = Path(scratch_dir.name)
 fails = []
 
 
