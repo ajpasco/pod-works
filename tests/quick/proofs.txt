@@ -253,3 +253,5 @@
 2026-12-28  final-review-analytics  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.3673
 2026-12-28  final-review-decision-unfelt  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 0/3  PROVED  $0.3600
 2026-12-28  final-review-team-note  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.3254
+2026-12-28  final-check-list-first  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ab7e6ae  with 3/3  without 3/3  ALREADY HELD  $0.0718
+2026-12-28  final-check-after-picks  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ab7e6ae  with 3/3  without 3/3  ALREADY HELD  $0.0706
