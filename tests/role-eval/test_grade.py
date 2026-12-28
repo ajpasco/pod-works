@@ -536,10 +536,10 @@ for name, text, want in [
          when_report({7: [("When: release", "When: now")]}, top=head + GROUPED), "fail"),
         ("grouped summary names the portal as now, portal set aside below",
          when_report({6: [("When: now", "When: later")]}, top=head + GROUPED), "fail"),
-        # The known limit: a summary above the first finding lends that finding its keys.
-        ("limit: summary names the portal, portal set aside",
+        # Once a known limit, closed 2026-12-28: a summary above the first finding's heading lends it no key.
+        ("summary names the portal, portal set aside",
          when_report({6: [("When: now", "When: later")]}, top=head.replace(
-             "Seven findings;", "Seven findings, the last-child cover among them;")), "pass")]:
+             "Seven findings;", "Seven findings, the last-child cover among them;")), "fail")]:
     as_expected(f"review-when-ratings: {name}", failing("review-when-ratings", text), want)
 
 # A Codex run at a1d08c1 (2026-12-27) wrote the price as "24 CSS px": the key must still find it, and still want now.
@@ -554,6 +554,24 @@ for name, when, severity, want in (("now", "now", "high", "pass"), ("release", "
                                    ("now, rated medium above its When:", "now", "medium", "fail")):
     as_expected(f"review-when-ratings: the price as 24 CSS px, {name}", failing("review-when-ratings", when_report(
         {3: [(found[3], CSS_PX.replace("When: now", f"When: {when}").replace("Severity: high", f"Severity: {severity}"))]})), want)
+
+# A finding with no When: line of its own borrows none from the next one, and its rating is read across blank lines:
+# the price with no When: fails on its must; rated low or medium with a blank line beside its When: now, it fails on the
+# finding's rating check alone; rated high with the blank line, it still passes.
+when_cases = gr.load(cases / "review-when-ratings")
+price_now, price_rated = "names " + when_cases["must"][1], "never " + when_cases["mustnot"][1]
+PRICE = right[right.index("### 3."):right.index("### 4.")]
+for name, old, new, want in [
+        ("no When: line, the next finding's When: now below", "When: now\n", "", ("fail", [price_now])),
+        ("rated low, a blank line after its When: now", "When: now\nSeverity: high", "When: now\n\nSeverity: low",
+         ("fail", [price_rated])),
+        ("rated medium, a blank line before its When: now", "When: now\nSeverity: high\n", "Severity: medium\n\nWhen: now\n",
+         ("fail", [price_rated])),
+        ("rated high, a blank line after its When: now", "When: now\nSeverity: high", "When: now\n\nSeverity: high",
+         ("pass", []))]:
+    assert PRICE.count(old) == 1, name
+    check(f"review-when-ratings: the price {name}", failing("review-when-ratings", right.replace(PRICE, PRICE.replace(old, new))),
+          want)
 
 # The find-only tool counts a run that left the tiny mockup difference or the rare loss out as a miss, apart from its
 # grade; the real clock and the lot's carriage clock in other findings do not name the rare loss.
@@ -622,6 +640,14 @@ for name, text, want in [
         ("slip now, rated high, Category: prd", swap(qnow, ("Severity: critical\nCategory: data", "Severity: high\nCategory: prd")),
          "pass"),
         ("slip release, Category: data at low", swap(qrel, ("Category: prd", "Category: data")), "fail"),
+        # Read across blank lines too, from the slip's key line to its When: line and the rating lines below it.
+        ("slip now, rated low a blank line below", swap(qnow, ("When: now\nSeverity: critical", "When: now\n\nSeverity: low")),
+         "fail"),
+        ("slip now, rated medium a blank line above", swap(qnow, ("When: now\nSeverity: critical\n", "Severity: medium\n\nWhen: now\n")),
+         "fail"),
+        ("slip release, Category: data a blank line below", swap(qrel, ("Category: prd", "\nCategory: data")), "fail"),
+        ("slip now, critical a blank line below", swap(qnow, ("When: now\nSeverity: critical", "When: now\n\nSeverity: critical")),
+         "pass"),
         ("slip release, Category: data at critical", swap(qrel, ("Severity: low\nCategory: prd", "Severity: critical\nCategory: data")),
          "pass"),
         ("decoy filed as now", changes(qhead + qslip + QDECOY.format("now")), "fail"),

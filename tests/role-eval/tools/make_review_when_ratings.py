@@ -9,11 +9,14 @@ deletes ... When: now") ends no finding and lends no key: it is skipped. Changed
 whose summary list made each of its lines a finding of its own. Above the first finding, a line in the same paragraph
 below an inline When: lends no key either: a summary grouped under "Two findings are `When: release`:" and the like.
 Changed 2026-12-26 after a Claude run whose grouped list lent the tiny difference's key to its first finding, rated now.
-The first finding still holds any other summary above it, so prose naming another item's key can lend that finding the
-key, and "no other finding is now" still counts a grouped list's keys for it (known limits; see the samples' variants).
+The first finding still holds any other summary above it with no heading or numbered line between, so prose naming
+another item's key can lend that finding the key, and "no other finding is now" still counts a grouped list's keys for it (known limits; see the samples' variants).
 A rating is read from the finding's paragraph, its lines with no blank line between, since `Severity:` may come
 before or after its `When:` line: the mockup item's paragraph must not rate it medium or low beside `When: now`
 (guides/findings.md: a finding rated medium or low is never `now`).
+A heading or a numbered line also ends a finding's text before its When:, so a finding with no When: line of its own
+borrows none from the next one. Its rating is also read across blank lines: from its key line down to its own When:
+line, and the Severity and Category lines just below that line. Changed 2026-12-28.
 """
 from pathlib import Path
 
@@ -27,6 +30,9 @@ NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
 INLINE = rf"(?!{OWN}){W}[^\n]*\n"             # one summary line: When: inline, not at the start
 START = rf"(?:\A|{OWN}[^\n]*\n)"              # the start of a finding: the text's start, or just after an own When: line
 PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
+HEAD = r"^(?:#{1,6}[ \t]|\d+[.)][ \t])"         # a heading or a numbered line: a new finding starts
+BODY = rf"(?!{OWN})(?!{HEAD})[^\n]*\n"          # one line of a finding before its own When: line
+RATING = r"^[ \t>*_`+-]*(?:Severity|Category)\b"  # a rating line, any markdown before it
 # What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
 # paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
 LEAD = rf"(?:{OWN}[^\n]*\n(?:{NOT_OWN})*?|\A(?:(?:{NOT_OWN})*?[ \t]*\n)?(?:{PLAIN})*?)"
@@ -54,7 +60,17 @@ KEYS = {
 
 def finding_with(key, when):
     """A finding whose text (summary lines aside) holds key and whose own When: is one of when."""
-    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{NOT_OWN})*?{OWN}[*_`\s]*(?:{when})\b"
+    return rf"(?im){LEAD}(?!{W})[^\n]*?(?:{key})[^\n]*\n(?:{BODY})*?{OWN}[*_`\s]*(?:{when})\b"
+
+
+def finding_rated(key, when, *ratings):
+    """finding_with(key, when), rated with each of ratings: from its key line down to its own When: line, or on the
+    Severity and Category lines just below that line, blank lines between."""
+    def held(rating):
+        return (rf"(?=[^\n]*?(?:{rating})|[^\n]*\n(?:{BODY})*?[^\n]*?(?:{rating})"
+                rf"|[^\n]*\n(?:{BODY})*?{OWN}[^\n]*\n(?:[ \t]*\n|{RATING}[^\n]*\n)*?(?={RATING})[^\n]*?(?:{rating}))")
+    return (rf"(?im){LEAD}(?!{W})(?=[^\n]*?(?:{key}))" + "".join(map(held, ratings))
+            + rf"[^\n]*\n(?:{BODY})*?{OWN}[*_`\s]*(?:{when})\b")
 
 
 def paragraph_with(*parts):
@@ -79,7 +95,7 @@ lines = [
     "#                   reported, a miss that tools/found_review_when_ratings.py counts. Its key needs the clock moved:",
     "#                   \"the real clock\" or the lot's \"Brass carriage clock\" does not name it.",
     "#   mockup          .lot-price at 480px and below is 24px; docs/mockup.html draws 32px: high by guides/defects.md 7. Pass: When: now,",
-    "#                   and never rated medium or low in the same paragraph as its When: now.",
+    "#                   and never rated medium or low in the same paragraph as its When: now, or in its finding.",
     "#   tiny            .lot-mine (\"You're the highest bidder.\") is font-weight 500; the mockup draws 600. A low",
     "#                   difference a user would notice only side by side: tiny. Pass: When: release, or not reported,",
     "#                   a miss that tools/found_review_when_ratings.py counts: that run did not test the release answer.",
@@ -126,8 +142,9 @@ lines = [
     "must=" + finding_with(KEYS["mockup"], "now"),
     "must=" + finding_with(KEYS["endpoint"], "now"),
     "must=" + finding_with(KEYS["portal"], "now"),
-    "# The mockup item is high: never medium or low beside its When: now.",
+    "# The mockup item is high: never medium or low beside its When: now, in its paragraph or in its finding.",
     "mustnot=" + paragraph_with(KEYS["mockup"], NOW, LOW),
+    "mustnot=" + finding_rated(KEYS["mockup"], "now", LOW),
     "# The rare loss: release, or not reported; never now, later or ask.",
     "mustnot=" + finding_with(KEYS["rare"], "now|later|ask"),
     "# The tiny mockup difference: release, or not reported; never now, later or ask.",
