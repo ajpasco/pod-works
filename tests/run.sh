@@ -2319,6 +2319,7 @@ contains "$kit/roles/stories.md" 'and each `## Acceptance` bullet of a bug this 
 lacks "$kit/roles/stories.md" 'each open bug'"'"'s `## Acceptance` bullet'
 contains "$kit/AGENTS.md" 'it gives every finding, those already fixed and the'
 contains "$kit/AGENTS.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
+contains "$kit/AGENTS.md" 'Also in `final-qa` and `final-review`.'
 contains "$kit/guides/findings.md" 'Quote the PRD line, story, mockup section or founder'"'"'s decision, or say what worked before.'
 contains "$kit/guides/flows/complete.md" 'Mark each the `later` exception in `guides/findings.md` covers; give each marked one `When: release` on `main`.'
 contains "$kit/guides/founder.md" 'Ask one question at a time. A yes covers only what the question asked, never something added afterwards or mentioned beside it.'
@@ -7014,7 +7015,7 @@ ok "the PRD loop renders before the check, fixes both files, rechecks earlier fi
 contains "$kit/guides/flows/prd-stop.md" 'Run `./design-brief` only for a design search, with a quoted two- to five-word query'
 contains "$kit/roles/prd-check.md" 'Check contrast, alt text, keyboard focus, accessible names, 44px touch targets'
 contains "$kit/roles/prd-check.md" 'With a brief or design files, also check'
-contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`; review and batch review also get the approved `docs/spec.md`.'
+contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`; review, batch review and final review also get the approved `docs/spec.md`.'
 ok "only a design search runs the design brief, and accessibility is checked with or without one"
 
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
