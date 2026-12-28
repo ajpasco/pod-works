@@ -329,6 +329,9 @@ check("the swapped side unanswered", summary(["taste", *SWAP], ("as-is",)),
 check("a record= case's without side unanswered", summary(["noted", "--prove"], ("as-is",)),
       (3, ["recorded later 1  without  (1 no result)  (record only, never graded; the case expects later|none)"]))
 check("the as-is side unanswered", summary(["taste", "--prove"], ("without",))[0], 3)
+# Each proof line names the commit the prompts came from.
+proof = (scratch / "ledger.txt").read_text().splitlines()[0]
+check("a proof line names its commit", proof.split("  ref ", 1)[1].split("  ", 1)[0], git(repo, "rev-parse", "--short", "HEAD").strip())
 # A --full input that is missing or broken is refused before any call is made.
 (scratch / "broken-full").mkdir()
 (scratch / "broken-full" / "result.json").write_text("{not json")

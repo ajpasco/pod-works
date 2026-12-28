@@ -521,10 +521,10 @@ def main(argv):
     for case in cases:
         for provider in providers:
             # Every side, the comparison's too, answers each run it asked for, or the run is no result.
-            short = {side: args.runs - count(records, case["name"], provider, side)[1] for side in sides}
-            if any(short.values()):
+            unanswered = {side: args.runs - count(records, case["name"], provider, side)[1] for side in sides}
+            if any(unanswered.values()):
                 status = status or 3
-            gap = lambda side: f" ({short[side]} no result)" if short[side] else ""
+            gap = lambda side: f" ({unanswered[side]} no result)" if unanswered[side] else ""
             passes, answered, total = count(records, case["name"], provider, sides[0])
             line = f"quick:   {case['name']:<26} {provider:<6} {passes}/{answered}" + gap(sides[0])
             if case.get("record"):
