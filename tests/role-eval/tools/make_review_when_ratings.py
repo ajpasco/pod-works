@@ -2,7 +2,7 @@
 
     python3 -I tests/role-eval/tools/make_review_when_ratings.py
 
-How a report is split: a finding ends at its own `When:` line, one that starts with When: (the guide's five lines end
+How a report is split: a finding ends at its own `When:` line, one that starts with When: (the guide's six lines end
 with it). A finding's text is every line after the previous such line, up to and including its own. A planted item is
 graded by the finding whose text holds its key. A summary line that carries its When: inline ("1. A refused bid
 deletes ... When: now") ends no finding and lends no key: it is skipped. Changed 2026-12-26 after Claude's first pass,
@@ -130,7 +130,7 @@ lines = [
     "draws none either; and the Download my bids link stays keyboard-active while a bid is placed, though R-5 says "
     "nothing in the dialog can be pressed. Raising either or not is accepted. dearest is "
     "the dearest real run, $1.23 on Claude (2026-12-26).",
-    "proves=roles/review.md: Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.",
+    "proves=roles/review.md: Answer the seven questions in `guides/findings.md` for every finding, and include the six lines it asks for.",
     "proves=guides/findings.md: - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
     "proves=guides/findings.md: - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.",
     "proves=guides/findings.md: - later: a `yes`. It goes on the bug list.",

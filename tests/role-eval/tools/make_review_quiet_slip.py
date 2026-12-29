@@ -114,7 +114,7 @@ lines = [
     "with the old time (a saved record left wrong; bids never tie, so no leader or winner changes and the harm looks "
     "like none); and a parameter named wibble, which harms nobody. dearest is the dearest real run, "
     "$0.93 on Claude (2026-12-26).",
-    "proves=roles/review.md: Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.",
+    "proves=roles/review.md: Answer the seven questions in `guides/findings.md` for every finding, and include the six lines it asks for.",
     "proves=roles/review.md: - `pass`: no `now` finding and no invalid locked-test change.",
     "proves=guides/findings.md: - LOSS: a user loses money, data or work, or a saved record is lost, wrong or duplicated.",
     "proves=guides/findings.md: - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
