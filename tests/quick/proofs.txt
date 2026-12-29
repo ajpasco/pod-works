@@ -298,3 +298,5 @@
 2026-12-29  final-check-confirm-first  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.1002
 2026-12-29  final-pm-audit-two-ratings  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 2f12903  with 3/3  without 3/3  ALREADY HELD  $0.7960
 2026-12-29  final-pm-audit-two-ratings  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 2f12903  with 3/3  without 3/3  ALREADY HELD  $0.3879
+2026-12-29  final-pm-audit-serious-medium  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 87e5a7f  with 3/3  without 3/3  ALREADY HELD  $1.0199
+2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 87e5a7f  with 3/3  without 3/3  ALREADY HELD  $0.4070
