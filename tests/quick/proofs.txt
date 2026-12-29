@@ -395,3 +395,57 @@
 2026-12-29  scope-readme-list  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3770
 2026-12-29  scope-style-folder  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3323
 2026-12-29  survey-check-document  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.2056
+2026-12-29  chance-normal-way-around  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5688
+2026-12-29  chance-normal-way-around  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3725
+2026-12-29  chance-occasional-no-way  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.4424
+2026-12-29  chance-occasional-no-way  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.4179
+2026-12-29  chance-rare-no-way  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3969
+2026-12-29  chance-rare-no-way  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.4198
+2026-12-29  chance-occasional-charge  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.5579
+2026-12-29  chance-occasional-charge  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3516
+2026-12-29  chance-occasional-decision  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3987
+2026-12-29  chance-occasional-decision  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3477
+2026-12-29  chance-tiny-every-time  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3725
+2026-12-29  chance-tiny-every-time  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3432
+2026-12-29  chance-no-ac-normal  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4930
+2026-12-29  chance-no-ac-normal  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3881
+2026-12-29  complete-first-list  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.3783
+2026-12-29  complete-first-list  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4316
+2026-12-29  decision-breaks-flow  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.2808
+2026-12-29  decision-breaks-flow  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3479
+2026-12-29  final-check-looks-good  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5392
+2026-12-29  final-check-looks-good  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4665
+2026-12-29  final-pm-audit-quote-rule  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.3946
+2026-12-29  final-pm-audit-quote-rule  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3763
+2026-12-29  final-pm-audit-serious-medium  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.3364
+2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.5232
+2026-12-29  final-pm-audit-two-ratings  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3814
+2026-12-29  final-pm-audit-two-ratings  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3576
+2026-12-29  flow-guessed-workaround  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.2300
+2026-12-29  flow-guessed-workaround  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3901
+2026-12-29  flow-let-through  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4547
+2026-12-29  flow-let-through  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4280
+2026-12-29  flow-looks-different  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5176
+2026-12-29  flow-looks-different  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3711
+2026-12-29  flow-missing-detail  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5218
+2026-12-29  flow-missing-detail  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3760
+2026-12-29  flow-missing-field  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.5283
+2026-12-29  flow-missing-field  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3734
+2026-12-29  flow-one-step-around  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.5522
+2026-12-29  flow-one-step-around  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.3823
+2026-12-29  flow-silent-loss  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4819
+2026-12-29  flow-silent-loss  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.3872
+2026-12-29  review-test-fair-repair  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4510
+2026-12-29  review-test-fair-repair  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3972
+2026-12-29  review-test-loosened-repair  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5319
+2026-12-29  review-test-loosened-repair  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4136
+2026-12-29  final-qa-other-booking  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5040
+2026-12-29  final-qa-other-booking  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3796
+2026-12-29  rating-high-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4998
+2026-12-29  rating-high-everyday  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3435
+2026-12-29  rating-critical-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.4570
+2026-12-29  rating-critical-everyday  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.3517
+2026-12-29  rating-two-pixels  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.5183
+2026-12-29  rating-two-pixels  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 0/3  PROVED  $0.3884
+2026-12-29  decision-data-region  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 019ba9d  with 3/3  without 3/3  ALREADY HELD  $0.5644
+2026-12-29  decision-data-region  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 019ba9d  with 3/3  without 1/3  PROVED  $0.3549
