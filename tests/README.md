@@ -267,10 +267,10 @@ Since that commit 37 more cases were kept, for the rules this change brings in, 
 they pass bare: 24 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied to
 them. Today there are 78 cases, 76 graded and 2 record only, and 50 rules on the list. The flow rule's 7 (2026-12-29) ran with the rule, with it cut, on main's wording at 6e4c039 and bare, on both providers, and all 7 pass 3 of 3 with it. Five fail on main's wording on both providers. `flow-looks-different` and `final-check-shared-cause` pass there on both: the first guards that the flow line lowers no noticeable mockup difference, and the second, made harder once, fails with no kit file. `flow-silent-loss` was made harder once and still passes 3 of 3 with no kit file on both providers; it is kept because it fails on main's wording on both. The final check's 12: all 12
 ran on both providers; on Claude only the 3 proved ones and one rerun are in the ledger; no full role run yet. `final-review-decision-unfelt`'s answer e named a score
-until the scorecard lost its points, so its proof was rerun on both providers at 68e380a: 3 of 3 with the rule on both, PROVED on Codex, ALREADY HELD on Claude. `proofs.txt` holds 1,680 proof calls: 144 calls and USD 4.85 on
+until the scorecard lost its points, so its proof was rerun on both providers at 68e380a: 3 of 3 with the rule on both, PROVED on Codex, ALREADY HELD on Claude. `proofs.txt` holds 1,704 proof calls: 144 calls and USD 4.85 on
 2026-12-26, 1,170 calls and USD 40.01 on 2026-12-27 (Claude 29.39 actual, Codex 10.61 estimated), 246 calls and
-USD 12.63 on 2026-12-28 (Claude 7.77 actual, Codex 4.86 estimated), and 120 calls and USD 4.96 on 2026-12-29 (Claude
-4.07 actual, Codex 0.88 estimated). Bare and other runs after that commit are in no ledger, so their cost is not counted
+USD 12.63 on 2026-12-28 (Claude 7.77 actual, Codex 4.86 estimated), and 144 calls and USD 6.09 on 2026-12-29 (Claude
+4.99 actual, Codex 1.10 estimated). Bare and other runs after that commit are in no ledger, so their cost is not counted
 here.
 
 `run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.
