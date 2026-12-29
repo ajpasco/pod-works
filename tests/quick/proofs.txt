@@ -302,3 +302,29 @@
 2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 87e5a7f  with 3/3  without 3/3  ALREADY HELD  $0.4070
 2026-12-29  final-pm-audit-serious-medium  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref b226632  with 3/3  without 3/3  ALREADY HELD  $0.8270
 2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref b226632  with 3/3  without 3/3  ALREADY HELD  $0.5009
+2026-12-29  final-check-confirm-first  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5085
+2026-12-29  final-check-confirm-first  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.1017
+2026-12-29  final-check-let-through-kept  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5742
+2026-12-29  final-check-let-through-kept  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.1044
+2026-12-29  final-check-looks-good  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5224
+2026-12-29  final-check-looks-good  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.1102
+2026-12-29  final-pm-audit-hidden-value  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5015
+2026-12-29  final-pm-audit-hidden-value  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.3894
+2026-12-29  final-pm-audit-one-cause  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.8129
+2026-12-29  final-pm-audit-one-cause  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.4172
+2026-12-29  final-pm-audit-quote-rule  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 2/3  ALREADY HELD  $1.0918
+2026-12-29  final-pm-audit-quote-rule  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 0/3  PROVED  $0.3602
+2026-12-29  final-pm-audit-serious-medium  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5817
+2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.4332
+2026-12-29  final-pm-audit-small-prd-miss  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 0/3  PROVED  $0.7774
+2026-12-29  final-pm-audit-small-prd-miss  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.3831
+2026-12-29  final-pm-audit-two-ratings  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5543
+2026-12-29  final-pm-audit-two-ratings  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.3925
+2026-12-29  flow-let-through  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.5001
+2026-12-29  flow-let-through  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.0877
+2026-12-29  flow-missing-detail  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.3116
+2026-12-29  flow-missing-detail  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.0900
+2026-12-29  rating-critical-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.4254
+2026-12-29  rating-critical-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.0882
+2026-12-29  rating-high-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.3585
+2026-12-29  rating-high-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.0866

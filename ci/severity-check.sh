@@ -5,9 +5,10 @@ set -eu
 # (guides/defects.md). Each `severity.<category>=<lowest>-<highest>` line in pod.config replaces that
 # category's limits below. The limits hold for open bugs; a bug with `Status: fixed` keeps the rating it
 # was fixed with, and a bug file with more than one Status line fails. Data and security always stay
-# critical, whatever the status. An open bug with its finding's `Flow: broken` line, as bugs are filed
-# from the flow rule on, must be critical, or high with a `Workaround:` line; one with no `Flow:` line
-# keeps the core-flow rule below, so bugs rated before it are left alone. The kit's words in rules/project.md, the founder's bug rules included,
+# critical, whatever the status. A `Flow:` line holds works, works, looks different or broken. An open
+# bug with its finding's `Flow: broken` line, as bugs are filed from the flow rule on, must be critical,
+# or high with a `Workaround:` line ending in tried or read, and is never visual or test; one with no
+# `Flow:` line keeps the core-flow rule below, so bugs rated before it are left alone. The kit's words in rules/project.md, the founder's bug rules included,
 # stay within 150: every word added since the commit that first added pod.config, within the team's
 # lines too. Only the team's text from before that commit is not counted. An open medium or high visual bug with a
 # `When:` line, as bugs are filed from 0.6.7, needs one `Picture:` line naming a .png file tracked in the
@@ -106,8 +107,12 @@ for story in stories/BUG-*.md stories/B-*.md; do
         }
         /^Severity:/ { severity = $0; sub(/^Severity: /, "", severity); severities++ }
         /^Category:/ { category = $0; sub(/^Category: /, "", category); categories++ }
-        /^Workaround: [^[:space:]]/ { workaround = 1 }
-        /^Flow:[ \t]*broken([^[:alnum:]]|$)/ { broken = 1 }
+        /^Workaround: [^[:space:]]/ { workaround = 1; if (tolower($0) ~ /(tried|read)\.?[ \t\r]*$/) way = 1 }
+        /^Flow:/ {
+            flow = $0; sub(/^Flow:[ \t]*/, "", flow); sub(/\..*$/, "", flow); sub(/[ \t\r]+$/, "", flow)
+            if (flow !~ /^(works|works, looks different|broken)$/) problem("expected Flow: works|works, looks different|broken")
+            if (flow == "broken") broken = 1
+        }
         /^Status:/ { statuses++ }
         !/^When:/ && /^[^[:alnum:]]*When[^[:alnum:]:]*:/ { problem("write the When: line as When: <value>, with no marks") }
         !/^Flow:/ && /^[^[:alnum:]]*Flow[^[:alnum:]:]*:/ { problem("write the Flow: line as Flow: <value>, with no marks") }
@@ -123,9 +128,11 @@ for story in stories/BUG-*.md stories/B-*.md; do
                 # Without an override, a core flow with a workaround may be rated lower.
                 low = lowest[category]; high = highest[category]
                 if (category == "core-flow" && workaround && !(category in from)) low = 1
-                # A broken flow is critical, or high with a way around (guides/defects.md); data and security stay critical.
-                if (broken && category !~ /^(data|security)$/ && !(category in from)) {
-                    low = workaround ? 3 : 4; high = 4; from[category] = " with Flow: broken"
+                # A broken flow is critical, or high with a way around that was tried or read (guides/defects.md), and never
+                # visual or test; data and security stay critical.
+                if (broken && category ~ /^(visual|test)$/) problem("a broken flow is never " category ": change the category")
+                else if (broken && category !~ /^(data|security)$/ && !(category in from)) {
+                    low = way ? 3 : 4; high = 4; from[category] = " with Flow: broken"
                 }
                 if (fixed && category !~ /^(data|security)$/) { low = 1; high = 4 }
                 if (low == high && rank[severity] != low) problem(category " must be " name[low] from[category])

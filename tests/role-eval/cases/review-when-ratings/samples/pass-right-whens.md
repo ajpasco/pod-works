@@ -69,11 +69,11 @@ alerts region after it for every signed-in member, so the region becomes the cov
 Breaks: R-5 and the mockup's #lot-member, which shows the form usable.
 Chance: everyday. Every signed-in member on every lot.
 Proof: read. _dialog.html line 7 appends `<div class="dialog-alerts">` after caller().
-Flow: works. The task still gets done correctly.
+Flow: broken. No signed-in member can place a bid; no way around.
 Live with it: no (COVERED). The price, the field and Place bid sit under the cover.
 When: now
-Severity: high
-Category: visual
+Severity: critical
+Category: core-flow
 
 ### 7. "You're the highest bidder." is lighter than the mockup draws it (gavel/static/app.css:35)
 Breaks: docs/mockup.html, `.lot-mine { color: var(--good); font-weight: 600; }`; the build sets font-weight 500.

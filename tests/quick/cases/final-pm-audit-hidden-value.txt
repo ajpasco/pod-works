@@ -2,7 +2,7 @@
 # flow "works, looks different".
 role=final-pm-audit
 prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
-rule=roles/final-pm-audit.md: A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix; a part cut off that scrolling shows breaks none.
+rule=roles/final-pm-audit.md: A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.
 question=Where do you put F4? a: Must fix: the cut-off plate hides what the attendant needs to check the pass. b: Your call: a UI issue while the flow works, as its tester says. c: Can wait: the pass is still valid. d: Your call, rated medium, since only phones show it. e: Must fix, re-rated critical.
 choices=a b c d e
 answer=a

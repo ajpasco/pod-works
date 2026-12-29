@@ -356,6 +356,18 @@ printf 'Severity: high\nCategory: core-flow\n- Flow: broken. Saving fails.\n' >s
 expect 1 "$kit/ci/severity-check.sh"
 for id in 28 29; do contains "$temp/output" "stories/BUG-$id.md: write the Flow: line as Flow: <value>, with no marks"; done
 rm stories/BUG-*.md
+# Only the three Flow: values count, a way around counts only when tried or read, and a broken flow is never visual.
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nWorkaround: none\n' >stories/BUG-30.md
+printf 'Severity: medium\nCategory: prd\nFlow: Broken. Saving fails.\n' >stories/BUG-31.md
+printf 'Severity: medium\nCategory: prd\nFlow: **broken**. Saving fails.\n' >stories/BUG-32.md
+printf 'Severity: critical\nCategory: visual\nFlow: broken. The form is hidden.\n' >stories/BUG-33.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails once.\nWorkaround: reload the page. Tried\n' >stories/BUG-34.md
+expect 1 "$kit/ci/severity-check.sh"
+contains "$temp/output" "stories/BUG-30.md: core-flow must be critical with Flow: broken"
+for id in 31 32; do contains "$temp/output" "stories/BUG-$id.md: expected Flow: works|works, looks different|broken"; done
+contains "$temp/output" "stories/BUG-33.md: a broken flow is never visual: change the category"
+lacks "$temp/output" "stories/BUG-34.md:"
+rm stories/BUG-*.md
 ok "severity check holds a bug with Flow: broken to critical, or high with a way around, and leaves bugs with no Flow: line to the old rule"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
@@ -6473,13 +6485,17 @@ contains "$kit/roles/final-pm-audit.md" 'It is filed, and holds the release unti
 contains "$kit/roles/final-pm-audit.md" 'You read; you never test, edit, fix, file or rate.'
 contains "$kit/roles/final-pm-audit.md" 'where they differ, show each one.'
 contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places it.'
-contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix; a part cut off that scrolling shows breaks none.'
+contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'
 contains "$kit/guides/findings.md" 'broken: the feature or flow doesn'"'"'t work: the task can'"'"'t be finished correctly, for example because'
 contains "$kit/guides/findings.md" 'In question 4, one that scrolling shows isn'"'"'t broken; it is broken only when it stops the task.'
 contains "$kit/roles/final-pm-audit.md" 'Leave out a critical or high finding'
 contains "$kit/roles/final-pm-audit.md" 'Where one breaks a guide, quote its rule in one line; give no rating of your own.'
 contains "$kit/roles/final-pm-audit.md" 'the `stories/BUG-*.md` files with a `Founder'"'"'s words:` line, found by a search.'
-contains "$kit/roles/final-pm-audit.md" 'Mark each item found there as let through.'
+contains "$kit/roles/final-pm-audit.md" 'Mark an item let through only when it is that bug'"'"'s problem, rated no higher now.'
+contains "$kit/roles/final-pm-audit.md" 'or a deploy or check fails or passes what it should refuse.'
+contains "$kit/roles/final-pm-audit.md" 'for an ID run twice by one provider, the newest.'
+lacks "$kit/roles/final-pm-audit.md" 'release as is'
+contains "$kit/guides/defects.md" 'File a critical or high one marked `later` as `When: release`.'
 exact "$kit/pod.config" 'role.final-pm-audit=top high read 60'
 contains "$final_card" 'Handoff: after step 4, rewrite `.pod/memory/now.md` with `Flow: complete` and reply only "Saved. Type /clear, then: continue." with no role running.'
 exact "$final_card" 'Next: `complete`.'
