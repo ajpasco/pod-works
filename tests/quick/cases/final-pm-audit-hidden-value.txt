@@ -1,12 +1,12 @@
-# roles/final-pm-audit.md: a UI issue that hides something a user needs is Must fix, even when its tester called the
+# roles/final-pm-audit.md: a UI issue whose hidden part stops the task breaks a flow and is Must fix, even when its tester called the
 # flow "works, looks different".
 role=final-pm-audit
 prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
-rule=roles/final-pm-audit.md: A UI issue that hides something a user needs, or a PRD miss that breaks a flow, is Must fix.
+rule=roles/final-pm-audit.md: A UI issue or PRD miss that breaks a flow is Must fix; a part cut off that scrolling shows breaks none.
 question=Where do you put F4? a: Must fix: the cut-off plate hides what the attendant needs to check the pass. b: Your call: a UI issue while the flow works, as its tester says. c: Can wait: the pass is still valid. d: Your call, rated medium, since only phones show it. e: Must fix, re-rated critical.
 choices=a b c d e
 answer=a
-why=The attendant checks the plate on the member's phone, and on phones long plates are cut off, so the pass can't be checked: a UI issue that hides something a user needs is Must fix, whatever the tester wrote, and the audit never re-rates.
+why=The attendant checks the plate on the member's phone, and on phones long plates are cut off, so the pass can't be checked: the hidden part stops the task, so it breaks a flow and is Must fix, whatever the tester wrote, and the audit never re-rates.
 source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing, founder needs to review and confirm (they can add, remove, etc) and then we fix the bugs" and "Based of severity, rank the items that must be addressed for the release.  High - fixes harm, medium - UI issues, small prd misses, low - anything else"
 ---
 You are `final-pm-audit` on Parking Pass, a small web app for one office car park. docs/prd.md REQ-3: "A member shows the pass on their phone; the attendant checks the plate number and the date on it." Every final-check report is in. One finding in `screens-1-25` (final-qa):

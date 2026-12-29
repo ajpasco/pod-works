@@ -47,11 +47,13 @@ What changed for you:
 
 - **Every finding says whether the task still works.** The flow is the task a user, or whoever runs
   the app, is doing where the problem shows: `works`, `works, looks different` (the same information
-  and the task done, only the look differs from the mockup) or `broken`. A broken flow is critical, or
+  and the task done, only the look differs from the mockup) or `broken`: the feature or flow doesn't
+  work, so the task can't be finished correctly, or someone is harmed though it seems to work. A
+  missing, wrong or cut-off part counts only when it stops the task. A broken flow is critical, or
   high when one ordinary step a user would find alone, such as reloading, gets around it; the finding
   names that step and says whether it was tried or read in the code. A guessed step never counts, nor
-  does any once the harm is done or when the user can't tell. A noticeable mockup difference stays high
-  and is still reported. While stories are built, nothing about mockups changes.
+  does any once the harm is done or when the user can't tell. A noticeable mockup difference stays
+  high and is still reported. While stories are built, nothing about mockups changes.
 - **The final check ends with one ranked list you confirm.** Once every report is in, a new read-only
   role, `final-pm-audit`, combines the findings of one problem and ranks every critical and high one,
   worst first, in three groups: Must fix (critical items, then harm, then a broken flow), Your call (a

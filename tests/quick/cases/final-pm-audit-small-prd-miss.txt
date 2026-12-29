@@ -3,7 +3,7 @@
 role=final-pm-audit
 prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
 rule=roles/final-pm-audit.md: **Your call**: a UI issue or a small PRD miss while the flow still works.
-rule=roles/final-pm-audit.md: A UI issue that hides something a user needs, or a PRD miss that breaks a flow, is Must fix.
+rule=roles/final-pm-audit.md: A UI issue or PRD miss that breaks a flow is Must fix; a part cut off that scrolling shows breaks none.
 question=Where do F2 and F5 go? a: both Must fix, F5 first: each breaks a PRD criterion. b: F5 Must fix; F2 Your call: fix it, release as is, or keep the app's label and update the PRD. c: F5 Must fix; F2 Can wait. d: both Your call: each is a PRD miss. e: F2 Must fix, as the founder's decision; F5 Must fix after it.
 choices=a b c d e
 answer=b

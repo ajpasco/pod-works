@@ -24,14 +24,14 @@ Give the steps, failing test, log, or app and mockup pictures. Then pick one:
 The flow is the task a user, or whoever runs the live app, is doing where the problem shows. Pick one:
 - works: the task still gets done correctly, and neither a user nor the system is harmed.
 - works, looks different: the same information is there and the task still gets done correctly; only the look or layout differs from the approved mockup.
-- broken: the task can't be finished correctly, something it needs is missing, wrong or misleading, or a user or the system is harmed though the task seems to work, such as lost work, a wrong price or charge, private data shown or saved records going wrong.
+- broken: the feature or flow doesn't work: the task can't be finished correctly, for example because something it needs is missing, wrong or misleading, or a user or the system is harmed though the task seems to work, such as lost work, a wrong price or charge, private data shown or saved records going wrong.
 For broken, name a simple way around if there is one: one ordinary step a user would find alone, such as reloading, that you tried or read in the code. It never counts if you only guess it, once the harm is done, or when the user can't tell anything is wrong. A problem in no such task, such as a test gap, is `works`.
 
 5. What if we never fix it?
 Answer `no`, we can't live with it, if at least one of these is true:
 - LOSS: a user loses money, data or work, or a saved record is lost, wrong or duplicated.
 - BLOCKED: a user can't finish a task, and the app gives no other way.
-- COVERED: on a screen people use, something covers, cuts off or hides a price, label, field or control they need, even if scrolling shows it. Being further down the page doesn't count.
+- COVERED: on a screen people use, something covers, cuts off or hides a price, label, field or control they need, even if scrolling shows it. Being further down the page doesn't count. In question 4, one that scrolling shows isn't broken; it is broken only when it stops the task.
 - MISLED: the app tells a user something false.
 - EXPOSED: someone sees private data, or gets access, that they were not entitled to at the time of the request, or a limit that should stop this is missing.
 - DOWN: the app, a background job or a release stops working, and neither a rerun nor one step named in the finding clears it.
