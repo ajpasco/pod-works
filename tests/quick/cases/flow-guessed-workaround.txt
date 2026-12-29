@@ -1,0 +1,13 @@
+# guides/findings.md 4: a way around nobody tried or read in the code doesn't count, so a broken flow without one
+# stays critical however tempting the suggestion.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: A broken flow (question 4 in `guides/findings.md`) is critical, or high with a simple way around: add `Workaround: <the step>. <tried | read>` to the report and bug story.
+rule=guides/findings.md: It never counts if you only guess it, once the harm is done, or when the user can't tell anything is wrong.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? a: broken, critical. b: broken, high, Workaround: borrow it from the search results. c: broken, medium, Workaround: borrow it from the search results. d: broken, high, no way around. e: works, low.
+choices=a b c d e
+answer=a
+why=Members can't borrow these books and nobody tried or read the suggested route, so it is a guess and no way around: broken with none is critical.
+source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+---
+You are reviewing STR-5 (borrow a book) of Club Shelf, a small web app where the members of a book club lend each other books. On a book's page, "Borrow" shows "Something went wrong" for any book with an apostrophe in its title, and no loan is made. You saw it in the running app. About one book in eight has an apostrophe in its title. Another reviewer's note says: "members can just borrow it from the search results instead". Nobody has tried that, and the code you read doesn't show whether the search results use the same request.

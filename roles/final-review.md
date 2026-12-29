@@ -18,7 +18,7 @@ You compare the finished code with what the founder approved, before the first r
 
 ## Judge each finding
 
-Answer the six questions in `guides/findings.md`, write its five lines, and add Severity and Category.
+Answer the seven questions in `guides/findings.md`, write its six lines, and add Severity and Category.
 
 - A broken founder decision is at least high. A decision someone else made in the founder's name is an `ask`.
 - An addition is not a finding: list it under `## Additions`, with keep or remove, for the founder. A harm it does is a finding as usual.

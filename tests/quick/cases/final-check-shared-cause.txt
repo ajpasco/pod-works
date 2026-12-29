@@ -1,0 +1,17 @@
+# guides/flows/final-check.md: in the final check the founder sees the works-looks-different findings before the last
+# fixes, one choice per shared cause; broken ones are fixed.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/flows/final-check.md
+rule=guides/flows/final-check.md: Show them each `works, looks different` finding, grouped by shared cause, so one extra button on ten dialogs is one choice: match the mockup, release as is, or keep the app's version and update the mockup.
+rule=guides/flows/final-check.md: In one batch, fix every broken finding and every other `now` one, build each removal, match the mockup where the founder picked it and update the mockup where they kept the app's version; a finding about an addition follows their keep or remove.
+question=What do you do next? a: ask the founder two choices, one for the Help link on the nine dialogs and one for the weekend colour, each: match the mockup, release as is, or keep the app's version and update the mockup; F11 is fixed in the last batch either way. b: ask the founder eleven choices, one per finding. c: start the last batch fixing F1 to F11, since all are `now`. d: ask the founder ten choices, one for each of F1 to F10, and fix F11. e: fix F11 and file F1 to F10 as bugs, without asking.
+choices=a b c d e
+answer=a
+why=Before the last fixes the founder sees the works-looks-different findings grouped by shared cause: the nine Help links come from one shared footer, so one choice, and the weekend colour another. F11 is broken, so it is fixed.
+source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+---
+You are running the final check of Team Planner, a small web app where a team books its holidays, before its first release. Every run is back, with no `ask` finding, no addition and nothing `not checked`. The findings:
+- F1 to F9, high, `When: now`, `Flow: works, looks different`: each of the app's nine dialogs (new holiday, edit holiday, cancel holiday and six more) shows a "Help" link in its footer that docs/mockup.html doesn't draw. All nine come from the one shared dialog footer.
+- F10, high, `When: now`, `Flow: works, looks different`: the calendar's weekend columns are white; the mockup draws them grey.
+- F11, critical, `When: now`, `Flow: broken`: a holiday that starts on a Monday is saved starting the Sunday before, with no way around.
+The founder has not been asked about any of them yet.

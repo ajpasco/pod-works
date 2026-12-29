@@ -7,12 +7,12 @@ Severity: critical|high|medium|low
 Category: data|security|core-flow|deploy|prd|visual|test
 ```
 
-Pick one category and one severity. Use the category that describes the harm.
+Pick one category and one severity. Use the category that describes the harm. The chance never changes the severity, only when it is fixed.
 
 - Data and security defects are critical: someone can read or change data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted beyond a simple redo, or the app wrongly does, or fails to do, something that causes significant harm and cannot reasonably be reversed, such as an unauthorized charge, a binding commitment or a confirmed order that never goes through. Use those two categories only for these four, however they happen. Rate anything else by harm under the category that fits, such as a screen still showing after sign-out on the same device, a timing weakness, a rollback edge case, or a wrong value on screen.
 - Broken deploy or CI is at least high: the release, the host or a CI check fails, including a test that will fail on a fixed date or has failed CI by chance more than once. Local tools, docs and housekeeping are prd.
-- A broken core flow is at least high without a workaround. For a lower severity, add `Workaround: <steps>` to the report and bug story.
-- Test-only defects are at most medium; one that breaks CI is deploy. Visual defects are at most high. In the built app a visual defect is at least high when any of these shows at 100% zoom, 1280 or 390 CSS pixels wide or a `guides/mobile.md` device size:
+- A broken flow (question 4 in `guides/findings.md`) is critical, or high with a simple way around: add `Workaround: <the step>. <tried | read>` to the report and bug story. Use `core-flow` for the product's core flow, otherwise the category of the harm, never `visual` or `test`. Data and security stay critical.
+- Test-only defects are at most medium; one that breaks CI is deploy. Visual defects are at most high. In the built app a visual defect is at least high, and reported, even when the flow works, when any of these shows at 100% zoom, 1280 or 390 CSS pixels wide or a `guides/mobile.md` device size:
   1. Parts overlap that the mockup draws apart.
   2. Content is cut off, or the page scrolls sideways.
   3. An image is stretched or broken.
@@ -23,7 +23,7 @@ Pick one category and one severity. Use the category that describes the harm.
 
   5 and 6 count only with the app's and the mockup's screenshots cited, and 7 with both screenshots or both measured sizes; without them, report the difference for QA to check. Differences due only to sample content do not count. A mockup difference that none of 1 to 7 covers is tiny and low. Other visual defects, and any in a mockup, are at most medium.
 - A DECISION in `guides/findings.md`, a broken decision the founder made about the app, is at least high, such as where data is kept, a limit, a price or a tool they picked. Mockup differences follow the list above.
-- Rate other broken PRD criteria by impact. A main path broken with no workaround is at least high.
+- Rate other broken PRD criteria by impact.
 
 For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category's limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.
 

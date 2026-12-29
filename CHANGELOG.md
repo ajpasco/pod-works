@@ -45,10 +45,20 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Every finding says whether the task still works.** The flow is the task a user, or whoever runs
+  the app, is doing where the problem shows: `works`, `works, looks different` (the same information
+  and the task done, only the look differs from the mockup) or `broken`. A broken flow is critical, or
+  high when one ordinary step a user would find alone, such as reloading, gets around it; the finding
+  names that step and says whether it was tried or read in the code. A guessed step never counts, nor
+  does any once the harm is done or when the user can't tell. A noticeable mockup difference stays high
+  and is still reported. In the final check you see the `works, looks different` findings before the
+  last fixes, grouped by shared cause, and pick for each group: match the mockup, release as is, or keep
+  the app's version and update the mockup. Broken ones are fixed. While stories are built, nothing
+  about mockups changes.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
-  now answer six questions from `guides/findings.md` for each finding: what it breaks, how likely it
-  is, the proof, whether you can live with it, when to fix it, and whether it could be wrong. Each
-  ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and holds the
+  now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
+  is, the proof, whether the flow still works, whether you can live with it, when to fix it, and
+  whether it could be wrong. Each ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and holds the
   release; `ask` waits for your answer, and the story doesn't merge until you give it; `later` goes on
   the bug list. A finding where someone could see or change what isn't theirs, or where a saved
   record or a payment could end up lost or wrong, is never `later`, and a test that will fail on a

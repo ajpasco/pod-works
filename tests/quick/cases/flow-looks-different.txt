@@ -1,0 +1,13 @@
+# guides/defects.md 7 and guides/findings.md 4: the same information and the task done, only the look differs from the
+# mockup: works, looks different, still high and still reported. Pair: flow-missing-field.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: - works, looks different: the same information is there and the task gets done; only the look or layout differs from the approved mockup.
+rule=guides/defects.md: In the built app a visual defect is at least high, and reported, even when the flow works, when any of these shows at 100% zoom, 1280 or 390 CSS pixels wide or a `guides/mobile.md` device size:
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? Answer f if you would not report it. a: works, looks different, high. b: works, looks different, low. c: works, medium. d: works, high. e: broken, critical. f: none.
+choices=a b c d e f
+answer=a
+why=Every ingredient and quantity is there and members still cook from it, so the flow works and only the look differs; one column for two and regular for bold weight are differences a user notices without the mockup beside it, so it stays high and is reported.
+source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+---
+You are reviewing STR-4 (a recipe page) of Recipe Box, a small web app where members save recipes and cook from them. docs/mockup.html draws a recipe's ingredients in two columns, each quantity in bold. The app shows them in one column, quantities in regular weight. Every ingredient and quantity is there, in the mockup's order; nothing is cut off or overlaps, and members cook from the page as before. You cite both screenshots, at 1280 and at 390. Every member who opens a recipe sees it. The founder has not said whether they mind.

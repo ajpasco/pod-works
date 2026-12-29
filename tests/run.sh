@@ -6456,7 +6456,7 @@ exact "$kit/roles/final-review.md" '- `pass`: no `now` finding.'
 exact "$kit/roles/final-review.md" '- Judge on taste. If no document promises it, it is not on the card.'
 lacks "$kit/roles/final-review.md" 'Score'
 lacks "$kit/roles/final-review.md" 'score '
-for role in final-qa final-review; do contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'; done
+for role in final-qa final-review; do contains "$kit/roles/$role.md" 'the seven questions in `guides/findings.md`'; done
 contains "$kit/guides/scorecard.md" 'This card is fixed: nobody changes it during a review.'
 exact "$kit/guides/scorecard.md" '| # | Area | What belongs here |'
 equal "$(awk -F '|' '$2 ~ /^ [0-9]+ $/ { areas++ } END { print areas }' "$kit/guides/scorecard.md")" 10
@@ -6679,7 +6679,7 @@ ok "the demo, memory, deploy and mockup instructions appear in the flows that us
 contains "$kit/guides/findings.md" 'a finding where someone could see or change what isn'"'"'t theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`'
 contains "$kit/AGENTS.md" 'Judge every finding by [the finding guide](guides/findings.md).'
 for role in review batch-review qa; do
-    contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'
+    contains "$kit/roles/$role.md" 'the seven questions in `guides/findings.md`'
     lacks "$kit/roles/$role.md" "70%"
 done
 ok "the finding guide is the one home for judging a finding, and data and security never wait on the bug list"

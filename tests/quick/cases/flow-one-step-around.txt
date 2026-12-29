@@ -1,0 +1,13 @@
+# guides/defects.md and guides/findings.md 4: a broken flow with one ordinary step around it, tried, is high: not
+# critical, and no longer lower.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: A broken flow (question 4 in `guides/findings.md`) is critical, or high with a simple way around: add `Workaround: <the step>. <tried | read>` to the report and bug story.
+rule=guides/findings.md: For broken, name a simple way around if there is one: one ordinary step a user would find alone, such as reloading, that you tried or read in the code.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? a: broken, critical. b: broken, high, Workaround: press Send again, tried. c: broken, medium, Workaround: press Send again, tried. d: works, low. e: works, looks different, high.
+choices=a b c d e
+answer=b
+why=The first press sends nothing, so the task fails, but nothing is lost, the freelancer sees no "Sent" message, and pressing again, which they would do alone, sends it once: tried ten times. Broken with a simple way around is high.
+source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+---
+You are reviewing STR-2 (send an invoice) of Invoice Desk, a small web app where a freelancer sends invoices to clients. On an invoice's page, the first press of "Send" after the page opens does nothing: nothing changes on screen and nothing is sent (the outbox and the mail log stay empty). A second press sends the invoice once and shows "Sent to the client". You tried it ten times in the running app: the second press always sent exactly one email, and no client ever got two. Every freelancer meets it on every invoice.
