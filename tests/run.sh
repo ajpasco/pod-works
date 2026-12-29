@@ -7146,7 +7146,7 @@ lacks "$kit/roles/design-check.md" 'Opened:'
 contains "$kit/roles/design-check.md" '`incomplete`: you could not open every screenshot the prompt names; say how many you opened and which remain.'
 contains "$kit/guides/flows/mockup-check.md" 'contact sheets count.'
 contains "$kit/guides/flows/mockup-check.md" 'run `design-check` likewise until it opened all screenshots or the kit stops for the founder (three runs at most). On design problems in `--findings`, rerun `prd` once, then `design-check`.'
-exact "$kit/pod.config" 'role.codex.design-check=strong medium'
+exact "$kit/pod.config" 'role.codex.design-check=strong xhigh'
 lacks "$kit/roles/design-check.md" 'nothing new'
 lacks "$kit/roles/design-check.md" 'After an earlier report, recheck only its findings'
 # A screenshot reviewer cannot see a missing screen: prd-check walks each journey step and named state to the mockup.

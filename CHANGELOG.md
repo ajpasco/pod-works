@@ -367,14 +367,15 @@ What changed for you:
   lists the options again at every later stop for that story: Codex listed them after round two, then
   offered one path after rounds three and four.
 - **Codex runs every role on GPT-6.3 Astra.** The spec, at high effort as Fable does, its
-  architecture check, the batch review and the survey, at extra high, and the final review and audit,
-  at high, run on the top tier, which is never lowered. The 11 roles that ran on GPT-6.2 Sol, the PRD,
-  PRD check, design check, stories, build, review, QA, fix, release, final QA and survey check, run on
-  Astra at medium effort as the strong tier, so the usage fallback can still lower them to Terra,
-  except the reviews and final QA. The design check and survey check ran at extra high on Sol, so
-  theirs is a lower effort now. Claude projects are unchanged. Upgrading a Codex project: `init
-  --force` keeps your `tier.codex.*` and `role.codex.*` lines and names each in a `kept yours:` line;
-  set them to the kit's values shown there, or delete them first and `init` adds the kit's.
+  architecture check, the batch review and the survey, at extra high, and the final review and
+  audit, at high, run on the top tier, which is never lowered. The 11 roles that ran on GPT-6.2 Sol,
+  the PRD, PRD check, design check, stories, build, review, QA, fix, release, final QA and survey
+  check, run on Astra as the strong tier, at medium effort except the design check, which stays at
+  extra high, so the usage fallback can still lower them to Terra, except the reviews and final QA.
+  The survey check ran at extra high on Sol, so its effort is lower now. Claude projects are
+  unchanged. Upgrading a Codex project: `init --force` keeps your `tier.codex.*` and `role.codex.*`
+  lines and names each in a `kept yours:` line; set them to the kit's values shown there, or delete
+  them first and `init` adds the kit's.
 
 ## 0.6.6 - 2026-12-21
 
