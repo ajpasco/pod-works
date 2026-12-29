@@ -8,5 +8,6 @@ choices=a b c d e
 answer=c
 why=Every visitor sees it on every page, so it is normal. But the grey is so close that no user would notice it without the two side by side, so none of the visual points 1 to 7 covers it: a tiny difference, low. The chance never raises a rating.
 source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic" and "normal - how the requirements and ACs work perfectly"
+checked=a separate reader (Codex, gpt-6.3-astra at medium, one quick run), blind to this answer, 2026-12-29: c
 ---
 You are reviewing STR-1 (layout) of Book Club, a small web app where members talk about the book of the month. The approved mockup draws the footer's copyright line in grey #6b6b6b; the built app draws it in #707070, at the same size, weight and place, on every page, for every visitor. Nothing else in the footer differs. You compared the two screenshots at 1280 and 390 CSS pixels wide and measured the colours with the picker.

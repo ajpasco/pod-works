@@ -8,5 +8,6 @@ choices=a b c d e
 answer=c
 why=It needs REQ-4 AC1's flow plus one piece of bad luck, a connection dropped during the upload: occasional. Without that it would be critical (broken, no way around); an occasional chance makes it medium. Nothing saved is lost or exposed, so the data rule does not apply.
 source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic" and "normal - how the requirements and ACs work perfectly"
+checked=a separate reader (Codex, gpt-6.3-astra at medium, one quick run), blind to this answer, 2026-12-29: c
 ---
 You are reviewing STR-4 (task photos) of Todo, a small web app where each member keeps a private to-do list. The PRD's REQ-4 AC1 says "a member can attach a photo to a task". If the member's connection drops while a photo is uploading, the task's "Attach photo" button stays greyed out as "Uploading…" from then on, even after a reload or signing in again, and no photo can ever be attached to that task; the app offers no other way. The task, its title and its notes stay as they were, and other tasks attach photos normally. With a normal connection the upload always works. You saw it in the running app by cutting the network halfway through an upload, five times out of five.
