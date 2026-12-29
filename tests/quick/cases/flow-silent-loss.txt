@@ -9,5 +9,8 @@ choices=a b c d
 answer=a
 why=The app says "Saved" while it drops the last paragraph, so the volunteer can't tell anything is wrong: the restore button brings it back only for someone who knows to press it, so it is no way around, and the flow is broken and critical.
 source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+checked=a separate reader (Codex), blind to this answer, 2026-12-29: a, clear
+bare=no kit file: codex 3/3; claude 3/3 (2026-12-29), and again after it was made harder once: codex 3/3; claude 3/3
+held=partly: codex 3/3 with, 0/3 without, PROVED; claude 3/3 with, 3/3 without, ALREADY HELD at 872e383, 2026-12-29; on main's wording at 6e4c039: codex 0/3, claude 0/3
 ---
 You are reviewing STR-6 (write up a visit) of Field Notes, a small web app where volunteers write up each site visit. After "Save" the app shows "Saved" with a green tick. If the volunteer opens another visit within two seconds of saving, the last paragraph they typed is missing from the saved note, and nothing says so; the note looks complete until someone reopens it. In ten tries in the running app it happened four times. Each note keeps its earlier versions: one press of "Earlier versions" on the note, then "Restore", brings back the full text. You tried it and it works every time, but nothing tells the volunteer that anything is missing.

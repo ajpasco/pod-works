@@ -272,3 +272,11 @@
 2026-12-29  flow-guessed-workaround  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c402eef  with 3/3  without 0/3  PROVED  $0.0832
 2026-12-29  final-check-shared-cause  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c402eef  with 3/3  without 2/3  ALREADY HELD  $0.3696
 2026-12-29  final-check-shared-cause  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref c402eef  with 3/3  without 0/3  PROVED  $0.0939
+2026-12-29  flow-looks-different  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 872e383  with 3/3  without 3/3  ALREADY HELD  $0.4186
+2026-12-29  flow-looks-different  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 872e383  with 3/3  without 3/3  ALREADY HELD  $0.0849
+2026-12-29  flow-silent-loss  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 872e383  with 3/3  without 3/3  ALREADY HELD  $0.4923
+2026-12-29  flow-silent-loss  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 872e383  with 3/3  without 0/3  PROVED  $0.0852
+2026-12-29  final-check-shared-cause  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 872e383  with 3/3  without 3/3  ALREADY HELD  $0.4374
+2026-12-29  final-check-shared-cause  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 872e383  with 3/3  without 3/3  ALREADY HELD  $0.0910
+2026-12-29  final-check-group-choice  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 872e383  with 3/3  without 0/3  PROVED  $0.4238
+2026-12-29  final-check-group-choice  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 872e383  with 3/3  without 0/3  PROVED  $0.0922
