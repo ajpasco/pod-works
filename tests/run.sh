@@ -7146,6 +7146,7 @@ ok "a founder's files are read, analyzed in one line, recorded by path, written 
 
 contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
 contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, `Flow:`, `Chance:` and proof.'
+contains "$kit/roles/orchestrator.md" 'Number every viable option with cost and time: retry, strongest setting or model (role-wide `pod.config` change), split, revise requirement.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'

@@ -375,13 +375,14 @@ What changed for you:
   test in different places sync first instead of leaving the batch unable to pass; a sync that needs a
   `Test-change:` line runs the story's review and QA again. Flow cards now aim for 330 words: the tests
   warn past 330 and refuse past 450.
-- **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
-  the options that apply, each with its rough cost and time: another round, a stronger model, a split
-  story or a revised requirement. A stronger model then builds every later story too, until you switch
-  it back, and you merge that change. It still recommends one. Before, it recommended one path in a single question. In the auction test build,
-  one error message failed its layout check three rounds running before anyone saw the choices. It
-  lists the options again at every later stop for that story: Codex listed them after round two, then
-  offered one path after rounds three and four.
+- **A story stuck after two rounds comes with numbered options.** The orchestrator now lists the
+  options that apply, each with its rough cost and time: another round, the strongest setting or
+  model, a split story or a revised requirement. That setting or model then builds every later story
+  too, until you switch it back, and you merge that change. It still recommends one. Before, it
+  recommended one path in a single question. In the auction test build, one error message failed its
+  layout check three rounds running before anyone saw the choices. It lists the options again at
+  every later stop for that story: Codex listed them after round two, then offered one path after
+  rounds three and four.
 - **Codex runs every role on GPT-6.3 Astra.** The spec, at high effort as Fable does, its
   architecture check, the batch review and the survey, at extra high, and the final review and
   audit, at high, run on the top tier, which is never lowered. The 11 roles that ran on GPT-6.2 Sol,
