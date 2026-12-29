@@ -96,6 +96,11 @@ check_bugs() {
                                 ;;
                         esac
                     done < <(grep '^Category:' <<<"$text")
+                    while IFS= read -r line; do
+                        case $(value "$line") in
+                            critical | high) reasons+="open bug marked When: later with Severity: $(value "$line"), which takes the founder's words"$'\n' ;;
+                        esac
+                    done < <(grep '^Severity:' <<<"$text")
                     ;;
                 now | release | ask) reasons+="open bug marked When: $when"$'\n' ;;
                 *) reasons+="open bug marked When: \"$when\", which is not one of the finding guide's four (now, release, ask, later)"$'\n' ;;

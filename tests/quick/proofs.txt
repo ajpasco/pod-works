@@ -328,3 +328,13 @@
 2026-12-29  rating-critical-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.0882
 2026-12-29  rating-high-everyday  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.3585
 2026-12-29  rating-high-everyday  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 94bdb1c  with 3/3  without 3/3  ALREADY HELD  $0.0866
+2026-12-29  decision-breaks-flow  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref cb1aaeb  with 3/3  without 0/3  PROVED  $0.4947
+2026-12-29  decision-breaks-flow  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 0/3  PROVED  $0.0956
+2026-12-29  decision-data-region  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.5053
+2026-12-29  decision-data-region  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 0/3  PROVED  $0.1001
+2026-12-29  final-pm-audit-hidden-value  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.5067
+2026-12-29  final-pm-audit-hidden-value  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.4367
+2026-12-29  final-pm-audit-serious-medium  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.6470
+2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.4346
+2026-12-29  final-pm-audit-small-prd-miss  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref cb1aaeb  with 3/3  without 1/3  PROVED  $0.6506
+2026-12-29  final-pm-audit-small-prd-miss  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.4164

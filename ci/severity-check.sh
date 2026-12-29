@@ -107,7 +107,11 @@ for story in stories/BUG-*.md stories/B-*.md; do
         }
         /^Severity:/ { severity = $0; sub(/^Severity: /, "", severity); severities++ }
         /^Category:/ { category = $0; sub(/^Category: /, "", category); categories++ }
-        /^Workaround: [^[:space:]]/ { workaround = 1; if (tolower($0) ~ /(tried|read)\.?[ \t\r]*$/) way = 1 }
+        # A way around counts only as a real step, then a separate tried or read: "reload the page. Tried".
+        /^Workaround: [^[:space:]]/ {
+            workaround = 1; w = tolower($0); sub(/^workaround:[ \t]*/, "", w); sub(/[ \t\r]+$/, "", w); sub(/\.$/, "", w)
+            if (w ~ /[^ .]\. (tried|read)$/) { step = w; sub(/\. (tried|read)$/, "", step); if (step !~ /^(none|no|nothing|n\/a)([ .,;]|$)/) way = 1 }
+        }
         /^Flow:/ {
             flow = $0; sub(/^Flow:[ \t]*/, "", flow); sub(/\..*$/, "", flow); sub(/[ \t\r]+$/, "", flow)
             if (flow !~ /^(works|works, looks different|broken)$/) problem("expected Flow: works|works, looks different|broken")

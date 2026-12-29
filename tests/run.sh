@@ -368,6 +368,20 @@ for id in 31 32; do contains "$temp/output" "stories/BUG-$id.md: expected Flow: 
 contains "$temp/output" "stories/BUG-33.md: a broken flow is never visual: change the category"
 lacks "$temp/output" "stories/BUG-34.md:"
 rm stories/BUG-*.md
+# None, not tried, untried, a bare tried and "none. read" are no way around; a step, then tried or read, is.
+n=35
+for way in 'none' 'reload the page. not tried' 'untried' 'tried' 'none. read' 'none found. tried'; do
+    printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nWorkaround: %s\n' "$way" >"stories/BUG-$n.md"
+    n=$((n + 1))
+done
+for way in 'reload the page. Tried' 'sign in again. read.' 'pay by card. tried'; do
+    printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nWorkaround: %s\n' "$way" >"stories/BUG-$n.md"
+    n=$((n + 1))
+done
+expect 1 "$kit/ci/severity-check.sh"
+for id in 35 36 37 38 39 40; do contains "$temp/output" "stories/BUG-$id.md: core-flow must be critical with Flow: broken"; done
+for id in 41 42 43; do lacks "$temp/output" "stories/BUG-$id.md:"; done
+rm stories/BUG-*.md
 ok "severity check holds a bug with Flow: broken to critical, or high with a way around, and leaves bugs with no Flow: line to the old rule"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
@@ -3210,7 +3224,7 @@ exact "$CALL_LOG" Read,Glob,Grep
 lacks "$CALL_LOG.cwd" "$batch_root"
 contains "$CALL_LOG" "/roles/final-pm-audit.md"
 contains "$CALL_LOG" 'docs/mockup.html, the mockup'
-FAKE_VERDICT=done final_run 0 "$batch_root" final-pm-audit product --provider claude
+FAKE_VERDICT="done" final_run 0 "$batch_root" final-pm-audit product --provider claude
 exact "$report_path" "verdict: done"
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1-25 --provider claude
 exact "$report_path" 'run-role: "done" is not a final-qa verdict (pass, changes, blocked or failed), so the verdict is failed'
@@ -6289,6 +6303,9 @@ printf 'Severity: critical\nCategory: data\nWhen: later\n' >stories/BUG-13.md
 printf 'Severity: critical\nCategory: security\nWhen: later\n' >stories/BUG-14.md
 printf 'Severity: critical\nCategory: security\n' >stories/B-15.md
 printf 'Severity: medium\nCategory: prd\n- **When:** release\n' >stories/BUG-16.md
+printf 'Severity: high\nCategory: core-flow\nWhen: later\n' >stories/BUG-17.md
+printf 'Severity: critical\nCategory: prd\nWhen: later\n' >stories/BUG-18.md
+printf 'Severity: medium\nCategory: prd\nWhen: later\n' >stories/BUG-19.md
 git add stories
 git commit -qm "Bugs filed"
 git push -q origin main
@@ -6307,6 +6324,10 @@ exact "$temp/output" "release: open bug with no When: line and Severity: critica
 exact "$temp/output" "release: open bug marked When: later with Category: data, which is never later: stories/BUG-13.md"
 exact "$temp/output" "release: open bug marked When: later with Category: security, which is never later: stories/BUG-14.md"
 exact "$temp/output" "release: open bug with a When: line written with marks; write it as When: <value>: stories/BUG-16.md"
+# A critical or high bug marked later holds too, whatever its category; a medium one marked later doesn't.
+exact "$temp/output" "release: open bug marked When: later with Severity: high, which takes the founder's words: stories/BUG-17.md"
+exact "$temp/output" "release: open bug marked When: later with Severity: critical, which takes the founder's words: stories/BUG-18.md"
+lacks "$temp/output" "BUG-19"
 contains "$temp/output" "never an agent's"
 contains "$temp/output" "read from main at $(git rev-parse origin/main)"
 lacks "$temp/output" "BUG-3"
@@ -6345,6 +6366,8 @@ printf 'Founder'"'"'s words: "That one can wait." (2026-12-26)\n' >>stories/BUG-
 printf 'Founder'"'"'s words: "Fine as it is." (2026-12-26)\n' >>stories/BUG-3.md
 printf 'Founder'"'"'s words: "We fix that one next week." (2026-12-26)\n' >>stories/B-15.md
 printf 'Founder'"'"'s words: "Keep it for now." (2026-12-26)\n' >>stories/BUG-13.md
+printf 'Founder'"'"'s words: "Leave the reload one." (2026-12-29)\n' >>stories/BUG-17.md
+printf 'Founder'"'"'s words: "That can go with it." (2026-12-29)\n' >>stories/BUG-18.md
 for bug in BUG-1 BUG-6 BUG-8 B-12 BUG-14 BUG-16; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
 git rm -rq stories/BUG-9.md stories/BUG-11.md
 git add stories
@@ -6372,6 +6395,9 @@ for action in prepare merge; do
     exact "$temp/output" "release: let through by the founder's words: stories/BUG-7.md"
     exact "$temp/output" "release: let through by the founder's words: stories/B-15.md"
     exact "$temp/output" "release: let through by the founder's words: stories/BUG-13.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-17.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-18.md"
+    lacks "$temp/output" "BUG-19"
     lacks "$temp/output" "BUG-3"
     exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
     lacks "$temp/output" "open bug marked"
@@ -6471,12 +6497,12 @@ contains "$final_card" 'except a row the provider refused: offer to run its rang
 lacks "$final_card" '--findings'
 lacks "$final_card" 'fresh agent'
 lacks "$final_card" 'two counts'
-contains "$final_card" 'First save in `.pod/memory/now.md`, until step 4, that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
-contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had something fixed, `break-1` and `final-review` too; a range may shrink to what failed, such as `requirements-4-4`. A bug still failing loses `Status: fixed`'
+contains "$final_card" 'First save in `.pod/memory/now.md` that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
+contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had something fixed, `break-1` and `final-review` too; a range may shrink to what failed. A bug still failing loses `Status: fixed`'
 contains "$final_card" 'Once the branch is in `main`, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
 lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
-contains "$final_card" 'Show the rerun reports beside the list, unaudited.'
+contains "$final_card" 'Have `final-pm-audit` sort them, then confirm and file the new findings like the first list.'
 contains "$final_card" 'Then run `final-pm-audit` for `product`. Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
 contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix. The confirm lets no bug go live.'
 contains "$kit/guides/defects.md" 'Letting a critical or high one go live takes the founder'"'"'s yes by name; for the others, follow `guides/flows/complete.md`.'
@@ -6493,7 +6519,7 @@ contains "$kit/roles/final-pm-audit.md" 'Where one breaks a guide, quote its rul
 contains "$kit/roles/final-pm-audit.md" 'the `stories/BUG-*.md` files with a `Founder'"'"'s words:` line, found by a search.'
 contains "$kit/roles/final-pm-audit.md" 'Mark an item let through only when it is that bug'"'"'s problem, rated no higher now.'
 contains "$kit/roles/final-pm-audit.md" 'or a deploy or check fails or passes what it should refuse.'
-contains "$kit/roles/final-pm-audit.md" 'for an ID run twice by one provider, the newest.'
+contains "$kit/roles/final-pm-audit.md" 'failed ones too; where an ID ran twice, the newest decides only what was checked.'
 lacks "$kit/roles/final-pm-audit.md" 'release as is'
 contains "$kit/guides/defects.md" 'File a critical or high one marked `later` as `When: release`.'
 exact "$kit/pod.config" 'role.final-pm-audit=top high read 60'

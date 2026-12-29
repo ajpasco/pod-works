@@ -52,13 +52,16 @@ What changed for you:
   missing, wrong or cut-off part counts only when it stops the task. Letting through what the app
   should stop, such as a payment after the deadline, is broken too. Each bug file now carries its
   finding's `Flow:` line, and `ci/severity-check.sh` holds a `Flow: broken` bug to critical, or high
-  with a `Workaround:` line tried or read, and never visual or test; it refuses any other `Flow:`
+  with a `Workaround:` line that names a real step, then a separate `tried` or `read`, and never visual
+  or test; it refuses any other `Flow:`
   value; a bug with no `Flow:` line keeps the old rule, so bugs rated before this are left alone. A
   broken flow is critical, or high when one ordinary step a user would find alone, such as reloading,
   gets around it; the finding names that step and says whether it was tried or read in the code. A
   guessed step never counts, nor does any once the harm is done or when the user can't tell. A
   noticeable mockup difference stays high and is still reported. While stories are built, nothing
   about mockups changes.
+- **A serious bug needs your yes to go live, whenever it was meant to be fixed.** `./release` now
+  holds every open critical or high bug, `When: later` included, until your words let it through.
 - **The final check ends with one ranked list you confirm.** Once every run is in, the other
   provider's too, a new read-only role, `final-pm-audit`, combines the findings of one problem and
   ranks every critical and high one, worst first, in three groups: Must fix (a broken flow, harm
@@ -68,6 +71,10 @@ What changed for you:
   holds the release). In each group, critical comes first, then high, everyday problems first in each.
   A broken decision of yours that also breaks a flow or harms someone is Must fix, and critical even
   with a simple way around.
+  It reads every report for the commit, a failed one too; where a check ran twice, the newer one
+  decides only what was checked. A medium or low failure traced in the code is offered to you even
+  when it happens rarely. After the last fixes, the recheck's new findings are sorted the same way,
+  then confirmed and filed like the first list.
   It never rates: each tester's rating stays, where they differ you see both, and a rating that breaks
   the guide is pointed out with its rule. A bug you already let through is marked when it is the same
   problem and rated no higher now. The list comes first, one line per item, with the reasons below. A
