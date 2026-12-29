@@ -397,14 +397,21 @@ printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChan
 printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\nChance: normal.\n' >stories/BUG-58.md
 printf 'Severity: medium\nCategory: data\nFlow: broken. Edits are lost.\nChance: rare.\n' >stories/BUG-59.md
 printf 'Severity: medium\nCategory: deploy\nChance: occasional.\n' >stories/BUG-60.md
+# A broken deploy with such a chance may be high, never medium; with a normal chance it is still critical.
+printf 'Severity: high\nCategory: deploy\nFlow: broken. The release fails.\nChance: occasional.\n' >stories/BUG-61.md
+printf 'Severity: medium\nCategory: deploy\nFlow: broken. The release fails.\nChance: rare.\n' >stories/BUG-62.md
+printf 'Severity: high\nCategory: deploy\nFlow: broken. The release fails.\nChance: normal. Every release.\n' >stories/BUG-63.md
 expect 1 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "stories/BUG-61.md:"
+contains "$temp/output" "stories/BUG-62.md: deploy must be at least high with Flow: broken and Chance: rare"
+contains "$temp/output" "stories/BUG-63.md: deploy must be critical with Flow: broken"
 for id in 50 51 52 53; do lacks "$temp/output" "stories/BUG-$id.md:"; done
 contains "$temp/output" "stories/BUG-54.md: core-flow must be at least medium with Flow: broken and Chance: occasional"
 for id in 55 56 57 58; do contains "$temp/output" "stories/BUG-$id.md: core-flow must be critical with Flow: broken"; done
 contains "$temp/output" "stories/BUG-59.md: data must be critical"
 contains "$temp/output" "stories/BUG-60.md: deploy must be at least high"
 rm stories/BUG-*.md
-ok "severity check lets an occasional, rare or unknown broken flow be medium, never low, and keeps data, security and deploy, and bugs with no Chance: line, to their rules"
+ok "severity check lets an occasional, rare or unknown broken flow be medium, never low, or high for deploy, and keeps data, security and bugs with no Chance: line to their rules"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
 # category's limits, and a commented one changes nothing. Data and security stay critical: a line lowering them

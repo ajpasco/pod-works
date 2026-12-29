@@ -9,13 +9,13 @@ set -eu
 # finding's `Flow: broken` line, as bugs are filed from the flow rule on, must be critical, or high with a
 # `Workaround:` line ending in tried or read, and is never visual or test; one with no `Flow:` line keeps the
 # core-flow rule below, so bugs rated before it are left alone. An open bug whose one `Chance:` line says
-# occasional, rare or unknown may be medium where those rules ask for high or critical, but data, security and
-# deploy keep theirs; with no such line the rules stay as they were. The kit's words in rules/project.md, the
-# founder's bug rules included, stay within 150: every word added since the commit that first added
-# pod.config, within the team's lines too. Only the team's text from before that commit is not counted. An
-# open medium or high visual bug with a `When:` line, as bugs are filed from 0.6.7, needs one `Picture:` line
-# naming a .png file tracked in the repository; a low one may have none, but a picture it names is checked
-# too. Fixed and older bugs are left alone.
+# occasional, rare or unknown may be medium where those rules ask for high or critical, or high for deploy;
+# data and security stay critical; with no such line the rules stay as they were. The kit's words in
+# rules/project.md, the founder's bug rules included, stay within 150: every word added since the commit that
+# first added pod.config, within the team's lines too. Only the team's text from before that commit is not
+# counted. An open medium or high visual bug with a `When:` line, as bugs are filed from 0.6.7, needs one
+# `Picture:` line naming a .png file tracked in the repository; a low one may have none, but a picture it
+# names is checked too. Fixed and older bugs are left alone.
 shopt -s nullglob
 status=0
 # True when path $1, or a folder above it, is a link: never read, as its target could be anywhere.
@@ -142,11 +142,13 @@ for story in stories/BUG-*.md stories/B-*.md; do
                 else if (broken && category !~ /^(data|security)$/ && !override) {
                     low = way ? 3 : 4; high = 4; from[category] = " with Flow: broken"
                 }
-                # An occasional, rare or unknown chance lets those floors drop to medium (guides/defects.md), never
-                # for data, security or deploy; a higher rating still passes, so bugs rated before are left alone.
-                if (chances == 1 && chance ~ /^(occasional|rare|unknown)$/ && category !~ /^(data|security|deploy)$/ &&
-                    !override && low > 2) {
-                    low = 2; from[category] = (category in from ? from[category] " and" : " with") " Chance: " chance
+                # An occasional, rare or unknown chance lets those floors drop to medium, or to high for deploy
+                # (guides/defects.md), never for data or security; a higher rating still passes, so bugs rated before
+                # are left alone.
+                floor = category == "deploy" ? 3 : 2
+                if (chances == 1 && chance ~ /^(occasional|rare|unknown)$/ && category !~ /^(data|security)$/ &&
+                    !override && low > floor) {
+                    low = floor; from[category] = (category in from ? from[category] " and" : " with") " Chance: " chance
                 }
                 if (fixed && category !~ /^(data|security)$/) { low = 1; high = 4 }
                 if (low == high && rank[severity] != low) problem(category " must be " name[low] from[category])

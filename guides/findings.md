@@ -46,7 +46,7 @@ These are not harm: a wait of under five seconds, an extra step, having to rewor
 
 Otherwise answer `yes`.
 
-The chance never changes this answer. It only decides when.
+The chance never changes this answer. It decides the rating and when.
 
 6. When should it be fixed?
 - now: a `no` whose chance is normal. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare. A tiny MOCKUP difference is `release`.
