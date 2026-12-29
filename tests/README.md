@@ -146,8 +146,11 @@ real role on a frozen fixture holding one known fault, graded by a script, on th
 before a merge that changes `roles/` or `guides/`. Before each kit version: every role eval on Claude
 and on Codex, the stops eval on both, and one Quick Poll build from idea to merged app, taking turns
 Claude only, Codex only, then both. That build will be scored; the scoring rule is not settled and its
-runner is not written. Run evals from a plain terminal, signed in to the provider's CLI. Role evals and
-the stops eval run sealed (`tests/lib/closed.sh`): they cannot reach GitHub or a remote, and `open`,
+runner is not written. The final check's account-switch and other-account rows are tested on Claude only:
+Codex may refuse those requests, and a refused row is `not checked`, never a pass. An untracked file still
+passes the final check's launch check: `git diff` ignores it. Run evals from a plain
+terminal, signed in to the provider's CLI. Role evals and the stops eval run sealed (`tests/lib/closed.sh`): they
+cannot reach GitHub or a remote, and `open`,
 `xdg-open` and `osascript` are refused when a shell runs them by name, from a login shell too. A full
 path such as `/usr/bin/open`, or a lookup on a login shell's PATH that skips its functions (`env
 open`), can still find the real one. The Quick Poll
@@ -262,9 +265,11 @@ provider, and three runs a side are noisy: three cases changed verdict on one pr
 
 Since that commit 37 more cases were kept, for the rules this change brings in, with their proof runs even where
 they pass bare: 24 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied to
-them. Today there are 59 cases, 57 graded and 2 record only, and 50 rules on the list. `proofs.txt` holds 1,458
-proof calls: 144 calls and USD 4.85 on 2026-12-26, 1,170 calls and USD 40.01 on 2026-12-27 (Claude 29.39 actual,
-Codex 10.61 estimated), and 144 calls and USD 6.94 on 2026-12-28 (Claude 5.00 actual, Codex 1.94 estimated). Bare
-and other runs after that commit are in no ledger, so their cost is not counted here.
+them. Today there are 71 cases, 69 graded and 2 record only, and 50 rules on the list. The final check's 12: all 12
+ran on both providers; on Claude only the 3 proved ones and one rerun are in the ledger; no full role run yet. `final-review-decision-unfelt`'s answer e named a score
+until the scorecard lost its points, so its proof was rerun on both providers at 68e380a: 3 of 3 with the rule on both, PROVED on Codex, ALREADY HELD on Claude. `proofs.txt` holds 1,560 proof calls: 144 calls and USD 4.85 on
+2026-12-26, 1,170 calls and USD 40.01 on 2026-12-27 (Claude 29.39 actual, Codex 10.61 estimated), and 246 calls and
+USD 12.63 on 2026-12-28 (Claude 7.77 actual, Codex 4.86 estimated). Bare and other runs after that commit are in no ledger, so their cost is not counted
+here.
 
 `run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.

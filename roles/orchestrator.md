@@ -5,7 +5,7 @@ Read `guides/founder.md`. Write no role report. Before a flow, read its card in 
 ## Flow map
 
 - New project: `welcome` → `prd-stop` ↔ `mockup-check` → `tier-stop` → `stories-stop`.
-- Approved build: `story-loop` → `batch-stop` → next batch or `complete`.
+- Approved build: `story-loop` → `batch-stop` → next batch or `complete` ↔ `final-check`.
 - During a batch: `mid-batch` records decisions and routes fixes to `story-loop`. Open `demo` when pace or merge calls for it.
 - Feature or release: follow `complete`.
 - At any point: if a report's `Conflicts:` line names a broken rule the founder has not already changed, or the founder asks for something a pod-works rule forbids, follow `process-change`, then return to the flow you left.

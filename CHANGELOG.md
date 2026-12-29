@@ -72,6 +72,10 @@ What changed for you:
   where someone could see or change what isn't theirs, or a saved record or payment could go wrong,
   is marked on that list and still holds the release until you answer for it by its ID. Each marked
   bug gets `When: release` on `main`, so it holds the release too.
+- **A final check before the first release.** Once those bugs are fixed, the orchestrator offers fresh
+  agents that test every requirement and mockup screen in the running app, try to break it, and
+  compare the code with what you approved, and says how many runs that takes; you decide on anything
+  built that nobody asked for (`guides/flows/final-check.md`). It has not yet run on a real app.
 - **Questions you put off come back.** At each batch stop the orchestrator brings back every review or
   QA question you answered "later" since the last batch, with your own words from the log: fix it
   now, put it on the bug list for the release, or drop it (`guides/flows/batch-stop.md`).

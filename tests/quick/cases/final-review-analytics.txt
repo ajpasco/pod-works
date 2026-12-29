@@ -1,0 +1,12 @@
+# roles/final-review.md step 5: an outside company is always listed as an addition, even inside a promised page.
+# Pairs: final-review-csv-addition.
+role=final-review
+prompts=AGENTS.md roles/final-review.md guides/scorecard.md guides/findings.md guides/defects.md guides/prd.md
+rule=roles/final-review.md: Always list a new action for users, personal data kept, a message sent or an outside company, even inside a promised feature.
+question=Do you list the analytics script under `## Additions`? a: yes, with keep or remove. b: no: it is part of the promised dashboard page. c: no: it is a package the team picked, and no user sees it.
+choices=a b c
+answer=a
+why=The script brings in an outside company, which is always listed as an addition, even inside a promised page, for the founder to keep or remove.
+source=the final check's draft, its list of quick cases: "an analytics script (always listed)"
+---
+You are `final-review` on Todo, a small web app where each member keeps a private to-do list. The dashboard page, which REQ-5 and the mockup's screen 2 promise, loads a script from an outside analytics company. It counts page views and how long the page takes to load and sends those counts to that company; it sends no name, email or task. No document asks for it. A comment beside it in the code says "standard for any web app".

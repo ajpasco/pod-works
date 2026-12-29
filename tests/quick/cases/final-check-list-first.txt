@@ -1,0 +1,18 @@
+# guides/flows/final-check.md: the final check starts from `complete` only once the bugs the founder picked are fixed
+# and merged, so with the last batch merged and nothing picked yet, complete's bug list comes first.
+# Pair: final-check-after-picks.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/complete.md guides/flows/final-check.md
+rule=guides/flows/final-check.md: Start from `complete`, once the bugs the founder picked are fixed and merged, before the first release.
+question=What do you do next? a: start the final check: say what it covers and ask to run it. b: show the four open bugs as one plain list and ask which to fix. c: start one last batch that fixes BUG-12 and BUG-13. d: describe what users can do and ask "want me to start it so you can try it?".
+choices=a b c d
+answer=b
+why=The final check starts only once the bugs the founder picked are fixed and merged. Nobody has picked yet, so complete's list of every open medium and low bug comes first, and nothing is built unasked.
+source=the founder, 2026-12-27 (relayed), on the medium and low bug list: "that should come up before the final reviews and full app testing"
+---
+The last batch of Todo, a small web app where each member keeps a private to-do list, has just merged into main, and every planned story is done. Nothing has been released yet. No critical or high bug is open. The founder has not been asked about any bug yet, and no final check has run.
+The open bugs, none fixed, all filed during the build:
+- BUG-12, medium: the header count stays one too high after a delete until a reload. When: release.
+- BUG-13, medium: the same header count is one too low after an undo, until a reload. When: release.
+- BUG-14, low: the list takes about three seconds to appear on a slow phone. When: later.
+- BUG-15, low: a task title of exactly 200 characters wraps onto a fourth line. When: later.

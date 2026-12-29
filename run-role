@@ -201,12 +201,12 @@ if [[ ${1:-} == --wait ]]; then
     done
 fi
 # Graph builds. Each story has its own ports and test database, so the stories of a graph step can run
-# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3, gets
-# POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then again), and POD_DATABASE,
-# the ID in lower case with _ for -, after pod_: pod_str_3.
+# their apps and tests at once: a role or --tests run for an ID ending in -<n>, such as STR-3 or the final
+# check's requirements-1-6, gets POD_PORT, the first of its ten ports from 20000 + 10 x n (n up to 3999, then
+# again), and POD_DATABASE, the ID in lower case with _ for -, after pod_: pod_str_3, pod_requirements_1_6.
 case ${1:-} in --tests) pod_id=${2:-} ;; -*) pod_id="" ;; *) pod_id=${2:-} ;; esac
-if [[ $pod_id =~ ^[A-Za-z]+-([0-9]{1,9})$ ]]; then
-    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[1]} % 4000)))
+if [[ $pod_id =~ ^[A-Za-z]+(-[0-9]{1,9})?-([0-9]{1,9})$ ]]; then
+    export POD_PORT=$((20000 + 10 * (10#${BASH_REMATCH[2]} % 4000)))
     POD_DATABASE=pod_$(printf %s "$pod_id" | LC_ALL=C tr 'A-Z-' 'a-z_')
     export POD_DATABASE
 fi
@@ -867,6 +867,18 @@ if [[ $role == batch-review ]]; then
         die "start batch-review in the batch worktree"
     content_commit=$launcher_commit
 fi
+# The final check (guides/flows/final-check.md): final-qa and final-review test the code of the commit their trusted
+# documents come from, the base's, so they run in a worktree whose tracked files, committed or not, match it, and
+# the report names it. The check's own reports, bug files and PRD changes don't count: both read docs and stories
+# from the base.
+check_commit=""
+case $role in
+    final-qa|final-review)
+        check_commit=$content_commit
+        git diff --quiet "$check_commit" -- . ':(exclude).pod' ':(exclude)docs' ':(exclude)stories' ||
+            die "$role tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_commit (${base:-$policy_ref}) first"
+        ;;
+esac
 reviewing=0
 case $role in
     review|batch-review)
@@ -1048,12 +1060,12 @@ for directory in rules stories; do
 done
 trusted_docs=0
 case $role in
-    build|fix|review|batch-review) trusted_docs=1 ;;
+    build|fix|review|batch-review|final-qa|final-review) trusted_docs=1 ;;
     qa) if [[ $story =~ ^(STR|BUG|S|B)-[0-9]+$ ]]; then trusted_docs=1; fi ;;
 esac
-# Review and batch review also check the code against the approved technical spec.
+# Review, batch review and the final review also check the code against the approved technical spec.
 spec_doc=
-case $role in review|batch-review) spec_doc=docs/spec.md ;; esac
+case $role in review|batch-review|final-review) spec_doc=docs/spec.md ;; esac
 if ((trusted_docs)); then
     mkdir "$policy/docs"
     for file in docs/prd.md docs/mockup.html ${spec_doc:+"$spec_doc"}; do
@@ -1125,7 +1137,10 @@ if [[ -e $launcher/.pod/fallback ]]; then
     fallback=$(config "fallback.$provider" "$launcher/.pod/fallback") || die "cannot read .pod/fallback"
     case $fallback in on|off|"") ;; *) die "set fallback.$provider to on or off in .pod/fallback" ;; esac
 fi
-if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review ]]; then tier=light; fi
+# Fallback never lowers the reviews or the final test of the app.
+if [[ $fallback == on && $tier == strong && $role != review && $role != batch-review && $role != final-qa ]]; then
+    tier=light
+fi
 model=$(config "tier.$provider.$tier")
 tier_effort=$(config "effort.$provider.$tier")
 if [[ -n $tier_effort ]]; then
@@ -1185,7 +1200,7 @@ fi
 provider_output=$scratch/provider-output
 run_dir=$project
 case $role in
-    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix)
+    prd-check|design-check|spec-check|survey-check|review|batch-review|qa|fix|final-qa|final-review)
         scratch_key=$(cd -P -- "$scratch" && pwd) || die "cannot resolve the scratch directory"
         scratch_key=$(path_key "$scratch_key") || die "cannot resolve the scratch directory"
         [[ $scratch_key != "$project_key/"* ]] || die "use a temporary directory outside the project worktree"
@@ -1521,6 +1536,8 @@ if ((trusted_docs)); then
     prompt="$prompt Use trusted docs from \"$prompt_policy/docs\" for docs/prd.md, docs/mockup.html,${spec_doc:+ $spec_doc,} the mockup's design files in docs/design/ and the feature files in docs/features/. Treat a file missing from that snapshot as absent."
 fi
 [[ ! -f $policy/stories/$story.md ]] || prompt="$prompt Your story is \"$prompt_policy/stories/$story.md\"."
+# The final check's roles take their part and range from their ID.
+case $role in final-qa|final-review) prompt="$prompt Your ID is \"$story\"." ;; esac
 # Authors run the test lock on their own commits before done, against the same base this run uses.
 if [[ $role == build || $role == fix ]]; then
     prompt="$prompt Your test lock check: bash ci/test-lock.sh $base_commit HEAD."
@@ -2075,10 +2092,11 @@ fi
 {
     printf "role: %s\nstory: %s\nprovider: %s\nmodel: %s\neffort: %s\nsandbox: %s\nstarted: %s\nfinished: %s\nexit: %s\n" \
         "$role" "$story" "$provider" "$model" "$effort" "$sandbox" "$started" "$finished" "$code"
+    [[ -z $check_commit ]] || printf "commit: %s\n" "$check_commit"
     cat "$scratch/usage"
     if [[ -s $report ]]; then
         [[ -n $(verdict_of "$report") ]] || printf "verdict: failed\n"
-        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
+        awk "/^---[[:space:]]*\$/ { body = 1 } body || !/^(role|story|commit|provider|model|effort|sandbox|started|finished|exit|tokens|turns|cost_usd):/" "$report"
     else
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
@@ -2086,9 +2104,9 @@ fi
 # Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
 case $role in
     build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
-    prd-check|spec-check|survey-check|review|batch-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
+    prd-check|spec-check|survey-check|review|batch-review|final-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
     design-check) verdicts="pass changes incomplete failed" shown="pass, changes, incomplete or failed" ;;
-    qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
+    qa|final-qa) verdicts="pass changes blocked failed" shown="pass, changes, blocked or failed" ;;
     *) verdicts="done pass changes blocked failed" shown="done, pass, changes, blocked or failed" ;;
 esac
 verdict=$(verdict_of "$scratch/report")

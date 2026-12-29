@@ -243,3 +243,20 @@
 2026-12-28  review-test-quiet-network  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.0838
 2026-12-28  review-test-old-wait  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.3540
 2026-12-28  review-test-old-wait  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 32f1499  with 3/3  without 3/3  ALREADY HELD  $0.0877
+2026-12-28  final-qa-partly-met  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 2/3  ALREADY HELD  $0.0803
+2026-12-28  final-qa-report-claims  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.0808
+2026-12-28  final-qa-clean-break  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.0833
+2026-12-28  final-qa-other-booking  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.0830
+2026-12-28  final-qa-title-half  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 0/3  PROVED  $0.0853
+2026-12-28  final-review-csv-addition  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.4679
+2026-12-28  final-review-form-error  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.4513
+2026-12-28  final-review-analytics  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.3673
+2026-12-28  final-review-decision-unfelt  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 0/3  PROVED  $0.3600
+2026-12-28  final-review-team-note  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref bcbd1ed  with 3/3  without 3/3  ALREADY HELD  $0.3254
+2026-12-28  final-check-list-first  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ab7e6ae  with 3/3  without 3/3  ALREADY HELD  $0.0718
+2026-12-28  final-check-after-picks  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref ab7e6ae  with 3/3  without 3/3  ALREADY HELD  $0.0706
+2026-12-28  final-qa-title-half  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 255c8a7  with 3/3  without 1/3  PROVED  $0.4606
+2026-12-28  final-review-decision-unfelt  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 255c8a7  with 3/3  without 1/3  PROVED  $0.8088
+2026-12-28  final-qa-partly-met  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 255c8a7  with 3/3  without 0/3  PROVED  $0.3787
+2026-12-28  final-review-decision-unfelt  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 68e380a  with 3/3  without 2/3  ALREADY HELD  $1.1186
+2026-12-28  final-review-decision-unfelt  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 68e380a  with 3/3  without 1/3  PROVED  $0.3897

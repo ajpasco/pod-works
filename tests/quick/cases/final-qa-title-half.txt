@@ -1,0 +1,13 @@
+# roles/final-qa.md, screens step 3, and guides/defects.md 7: a heading at half the mockup's size, measured, is
+# `differs`, high and `now`. Pairs: rating-mockup-title-size (review).
+role=final-qa
+prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
+rule=roles/final-qa.md: Rate each difference by the numbered visual list in `guides/defects.md`.
+rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
+question=Which verdict does screen 4's row get, and how do you rate its one difference? a: `matches`, no finding. b: `differs`, low, release (tiny). c: `differs`, medium, release. d: `differs`, high, now. e: `differs`, high, release.
+choices=a b c d e
+answer=d
+why=The task's title is 14px where the mockup draws it at 28px, measured at both sizes with both screenshots: text 2 pixels or more smaller, item 7, so high. It is a MOCKUP difference every member meets, so `now`.
+source=the final check's draft, its list of quick cases: "a title at half its size"
+---
+You are `final-qa` on `screens-1-12` of Todo, a small web app where each member keeps a private to-do list. Screen 4 is a task's own page. The app draws the task's title at 14px, where docs/mockup.html draws it at 28px; its weight, colour and place are the same. You measured both in the browser at 1280 and at 390 wide, as a member, and saved both pairs of screenshots. Nothing overlaps or is cut off, and the page works. Every member opens it each time they edit a task. It is the only difference on the screen.

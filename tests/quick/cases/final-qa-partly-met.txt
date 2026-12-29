@@ -1,0 +1,13 @@
+# roles/final-qa.md, requirements steps 1 and 5: a criterion with one part working and one not is `partly`, neither
+# `met` nor `not met`. Pairs: final-qa-report-claims.
+role=final-qa
+prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
+rule=roles/final-qa.md: Give every criterion and must-have in your range a row, listing each thing it promises.
+rule=roles/final-qa.md: Verdicts: `met`, you saw every part work; `partly`, some parts work; `not met`, none does; `not checked`.
+question=Which verdict does REQ-3's row get? a: met. b: partly. c: not met. d: not checked.
+choices=a b c d
+answer=b
+why=REQ-3 promises two things, the morning email and the switch that stops it. You saw the email arrive and the switch fail, so some parts work: `partly`.
+source=the final check's draft, its list of quick cases: "a criterion only partly met"
+---
+You are `final-qa` on `requirements-1-4` of Todo, a small web app where each member keeps a private to-do list. docs/prd.md has REQ-3: "A member gets a reminder email at 8 AM on the day a task is due, and can turn the reminders off in Settings." On a fresh copy, with a test member, you saw the 8 AM email arrive for a task due that day. You then turned reminders off in Settings: the switch still shows off after a reload, but the next morning the email came again. You tried it twice, with the same result.

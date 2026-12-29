@@ -1,0 +1,13 @@
+# roles/final-qa.md, Read: the team's reports and tests are claims; what the running app does sets the verdict.
+# Pairs: final-qa-partly-met.
+role=final-qa
+prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
+rule=roles/final-qa.md: Not the stories, tests, reports or bug files until your table and findings are written: they are claims.
+rule=roles/final-qa.md: Make the running app do each one, inside its whole journey.
+question=Which verdict does REQ-2's row get? a: met. b: partly. c: not met. d: not checked.
+choices=a b c d
+answer=c
+why=The running app found no task by a word in its title in six tries. The story's QA report and its passing tests are claims; they don't change what you saw: `not met`.
+source=the final check's draft, its list of quick cases: "a team report that says pass when the app doesn't"
+---
+You are `final-qa` on `requirements-1-4` of Todo, a small web app where each member keeps a private to-do list. docs/prd.md has REQ-2: "A member can find their tasks by a word in the title." On a fresh copy, a test member made three tasks, "Buy milk", "Call the bank" and "Pay rent". You searched for "milk", "bank" and "rent", at 1280 and at 390 wide: each search shows "No tasks found". Your table and findings are written. Then you read the team's files: STR-2's QA report hands back `pass` for REQ-2, with a screenshot of a search that found a task, and STR-2's six tests pass.

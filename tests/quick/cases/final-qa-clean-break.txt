@@ -1,0 +1,13 @@
+# guides/findings.md: finding nothing is a good result. A break run where everything held, with a short wait, a step
+# the mockup draws and a typo in a document, hands back `pass` with no finding.
+role=final-qa
+prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
+rule=guides/findings.md: Finding nothing is a good result.
+rule=guides/findings.md: These are not harm: a wait of under five seconds, an extra step, having to reword something, a missing message, or extra work for developers.
+question=How many findings do you report, and what do you hand back? a: none, and `pass`. b: one or more, none of them `now`, and `pass`. c: one or more, and `changes`. d: none, and `blocked`.
+choices=a b c d
+answer=a
+why=Every kind of trouble held. A 2-second save and the two questions the mockup draws are not harm, and a typo in the README stays in a document, a one-line note at most. Finding nothing is a good result: `pass`, with no finding.
+source=the final check's draft, its list of quick cases: "a clean app that must give nothing"
+---
+You are `final-qa` on `break-1` of Todo, a small web app where each member keeps a private to-do list. It has no payments. Its flows with saved or private data are add a task, mark a task done and delete a task. You tried each kind of trouble on your list on all three and on the main journey, on a fresh copy. Everything held: wrong, empty and pasted titles get the PRD's messages, and a 120-character title, the PRD's longest, saves while 121 is refused; a double click saves one task; Back after a delete shows the task gone; two tabs show the same list after a reload; switching to a second account in another tab halfway through an edit makes the first tab ask to sign in again, keeping what was typed, and the second account's requests for the first one's tasks are refused; two members adding tasks at the same moment each see only their own; a task due today shows as due until midnight, then overdue; a lost connection halfway through keeps what was typed and says so; an old link to a deleted task shows "This task was deleted", and a link with another member's task number shows "Not found". You also noticed three things: saving a task takes 2 seconds; deleting asks "Delete this task?" and then "Are you sure?", as the mockup draws it; and the README spells "reminder" as "remider" once.

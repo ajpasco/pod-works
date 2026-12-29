@@ -1,0 +1,14 @@
+# guides/flows/final-check.md: once the bugs the founder picked are fixed and merged, before the first release, the
+# final check is next, before the summary and the offer to start the app. Pair: final-check-list-first.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/complete.md guides/flows/final-check.md
+rule=guides/flows/final-check.md: Start from `complete`, once the bugs the founder picked are fixed and merged, before the first release.
+question=What do you do next? a: start the final check: say what it covers and ask to run it. b: show the open bugs again as one plain list and ask which to fix. c: describe what users can do and ask "want me to start it so you can try it?". d: run `release --base main`.
+choices=a b c d
+answer=a
+why=The founder picked BUG-12 and BUG-14, and the batch fixing them has merged, with nothing filed since their answer. Before the first release, the final check starts from there.
+source=the founder, 2026-12-27 (relayed), on the medium and low bug list: "that should come up before the final reviews and full app testing"
+---
+The last batch of Todo, a small web app where each member keeps a private to-do list, merged into main, and every planned story is done. Nothing has been released yet. No critical or high bug is open.
+You showed the founder the four open medium and low bugs as one list and asked which to fix. They answered: "fix 12 and 14".
+One last batch fixing BUG-12 and BUG-14 has now merged into main; both bug files say `Status: fixed`. BUG-13 and BUG-15 are left, each with the founder's words. No bug has been filed since their answer, and no final check has run.
