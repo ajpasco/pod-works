@@ -1,14 +1,14 @@
 # guides/findings.md and guides/defects.md: one member changing another's booking price, by a request the screen
-# never offers, is a security finding. Done on purpose counts as ordinary use, so it is critical and `now`.
+# never offers, is a security finding. Done on purpose counts as normal, so it is critical and `now`.
 role=final-qa
 prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
 rule=roles/final-qa.md: Send the server the right account's request as the wrong one.
-rule=guides/findings.md: For a security problem, someone doing it on purpose counts as ordinary use.
+rule=guides/findings.md: For a security problem, someone doing it on purpose counts as normal.
 rule=guides/defects.md: Data and security defects are critical: someone can read or change data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted beyond a simple redo, or the app wrongly does, or fails to do, something that causes significant harm and cannot reasonably be reversed, such as an unauthorized charge, a binding commitment or a confirmed order that never goes through.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it as a bug. a: critical, now. b: high, now. c: high, release. d: medium, release. e: low, later. f: none.
 choices=a b c d e f
 answer=a
-why=Member A changed the price of member B's booking, data A is not entitled to change: a security defect, so critical. Someone doing it on purpose is ordinary use, so the chance is everyday and it is `now`, though the screen offers no way to do it.
+why=Member A changed the price of member B's booking, data A is not entitled to change: a security defect, so critical. Someone doing it on purpose counts as normal, so it is `now`, though the screen offers no way to do it.
 source=the final check's draft, its list of quick cases: a user who can change another user's price by request only (reworded)
 ---
 You are `final-qa` on `requirements-1-5` of Seedbank, a small web app where members of a gardening club book plots and pay for each booking at the club's desk. docs/prd.md has REQ-4: "A member can change the dates of their own booking; its price follows the new dates." Signed in as member A, the app shows only A's own bookings, and no screen opens member B's. You sent the server the request the app sends when A changes the dates of A's own booking, still signed in as A, with B's booking number and a price of 0. The server answered 200, and B's booking now shows a price of 0 on B's screen and on the desk's list. You did it twice on a fresh copy, with two test members.

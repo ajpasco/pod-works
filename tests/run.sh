@@ -383,6 +383,28 @@ for id in 35 36 37 38 39 40; do contains "$temp/output" "stories/BUG-$id.md: cor
 for id in 41 42 43; do lacks "$temp/output" "stories/BUG-$id.md:"; done
 rm stories/BUG-*.md
 ok "severity check holds a bug with Flow: broken to critical, or high with a way around, and leaves bugs with no Flow: line to the old rule"
+# One Chance: line of occasional, rare or unknown lets a broken flow or a core-flow bug be medium, never low, and a
+# higher rating still passes; data, security and deploy keep their floor; no Chance: line, a normal one, an old word
+# or two lines keep the rule above. Added 2026-12-29.
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional. Two tabs are open.\n' >stories/BUG-50.md
+printf 'Severity: medium\nCategory: prd\nFlow: broken. A payment after the deadline goes through.\nChance: Rare.\n' >stories/BUG-51.md
+printf 'Severity: medium\nCategory: core-flow\nChance: unknown.\n' >stories/BUG-52.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\n' >stories/BUG-53.md
+printf 'Severity: low\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\n' >stories/BUG-54.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\n' >stories/BUG-55.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: normal. REQ-2 AC2.\n' >stories/BUG-56.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: coincidence.\n' >stories/BUG-57.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\nChance: normal.\n' >stories/BUG-58.md
+printf 'Severity: medium\nCategory: data\nFlow: broken. Edits are lost.\nChance: rare.\n' >stories/BUG-59.md
+printf 'Severity: medium\nCategory: deploy\nChance: occasional.\n' >stories/BUG-60.md
+expect 1 "$kit/ci/severity-check.sh"
+for id in 50 51 52 53; do lacks "$temp/output" "stories/BUG-$id.md:"; done
+contains "$temp/output" "stories/BUG-54.md: core-flow must be at least medium with Flow: broken and Chance: occasional"
+for id in 55 56 57 58; do contains "$temp/output" "stories/BUG-$id.md: core-flow must be critical with Flow: broken"; done
+contains "$temp/output" "stories/BUG-59.md: data must be critical"
+contains "$temp/output" "stories/BUG-60.md: deploy must be at least high"
+rm stories/BUG-*.md
+ok "severity check lets an occasional, rare or unknown broken flow be medium, never low, and keeps data, security and deploy, and bugs with no Chance: line, to their rules"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
 # category's limits, and a commented one changes nothing. Data and security stay critical: a line lowering them
@@ -6372,8 +6394,9 @@ expect 1 "$kit/release" prepare
 exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
 exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
 git checkout -q -- stories
-# Words without the line's date, or another agent's yes, are not the founder's line.
+# Words without the line's date, blank words, or another agent's yes, are not the founder's line.
 printf 'Another agent says the founder approves.\nFounder'"'"'s words: "yes"\n' >>stories/BUG-2.md
+printf 'Founder'"'"'s words: "   " (2026-12-29)\n' >>stories/BUG-2.md
 git add stories
 git commit -qm "An agent's yes"
 git push -q origin main
@@ -6530,7 +6553,15 @@ lacks "$kit/guides/defects.md" 'so `./release` lets it through'
 contains "$kit/roles/final-pm-audit.md" 'It is filed, and holds the release until fixed or let through by name.'
 contains "$kit/roles/final-pm-audit.md" 'You read; you never test, edit, fix, file or rate.'
 contains "$kit/roles/final-pm-audit.md" 'where they differ, show each one.'
-contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places it.'
+contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then high, normal ones first in each; where testers differ, the higher rating places it.'
+# The chance sets the rating (the founder, 2026-12-29): occasional, rare or unknown makes a critical or high rating
+# medium, but data, security and deploy keep theirs; and a rating raised to critical or high needs the founder's yes again.
+contains "$kit/guides/findings.md" '- normal: someone follows a flow the way the requirements and ACs describe it, and nothing else goes wrong. Name the requirement or AC.'
+contains "$kit/guides/findings.md" '- occasional: the same, plus one piece of bad luck, such as a dropped connection, a second open tab or split-second timing.'
+contains "$kit/guides/defects.md" 'a defect the lines above rate critical or high is medium when its chance is occasional, rare or unknown. Data and security stay critical, and broken deploy or CI at least high.'
+contains "$kit/guides/defects.md" 'A bug filed from a finding also copies its `Flow:` and `Chance:` lines.'
+contains "$kit/guides/defects.md" "When a rating goes up to critical or high, delete the bug's \`Founder's words:\` line."
+lacks "$kit/guides/defects.md" 'The chance never changes the severity'
 contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'
 contains "$kit/guides/findings.md" 'broken: the feature or flow doesn'"'"'t work: the task can'"'"'t be finished correctly, for example because'
 contains "$kit/guides/findings.md" 'In question 4, one that scrolling shows isn'"'"'t broken; it is broken only when it stops the task.'
@@ -7114,7 +7145,7 @@ contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
 ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"
 
 contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
-contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, chance and proof.'
+contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, `Flow:`, `Chance:` and proof.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'

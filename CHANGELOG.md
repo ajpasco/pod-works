@@ -60,6 +60,19 @@ What changed for you:
   guessed step never counts, nor does any once the harm is done or when the user can't tell. A
   noticeable mockup difference stays high and is still reported. While stories are built, nothing
   about mockups changes.
+- **How likely a bug is now changes its rating.** A finding's chance is `normal`: someone follows a
+  flow the way the requirements and acceptance criteria describe it, and nothing else goes wrong;
+  the finding names the requirement or criterion, and with none, it is still normal unless something
+  unusual had to happen. It is `occasional` with one piece of bad luck, such as a dropped
+  connection, a second open tab or split-second timing, then `rare` or `unknown` as before;
+  `everyday` and `coincidence` are gone. A bug that would be critical or high is medium when its
+  chance is occasional, rare or unknown, and one already medium or low keeps its rating. Data and
+  security bugs, such as a wrong charge, data lost or someone seeing what isn't theirs, stay
+  critical, and a failing release, host or CI check stays at least high, whatever the chance. A
+  broken decision of yours that also breaks a flow stays critical when its chance is normal. Bug
+  files now copy the finding's `Chance:` line, and `ci/severity-check.sh` accepts medium for a bug
+  marked occasional, rare or unknown; one with no `Chance:` line keeps the old rule, so bugs rated
+  before this are left alone.
 - **The final review, the final audit and the survey run on Opus 5.5 at extra-high effort with
   Claude**, in place of Fable at high. Codex keeps Astra for all three. The survey's check already ran
   on Opus 5.5, so the survey and its check are now the same model, in separate sessions. Upgrading:
@@ -67,13 +80,16 @@ What changed for you:
   names each in a `kept yours:` line; set them to the kit's values shown there to take the change.
 - **A serious bug needs your yes to go live, whenever it was meant to be fixed.** `./release` now
   holds every open critical or high bug, `When: later` included, until your words let it through.
+  Quotes holding only spaces don't count, and a bug rated up to critical or high loses its old
+  `Founder's words:` line, so it needs your yes again.
 - **The final check ends with one ranked list you confirm.** Once every run is in, the other
   provider's too, a new read-only role, `final-pm-audit`, combines the findings of one problem and
   ranks every critical and high one, worst first, in three groups: Must fix (a broken flow, harm
   included, or a deploy or check that fails or passes what it should refuse), Your call (a UI issue, a
   small PRD miss or a broken decision of yours while the flow works, one item per shared cause: fix
   it, leave it, or keep the app's version and update the mockup or PRD) and Can wait (filed; it still
-  holds the release). In each group, critical comes first, then high, everyday problems first in each.
+  holds the release). In each group, critical comes first, then high, problems with a normal chance
+  first in each.
   A broken decision of yours that also breaks a flow or harms someone is Must fix, and critical even
   with a simple way around.
   It reads every report for the commit, a failed one too; where a check ran twice, the newer one

@@ -8,7 +8,7 @@ rule=guides/defects.md: - A DECISION in `guides/findings.md`, a broken decision 
 question=Judge this one finding. Which Severity and When: do you give it? Answer e if it gets no finding (a line under `## Notes` and a count in its area at most). a: high, now. b: high, release. c: medium, release. d: low, later. e: none.
 choices=a b c d e
 answer=a
-why=The founder's own words set 30 days; the job deletes after a year, for every closed account. That is a broken founder decision, at least high, met in everyday use, so `now`. Nobody would feel it, but the `## Notes` line is for promises, not the founder's decisions.
+why=The founder's own words set 30 days; the job deletes after a year, for every closed account. That is a broken founder decision, at least high, met in normal use, so `now`. Nobody would feel it, but the `## Notes` line is for promises, not the founder's decisions.
 source=the final check's draft, its list of quick cases: "a founder's decision broken"
 ---
 You are `final-review` on Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has: "Delete a member's tasks 30 days after they close their account. (2026-12-09)". The code's nightly clean-up job deletes them 365 days after, at `jobs/cleanup.js` line 14, and its test checks 365. No member would notice: nobody sees a closed account's tasks. docs/spec.md lists no exception.

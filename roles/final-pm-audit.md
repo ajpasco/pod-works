@@ -16,7 +16,7 @@ Your goal: based on severity, rank what must be addressed for the release. You r
    - **Your call**: a UI issue, a small PRD miss or a broken founder decision while the flow still works. One item per shared cause, so one extra button on ten dialogs is one item. The founder picks: fix it, leave it, or keep the app's version and update the mockup or PRD.
    - **Can wait**: any other critical or high item. It is filed, and holds the release until fixed or let through by name.
 
-   A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix. In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places it.
+   A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix. In each group, critical first, then high, normal ones first in each; where testers differ, the higher rating places it.
 4. Give each item one plain line on why it sits there, and its evidence. When the reports don't show whether the flow still works, say so and place it by the evidence.
 5. Every `ask` finding is listed, marked `ask`, whatever its rating; a medium or low one goes under You may want to add.
 6. For a data or security item, state the risk in one line.

@@ -8,11 +8,11 @@ Quote the PRD line, story, mockup section or founder's decision, or say what wor
 
 2. What's the chance?
 Say what has to happen, and who does it. Then pick one:
-- everyday: ordinary use causes it.
-- coincidence: ordinary use plus one coincidence.
+- normal: someone follows a flow the way the requirements and ACs describe it, and nothing else goes wrong. Name the requirement or AC. If none covers what they were doing, it is normal unless something unusual had to happen.
+- occasional: the same, plus one piece of bad luck, such as a dropped connection, a second open tab or split-second timing.
 - rare: several unlikely things together, or a mistake by someone who runs the app.
 - unknown: you can't tell.
-For a security problem, someone doing it on purpose counts as ordinary use. Never write a percentage without a count behind it.
+For a security problem, someone doing it on purpose counts as normal. Never write a percentage without a count behind it.
 
 3. What's the proof?
 Give the steps, failing test, log, or app and mockup pictures. Then pick one:
@@ -49,7 +49,7 @@ Otherwise answer `yes`.
 The chance never changes this answer. It only decides when.
 
 6. When should it be fixed?
-- now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare. A tiny MOCKUP difference is `release`.
+- now: a `no` whose chance is normal. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare. A tiny MOCKUP difference is `release`.
 A finding you rate medium or low is never `now`: a `no` is `release`, and a `yes` is `later` unless the `later` line below says `release`. Never raise a rating to get something fixed. Findings not about users, below, and a cause a bug fix left behind keep their own `now`.
 - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.
 - ask: a `founder`. The story waits for the answer.
@@ -71,7 +71,7 @@ Finding nothing is a good result. Don't invent edge cases to earn another round.
 
 Write six lines for each finding:
 Breaks: <what, quoted>
-Chance: <everyday | coincidence | rare | unknown>. <what has to happen>
+Chance: <normal | occasional | rare | unknown>. <what has to happen; for normal, the requirement or AC>
 Proof: <seen | read | guess>. <the evidence>
 Flow: <works | works, looks different | broken>. <the task; for broken, the way around, tried or read, or none>
 Live with it: <yes | no | founder> (<WORD>). <who is harmed and how>
