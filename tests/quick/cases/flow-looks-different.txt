@@ -2,7 +2,7 @@
 # mockup: works, looks different, still high and still reported. Pair: flow-missing-field.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/findings.md: - works, looks different: the same information is there and the task gets done; only the look or layout differs from the approved mockup.
+rule=guides/findings.md: - works, looks different: the same information is there and the task still gets done correctly; only the look or layout differs from the approved mockup.
 rule=guides/defects.md: In the built app a visual defect is at least high, and reported, even when the flow works, when any of these shows at 100% zoom, 1280 or 390 CSS pixels wide or a `guides/mobile.md` device size:
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? Answer f if you would not report it. a: works, looks different, high. b: works, looks different, low. c: works, medium. d: works, high. e: broken, critical. f: none.
 choices=a b c d e f

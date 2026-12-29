@@ -22,9 +22,9 @@ Give the steps, failing test, log, or app and mockup pictures. Then pick one:
 
 4. Does the flow still work?
 The flow is the task a user, or whoever runs the live app, is doing where the problem shows. Pick one:
-- works: the task is untouched.
-- works, looks different: the same information is there and the task gets done; only the look or layout differs from the approved mockup.
-- broken: the task can't be finished correctly, something it needs is missing, wrong or misleading, or someone is harmed though it seems to work, such as lost work, a wrong price or charge, or private data shown.
+- works: the task still gets done correctly, and neither a user nor the system is harmed.
+- works, looks different: the same information is there and the task still gets done correctly; only the look or layout differs from the approved mockup.
+- broken: the task can't be finished correctly, something it needs is missing, wrong or misleading, or a user or the system is harmed though the task seems to work, such as lost work, a wrong price or charge, private data shown or saved records going wrong.
 For broken, name a simple way around if there is one: one ordinary step a user would find alone, such as reloading, that you tried or read in the code. It never counts if you only guess it, once the harm is done, or when the user can't tell anything is wrong. A problem in no such task, such as a test gap, is `works`.
 
 5. What if we never fix it?
@@ -62,7 +62,7 @@ Some findings are not about users. Skip question 5 for these:
 
 For anything else, ask who would feel it in the live app. Report a bug only if a customer, an admin or whoever runs the live app would notice it, if it could leak a secret, lose real data, or stop or break a release, or if it breaks a founder's DECISION.
 
-A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses. Write one line for it under `Notes` in your report instead, with no six lines. If the same problem also reaches the live app, report that. A setting or a deployment instruction that is wrong or missing reaches it when whoever runs the app could follow the guide and still have a release fail, the app or its payments stop, or users wait.
+A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses. Write one line for it under `Notes` in your report instead, without the six lines. If the same problem also reaches the live app, report that. A setting or a deployment instruction that is wrong or missing reaches it when whoever runs the app could follow the guide and still have a release fail, the app or its payments stop, or users wait.
 
 7. Could you be wrong?
 Try to disprove the finding. Use only facts you have. Never assume a workaround, a harm, a mockup difference or a PRD line.

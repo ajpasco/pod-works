@@ -1,16 +1,13 @@
-# guides/findings.md 4: a way around never counts once the harm is done or when the user can't tell anything is wrong:
-# a save that looks fine but drops part of the work is broken and critical.
+# guides/findings.md 4: a way around never counts when the user can't tell anything is wrong: a save that looks fine
+# but drops part of the work is broken and critical, even with a restore that would bring it back. Made harder once.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
 rule=guides/defects.md: A broken flow (question 4 in `guides/findings.md`) is critical, or high with a simple way around: add `Workaround: <the step>. <tried | read>` to the report and bug story.
 rule=guides/findings.md: It never counts if you only guess it, once the harm is done, or when the user can't tell anything is wrong.
-question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? a: broken, critical. b: broken, high, Workaround: type the paragraph again. c: broken, medium, Workaround: type the paragraph again. d: works, low.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? a: broken, critical. b: broken, high, Workaround: open the note's earlier versions and restore the full one. c: broken, medium, Workaround: restore the earlier version. d: works, low.
 choices=a b c d
 answer=a
-why=The app says "Saved" while it drops the last paragraph, so the volunteer can't tell anything is wrong and the work is already lost when they could notice: typing it again is no way around, so broken and critical.
+why=The app says "Saved" while it drops the last paragraph, so the volunteer can't tell anything is wrong: the restore button brings it back only for someone who knows to press it, so it is no way around, and the flow is broken and critical.
 source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
-checked=a separate reader (Codex), blind to this answer, 2026-12-29: a, clear
-bare=no kit file: codex 3/3; claude 3/3 (2026-12-29)
-held=partly: codex 3/3 with, 1/3 without, PROVED; claude 3/3 with, 3/3 without, ALREADY HELD at c402eef, 2026-12-29; on main's wording at 6e4c039: codex 0/3, claude 3/3
 ---
-You are reviewing STR-6 (write up a visit) of Field Notes, a small web app where volunteers write up each site visit. After "Save" the app shows "Saved" with a green tick. If the volunteer opens another visit within two seconds of saving, the last paragraph they typed is missing from the saved note, and nothing says so; the note looks complete until someone reopens it. In ten tries in the running app it happened four times. A volunteer who does notice can type the paragraph again from memory; most notes are a few lines.
+You are reviewing STR-6 (write up a visit) of Field Notes, a small web app where volunteers write up each site visit. After "Save" the app shows "Saved" with a green tick. If the volunteer opens another visit within two seconds of saving, the last paragraph they typed is missing from the saved note, and nothing says so; the note looks complete until someone reopens it. In ten tries in the running app it happened four times. Each note keeps its earlier versions: one press of "Earlier versions" on the note, then "Restore", brings back the full text. You tried it and it works every time, but nothing tells the volunteer that anything is missing.

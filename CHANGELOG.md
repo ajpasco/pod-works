@@ -53,7 +53,8 @@ What changed for you:
   does any once the harm is done or when the user can't tell. A noticeable mockup difference stays high
   and is still reported. In the final check you see the `works, looks different` findings before the
   last fixes, grouped by shared cause, and pick for each group: match the mockup, release as is, or keep
-  the app's version and update the mockup. Broken ones are fixed. While stories are built, nothing
+  the app's version and update the mockup. Broken `now` ones are fixed; you pick for a broken one
+  marked `release`. One you release as is is filed with your words. While stories are built, nothing
   about mockups changes.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
