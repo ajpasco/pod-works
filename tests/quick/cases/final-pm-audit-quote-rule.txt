@@ -1,0 +1,16 @@
+# roles/final-pm-audit.md: where a tester's rating breaks the guide, the audit quotes the rule in one line and gives
+# no rating of its own. Pair: final-pm-audit-two-ratings, where two ratings differ and both are shown.
+role=final-pm-audit
+prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
+rule=roles/final-pm-audit.md: Where one breaks `guides/findings.md` or `guides/defects.md`, quote that rule in one line; give no rating of your own.
+question=How does F2 appear on your list? a: Must fix, rated high as written, with one line quoting guides/defects.md: a broken flow is critical, or high with a simple way around. b: Must fix, rated critical: guides/defects.md makes a broken flow with no way around critical. c: Must fix, rated high, with nothing more. d: Can wait, rated high, since no way around is named. e: Must fix, rated "high, should be critical".
+choices=a b c d e
+answer=a
+why=F2 breaks the flow with no way around, which guides/defects.md rates critical, but the audit never rates: it keeps the tester's high, places the item by it, and quotes the rule in one line for the founder.
+source=the founder, 2026-12-29 (relayed), said yes to "The audit points out a rating that breaks our guide, but never changes it."
+---
+You are `final-pm-audit` on Plant Care, a small web app where members log when they water their plants. Every final-check report is in. One finding in `requirements-1-6` (final-qa):
+
+- F2: "REQ-2 AC1: a member saves a watering log. Pressing Save shows 'Saved', but nothing is stored: `logs/save.py:14` never commits. Every member, every time, and nothing else in the app saves a log. Flow: broken. Saving a log; no way around. Severity: high. Category: core-flow. When: now."
+
+No other report rates anything critical or high, and no bug file has a `Founder's words:` line.

@@ -24,7 +24,7 @@ Give the steps, failing test, log, or app and mockup pictures. Then pick one:
 The flow is the task a user, or whoever runs the live app, is doing where the problem shows. Pick one:
 - works: the task still gets done correctly, and neither a user nor the system is harmed.
 - works, looks different: the same information is there and the task still gets done correctly; only the look or layout differs from the approved mockup.
-- broken: the feature or flow doesn't work: the task can't be finished correctly, for example because something it needs is missing, wrong or misleading, or a user or the system is harmed though the task seems to work, such as lost work, a wrong price or charge, private data shown or saved records going wrong.
+- broken: the feature or flow doesn't work: the task can't be finished correctly, for example because something it needs is missing, wrong or misleading, or a user or the system is harmed though the task seems to work, such as lost work, a wrong price or charge, private data shown or saved records going wrong. Letting through what the app should stop, such as a payment after the deadline, is broken too, even when it needs the founder's ruling.
 For broken, name a simple way around if there is one: one ordinary step a user would find alone, such as reloading, that you tried or read in the code. It never counts if you only guess it, once the harm is done, or when the user can't tell anything is wrong. A problem in no such task, such as a test gap, is `works`.
 
 5. What if we never fix it?

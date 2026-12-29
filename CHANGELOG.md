@@ -49,23 +49,30 @@ What changed for you:
   the app, is doing where the problem shows: `works`, `works, looks different` (the same information
   and the task done, only the look differs from the mockup) or `broken`: the feature or flow doesn't
   work, so the task can't be finished correctly, or someone is harmed though it seems to work. A
-  missing, wrong or cut-off part counts only when it stops the task. A broken flow is critical, or
-  high when one ordinary step a user would find alone, such as reloading, gets around it; the finding
-  names that step and says whether it was tried or read in the code. A guessed step never counts, nor
-  does any once the harm is done or when the user can't tell. A noticeable mockup difference stays
-  high and is still reported. While stories are built, nothing about mockups changes.
-- **The final check ends with one ranked list you confirm.** Once every report is in, a new read-only
-  role, `final-pm-audit`, combines the findings of one problem and ranks every critical and high one,
-  worst first, in three groups: Must fix (critical items, then harm, then a broken flow), Your call (a
-  UI issue or a small PRD miss, one item per shared cause: fix it, release as is, or keep the app's
-  version and update the mockup or PRD) and Can wait (filed; it still holds the release). It never
-  rates: each tester's rating stays, and where they differ you see both. The list comes first, one
-  line per item, with the reasons below. A finding rated medium or low whose report shows it doing
-  harm or breaking a flow is listed apart for you to add; the other medium and low findings are
-  counted, not listed, with how many of them hold the release. You add, remove, move or reorder; what
-  you confirm is fixed: the Must fix items and any other item you pick. Every finding not fixed is
-  filed as a bug; each critical or high one still needs your own yes, by name, before it goes live,
-  and the others are settled as before. It runs on `top high`, like `final-review`.
+  missing, wrong or cut-off part counts only when it stops the task. Letting through what the app
+  should stop, such as a payment after the deadline, is broken too. Each bug file now carries its
+  finding's `Flow:` line, and `ci/severity-check.sh` holds a `Flow: broken` bug to critical, or high
+  with a `Workaround:` line; a bug with no `Flow:` line keeps the old rule, so bugs rated before this
+  are left alone. A broken flow is critical, or high when one ordinary step a user would find alone,
+  such as reloading, gets around it; the finding names that step and says whether it was tried or read
+  in the code. A guessed step never counts, nor does any once the harm is done or when the user can't
+  tell. A noticeable mockup difference stays high and is still reported. While stories are built,
+  nothing about mockups changes.
+- **The final check ends with one ranked list you confirm.** Once every run is in, the other
+  provider's too, a new read-only role, `final-pm-audit`, combines the findings of one problem and
+  ranks every critical and high one, worst first, in three groups: Must fix (harm or a broken flow),
+  Your call (a UI issue, a small PRD miss or a broken decision of yours while the flow works, one item
+  per shared cause: fix it, release as is, or keep the app's version and update the mockup or PRD) and
+  Can wait (filed; it still holds the release). In each group, critical comes first, then high,
+  everyday problems first in each. It never rates: each tester's rating stays, where they differ you
+  see both, and a rating that breaks the guide is pointed out with its rule. Bugs you already let
+  through are marked. The list comes first, one line per item, with the reasons below. A finding rated
+  medium or low whose report shows it doing harm or breaking a flow is listed apart for you to add;
+  the other medium and low findings are counted, not listed, with how many of them hold the release.
+  You add, remove, move or reorder; what you confirm is fixed: the Must fix items and any other item
+  you pick. After you confirm, every finding not fixed is filed as a bug; each critical or high one
+  still needs your own yes, by name, before it goes live, and the others are settled as before. It
+  runs on `top high`, like `final-review`.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and

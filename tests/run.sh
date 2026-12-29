@@ -335,6 +335,23 @@ contains "$temp/output" "stories/BUG-14.md:"
 printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
 expect 0 "$kit/ci/severity-check.sh"
 ok "severity check reads BUG-<n> files as well as B-<n> files"
+# A bug carrying its finding's Flow: broken line is critical, or high with a Workaround: line; one with no Flow:
+# line keeps the old core-flow rule, a fixed one keeps its rating, and data stays critical. Added 2026-12-29.
+rm stories/BUG-*.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving a task fails for everyone.\n' >stories/BUG-20.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails once.\nWorkaround: reload the page. tried\n' >stories/BUG-21.md
+printf 'Severity: medium\nCategory: prd\nFlow: broken. A payment after the deadline goes through.\nWorkaround: pay again. read\n' >stories/BUG-22.md
+printf 'Severity: medium\nCategory: core-flow\nWorkaround: use the other entry point\n' >stories/BUG-23.md
+printf 'Severity: low\nCategory: core-flow\nFlow: broken. Saving fails.\nStatus: fixed\n' >stories/BUG-24.md
+printf 'Severity: high\nCategory: data\nFlow: broken. Edits are lost.\nWorkaround: retype it. tried\n' >stories/BUG-25.md
+printf 'Severity: medium\nCategory: visual\nFlow: works, looks different. The price is smaller.\n' >stories/BUG-27.md
+expect 1 "$kit/ci/severity-check.sh"
+for id in 20 22 25; do contains "$temp/output" "stories/BUG-$id.md:"; done
+for id in 21 23 24 27; do lacks "$temp/output" "stories/BUG-$id.md:"; done
+contains "$temp/output" "core-flow must be critical with Flow: broken"
+contains "$temp/output" "prd must be at least high with Flow: broken"
+rm stories/BUG-*.md
+ok "severity check holds a bug with Flow: broken to critical, or high with a way around, and leaves bugs with no Flow: line to the old rule"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
 # category's limits, and a commented one changes nothing. Data and security stay critical: a line lowering them
@@ -6427,11 +6444,11 @@ ok "flow cards and standing instructions stay within their word budgets"
 final_card=$kit/guides/flows/final-check.md
 contains "$final_card" 'Start from `complete`, once the bugs the founder picked are fixed and merged, before the first release. For a later release, or in an adopted project, start only when the founder asks.'
 contains "$final_card" 'Say what it covers, how many runs, and what the last one cost, if known. On a no, log `Final check: declined, <date>`.'
-contains "$final_card" 'After a yes, from a `planning/final-check` worktree off updated `main`, run each as `<main checkout>/run-role <role> <id> --base main`: `final-qa` for each range and `break-1`, `final-review` for `product` and, once every report is in, `final-pm-audit` for `product`.'
+contains "$final_card" 'After a yes, from a `planning/final-check` worktree off updated `main`, run each as `<main checkout>/run-role <role> <id> --base main`: `final-qa` for each range and `break-1`, and `final-review` for `product`.'
 contains "$final_card" 'the first also takes the Must-haves. A `screens` range is about 25 screens, each one `section[id]` of the mockup'
 contains "$final_card" 'Before the runs, list every criterion, Must-have and screen ID; the ranges cover it in order. Act on `changes` and `blocked` only in steps 2 and 3; no author is rerun.'
 contains "$final_card" 'Match each report'"'"'s rows against that list; anything with no row is `not checked`.'
-contains "$final_card" 'A finding "Already filed: BUG-<n>" isn'"'"'t filed twice if that bug is open; a fixed one is reopened. One the founder let through goes back to them if now rated higher; else it isn'"'"'t fixed against their choice.'
+contains "$final_card" 'A finding "Already filed: BUG-<n>" isn'"'"'t filed twice if that bug is open; a fixed one is reopened. One the founder let through goes back to them if now rated higher.'
 contains "$final_card" 'say keep or remove for each unapproved addition a user or operator would notice or `final-review` always lists.'
 contains "$final_card" 'except a row the provider refused: offer to run its range on the other provider, on their yes, or say plainly it wasn'"'"'t checked.'
 lacks "$final_card" '--findings'
@@ -6442,7 +6459,8 @@ contains "$final_card" 'After it merges, merge updated `main` into the worktree 
 contains "$final_card" 'Once the branch is in `main`, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
 lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
-contains "$final_card" 'Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
+contains "$final_card" 'Show the rerun reports beside the list, unaudited.'
+contains "$final_card" 'Then run `final-pm-audit` for `product`. Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
 contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items, and any other item they say to fix. The confirm lets no bug go live.'
 contains "$kit/guides/defects.md" 'Letting a critical or high one go live takes the founder'"'"'s yes by name; for the others, follow `guides/flows/complete.md`.'
 lacks "$kit/guides/defects.md" 'so `./release` lets it through'
