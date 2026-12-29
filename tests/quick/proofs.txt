@@ -284,3 +284,15 @@
 2026-12-29  final-check-group-choice  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 0557545  with 3/3  without 0/3  PROVED  $0.1044
 2026-12-29  final-check-shared-cause  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 0557545  with 3/3  without 1/3  PROVED  $0.4289
 2026-12-29  final-check-shared-cause  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 0557545  with 3/3  without 2/3  ALREADY HELD  $0.1071
+2026-12-29  final-pm-audit-two-ratings  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.8015
+2026-12-29  final-pm-audit-two-ratings  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.4041
+2026-12-29  final-pm-audit-hidden-value  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.5503
+2026-12-29  final-pm-audit-hidden-value  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.4741
+2026-12-29  final-pm-audit-small-prd-miss  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.5624
+2026-12-29  final-pm-audit-small-prd-miss  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.4513
+2026-12-29  final-pm-audit-one-cause  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.7854
+2026-12-29  final-pm-audit-one-cause  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.4475
+2026-12-29  final-pm-audit-serious-medium  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.4067
+2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.3317
+2026-12-29  final-check-confirm-first  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.5381
+2026-12-29  final-check-confirm-first  codex gpt-6.2-sol  cli codex-cli 0.179.0  ref 17fce95  with 3/3  without 3/3  ALREADY HELD  $0.1002
