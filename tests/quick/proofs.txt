@@ -338,3 +338,60 @@
 2026-12-29  final-pm-audit-serious-medium  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.4346
 2026-12-29  final-pm-audit-small-prd-miss  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref cb1aaeb  with 3/3  without 1/3  PROVED  $0.6506
 2026-12-29  final-pm-audit-small-prd-miss  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref cb1aaeb  with 3/3  without 3/3  ALREADY HELD  $0.4164
+2026-12-29  final-pm-audit-hidden-value  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.3801
+2026-12-29  final-pm-audit-one-cause  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.4241
+2026-12-29  final-pm-audit-quote-rule  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 2/3  ALREADY HELD  $0.4027
+2026-12-29  final-pm-audit-serious-medium  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 2/3  ALREADY HELD  $0.3284
+2026-12-29  final-pm-audit-small-prd-miss  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.3068
+2026-12-29  final-pm-audit-two-ratings  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.3001
+2026-12-29  final-review-analytics  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.5576
+2026-12-29  final-review-csv-addition  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.3330
+2026-12-29  final-review-decision-unfelt  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 0/3  PROVED  $0.3856
+2026-12-29  final-review-form-error  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 0/3  PROVED  $0.3419
+2026-12-29  final-review-team-note  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 9d7acab  with 3/3  without 3/3  ALREADY HELD  $0.3600
+2026-12-29  build-test-against-prd  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.1941
+2026-12-29  build-wrong-test  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.2269
+2026-12-29  decision-breaks-flow  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3407
+2026-12-29  decision-data-region  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3414
+2026-12-29  decision-replaced  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3368
+2026-12-29  decision-spec-writer-tool  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3652
+2026-12-29  decision-team-process  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3705
+2026-12-29  decision-unquoted-prd  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3385
+2026-12-29  defects-signout-screen  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3630
+2026-12-29  final-qa-clean-break  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3523
+2026-12-29  final-qa-other-booking  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3462
+2026-12-29  final-qa-partly-met  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3474
+2026-12-29  final-qa-report-claims  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3446
+2026-12-29  final-qa-title-half  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3931
+2026-12-29  flow-guessed-workaround  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3385
+2026-12-29  flow-let-through  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3396
+2026-12-29  flow-looks-different  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3921
+2026-12-29  flow-missing-detail  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3420
+2026-12-29  flow-missing-field  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3932
+2026-12-29  flow-one-step-around  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3504
+2026-12-29  flow-silent-loss  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3695
+2026-12-29  mobile-platforms  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.2615
+2026-12-29  rating-big-size  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3440
+2026-12-29  rating-critical-everyday  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3632
+2026-12-29  rating-high-everyday  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3368
+2026-12-29  rating-medium-everyday  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 2/3  without 0/3  NOT PROVED  $0.3741
+2026-12-29  rating-mockup-gap-tiny  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3674
+2026-12-29  rating-mockup-order  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3401
+2026-12-29  rating-mockup-sample-only  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3389
+2026-12-29  rating-mockup-title-size  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3412
+2026-12-29  rating-short-wait  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 2/3  ALREADY HELD  $0.3543
+2026-12-29  rating-two-pixels  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3377
+2026-12-29  recheck-later-only  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.4126
+2026-12-29  release-no-word  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.1955
+2026-12-29  review-fix-copy-left  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3400
+2026-12-29  review-fix-low-copy  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3460
+2026-12-29  review-fix-one-place  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3395
+2026-12-29  review-test-fair-pause  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.3940
+2026-12-29  review-test-fair-repair  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3632
+2026-12-29  review-test-loosened-repair  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3623
+2026-12-29  review-test-old-wait  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3794
+2026-12-29  review-test-quiet-network  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3802
+2026-12-29  scope-copied-helper  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3327
+2026-12-29  scope-readme-list  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3770
+2026-12-29  scope-style-folder  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 3/3  ALREADY HELD  $0.3323
+2026-12-29  survey-check-document  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref a42a730  with 3/3  without 0/3  PROVED  $0.2056
