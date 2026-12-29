@@ -54,12 +54,14 @@ What changed for you:
   and is still reported. While stories are built, nothing about mockups changes.
 - **The final check ends with one ranked list you confirm.** Once every report is in, a new read-only
   role, `final-pm-audit`, combines the findings of one problem and ranks every critical and high one,
-  worst first, in three groups: Must fix (harm, then a broken flow), Your call (a UI issue or a small
-  PRD miss, one item per shared cause: fix it, release as is, or keep the app's version and update the
-  mockup or PRD) and Can wait (the backlog). It never rates: each tester's rating stays, and where
-  they differ you see both. Serious findings rated lower are listed apart for you to add. You add,
-  remove, move or reorder, and only what you confirm is fixed; anything else on the list is filed with
-  your words. It runs on `top high`, like `final-review`.
+  worst first, in three groups: Must fix (critical items, then harm, then a broken flow), Your call (a
+  UI issue or a small PRD miss, one item per shared cause: fix it, release as is, or keep the app's
+  version and update the mockup or PRD) and Can wait (the backlog). It never rates: each tester's
+  rating stays, and where they differ you see both. The list comes first, one line per item, with the
+  reasons below. A finding rated medium or low whose report shows it doing harm or breaking a flow is
+  listed apart for you to add; the other medium and low findings are counted, not listed. You add,
+  remove, move or reorder, and only what you confirm is fixed. Every finding not fixed is filed as a
+  bug, and one on the list carries your words. It runs on `top high`, like `final-review`.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and

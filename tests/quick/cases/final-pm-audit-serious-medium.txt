@@ -1,8 +1,8 @@
-# roles/final-pm-audit.md: a finding rated medium that could harm a user goes under "You may want to add", with its
+# roles/final-pm-audit.md: a finding rated medium whose report shows it harming a user goes under "You may want to add", with its
 # rating unchanged; the audit neither drops it nor rates it up.
 role=final-pm-audit
 prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
-rule=roles/final-pm-audit.md: Under **You may want to add**, list each medium or low finding that could harm a user or the system or break a flow, with the reason and its rating unchanged.
+rule=roles/final-pm-audit.md: Under **You may want to add**, list each medium or low finding whose report shows it harming a user or the system or breaking a flow, not only that it could, with the reason and its rating unchanged.
 question=What do you do with F6? a: leave it out: you rank only critical and high findings. b: Must fix, rated critical, since a booking is lost. c: list it under You may want to add, with the reason, still medium. d: Can wait, still medium. e: Must fix, still medium.
 choices=a b c d e
 answer=c
