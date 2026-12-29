@@ -266,10 +266,10 @@ provider, and three runs a side are noisy: three cases changed verdict on one pr
 Since that commit 37 more cases were kept, for the rules this change brings in, with their proof runs even where
 they pass bare: 24 of them pass 3 of 3 on both providers with no kit file, and the rule above was not applied to
 them. Today there are 71 cases, 69 graded and 2 record only, and 50 rules on the list. The final check's 12: all 12
-ran on both providers; on Claude only the 3 proved ones are in the ledger; no full role run yet. `final-review-decision-unfelt`'s answer e named a score
-until the scorecard lost its points: its proof must be rerun on both providers. `proofs.txt` holds 1,548 proof calls: 144 calls and USD 4.85 on
-2026-12-26, 1,170 calls and USD 40.01 on 2026-12-27 (Claude 29.39 actual, Codex 10.61 estimated), and 234 calls and
-USD 11.12 on 2026-12-28 (Claude 6.65 actual, Codex 4.47 estimated). Bare and other runs after that commit are in no ledger, so their cost is not counted
+ran on both providers; on Claude only the 3 proved ones and one rerun are in the ledger; no full role run yet. `final-review-decision-unfelt`'s answer e named a score
+until the scorecard lost its points, so its proof was rerun on both providers at 68e380a: 3 of 3 with the rule on both, PROVED on Codex, ALREADY HELD on Claude. `proofs.txt` holds 1,560 proof calls: 144 calls and USD 4.85 on
+2026-12-26, 1,170 calls and USD 40.01 on 2026-12-27 (Claude 29.39 actual, Codex 10.61 estimated), and 246 calls and
+USD 12.63 on 2026-12-28 (Claude 7.77 actual, Codex 4.86 estimated). Bare and other runs after that commit are in no ledger, so their cost is not counted
 here.
 
 `run-role`'s own prompt sentences have no quick case: they live in a script, not a file a role reads.

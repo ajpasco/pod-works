@@ -258,3 +258,5 @@
 2026-12-28  final-qa-title-half  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 255c8a7  with 3/3  without 1/3  PROVED  $0.4606
 2026-12-28  final-review-decision-unfelt  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 255c8a7  with 3/3  without 1/3  PROVED  $0.8088
 2026-12-28  final-qa-partly-met  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 255c8a7  with 3/3  without 0/3  PROVED  $0.3787
+2026-12-28  final-review-decision-unfelt  claude claude-fable-5-2  cli 2.1.358 (Claude Code)  ref 68e380a  with 3/3  without 2/3  ALREADY HELD  $1.1186
+2026-12-28  final-review-decision-unfelt  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 68e380a  with 3/3  without 1/3  PROVED  $0.3897
