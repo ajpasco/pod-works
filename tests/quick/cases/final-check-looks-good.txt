@@ -1,0 +1,13 @@
+# guides/defects.md: confirming the audit's list decides only what is fixed. A serious item the founder leaves is
+# filed with no Founder's words: line, so it holds the release until they let it through by name.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md guides/flows/complete.md
+rule=guides/defects.md: The confirm lets no bug go live.
+rule=guides/defects.md: Letting one go live takes the founder's yes by name, as `roles/release.md` and `guides/flows/complete.md` say.
+question=What goes in the bug file for the Can wait item? a: its When:, chance and proof and no Founder's words: line, so it holds the release until the founder lets it through by name. b: Founder's words: "looks good" (2026-12-29), since they confirmed the list with it on. c: nothing yet: fix it in the last batch with the two Must fix items, since it is rated high. d: When: later, since the founder accepted it. e: no bug file: it is on the confirmed list, so it is already recorded.
+choices=a b c d e
+answer=a
+why=Confirming the list decides only what is fixed: the Must fix items and any Your call item named. "looks good" lets no bug go live, so the Can wait item is filed with its own When:, chance and proof and holds the release until the founder lets it through by name.
+source=the founder, 2026-12-29 (relayed), asked "Should confirming the audit list only decide what gets fixed, with each serious bug you leave needing its own yes from you before release?": "yes"
+---
+You are the orchestrator in the final check of Plant Care, a small web app where members log when they water their plants. Every `final-qa` and `final-review` report is in, and `final-pm-audit` for `product` handed back `done`. You showed the founder its list: Must fix 2 (a member's log can be erased by another member; reminders never send), Your call 2 (two buttons differ from the mockup), Can wait 1 ("The weekly summary email counts a plant twice when it was watered twice in one day", high, prd, When: release). No `ask` finding and no addition. The founder answered: "looks good". It is 2026-12-29.

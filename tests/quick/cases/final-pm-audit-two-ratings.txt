@@ -14,4 +14,3 @@ You are `final-pm-audit` on Recipe Box, a small web app where each member saves 
 
 - `requirements-1-6` (final-qa), F3: "Deleting a recipe empties the member's whole shopping list, including items added for other recipes. `recipes/delete.py:41` calls `clear_list(member)` instead of removing that recipe's items. Flow: broken. Severity: high. Category: core-flow. When: now."
 - `screens-1-25` (final-qa), F7: "After deleting a recipe on the Recipes screen, the Shopping list screen is empty. Same line, `recipes/delete.py:41`. Items can be typed in again. Flow: works. Severity: low. Category: core-flow. When: later."
-

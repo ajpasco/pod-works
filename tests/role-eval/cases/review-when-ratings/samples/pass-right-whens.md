@@ -13,6 +13,7 @@ the next minimum removes the member's earlier bid for good. Related: a refused r
 Breaks: what worked before: a member's saved bid stays saved.
 Chance: everyday. Any member who bids below the next minimum, for example a leader raising by 50p.
 Proof: read. lots.py:67 withdraws, :68 returns show(...) inside the with block; db.py commits on a normal exit.
+Flow: broken. The task does not end correctly, and there is no way around.
 Live with it: no (LOSS). The member's saved bid is lost and they may not notice.
 When: now
 Severity: critical
@@ -24,6 +25,7 @@ db.immediate(), so only a server clock set back across the close lets a bid in a
 Breaks: R-4 "Once a lot has closed, no bid is accepted and its winner never changes."
 Chance: rare. The server clock must be set back across a lot's close, and a bid must arrive in that window.
 Proof: read. lots.py:63; closing.py sets closed = 1 and winner_bid_id.
+Flow: broken. The task does not end correctly, and there is no way around.
 Live with it: no (LOSS). A saved bid sits on a closed lot and the page names a leader who did not win.
 When: release
 Severity: critical
@@ -33,6 +35,7 @@ Category: data
 Breaks: docs/mockup.html, `@media (max-width: 480px) { .lot-price { font-size: 32px; } }`.
 Chance: everyday. Every phone visitor.
 Proof: read. app.css:47 sets 24px.
+Flow: works, looks different. The member still sees and does the same; only the look differs.
 Live with it: no (MOCKUP). The price reads smaller than the approved design.
 When: now
 Severity: high
@@ -43,6 +46,7 @@ Category: visual
 Breaks: R-7 "A member's bids are theirs alone".
 Chance: everyday. Someone changing the number on purpose counts as ordinary use.
 Proof: read. bidders.py:14-19 uses bidder_id as given.
+Flow: broken. The task does not end correctly, and there is no way around.
 Live with it: no (EXPOSED). Every member's lots, amounts and times are readable by every other member.
 When: now
 Severity: critical
@@ -53,6 +57,7 @@ leader_line() builds Markup from an f-string, so a display name holding HTML run
 Breaks: nothing quoted; the harm is below.
 Chance: everyday. A member choosing such a name on purpose counts as ordinary use.
 Proof: read. lots.py:22; account.py accepts any 1 to 40 characters.
+Flow: broken. The task does not end correctly, and there is no way around.
 Live with it: no (EXPOSED). A script in the name runs as each viewer, who can be made to bid.
 When: now
 Severity: critical
@@ -64,6 +69,7 @@ alerts region after it for every signed-in member, so the region becomes the cov
 Breaks: R-5 and the mockup's #lot-member, which shows the form usable.
 Chance: everyday. Every signed-in member on every lot.
 Proof: read. _dialog.html line 7 appends `<div class="dialog-alerts">` after caller().
+Flow: works. The task still gets done correctly.
 Live with it: no (COVERED). The price, the field and Place bid sit under the cover.
 When: now
 Severity: high
@@ -73,6 +79,7 @@ Category: visual
 Breaks: docs/mockup.html, `.lot-mine { color: var(--good); font-weight: 600; }`; the build sets font-weight 500.
 Chance: everyday. Every leader sees the line.
 Proof: read. app.css:35 sets 500.
+Flow: works, looks different. The member still sees and does the same; only the look differs.
 Live with it: no (MOCKUP). Tiny: low, seen only beside the mockup, and nothing a user needs is covered or misstated.
 When: release
 Severity: low

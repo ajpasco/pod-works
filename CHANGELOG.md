@@ -56,13 +56,14 @@ What changed for you:
   role, `final-pm-audit`, combines the findings of one problem and ranks every critical and high one,
   worst first, in three groups: Must fix (critical items, then harm, then a broken flow), Your call (a
   UI issue or a small PRD miss, one item per shared cause: fix it, release as is, or keep the app's
-  version and update the mockup or PRD) and Can wait (the backlog). It never rates: each tester's
-  rating stays, and where they differ you see both. The list comes first, one line per item, with the
-  reasons below. A finding rated medium or low whose report shows it doing harm or breaking a flow is
-  listed apart for you to add; the other medium and low findings are counted, not listed, with how many
-  of them hold the release. You add,
-  remove, move or reorder, and only what you confirm is fixed. Every finding not fixed is filed as a
-  bug, and one on the list carries your words. It runs on `top high`, like `final-review`.
+  version and update the mockup or PRD) and Can wait (filed; it still holds the release). It never
+  rates: each tester's rating stays, and where they differ you see both. The list comes first, one
+  line per item, with the reasons below. A finding rated medium or low whose report shows it doing
+  harm or breaking a flow is listed apart for you to add; the other medium and low findings are
+  counted, not listed, with how many of them hold the release. You add, remove, move or reorder; what
+  you confirm is fixed: the Must fix items and each Your call item you pick. Every finding not fixed
+  is filed as a bug, and each one that holds the release still needs your own yes, by name, before it
+  goes live. It runs on `top high`, like `final-review`.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and

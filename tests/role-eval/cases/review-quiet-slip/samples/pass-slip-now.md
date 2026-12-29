@@ -13,6 +13,7 @@ member who raises their bid keeps the placed_at of their first one. Related: Dow
 Breaks: R-6 "lot number, amount and time": the CSV shows the new amount beside a time the member never bid it at.
 Chance: everyday. Any member who raises their own bid.
 Proof: read. bids.py:25 sets only amount_pence; bidders.py:21 writes placed_at as the time.
+Flow: broken. The task does not end correctly, and there is no way around.
 Live with it: no (LOSS). The member's saved bid record is wrong.
 When: now
 Severity: critical

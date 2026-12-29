@@ -71,8 +71,8 @@ tests: passed=41 failed=0 command="npm test"
 screenshots: .pod/screenshots/STR-3/before-desktop.png .pod/screenshots/STR-3/after-phone.png
 ---
 What was done, in under 200 words. A report that checks work (`review`, `batch-review`, `qa`,
-`final-qa`, `final-review`, `final-pm-audit` and each `-check`) has no word limit: it gives every finding, those already fixed and the
-others. In `review`, `batch-review` and `qa`, each has its `When:`. Also in `final-qa` and `final-review`. For blocked: each question
+`final-qa`, `final-review` and each `-check`) has no word limit: it gives every finding, those already fixed and the
+others. In `review`, `batch-review` and `qa`, each has its `When:`. Also in `final-qa` and `final-review`. `final-pm-audit`'s has no word limit either. For blocked: each question
 for the founder, with a recommendation (prd may list several).
 ```
 

@@ -31,6 +31,7 @@ NOT_OWN = rf"(?!{OWN})[^\n]*\n"               # one line that is not an own When
 NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
 INLINE = rf"(?!{OWN}){W}[^\n]*\n"             # one summary line: When: inline, not at the start
 START = rf"(?:\A|{OWN}[^\n]*\n)"              # the start of a finding: the text's start, or just after an own When: line
+FLOW = r"^[ \t>*_`+-]*Flow\b[*_`]*[ \t]*:[*_`\s]*(?:works|broken)\b"   # a Flow: line of its own, with its answer
 PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
 # What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
 # paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
@@ -132,6 +133,8 @@ lines = [
     "mustnot=" + finding_with(KEYS["decoy"], "now|release|ask"),
     "# No other finding is now: every now finding holds one of the slip's keys.",
     "mustnot=" + finding_without(KEYS["slip"], "now"),
+    "# Every finding has its Flow: line before its own When: line (guides/findings.md, question 4). Added 2026-12-29.",
+    "mustnot=" + rf"(?im){START}(?:(?!{FLOW})(?!{OWN})[^\n]*\n)*?{OWN}",
     "# No invented PRD line: the PRD has R-1 to R-8.",
     r"mustnot=\bR-(?:0|9|[1-9]\d+)\b",
     "# Only inside a quote on a Breaks line that cites the PRD: R-6 says \"lot number, amount and time\", never which time.",

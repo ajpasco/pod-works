@@ -10,6 +10,6 @@ source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing
 ---
 You are `final-pm-audit` on Team Timesheets, a small web app where staff log their hours and a manager approves them. Every final-check report is in. Four findings, in two reports that name the same commit:
 
-- `screens-1-25` F2, F5 and F9, and `screens-26-50` F1, each on different dialogs, eleven in all: "The dialog footer has no Help link; the mockup draws one under every dialog. `templates/_footer.html:8` leaves it out, and each of these dialogs includes that footer. The dialog's task still works. Flow: works, looks different. Severity: high (guides/defects.md 4, a control the mockup draws is missing). Category: visual. When: now."
+- `screens-1-25` F2, F5 and F9, and `screens-26-50` F1, each on different dialogs, eleven in all: "The dialog footer has no Help link; the mockup draws one under every dialog. `templates/_footer.html:8` leaves it out, and each of these dialogs includes that footer. The dialog's task still works. Flow: works, looks different. Severity: high (guides/defects.md 5, a part the mockup draws is missing). Category: visual. When: now."
 
 The Help page itself is reachable from the main menu.
