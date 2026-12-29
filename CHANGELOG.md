@@ -83,8 +83,8 @@ What changed for you:
   the release. You add, remove, move or reorder; what you confirm is fixed: the Must fix items not
   marked let through and any other item you pick. After you confirm, every finding not fixed is filed
   as a bug, a critical or high one marked `later` as `release`; each critical or high one still needs
-  your own yes, by name, before it goes live, and the others are settled as before. It runs on `top
-  high`, like `final-review`.
+  your own yes, by name, before it goes live, and the others are settled as before. It runs on
+  Opus 5.5 at xhigh with Claude, and on Astra at high with Codex.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and
