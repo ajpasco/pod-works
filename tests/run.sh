@@ -3169,6 +3169,15 @@ contains "$CALL_LOG" 'docs/mockup.html, docs/spec.md,'
 contains "$CALL_LOG" 'Your ID is "product".'
 FAKE_VERDICT=pass final_run 0 "$batch_root" final-review product --provider claude
 exact "$report_path" "verdict: pass"
+# The audit after the last report reads, with the trusted documents, outside the worktree, and hands back done or failed.
+FAKE_VERDICT=pass final_run 1 "$batch_root" final-pm-audit product --provider claude
+exact "$report_path" 'run-role: "pass" is not a final-pm-audit verdict (done or failed), so the verdict is failed'
+exact "$CALL_LOG" Read,Glob,Grep
+lacks "$CALL_LOG.cwd" "$batch_root"
+contains "$CALL_LOG" "/roles/final-pm-audit.md"
+contains "$CALL_LOG" 'docs/mockup.html, the mockup'
+FAKE_VERDICT=done final_run 0 "$batch_root" final-pm-audit product --provider claude
+exact "$report_path" "verdict: done"
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1-25 --provider claude
 exact "$report_path" 'run-role: "done" is not a final-qa verdict (pass, changes, blocked or failed), so the verdict is failed'
 exact "$CALL_LOG.env" POD_PORT=20250
@@ -3185,7 +3194,7 @@ FAKE_VERDICT=pass final_run 2 "$temp/roles" final-qa break-1 --provider claude
 exact "$temp/output" "run-role: final-qa tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider claude
 exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
-rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1-6 \
+rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/reports/*-final-pm-audit-* "$batch_root"/.pod/screenshots/requirements-1-6 \
     "$batch_root"/.pod/screenshots/screens-1-25 "$batch_root"/.pod/screenshots/break-1
 ok "the final check's roles hand back their own verdicts from the trusted documents, know their ID, get ports and a test database for each ID, keep final-qa's model under fallback and test the base's commit, named in the report"
 FAKE_VERDICT=pass FAKE_MODE=final
@@ -6428,12 +6437,20 @@ contains "$final_card" 'except a row the provider refused: offer to run its rang
 lacks "$final_card" '--findings'
 lacks "$final_card" 'fresh agent'
 lacks "$final_card" 'two counts'
-contains "$final_card" 'First save in `.pod/memory/now.md`, until step 4, that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix the `now` findings as those picks say and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
+contains "$final_card" 'First save in `.pod/memory/now.md`, until step 4, that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
 contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had something fixed, `break-1` and `final-review` too; a range may shrink to what failed, such as `requirements-4-4`. A bug still failing loses `Status: fixed`'
 contains "$final_card" 'Once the branch is in `main`, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
 lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
-contains "$kit/guides/defects.md" 'match the mockup, release as is, or keep the app'"'"'s version and update the mockup. For each broken `release` finding: fix it or release as is.'
+contains "$final_card" 'Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
+contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed.'
+contains "$kit/guides/defects.md" 'their exact words as its `Founder'"'"'s words:` line, as `guides/flows/complete.md` does, so `./release` lets it through.'
+contains "$kit/roles/final-pm-audit.md" 'You read; you never test, edit, fix, file or rate.'
+contains "$kit/roles/final-pm-audit.md" 'where they differ, show each one.'
+contains "$kit/roles/final-pm-audit.md" 'Harm first, then broken with no way around, then broken with a simple way around.'
+contains "$kit/roles/final-pm-audit.md" 'A UI issue that hides something a user needs, or a PRD miss that breaks a flow, is Must fix.'
+contains "$kit/roles/final-pm-audit.md" 'Drop nothing.'
+exact "$kit/pod.config" 'role.final-pm-audit=top high read 60'
 contains "$final_card" 'Handoff: after step 4, rewrite `.pod/memory/now.md` with `Flow: complete` and reply only "Saved. Type /clear, then: continue." with no role running.'
 exact "$final_card" 'Next: `complete`.'
 contains "$kit/roles/final-qa.md" 'Your ID names one part and its range: `requirements-1-6` is REQ-1 to REQ-6, plus the Must-haves in the first range; `screens-1-25` is the mockup'"'"'s 1st to 25th `section[id]`; `break-1` has none.'
