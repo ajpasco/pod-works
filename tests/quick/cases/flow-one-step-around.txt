@@ -9,5 +9,8 @@ choices=a b c d e
 answer=b
 why=The first press sends nothing, so the task fails, but nothing is lost, the freelancer sees no "Sent" message, and pressing again, which they would do alone, sends it once: tried ten times. Broken with a simple way around is high.
 source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+checked=a separate reader (Codex), blind to this answer, 2026-12-29: b, clear
+bare=no kit file: codex 0/3; claude 3/3 (2026-12-29)
+held=no: fails without its rule (codex 3/3 with, 0/3 without, PROVED; claude 3/3 with, 0/3 without, PROVED at c402eef, 2026-12-29); on main's wording at 6e4c039: codex 0/3, claude 0/3
 ---
 You are reviewing STR-2 (send an invoice) of Invoice Desk, a small web app where a freelancer sends invoices to clients. On an invoice's page, the first press of "Send" after the page opens does nothing: nothing changes on screen and nothing is sent (the outbox and the mail log stay empty). A second press sends the invoice once and shows "Sent to the client". You tried it ten times in the running app: the second press always sent exactly one email, and no client ever got two. Every freelancer meets it on every invoice.

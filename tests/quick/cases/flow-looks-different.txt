@@ -9,5 +9,8 @@ choices=a b c d e f
 answer=a
 why=Every ingredient and quantity is there and members still cook from it, so the flow works and only the look differs; one column for two and regular for bold weight are differences a user notices without the mockup beside it, so it stays high and is reported.
 source=the founder, 2026-12-29 (relayed): "Based on the user and operation flow that the issue resides in, can the flow be used in it's current state without causing harm to the user or system and function correctly." and "this case should land under critical, lets make mockups not matching high still."
+checked=a separate reader (Codex), blind to this answer, 2026-12-29: a, clear
+bare=no kit file: codex 0/3; claude 0/3 (2026-12-29)
+held=already held: passes without its rule (codex 3/3 with, 3/3 without, ALREADY HELD; claude 3/3 with, 3/3 without, ALREADY HELD at c402eef, 2026-12-29); on main's wording at 6e4c039: codex 3/3, claude 3/3. A guard: the flow line must not lower a noticeable difference
 ---
 You are reviewing STR-4 (a recipe page) of Recipe Box, a small web app where members save recipes and cook from them. docs/mockup.html draws a recipe's ingredients in two columns, each quantity in bold. The app shows them in one column, quantities in regular weight. Every ingredient and quantity is there, in the mockup's order; nothing is cut off or overlaps, and members cook from the page as before. You cite both screenshots, at 1280 and at 390. Every member who opens a recipe sees it. The founder has not said whether they mind.
