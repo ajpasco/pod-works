@@ -110,6 +110,7 @@ for story in stories/BUG-*.md stories/B-*.md; do
         /^Flow:[ \t]*broken([^[:alnum:]]|$)/ { broken = 1 }
         /^Status:/ { statuses++ }
         !/^When:/ && /^[^[:alnum:]]*When[^[:alnum:]:]*:/ { problem("write the When: line as When: <value>, with no marks") }
+        !/^Flow:/ && /^[^[:alnum:]]*Flow[^[:alnum:]:]*:/ { problem("write the Flow: line as Flow: <value>, with no marks") }
         /^Status: fixed[ \t\r]*$/ { fixed = 1 }
         END {
             if (severities != 1 || severity !~ /^(critical|high|medium|low)$/)

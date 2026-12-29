@@ -351,6 +351,11 @@ for id in 21 23 24 27; do lacks "$temp/output" "stories/BUG-$id.md:"; done
 contains "$temp/output" "core-flow must be critical with Flow: broken"
 contains "$temp/output" "prd must be at least high with Flow: broken"
 rm stories/BUG-*.md
+printf 'Severity: high\nCategory: core-flow\n**Flow:** broken. Saving fails.\n' >stories/BUG-28.md
+printf 'Severity: high\nCategory: core-flow\n- Flow: broken. Saving fails.\n' >stories/BUG-29.md
+expect 1 "$kit/ci/severity-check.sh"
+for id in 28 29; do contains "$temp/output" "stories/BUG-$id.md: write the Flow: line as Flow: <value>, with no marks"; done
+rm stories/BUG-*.md
 ok "severity check holds a bug with Flow: broken to critical, or high with a way around, and leaves bugs with no Flow: line to the old rule"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
@@ -6461,19 +6466,20 @@ lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
 contains "$final_card" 'Show the rerun reports beside the list, unaudited.'
 contains "$final_card" 'Then run `final-pm-audit` for `product`. Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
-contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items, and any other item they say to fix. The confirm lets no bug go live.'
+contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix. The confirm lets no bug go live.'
 contains "$kit/guides/defects.md" 'Letting a critical or high one go live takes the founder'"'"'s yes by name; for the others, follow `guides/flows/complete.md`.'
 lacks "$kit/guides/defects.md" 'so `./release` lets it through'
 contains "$kit/roles/final-pm-audit.md" 'It is filed, and holds the release until fixed or let through by name.'
 contains "$kit/roles/final-pm-audit.md" 'You read; you never test, edit, fix, file or rate.'
 contains "$kit/roles/final-pm-audit.md" 'where they differ, show each one.'
-contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places an item.'
+contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places it.'
 contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix; a part cut off that scrolling shows breaks none.'
 contains "$kit/guides/findings.md" 'broken: the feature or flow doesn'"'"'t work: the task can'"'"'t be finished correctly, for example because'
 contains "$kit/guides/findings.md" 'In question 4, one that scrolling shows isn'"'"'t broken; it is broken only when it stops the task.'
 contains "$kit/roles/final-pm-audit.md" 'Leave out a critical or high finding'
-contains "$kit/roles/final-pm-audit.md" 'quote that rule in one line; give no rating of your own.'
-contains "$kit/roles/final-pm-audit.md" 'Mark one whose bug file has a `Founder'"'"'s words:` line as let through.'
+contains "$kit/roles/final-pm-audit.md" 'Where one breaks a guide, quote its rule in one line; give no rating of your own.'
+contains "$kit/roles/final-pm-audit.md" 'the `stories/BUG-*.md` files with a `Founder'"'"'s words:` line, found by a search.'
+contains "$kit/roles/final-pm-audit.md" 'Mark each item found there as let through.'
 exact "$kit/pod.config" 'role.final-pm-audit=top high read 60'
 contains "$final_card" 'Handoff: after step 4, rewrite `.pod/memory/now.md` with `Flow: complete` and reply only "Saved. Type /clear, then: continue." with no role running.'
 exact "$final_card" 'Next: `complete`.'

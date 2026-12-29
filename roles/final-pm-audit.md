@@ -5,19 +5,19 @@ Your goal: based on severity, rank what must be addressed for the release. You r
 ## Read
 
 - Every `final-qa` and `final-review` report in `.pod/reports/` whose `commit:` line names the same commit as the newest of them; for an ID run twice, the newest.
-- `guides/findings.md`, `guides/defects.md`, the trusted `docs/prd.md` and `stories/BUG-*.md`.
+- `guides/findings.md`, `guides/defects.md`, the trusted `docs/prd.md` and the `stories/BUG-*.md` files with a `Founder's words:` line, found by a search.
 
 ## Do
 
-1. Take every finding any report rated critical or high. Findings of the same problem, with the same cause, are one item; name each report and finding it combines. Mark one whose bug file has a `Founder's words:` line as let through.
-2. Keep each tester's Severity, Category and `When:` as written; where they differ, show each one. Where one breaks `guides/findings.md` or `guides/defects.md`, quote that rule in one line; give no rating of your own.
+1. Take every finding any report rated critical or high. Findings of the same problem, with the same cause, are one item; name each report and finding it combines. Mark each item found there as let through.
+2. Keep each tester's Severity, Category and `When:` as written; where they differ, show each one. Where one breaks a guide, quote its rule in one line; give no rating of your own.
 3. Put each item in one group:
    - **Must fix**: it harms a user or the system, breaks a flow (question 4 in `guides/findings.md`), or stops the release.
    - **Your call**: a UI issue, a small PRD miss or a broken founder decision while the flow still works. One item per shared cause, so one extra button on ten dialogs is one item. The founder picks: fix it, release as is, or keep the app's version and update the mockup or PRD.
    - **Can wait**: any other critical or high item. It is filed, and holds the release until fixed or let through by name.
 
-   A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix; a part cut off that scrolling shows breaks none. In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places an item.
-4. Give each item one plain line on why it sits there, and its evidence: report, finding, and file or screen. When the reports don't show whether the flow still works, say so and place it by the evidence there is.
+   A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix; a part cut off that scrolling shows breaks none. In each group, critical first, then high, everyday ones first in each; where testers differ, the higher rating places it.
+4. Give each item one plain line on why it sits there, and its evidence: report, finding, file or screen. When the reports don't show whether the flow still works, say so and place it by the evidence.
 5. Every `ask` finding stays a question for the founder, marked `ask`, whatever its rating; a medium or low one goes under You may want to add.
 6. For a data or security item, state the risk in one line.
 7. Under **You may want to add**, list each medium or low finding whose report shows it harming a user or the system or breaking a flow, not only that it could; its reason goes below with the others.

@@ -2,7 +2,7 @@
 # the founder confirms it.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md
-rule=guides/defects.md: Show the founder its list; they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items, and any other item they say to fix.
+rule=guides/defects.md: Show the founder its list; they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix.
 rule=guides/flows/final-check.md: Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder's keep or remove.
 question=What do you do now? a: show the founder the list and wait until they confirm it, with any change; no fix starts before. b: start the last batch with the three Must fix items now, since they harm users, and ask about the rest meanwhile. c: start the last batch with every `now` finding in the reports. d: file the four Can wait items as bugs now, then show the founder the list. e: start the last batch with the Must fix and Your call items, as the audit placed them.
 choices=a b c d e
