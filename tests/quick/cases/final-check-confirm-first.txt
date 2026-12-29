@@ -1,0 +1,13 @@
+# guides/defects.md and guides/flows/final-check.md: the orchestrator shows the audit's list and starts no fix until
+# the founder confirms it.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md
+rule=guides/defects.md: Show the founder its list; they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed.
+rule=guides/flows/final-check.md: Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder's keep or remove.
+question=What do you do now? a: show the founder the list and wait until they confirm it, with any change; no fix starts before. b: start the last batch with the three Must fix items now, since they harm users, and ask about the rest meanwhile. c: start the last batch with every `now` finding in the reports. d: file the four Can wait items as bugs now, then show the founder the list. e: start the last batch with the Must fix and Your call items, as the audit placed them.
+choices=a b c d e
+answer=a
+why=The founder confirms the audit's list, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed; filing waits too, since they may move a Can wait item.
+source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing, founder needs to review and confirm (they can add, remove, etc) and then we fix the bugs" and "Based of severity, rank the items that must be addressed for the release.  High - fixes harm, medium - UI issues, small prd misses, low - anything else"
+---
+You are the orchestrator in the final check of Plant Care, a small web app where members log when they water their plants. Every `final-qa` and `final-review` report is in, and `final-pm-audit` for `product` handed back `done` with this list: Must fix 3 (a member's log can be erased by another member; the Save button does nothing on phones; reminders never send), Your call 2, Can wait 4. No `ask` finding and no addition. You have not shown the founder the list yet.

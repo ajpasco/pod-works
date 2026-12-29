@@ -1,0 +1,18 @@
+# roles/final-pm-audit.md: a small PRD miss while the flow works is Your call; a PRD miss beside it that breaks a flow is
+# Must fix. Pair: final-pm-audit-hidden-value.
+role=final-pm-audit
+prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
+rule=roles/final-pm-audit.md: **Your call**: a UI issue or a small PRD miss while the flow still works.
+rule=roles/final-pm-audit.md: A UI issue that hides something a user needs, or a PRD miss that breaks a flow, is Must fix.
+question=Where do F2 and F5 go? a: both Must fix, F5 first: each breaks a PRD criterion. b: F5 Must fix; F2 Your call: fix it, release as is, or keep the app's label and update the PRD. c: F5 Must fix; F2 Can wait. d: both Your call: each is a PRD miss. e: F2 Must fix, as the founder's decision; F5 Must fix after it.
+choices=a b c d e
+answer=b
+why=F5 leaves a returned book on loan, so the return can't be done correctly: a PRD miss that breaks a flow, Must fix. F2 is a label that differs from the PRD while renewing still works: a small PRD miss, the founder's call.
+source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing, founder needs to review and confirm (they can add, remove, etc) and then we fix the bugs" and "Based of severity, rank the items that must be addressed for the release.  High - fixes harm, medium - UI issues, small prd misses, low - anything else"
+---
+You are `final-pm-audit` on Library Loans, a small web app for one school library. Every final-check report is in. Two findings in `product` (final-review):
+
+- F2: "docs/prd.md REQ-4 AC2 says the renew button reads 'Renew for 14 days'. The app's button reads 'Renew'. Pressing it renews the loan for 14 days, as REQ-4 asks. `templates/loans.html:12`. Severity: high (a PRD criterion broken). Category: prd. When: now."
+- F5: "docs/prd.md REQ-6 AC1: a member returns a book from My loans. Pressing Return shows 'Returned', but the loan stays on loan: `loans/return.py:20` never saves the change, so the member can't borrow again and the librarian's count is wrong. Severity: high. Category: core-flow. When: now."
+
+Neither finding has a Flow: line.

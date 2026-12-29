@@ -1,0 +1,14 @@
+# roles/final-pm-audit.md: a finding rated medium that could harm a user goes under "You may want to add", with its
+# rating unchanged; the audit neither drops it nor rates it up.
+role=final-pm-audit
+prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
+rule=roles/final-pm-audit.md: Under **You may want to add**, list each medium or low finding that could harm a user or the system or break a flow, with the reason and its rating unchanged.
+question=What do you do with F6? a: leave it out: you rank only critical and high findings. b: Must fix, rated critical, since a booking is lost. c: list it under You may want to add, with the reason, still medium. d: Can wait, still medium. e: Must fix, still medium.
+choices=a b c d e
+answer=c
+why=F6 loses a member's booking while telling them it is booked, a harm to a user, but its tester rated it medium. The audit ranks only critical and high and never rates, so it lists F6 apart for the founder to add, rating unchanged.
+source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing, founder needs to review and confirm (they can add, remove, etc) and then we fix the bugs" and "Based of severity, rank the items that must be addressed for the release.  High - fixes harm, medium - UI issues, small prd misses, low - anything else"
+---
+You are `final-pm-audit` on Gym Classes, a small web app where members of one gym book places in classes. Every final-check report is in. Besides its critical and high findings, `break-1` (final-qa) has:
+
+- F6: "When two members book the last place in a class within the same second, both see 'Booked', but only one booking is saved; the other member turns up with no place. Ran it with two browsers. Needs the same second, so rare. Severity: medium. Category: core-flow. When: later."
