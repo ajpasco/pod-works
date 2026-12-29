@@ -2241,6 +2241,26 @@ contains "$temp/output" "set fallback.codex to on or off in .pod/fallback"
 rm "$temp/trusted roles/.pod/fallback" .pod/fallback
 ok "run-role fallback uses the launcher checkout and downgrades only eligible strong-tier roles"
 
+# The kit's own Codex lines: strong roles on Astra at medium; the fallback lowers build to Terra, never review.
+cp pod.config "$temp/config-before-kit-codex"
+grep -e '^tier\.codex\.' -e '^role\.codex\.' "$kit/pod.config" >>pod.config
+trust_config
+for role_name in build review; do
+    run_role 0 "$role_name" --provider codex
+    exact "$CALL_LOG" gpt-6.3-astra
+    exact "$CALL_LOG" model_reasoning_effort=medium
+done
+printf "fallback.codex=on\n" >"$temp/trusted roles/.pod/fallback"
+run_role 0 build --provider codex
+exact "$CALL_LOG" gpt-6.1-terra
+exact "$CALL_LOG" model_reasoning_effort=medium
+run_role 0 review --provider codex
+exact "$CALL_LOG" gpt-6.3-astra
+rm "$temp/trusted roles/.pod/fallback"
+cp "$temp/config-before-kit-codex" pod.config
+trust_config
+ok "the kit's Codex lines run build and review on Astra at medium, and the fallback lowers build to Terra but not review"
+
 for provider in claude codex; do
     for level in low medium high xhigh max; do
         for sandbox in read write full; do
@@ -6557,7 +6577,7 @@ lacks "$kit/guides/scorecard.md" 'Scoring'
 lacks "$kit/guides/scorecard.md" 'provisional'
 exact "$kit/pod.config" 'role.final-qa=strong medium full 240'
 exact "$kit/pod.config" 'role.final-review=strong xhigh read 120'
-exact "$kit/pod.config" 'role.codex.final-qa=strong high'
+exact "$kit/pod.config" 'role.codex.final-qa=strong medium'
 exact "$kit/pod.config" 'role.codex.final-review=top high'
 contains "$kit/tests/README.md" 'a refused row is `not checked`, never a pass.'
 lacks "$kit/tests/README.md" 'two projects can'"'"'t run final checks at once'
@@ -7126,7 +7146,7 @@ lacks "$kit/roles/design-check.md" 'Opened:'
 contains "$kit/roles/design-check.md" '`incomplete`: you could not open every screenshot the prompt names; say how many you opened and which remain.'
 contains "$kit/guides/flows/mockup-check.md" 'contact sheets count.'
 contains "$kit/guides/flows/mockup-check.md" 'run `design-check` likewise until it opened all screenshots or the kit stops for the founder (three runs at most). On design problems in `--findings`, rerun `prd` once, then `design-check`.'
-exact "$kit/pod.config" 'role.codex.design-check=strong xhigh'
+exact "$kit/pod.config" 'role.codex.design-check=strong medium'
 lacks "$kit/roles/design-check.md" 'nothing new'
 lacks "$kit/roles/design-check.md" 'After an earlier report, recheck only its findings'
 # A screenshot reviewer cannot see a missing screen: prd-check walks each journey step and named state to the mockup.
@@ -7490,13 +7510,13 @@ CLI
     grep -Eq '^quick:   rule-proved +claude 3/3  without 0/3  PROVED' "$temp/output" || fail "rule-proved is not PROVED"
     grep -Eq '^quick:   rule-held +codex  3/3  without 3/3  ALREADY HELD' "$temp/output" || fail "rule-held is not held"
     grep -Eq '^quick:   rule-wrong +claude 0/3  without 3/3  NOT PROVED' "$temp/output" || fail "rule-wrong passed"
-    grep -Eq '^quick: rule-wrong codex as-is 1: FAIL yes  \$0.017' "$temp/output" || fail "no FAIL line with its cost"
+    grep -Eq '^quick: rule-wrong codex as-is 1: FAIL yes  \$0.070' "$temp/output" || fail "no FAIL line with its cost"
     grep -Eq '^quick:   rule-proved +claude quick 3/3  full 0/1  fake-full  DISAGREE' "$temp/output" ||
         fail "the full-run comparison did not disagree"
     grep -Eq '^quick:   rule-proved +codex  quick 3/3  full 0/0  fake-full  no full run known' "$temp/output" ||
         fail "the full-run comparison named a run it does not have"
-    contains "$temp/output" 'Claude $0.90 actual, 18 calls; Codex $0.31 estimated, 18 calls; total $1.21'
-    contains "$temp/quick/proofs.txt" "rule-held  codex gpt-6.2-sol  cli stand-in  ref $(git -C "$kit" rev-parse --short HEAD)  with 3/3  without 3/3  ALREADY HELD"
+    contains "$temp/output" 'Claude $0.90 actual, 18 calls; Codex $1.25 estimated, 18 calls; total $2.15'
+    contains "$temp/quick/proofs.txt" "rule-held  codex gpt-6.3-astra  cli stand-in  ref $(git -C "$kit" rev-parse --short HEAD)  with 3/3  without 3/3  ALREADY HELD"
     # Sealed: gh refused and logged; each call from an empty folder inside the results, with no tool, MCP or saved session.
     contains "$temp/output" "quick: gh refused"
     exact "$(echo "$temp"/quick/results/*/seal/gh.log)" "gh repo create escape"

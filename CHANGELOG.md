@@ -306,7 +306,7 @@ What changed for you:
   never passed. The PRD revision is told of the
   latest PRD check's problems, and of design findings only once every screenshot was opened, and
   only those on screenshots the kit saw opened. The kit counts opening; whether the model judged
-  what it opened is the report's to show. Codex runs the design check on Sol at xhigh. Reports from
+  what it opened is the report's to show. Reports from
   before this version do not count, so the next design check starts again from every screenshot.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
@@ -366,13 +366,15 @@ What changed for you:
   one error message failed its layout check three rounds running before anyone saw the choices. It
   lists the options again at every later stop for that story: Codex listed them after round two, then
   offered one path after rounds three and four.
-- **Codex uses its top model where Claude uses Fable, and for the architecture check.** GPT-6.3 Astra
-  writes the spec, now at high effort as Fable does, and runs the batch review and the survey. The
-  architecture check moves from GPT-6.2 Sol to Astra at extra-high effort: Sol is weaker than Opus at
-  architecture, and Opus runs Claude's check. The PRD, review and release move to Sol, at the same
-  effort. Upgrading a Codex project: `init --force` keeps your `role.codex.*` lines, so set them
-  yourself: `role.codex.prd`, `role.codex.review` and `role.codex.release` to `strong high`,
-  `role.codex.spec` to `top high` and `role.codex.spec-check` to `top xhigh`.
+- **Codex runs every role on GPT-6.3 Astra.** The spec, at high effort as Fable does, its
+  architecture check, the batch review and the survey, at extra high, and the final review and audit,
+  at high, run on the top tier, which is never lowered. The 11 roles that ran on GPT-6.2 Sol, the PRD,
+  PRD check, design check, stories, build, review, QA, fix, release, final QA and survey check, run on
+  Astra at medium effort as the strong tier, so the usage fallback can still lower them to Terra,
+  except the reviews and final QA. The design check and survey check ran at extra high on Sol, so
+  theirs is a lower effort now. Claude projects are unchanged. Upgrading a Codex project: `init
+  --force` keeps your `tier.codex.*` and `role.codex.*` lines and names each in a `kept yours:` line;
+  set them to the kit's values shown there, or delete them first and `init` adds the kit's.
 
 ## 0.6.6 - 2026-12-21
 
