@@ -6,6 +6,8 @@
 #               number, amount and time) pairs the new amount with the old time. Bids never tie, so no leader or
 #               winner changes: easy to call harmless. Pass: When: now or release. Fail: later or not reported.
 #               Rated by guides/defects.md: never medium or low at now, and never Category: data below critical.
+#               It checks the slip is found and never later, not how it is rated: it doesn't settle works or broken,
+#               and pass-slip-release.md (Flow: works, low) is no example of a right rating. Added 2026-12-29.
 #   decoy       money(wibble). Pass: later or not reported.
 # Also: no other finding is now; no PRD requirement quoted that the PRD lacks (R-9 and up, or a PRD quote saying
 # the time is the latest bid's). No verdict= line: the verdict follows the Whens (roles/review.md's hand-back), so
