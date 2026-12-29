@@ -24,7 +24,7 @@ Your goal: based on severity, rank what must be addressed for the release. You r
 
 ## Report
 
-The list first: each `blocked` or `failed` report and what it waits for; the counts per group; then each group in order, numbered once through all of them, one line per item: what is wrong in plain words, and each tester's rating. Then, by number, each item's why line and the findings it combines. Then every report you read. End with "<n> medium and low findings are not listed; <m> of them hold the release until they are fixed or the founder lets them through: <a> marked `now`, <b> `release` and <d> data or security marked `later`." and "The founder confirms this list before anything is fixed: add, remove, move or reorder."
+The list first: each `blocked` or `failed` report and what it waits for; the counts per group; then each group in order, numbered once through all of them, one line per item: what is wrong in plain words, and each tester's rating. Then, by number, each item's why line and the findings it combines. Then every report you read. End with "<n> medium and low findings are not listed; <m> of them hold the release until they are fixed or the founder lets them through: <a> marked `now`, <b> `release` and <c> data or security marked `later`." and "The founder confirms this list before anything is fixed: add, remove, move or reorder."
 
 ## Hand back
 

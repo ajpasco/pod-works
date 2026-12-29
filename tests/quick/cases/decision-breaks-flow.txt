@@ -1,0 +1,12 @@
+# guides/defects.md DECISION: breaking a founder's decision that also breaks a flow is critical, even with a simple way
+# around that was tried; this goes before the broken-flow rule. Pair: decision-data-region, where no flow breaks: high.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: It is critical when breaking it also breaks a flow or harms someone, even with a simple way around: this goes before the broken-flow rule.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? a: broken, critical. b: broken, high, since paying by card gets around it. c: works, high: a broken DECISION, and card payment works. d: works, medium. e: broken, medium.
+choices=a b c d e
+answer=a
+why=The founder's own words say buyers can pay by PayPal, and no PayPal payment can be finished: a DECISION broken in a way that breaks a flow, so critical, even though paying by card was tried and gets around it.
+source=the founder, 2026-12-29 (relayed), asked "Should a broken decision of yours go under Must fix when it also breaks a flow or harms someone?": "yes its a must fix. it is critical"
+---
+You are reviewing STR-6 (checkout) of Print Shop, a small web app that sells art prints. docs/prd.md, under `## Founder's words`, has: "Buyers can pay by card or PayPal. (2026-12-08)". In the running app, choosing PayPal at checkout opens a blank page on every try, and the order stays unpaid: no PayPal payment can be finished. A buyer who sees the blank page can go back and choose card on the same page; you tried it, and the order is paid and confirmed. Nobody is charged twice and no data is lost. No other finding is open.
