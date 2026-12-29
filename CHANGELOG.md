@@ -60,6 +60,11 @@ What changed for you:
   guessed step never counts, nor does any once the harm is done or when the user can't tell. A
   noticeable mockup difference stays high and is still reported. While stories are built, nothing
   about mockups changes.
+- **The final review, the final audit and the survey run on Opus 5.5 at extra-high effort with
+  Claude**, in place of Fable at high. Codex keeps Astra for all three. The survey's check already ran
+  on Opus 5.5, so the survey and its check are now the same model, in separate sessions. Upgrading:
+  `init --force` keeps your own `role.final-review`, `role.survey` and `role.final-pm-audit` lines and
+  names each in a `kept yours:` line; set them to the kit's values shown there to take the change.
 - **A serious bug needs your yes to go live, whenever it was meant to be fixed.** `./release` now
   holds every open critical or high bug, `When: later` included, until your words let it through.
 - **The final check ends with one ranked list you confirm.** Once every run is in, the other
