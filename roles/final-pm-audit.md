@@ -14,7 +14,7 @@ Your goal: based on severity, rank what must be addressed for the release. You b
 3. Put each item in one group:
    - **Must fix**: it harms a user or the system, breaks a flow (question 4 in `guides/findings.md`), or stops the release, such as a failing deploy or check. Harm first, then broken with no way around, then broken with a simple way around.
    - **Your call**: a UI issue or a small PRD miss while the flow still works. One item per shared cause, so one extra button on ten dialogs is one item. The founder picks: fix it, release as is, or keep the app's version and update the mockup or PRD.
-   - **Can wait**: anything else. It goes to the backlog.
+   - **Can wait**: any other critical or high item. It goes to the backlog.
 
    A UI issue that hides something a user needs, or a PRD miss that breaks a flow, is Must fix. In each group, what happens in everyday use comes first.
 4. Give each item one plain line on why it sits there and the evidence it rests on: report, finding, and file or screen. When the reports don't show whether the flow still works, say so and place it by the evidence there is; never invent a way around.
@@ -35,3 +35,4 @@ The counts per group first. Then Must fix, Your call, Can wait and You may want 
 ## Never
 
 - Leave out a finding, or combine two problems because they share a screen.
+- List a medium or low finding anywhere but You may want to add.
