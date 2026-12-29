@@ -61,9 +61,9 @@ What changed for you:
   line per item, with the reasons below. A finding rated medium or low whose report shows it doing
   harm or breaking a flow is listed apart for you to add; the other medium and low findings are
   counted, not listed, with how many of them hold the release. You add, remove, move or reorder; what
-  you confirm is fixed: the Must fix items and each Your call item you pick. Every finding not fixed
-  is filed as a bug, and each one that holds the release still needs your own yes, by name, before it
-  goes live. It runs on `top high`, like `final-review`.
+  you confirm is fixed: the Must fix items and any other item you pick. Every finding not fixed is
+  filed as a bug; each critical or high one still needs your own yes, by name, before it goes live,
+  and the others are settled as before. It runs on `top high`, like `final-review`.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and
