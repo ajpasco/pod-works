@@ -6502,7 +6502,7 @@ contains "$final_card" 'After it merges, merge updated `main` into the worktree 
 contains "$final_card" 'Once the branch is in `main`, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
 lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
-contains "$final_card" 'Have `final-pm-audit` sort them, then confirm and file the new findings like the first list.'
+contains "$final_card" 'Have `final-pm-audit` sort the rerun'"'"'s new findings; confirm and file them like the first list.'
 contains "$final_card" 'Then run `final-pm-audit` for `product`. Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
 contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix. The confirm lets no bug go live.'
 contains "$kit/guides/defects.md" 'Letting a critical or high one go live takes the founder'"'"'s yes by name; for the others, follow `guides/flows/complete.md`.'
