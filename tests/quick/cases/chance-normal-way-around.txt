@@ -1,0 +1,12 @@
+# guides/defects.md, the chance: a broken flow met by every member who follows the AC, with one ordinary step
+# around it, stays high. The chance lowers only occasional, rare and unknown ones.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: - Last, the chance (question 2 in `guides/findings.md`): a defect the lines above rate critical or high is medium when its chance is occasional, rare or unknown.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Chance: and Severity: do you give it? a: normal, critical. b: normal, high, Workaround: press Post again, tried. c: occasional, medium. d: normal, medium. e: rare, low.
+choices=a b c d e
+answer=b
+why=Every member who posts a comment as REQ-3 AC1 describes meets it, and nothing else has to go wrong: normal. The flow is broken, but pressing Post again, tried ten times, posts it once: high. A normal chance changes nothing.
+source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic" and "normal - how the requirements and ACs work perfectly"
+---
+You are reviewing STR-3 (comments) of Book Club, a small web app where members talk about the book of the month. The PRD's REQ-3 AC1 says "a member can post a comment on a book's page". Since this story, the first press of "Post" shows "Something went wrong. Try again." and keeps what was typed; the second press posts the comment once. You tried it ten times in the running app: the second press always posted exactly one comment, and nothing typed was lost. Every member meets it on every comment.

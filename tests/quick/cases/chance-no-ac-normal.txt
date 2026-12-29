@@ -1,0 +1,11 @@
+# guides/findings.md 2: harm no AC covers, where nothing unusual has to happen, is normal, not occasional or rare.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: If none covers what they were doing, it is normal unless something unusual had to happen.
+question=Judge this one finding by guides/findings.md. Which Chance: do you give it? a: normal. b: occasional. c: rare. d: unknown.
+choices=a b c d
+answer=a
+why=No AC mentions apostrophes, but typing one in a task title is ordinary: nothing unusual has to happen, so the chance is normal.
+source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic" and "normal - how the requirements and ACs work perfectly"
+---
+You are reviewing STR-2 (add a task) of Todo, a small web app where each member keeps a private to-do list. The PRD's REQ-2 AC1 says "a member can add a task with a title", and no AC says anything about which characters a title may hold. Any title with an apostrophe, such as "Call Mum's GP", saves and shows in the list, but clicking it opens a blank page, so the task can't be opened, edited or ticked done. Titles without an apostrophe work. You saw it in the running app with five such titles.
