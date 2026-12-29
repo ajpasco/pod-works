@@ -59,7 +59,8 @@ What changed for you:
   version and update the mockup or PRD) and Can wait (the backlog). It never rates: each tester's
   rating stays, and where they differ you see both. The list comes first, one line per item, with the
   reasons below. A finding rated medium or low whose report shows it doing harm or breaking a flow is
-  listed apart for you to add; the other medium and low findings are counted, not listed. You add,
+  listed apart for you to add; the other medium and low findings are counted, not listed, with how many
+  of them hold the release. You add,
   remove, move or reorder, and only what you confirm is fixed. Every finding not fixed is filed as a
   bug, and one on the list carries your words. It runs on `top high`, like `final-review`.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA

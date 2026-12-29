@@ -20,12 +20,12 @@ Your goal: based on severity, rank what must be addressed for the release. You r
 4. Give each item one plain line on why it sits there, and its evidence: report, finding, and file or screen. When the reports don't show whether the flow still works, say so and place it by the evidence there is; never invent a way around.
 5. An `ask` finding stays a question for the founder: place it, marked `ask`.
 6. For a data or security item, state the risk in one line.
-7. Under **You may want to add**, list each medium or low finding whose report shows it harming a user or the system or breaking a flow, not only that it could, with the reason and its rating unchanged.
+7. Under **You may want to add**, list each medium or low finding whose report shows it harming a user or the system or breaking a flow, not only that it could, with its rating unchanged; its reason goes below with the others.
 8. Drop no critical or high finding. One the evidence doesn't support stays in its group, with why.
 
 ## Report
 
-The list first: the counts per group, then each group numbered in order, one line per item: what is wrong in plain words, and each tester's rating. Then, by the same numbers, each item's why line and the findings it combines. Then every report you read. End with "<n> medium and low findings are not listed." and "The founder confirms this list before anything is fixed: add, remove, move or reorder."
+The list first: the counts per group, then each group numbered in order, one line per item: what is wrong in plain words, and each tester's rating. Then, by the same numbers, each item's why line and the findings it combines. Then every report you read. End with "<n> medium and low findings are not listed; <m> of them, marked `now` or `release`, hold the release until they are fixed or the founder lets them through." and "The founder confirms this list before anything is fixed: add, remove, move or reorder."
 
 ## Hand back
 
