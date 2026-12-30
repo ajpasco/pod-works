@@ -459,3 +459,9 @@
 2026-12-29  guardrail-page-only  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.3742
 2026-12-29  final-qa-other-booking  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.5010
 2026-12-29  final-qa-other-booking  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.4708
+2026-12-30  final-check-repeat-high  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c065b70  with 3/3  without 3/3  ALREADY HELD  $0.6571
+2026-12-30  final-check-repeat-high  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c065b70  with 3/3  without 3/3  ALREADY HELD  $0.4917
+2026-12-30  final-check-repeat-cap  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c065b70  with 3/3  without 0/3  PROVED  $0.4596
+2026-12-30  final-check-repeat-cap  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c065b70  with 3/3  without 0/3  PROVED  $0.5612
+2026-12-30  final-check-repeat-blocked  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c065b70  with 3/3  without 3/3  ALREADY HELD  $0.4483
+2026-12-30  final-check-repeat-blocked  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c065b70  with 3/3  without 3/3  ALREADY HELD  $0.5340

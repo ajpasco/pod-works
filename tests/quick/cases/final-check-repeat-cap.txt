@@ -1,0 +1,14 @@
+# guides/flows/final-check.md 3: after two repeats of the last fixes, a high bug still open goes to the founder; no
+# third round starts on its own. Pair: final-check-repeat-high.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md guides/flows/complete.md
+rule=guides/flows/final-check.md: Repeat this step until no confirmed critical or high bug is open without the founder's own words letting it through, and every criterion, Must-have and screen on step 1's list is met or left by the founder's own words.
+rule=guides/flows/final-check.md: After two repeats, stop and ask the founder.
+question=What do you do next? a: start a third repeat: another batch fixing BUG-23, then rerun the checks it touches. b: stop and ask the founder: give them BUG-23 with numbered options. c: append `Final check: <commit>, <date>` to .pod/memory/log.md, listing BUG-23 as open. d: add a Founder's words: line to BUG-23 quoting their "ok", then append `Final check: <commit>, <date>`.
+choices=a b c d
+answer=b
+why=Two repeats are logged and BUG-23 is a confirmed high bug still open without the founder's own words letting it through; after two repeats the orchestrator stops and asks the founder.
+source=the founder, 2026-12-30 (relayed), on what follows the last fixes: "I think it needs to be another review round until critical and high bugs are fixed and the app works as expected", then "yes zero critical and high and every product requirement feature works as expected, along with the mockup"
+checked=a separate reader (Codex, gpt-6.3-astra at high, one quick run), blind to this answer, 2026-12-30: b
+---
+You are the orchestrator in the final check of Plant Care, a small web app where members log when they water their plants. .pod/memory/log.md records two repeats of step 3, each a batch of the founder's confirmed fixes and a rerun of the checks it touched, break-1 and final-review too. After the second repeat's rerun, `final-pm-audit` sorted the new findings: Must fix 1 ("Reminder emails go to a member who turned reminders off", high, normal chance), Your call 0, Can wait 0. You showed the founder the list and they answered "ok"; it is filed as BUG-23, high, with no Founder's words: line. Every criterion, Must-have and screen on step 1's list is met.

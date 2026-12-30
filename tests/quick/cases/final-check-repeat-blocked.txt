@@ -1,0 +1,13 @@
+# guides/flows/final-check.md 3: with nothing critical or high open, a criterion the recheck left blocked is neither
+# met nor left by the founder, so the check is not done. Pair: final-check-repeat-high.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md guides/flows/complete.md
+rule=guides/flows/final-check.md: Repeat this step until no confirmed critical or high bug is open without the founder's own words letting it through, and every criterion, Must-have and screen on step 1's list is met or left by the founder's own words.
+question=What do you do next? a: append `Final check: <commit>, <date>` to .pod/memory/log.md, listing REQ-10 AC7 as not checked. b: before step 4, tell the founder REQ-10 AC7 is not checked, give the steps to check it, and ask whether to get it checked or leave it. c: file REQ-10 AC7 as a high bug and start a batch to fix it. d: count REQ-10 AC7 as met, since no critical or high bug is open.
+choices=a b c d
+answer=b
+why=Nothing critical or high is open, but REQ-10 AC7 is neither met nor left by the founder's own words, so the check isn't done; the founder decides whether it gets checked or is left.
+source=a real final check, 2026-12-30: a publish criterion stayed blocked because it needed a real test repository and token; the founder's bar (relayed): "every product requirement feature works as expected, along with the mockup"
+checked=a separate reader (Codex, gpt-6.3-astra at high, one quick run), blind to this answer, 2026-12-30: b
+---
+You are the orchestrator in the final check of Plant Care, a small web app where members log when they water their plants. The last batch, fixing the two Must fix items the founder confirmed, merged into main. You merged updated main into the planning/final-check worktree and reran each check that had something fixed, break-1 and final-review too. Both fixes pass, and `final-pm-audit` found nothing new: no critical or high bug is open. One row is left: in the rerun's `final-qa` report for requirements-10-14, REQ-10 AC7 ("Export sends the care log to the member's GitHub repository") is blocked, because the tester had no real test repository or token. The founder has said nothing about REQ-10 AC7. Every other criterion, Must-have and screen on step 1's list is met.

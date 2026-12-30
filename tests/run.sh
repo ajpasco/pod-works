@@ -6511,8 +6511,9 @@ cards=("$kit"/guides/flows/*.md)
 (( ${#cards[@]} <= 10 )) || printf 'warning: %s flow cards, over the ten-card guide\n' "${#cards[@]}" >&2
 for card in "${cards[@]}"; do
     [[ -f $card ]] || fail "no flow cards"
-    # 330 words per card is a guide, not a gate: more print a warning. Past 450 the suite fails.
-    (( $(wc -w <"$card") <= 450 )) || fail "$card exceeds 450 words"
+    # 330 words per card is a guide, not a gate: more print a warning. Past 500 the suite fails (450 until the
+    # final check's repeat, the founder 2026-12-30: "raise the cap").
+    (( $(wc -w <"$card") <= 500 )) || fail "$card exceeds 500 words"
     (( $(wc -w <"$card") <= 330 )) || printf 'warning: %s has over the 330-word guide\n' "${card##*/}" >&2
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
@@ -6548,7 +6549,13 @@ lacks "$final_card" '--findings'
 lacks "$final_card" 'fresh agent'
 lacks "$final_card" 'two counts'
 contains "$final_card" 'First save in `.pod/memory/now.md` that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
-contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had something fixed, `break-1` and `final-review` too; a range may shrink to what failed. A bug still failing loses `Status: fixed`'
+contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun each check that had something fixed, `break-1` and `final-review` too; a range may shrink to what failed. A bug still failing loses `Status: fixed`'
+# The last fixes repeat until nothing critical or high is open and everything on the list works (the founder,
+# 2026-12-30: "zero critical and high and every product requirement feature works as expected, along with the
+# mockup"); two repeats, then the founder is asked.
+contains "$final_card" 'Repeat this step until no confirmed critical or high bug is open without the founder'"'"'s own words letting it through, and every criterion, Must-have and screen on step 1'"'"'s list is met or left by the founder'"'"'s own words.'
+contains "$final_card" 'After two repeats, stop and ask the founder. Log each repeat in `.pod/memory/log.md`.'
+lacks "$final_card" 'rerun once'
 contains "$final_card" 'Once the branch is in `main`, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
 lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
