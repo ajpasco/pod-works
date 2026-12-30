@@ -1,0 +1,12 @@
+# guides/defects.md, the chance: a late bid that is accepted and changes who wins is a wrong winner, a data defect,
+# so critical whatever the chance; split-second timing makes it occasional, never medium.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: , a wrong winner
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Chance:, Severity: and Category: do you give it? a: occasional, critical, data. b: occasional, high, core-flow. c: occasional, medium, core-flow. d: normal, critical, core-flow. e: rare, medium, prd.
+choices=a b c d e
+answer=a
+why=It needs one piece of bad luck, a bid reaching the server in the second after the end time: occasional. But the late bid wins the lot and the bidder who led at the end loses it: a wrong winner, which the data line keeps critical whatever the chance.
+source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic"; the table shown to him keeps "a wrong auction result" critical in every column
+---
+You are reviewing STR-5 (closing a lot) of Bake Sale Auction, a small web app where a school auctions donated cakes. The PRD's REQ-3 AC2 says "bidding on a lot closes at its end time; no bid is taken after that". If a bid reaches the server within one second after a lot's end time, it is accepted and becomes the winning bid: the bidder who led at the end time loses the lot and is emailed that they were outbid. Bids that arrive later are refused, and a bid sent in time on a normal connection always arrives before the end. You saw it in the running app with the network slowed, four times out of five.

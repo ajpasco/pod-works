@@ -67,12 +67,12 @@ What changed for you:
   connection, a second open tab or split-second timing, then `rare` or `unknown` as before;
   `everyday` and `coincidence` are gone. A bug that would be critical or high is medium when its
   chance is occasional, rare or unknown, and one already medium or low keeps its rating. Data and
-  security bugs, such as a wrong charge, data lost or someone seeing what isn't theirs, stay
-  critical, and a failing release, host or CI check stays at least high, whatever the chance. A
-  broken decision of yours that also breaks a flow stays critical when its chance is normal. Bug
-  files now copy the finding's `Chance:` line, and `ci/severity-check.sh` accepts medium for a bug
-  marked occasional, rare or unknown; one with no `Chance:` line keeps the old rule, so bugs rated
-  before this are left alone.
+  security bugs, such as a wrong charge, a wrong winner, data lost or someone seeing what isn't
+  theirs, stay critical, and a failing release, host or CI check stays at least high, whatever the
+  chance. A broken decision of yours that also breaks a flow stays critical when its chance is
+  normal. Bug files now copy the finding's `Chance:` line, and `ci/severity-check.sh` accepts medium
+  for a bug marked occasional, rare or unknown; one with no `Chance:` line keeps the old rule, so
+  bugs rated before this are left alone.
 - **The final review, the final audit and the survey run on Opus 5.5 at extra-high effort with
   Claude**, in place of Fable at high. Codex keeps Astra for all three. The survey's check already ran
   on Opus 5.5, so the survey and its check are now the same model, in separate sessions. Upgrading:

@@ -6569,6 +6569,8 @@ contains "$kit/guides/defects.md" 'a defect the lines above rate critical or hig
 contains "$kit/guides/defects.md" 'A bug filed from a finding also copies its `Flow:` and `Chance:` lines.'
 contains "$kit/guides/defects.md" "When a rating goes up to critical or high, delete the bug's \`Founder's words:\` line."
 lacks "$kit/guides/defects.md" 'The chance never changes the severity'
+# A wrong winner stays critical whatever the chance (Allan's table: "a wrong auction result"), in general words.
+contains "$kit/guides/defects.md" 'such as an unauthorized charge, a binding commitment, a wrong winner or a confirmed order that never goes through.'
 contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'
 contains "$kit/guides/findings.md" 'broken: the feature or flow doesn'"'"'t work: the task can'"'"'t be finished correctly, for example because'
 contains "$kit/guides/findings.md" 'In question 4, one that scrolling shows isn'"'"'t broken; it is broken only when it stops the task.'
