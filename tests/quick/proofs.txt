@@ -453,3 +453,9 @@
 2026-12-29  chance-occasional-winner  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 829e5aa  with 3/3  without 0/3  PROVED  $0.3789
 2026-12-29  chance-final-review-decision  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref 829e5aa  with 3/3  without 0/3  PROVED  $0.3342
 2026-12-29  chance-final-review-decision  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref 829e5aa  with 3/3  without 0/3  PROVED  $0.3960
+2026-12-29  guardrail-both-refuse  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.4970
+2026-12-29  guardrail-both-refuse  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.3921
+2026-12-29  guardrail-page-only  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.3924
+2026-12-29  guardrail-page-only  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.3742
+2026-12-29  final-qa-other-booking  claude claude-opus-5-5  cli 2.1.358 (Claude Code)  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.5010
+2026-12-29  final-qa-other-booking  codex gpt-6.3-astra  cli codex-cli 0.179.0  ref c5dad1c  with 3/3  without 3/3  ALREADY HELD  $0.4708
