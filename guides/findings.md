@@ -7,7 +7,7 @@ Answer all seven questions for every finding.
 Quote the PRD line, story, mockup section or founder's decision, or say what worked before. If it breaks none of these, name the harm. If you can't do either, don't report it. Never invent a requirement.
 
 2. What's the chance?
-Say what has to happen, and who does it. Then pick one:
+Say what has to happen, and who does it. If it can't happen in the app because guardrails are in place, such as a limit or a check, it is not a bug: don't report it. Then pick one:
 - normal: someone follows a flow the way the requirements and ACs describe it, and nothing else goes wrong. Name the requirement or AC. If none covers what they were doing, it is normal unless something unusual had to happen.
 - occasional: the same, plus one piece of bad luck, such as a dropped connection, a second open tab or split-second timing.
 - rare: several unlikely things together, or a mistake by someone who runs the app.
@@ -65,7 +65,7 @@ For anything else, ask who would feel it in the live app. Report a bug only if a
 A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses. Write one line for it under `Notes` in your report instead, without the six lines. If the same problem also reaches the live app, report that. A setting or a deployment instruction that is wrong or missing reaches it when whoever runs the app could follow the guide and still have a release fail, the app or its payments stop, or users wait.
 
 7. Could you be wrong?
-Try to disprove the finding. Use only facts you have. Never assume a workaround, a harm, a mockup difference or a PRD line.
+Try to disprove the finding. Use only facts you have. Never assume a workaround, a guardrail, a harm, a mockup difference or a PRD line.
 
 Finding nothing is a good result. Don't invent edge cases to earn another round.
 

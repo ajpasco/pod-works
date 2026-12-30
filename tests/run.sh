@@ -6569,6 +6569,9 @@ contains "$kit/guides/defects.md" 'a defect the lines above rate critical or hig
 contains "$kit/guides/defects.md" 'A bug filed from a finding also copies its `Flow:` and `Chance:` lines.'
 contains "$kit/guides/defects.md" "When a rating goes up to critical or high, delete the bug's \`Founder's words:\` line."
 lacks "$kit/guides/defects.md" 'The chance never changes the severity'
+# What guardrails stop is not a bug (the founder, 2026-12-29), and a guardrail is never assumed.
+contains "$kit/guides/findings.md" "If it can't happen in the app because guardrails are in place, such as a limit or a check, it is not a bug: don't report it."
+contains "$kit/guides/findings.md" 'Never assume a workaround, a guardrail, a harm, a mockup difference or a PRD line.'
 # A wrong winner stays critical whatever the chance (Allan's table: "a wrong auction result"), in general words.
 contains "$kit/guides/defects.md" 'such as an unauthorized charge, a binding commitment, a wrong winner or a confirmed order that never goes through.'
 contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'

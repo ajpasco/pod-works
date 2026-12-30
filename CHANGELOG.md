@@ -73,6 +73,9 @@ What changed for you:
   normal. Bug files now copy the finding's `Chance:` line, and `ci/severity-check.sh` accepts medium
   for a bug marked occasional, rare or unknown; one with no `Chance:` line keeps the old rule, so
   bugs rated before this are left alone.
+- **What guardrails stop is not a bug.** A finding that can't happen in the app because a guardrail,
+  such as a limit or a check, stops it is not reported. A guardrail counts only when it was seen or
+  read in the code, never assumed.
 - **The final review, the final audit and the survey run on Opus 5.5 at extra-high effort with
   Claude**, in place of Fable at high. Codex keeps Astra for all three. The survey's check already ran
   on Opus 5.5, so the survey and its check are now the same model, in separate sessions. Upgrading:
