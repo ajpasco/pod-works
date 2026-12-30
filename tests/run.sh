@@ -6511,8 +6511,9 @@ cards=("$kit"/guides/flows/*.md)
 (( ${#cards[@]} <= 10 )) || printf 'warning: %s flow cards, over the ten-card guide\n' "${#cards[@]}" >&2
 for card in "${cards[@]}"; do
     [[ -f $card ]] || fail "no flow cards"
-    # 330 words per card is a guide, not a gate: more print a warning. Past 450 the suite fails.
-    (( $(wc -w <"$card") <= 450 )) || fail "$card exceeds 450 words"
+    # 330 words per card is a guide, not a gate: more print a warning. Past 500 the suite fails (450 until the
+    # final check's repeat, the founder 2026-12-30: "raise the cap").
+    (( $(wc -w <"$card") <= 500 )) || fail "$card exceeds 500 words"
     (( $(wc -w <"$card") <= 330 )) || printf 'warning: %s has over the 330-word guide\n' "${card##*/}" >&2
 done
 standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
