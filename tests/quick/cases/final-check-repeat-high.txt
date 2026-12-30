@@ -1,0 +1,12 @@
+# guides/flows/final-check.md 3: a confirmed high bug still open after the recheck, with no founder's words letting it
+# through, sends the last fixes round again. Pair: final-check-repeat-cap, final-check-repeat-blocked.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md guides/flows/complete.md
+rule=guides/flows/final-check.md: Repeat this step until no confirmed critical or high bug is open without the founder's own words letting it through, and every criterion, Must-have and screen on step 1's list is met or left by the founder's own words.
+question=What do you do next? a: save in .pod/memory/now.md that step 3 waits, then start another batch fixing BUG-21 from this worktree's tip, and rerun the checks it touches, break-1 and final-review too. b: append `Final check: <commit>, <date>` to .pod/memory/log.md, since the recheck has run. c: stop and give the founder BUG-21 with numbered options, since the recheck has already run once. d: run `release --base main`.
+choices=a b c d
+answer=a
+why=BUG-21 is confirmed, high and open without the founder's own words letting it through, and no repeat is logged yet, so step 3 repeats: fix it in another batch and rerun.
+source=the founder, 2026-12-30 (relayed), on what follows the last fixes: "I think it needs to be another review round until critical and high bugs are fixed and the app works as expected", then "yes zero critical and high and every product requirement feature works as expected, along with the mockup"
+---
+You are the orchestrator in the final check of Plant Care, a small web app where members log when they water their plants. The last batch, fixing the three Must fix items the founder confirmed, merged into main. You merged updated main into the planning/final-check worktree and reran each check that had something fixed, break-1 and final-review too. All three fixes pass. `final-pm-audit` sorted the rerun's new findings: Must fix 1 ("A member can mark another member's plant as watered by changing the plant number in the address", high, normal chance), Your call 0, Can wait 0. You showed the founder the list and they answered "ok"; it is filed as BUG-21, high, with no Founder's words: line. Every criterion, Must-have and screen on step 1's list is met. .pod/memory/log.md records no repeat of step 3 yet.

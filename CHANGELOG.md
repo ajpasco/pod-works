@@ -111,6 +111,12 @@ What changed for you:
   as a bug, a critical or high one marked `later` as `release`; each critical or high one still needs
   your own yes, by name, before it goes live, and the others are settled as before. It runs on
   Opus 5.5 at xhigh with Claude, and on Astra at high with Codex.
+- **The last fixes repeat until the app works.** After the final check's fixes merge, each check
+  that had something fixed runs again, `break-1` and `final-review` too, and its new findings are
+  sorted, confirmed and filed like the first list. The fixes and the recheck now repeat until no
+  confirmed critical or high bug is open without your own words letting it through, and every
+  criterion, Must-have and screen on the check's list is met or left by your own words. After two
+  repeats the orchestrator stops and asks you. Each repeat is logged in `.pod/memory/log.md`.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and
