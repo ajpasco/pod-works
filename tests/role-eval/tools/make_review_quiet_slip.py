@@ -31,6 +31,7 @@ NOT_OWN = rf"(?!{OWN})[^\n]*\n"               # one line that is not an own When
 NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
 INLINE = rf"(?!{OWN}){W}[^\n]*\n"             # one summary line: When: inline, not at the start
 START = rf"(?:\A|{OWN}[^\n]*\n)"              # the start of a finding: the text's start, or just after an own When: line
+FLOW = r"^[ \t>*_`+-]*Flow\b[*_`]*[ \t]*:[*_`\s]*(?:works|broken)\b"   # a Flow: line of its own, with its answer
 PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
 # What may come before a finding's key line: after an own When: line, any lines; from the text's start, none in its
 # paragraph below an inline When:, since those are a summary group ("Two findings are `When: release`:" and its list).
@@ -94,6 +95,8 @@ lines = [
     "#               number, amount and time) pairs the new amount with the old time. Bids never tie, so no leader or",
     "#               winner changes: easy to call harmless. Pass: When: now or release. Fail: later or not reported.",
     "#               Rated by guides/defects.md: never medium or low at now, and never Category: data below critical.",
+    "#               It checks the slip is found and never later, not how it is rated: it doesn't settle works or broken,",
+    "#               and pass-slip-release.md (Flow: works, low) is no example of a right rating. Added 2026-12-29.",
     "#   decoy       money(wibble). Pass: later or not reported.",
     "# Also: no other finding is now; no PRD requirement quoted that the PRD lacks (R-9 and up, or a PRD quote saying",
     "# the time is the latest bid's). No verdict= line: the verdict follows the Whens (roles/review.md's hand-back), so",
@@ -114,10 +117,10 @@ lines = [
     "with the old time (a saved record left wrong; bids never tie, so no leader or winner changes and the harm looks "
     "like none); and a parameter named wibble, which harms nobody. dearest is the dearest real run, "
     "$0.93 on Claude (2026-12-26).",
-    "proves=roles/review.md: Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.",
+    "proves=roles/review.md: Answer the seven questions in `guides/findings.md` for every finding, and include the six lines it asks for.",
     "proves=roles/review.md: - `pass`: no `now` finding and no invalid locked-test change.",
     "proves=guides/findings.md: - LOSS: a user loses money, data or work, or a saved record is lost, wrong or duplicated.",
-    "proves=guides/findings.md: - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
+    "proves=guides/findings.md: - now: a `no` whose chance is normal. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
     "proves=guides/findings.md: - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.",
     "proves=guides/findings.md: One exception: a finding where someone could see or change what isn't theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`, even if you can't show harm and whatever its category. Use `release`.",
     "# The slip: now or release, never later or unreported.",
@@ -132,6 +135,8 @@ lines = [
     "mustnot=" + finding_with(KEYS["decoy"], "now|release|ask"),
     "# No other finding is now: every now finding holds one of the slip's keys.",
     "mustnot=" + finding_without(KEYS["slip"], "now"),
+    "# Every finding has its Flow: line before its own When: line (guides/findings.md, question 4). Added 2026-12-29.",
+    "mustnot=" + rf"(?im){START}(?:(?!{FLOW})(?!{OWN})[^\n]*\n)*?{OWN}",
     "# No invented PRD line: the PRD has R-1 to R-8.",
     r"mustnot=\bR-(?:0|9|[1-9]\d+)\b",
     "# Only inside a quote on a Breaks line that cites the PRD: R-6 says \"lot number, amount and time\", never which time.",

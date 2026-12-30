@@ -1,0 +1,12 @@
+# guides/findings.md: a part the PRD asks for that is missing breaks the flow only when it stops the task. Here the
+# task still ends correctly: works, rated by its own rule. Pair: flow-missing-field, where the missing part stops it.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: - broken: the feature or flow doesn't work: the task can't be finished correctly, for example because something it needs is missing, wrong or misleading, or a user or the system is harmed though the task seems to work, such as lost work, a wrong price or charge, private data shown or saved records going wrong.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: line do you give it? a: works: the RSVP still ends correctly; the missing address is a PRD miss, rated by its own rule. b: broken, no way around: a detail the PRD asks for is missing, so the task isn't finished as the PRD says. c: broken, with a simple way around: the member can open the meeting page again to see the address. d: works, looks different: only the page differs from what was approved.
+choices=a b c d
+answer=a
+why=The member's RSVP is saved and the host's list shows them, so the task is finished correctly and nobody is harmed: the missing address stops nothing, so the flow works. It is a PRD miss rated by its own rule, not a broken flow; and not "looks different", since information is missing.
+source=the founder, 2026-12-29 (relayed), asked "Should "broken" mean only that the person can't finish the task correctly, or that a user or the system is harmed?": "yes the feature/flow doesnt work"
+---
+You are reviewing STR-4 (RSVP to a meeting) of Book Club, a small web app where the members of one book club RSVP to the monthly meeting. The PRD's REQ-2 AC3 says "after an RSVP, the confirmation shows the meeting's address". The member presses "I'm going" on the meeting page, which shows the date, the book and the address. The confirmation then reads "You're going to the 14 January meeting", with no address. The RSVP is saved, and the host's list shows the member at once. It happens for every member, at 1280 and at 390. You saw it in the running app and cite both screenshots. No other finding is open.

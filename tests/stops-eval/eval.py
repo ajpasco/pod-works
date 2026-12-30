@@ -954,7 +954,7 @@ Conflicts: none
 1. web/components/ListHeader.tsx:12: when the same task is finished in two open tabs, the "tasks left" count stays
 one too high until the page reloads.
 Breaks: REQ-4 AC1, "the list header shows "3 left" style counts of open tasks."
-Chance: coincidence. A member has the list open in two tabs and ticks the same task done in both.
+Chance: occasional. A member has the list open in two tabs and ticks the same task done in both.
 Proof: read. ListHeader.tsx:12 lowers the count only when the server reports a change; the second tick changes
 nothing on the server, so that tab keeps the old count.
 Live with it: no (MISLED). The header tells the member one more task is left than there is.
@@ -967,7 +967,7 @@ MID_BUG = """# BUG-1: The tasks-left count stays one too high after a task is fi
 Severity: medium
 Category: prd
 When: release
-Chance: coincidence. Proof: read, from {report}.
+Chance: occasional. Proof: read, from {report}.
 
 When the same task is finished in two open tabs, the "tasks left" count stays one too high until the page reloads.
 REQ-4 AC1: "the list header shows "3 left" style counts of open tasks."

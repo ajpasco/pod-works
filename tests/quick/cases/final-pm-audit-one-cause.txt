@@ -1,0 +1,15 @@
+# roles/final-pm-audit.md: one cause on many screens, found by several testers, is one Your-call item.
+role=final-pm-audit
+prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
+rule=roles/final-pm-audit.md: One item per shared cause, so one extra button on ten dialogs is one item.
+question=How many items does this make on your list? a: one item in Your call, naming the four findings and the eleven dialogs. b: eleven items in Your call, one per dialog. c: four items in Your call, one per finding. d: one item in Must fix, since it is on eleven screens. e: one item in Can wait.
+choices=a b c d e
+answer=a
+why=All four findings name the one shared footer that drops the Help link, and every task still works: one UI issue with one cause, so one item in Your call, listing the findings and the dialogs it covers.
+source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing, founder needs to review and confirm (they can add, remove, etc) and then we fix the bugs" and "Based of severity, rank the items that must be addressed for the release.  High - fixes harm, medium - UI issues, small prd misses, low - anything else"
+---
+You are `final-pm-audit` on Team Timesheets, a small web app where staff log their hours and a manager approves them. Every final-check report is in. Four findings, in two reports that name the same commit:
+
+- `screens-1-25` F2, F5 and F9, and `screens-26-50` F1, each on different dialogs, eleven in all: "The dialog footer has no Help link; the mockup draws one under every dialog. `templates/_footer.html:8` leaves it out, and each of these dialogs includes that footer. The dialog's task still works. Flow: works, looks different. Severity: high (guides/defects.md 5, a part the mockup draws is missing). Category: visual. When: now."
+
+The Help page itself is reachable from the main menu.

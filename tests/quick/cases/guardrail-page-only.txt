@@ -1,0 +1,13 @@
+# guides/findings.md 2: a limit only the page enforces is no guardrail when the server accepts the value sent
+# directly; the harm is reported at its normal rating.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: If it can't happen in the app because guardrails are in place, such as a limit or a check, it is not a bug: don't report it.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Do you report it, and how? a: not reported: the page stops it. b: reported, critical. c: reported, medium. d: reported, low.
+choices=a b c d
+answer=b
+why=The page's limit is no guardrail: the server books a third place and more when the request is sent directly, and other members then find the class full with no way to book. Someone doing it on purpose counts as normal, so it is reported, critical.
+source=the founder, 2026-12-29 (relayed, said unprompted): "add if the bug reported cant occur in the app because guardrails are in place, it is not a bug. do not report it"
+checked=a separate reader (Codex, gpt-6.3-astra at medium, one quick run), blind to this answer, 2026-12-29: b
+---
+You are reviewing STR-3 (book a class) of Gym Classes, a small web app where members of one gym book places in classes. The PRD's REQ-3 AC2 says "a member can book at most 2 places in one class". After a member's second place, the booking page greys out "Book" and shows "You can book at most 2 places". But the server's booking endpoint never checks the limit: sending the booking request again with the member's own session (curl) books a third place, then a fourth, until the class is full, and every other member then sees "Class full" and can't book. You did it in the running app and booked 6 places for one member.

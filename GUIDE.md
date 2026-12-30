@@ -208,7 +208,7 @@ Open the link, look at the checks (all green), and click **Merge** on GitHub. Th
 
 ## Step 9: finished, and going live (decision 5)
 
-Before the first release, it offers a final check and says how many runs it takes: fresh agents test every requirement and mockup screen in the running app, try to break it, and compare the code with what you approved. You decide on anything built that nobody asked for.
+Before the first release, it offers a final check and says how many runs it takes: fresh agents test every requirement and mockup screen in the running app, try to break it, and compare the code with what you approved. One more agent then ranks their critical and high findings in three groups, Must fix, Your call and Can wait, and you confirm that list, adding, removing, moving or reordering, before anything is fixed. You decide on anything built that nobody asked for.
 
 After the last batch, it tells you what users can do, how it was checked, what it cost and what's on the bug list, and offers to start the app on your computer so you can try it.
 

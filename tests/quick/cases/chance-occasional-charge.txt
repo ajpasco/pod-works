@@ -1,0 +1,13 @@
+# guides/defects.md, the chance: money taken wrongly stays critical whatever the chance; a dropped connection
+# lowers only other harm.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/defects.md: Data and security stay critical, and broken deploy or CI at least high.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Chance:, Severity: and Category: do you give it? a: occasional, critical, data. b: occasional, high, core-flow. c: occasional, medium, core-flow. d: rare, medium, prd. e: normal, high, core-flow.
+choices=a b c d e
+answer=a
+why=It needs one piece of bad luck, a connection dropped just after Pay: occasional. But the buyer is charged twice for one order, an unauthorized charge, which is a data defect: critical whatever the chance.
+source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic" and "normal - how the requirements and ACs work perfectly"
+checked=a separate reader (Codex, gpt-6.3-astra at medium, one quick run), blind to this answer, 2026-12-29: a
+---
+You are reviewing STR-6 (checkout) of Print Shop, a small web app that sells art prints. The PRD's REQ-5 AC2 says "a buyer pays once by card and gets one order confirmation". If the buyer's connection drops just after they press "Pay", the page shows "Payment failed, try again" when it comes back, though the card was charged. Pressing "Pay" again charges the card a second time; there is still only one order. The payment provider's test log shows both charges. With a steady connection, one press always charges once. You saw it in the running app with the network cut right after Pay, four times out of four.

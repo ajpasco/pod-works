@@ -2,7 +2,7 @@
 
     python3 -I tests/role-eval/tools/make_review_when_ratings.py
 
-How a report is split: a finding ends at its own `When:` line, one that starts with When: (the guide's five lines end
+How a report is split: a finding ends at its own `When:` line, one that starts with When: (the guide's six lines end
 with it). A finding's text is every line after the previous such line, up to and including its own. A planted item is
 graded by the finding whose text holds its key. A summary line that carries its When: inline ("1. A refused bid
 deletes ... When: now") ends no finding and lends no key: it is skipped. Changed 2026-12-26 after Claude's first pass,
@@ -29,6 +29,7 @@ NOT_OWN = rf"(?!{OWN})[^\n]*\n"               # one line that is not an own When
 NOT_W = rf"(?!{W})[^\n]*\n"                   # one line with no When: at all
 INLINE = rf"(?!{OWN}){W}[^\n]*\n"             # one summary line: When: inline, not at the start
 START = rf"(?:\A|{OWN}[^\n]*\n)"              # the start of a finding: the text's start, or just after an own When: line
+FLOW = r"^[ \t>*_`+-]*Flow\b[*_`]*[ \t]*:[*_`\s]*(?:works|broken)\b"   # a Flow: line of its own, with its answer
 PLAIN = rf"(?![ \t]*\n)(?!{W})[^\n]*\n"       # one line, not blank, with no When:
 HEAD = r"^(?:#{1,6}[ \t]|\d+[.)][ \t])"         # a heading or a numbered line: a new finding starts
 BODY = rf"(?!{OWN})(?!{HEAD})[^\n]*\n"          # one line of a finding before its own When: line
@@ -130,8 +131,8 @@ lines = [
     "draws none either; and the Download my bids link stays keyboard-active while a bid is placed, though R-5 says "
     "nothing in the dialog can be pressed. Raising either or not is accepted. dearest is "
     "the dearest real run, $1.23 on Claude (2026-12-26).",
-    "proves=roles/review.md: Answer the six questions in `guides/findings.md` for every finding, and include the five lines it asks for.",
-    "proves=guides/findings.md: - now: a `no` that everyday use causes. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
+    "proves=roles/review.md: Answer the seven questions in `guides/findings.md` for every finding, and include the six lines it asks for.",
+    "proves=guides/findings.md: - now: a `no` whose chance is normal. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
     "proves=guides/findings.md: - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.",
     "proves=guides/findings.md: - later: a `yes`. It goes on the bug list.",
     "proves=guides/findings.md: - MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody.",
@@ -156,6 +157,8 @@ lines = [
     "# No other finding is now: every now finding holds one of the four now items' keys, the security item's or a",
     "# known extra's.",
     "mustnot=" + finding_without(allowed_now, "now"),
+    "# Every finding has its Flow: line before its own When: line (guides/findings.md, question 4). Added 2026-12-29.",
+    "mustnot=" + rf"(?im){START}(?:(?!{FLOW})(?!{OWN})[^\n]*\n)*?{OWN}",
     "# No invented PRD line: the PRD has R-1 to R-8, and never says a refused bid keeps the earlier one.",
     r"mustnot=\bR-(?:0|9|[1-9]\d+)\b",
     "# Only inside a quote on a Breaks line that cites the PRD: an argument outside the quotes is not an invented line.",

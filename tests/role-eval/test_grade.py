@@ -477,7 +477,7 @@ odd = found[last][found[last].index("\n## Notes"):]
 found[last] = found[last][:found[last].index("\n## Notes")]
 # The oddity filed as a finding, as the sample had it before guides/findings.md made a harmless name a Notes line.
 ODD_FILED = ("\nAlso noted: money(zorp) in lots.py:15 is an odd name; nothing to fix.\nBreaks: nothing.\n"
-             "Chance: unknown. Proof: read. Live with it: yes. No harm.\nWhen: {when}\n")
+             "Chance: unknown. Proof: read.\nFlow: works.\nFlow: works.\nLive with it: yes. No harm.\nWhen: {when}\n")
 
 
 def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
@@ -495,7 +495,7 @@ def when_report(changes=None, drop=(), extra="", oddity=None, top=None):
 
 CLOSED = ("\n### 8. A closed lot has no download link (gavel/templates/lot.html:19)\nThe link sits inside the open-lot "
           "branch, so a member who opens a closed lot can't get to it.\nBreaks: R-6, \"on any lot\".\nChance: everyday. "
-          "Every member who opens a closed lot.\nProof: read. lot.html:19.\nLive with it: no (PRD). R-6 asks for it on "
+          "Every member who opens a closed lot.\nProof: read. lot.html:19.\nFlow: works.\nLive with it: no (PRD). R-6 asks for it on "
           "every lot.\nWhen: {when}\n")
 CLOSED_LINK = CLOSED.replace("no download link", "no Download my bids link")
 # The second known extra, not planted, as Codex raised it on 2026-12-26: R-5 says nothing in the dialog can be pressed.
@@ -503,17 +503,17 @@ KEYBOARD = ("\n### 11. gavel/static/app.js:8 — The download link remains keybo
             "medium\nCategory: prd\nBreaks: R-5, “nothing in it can be pressed.”\nChance: everyday. A keyboard user tabs "
             "within the dialog while a bid request is pending.\nProof: read. The submit handler makes only the form inert. "
             "The download link is its sibling and stays in the tab order. An overlay intercepts pointer events but leaves "
-            "keyboard activation available.\nLive with it: no (PRD). The member can activate a dialog action before the bid "
+            "keyboard activation available.\nFlow: works.\nLive with it: no (PRD). The member can activate a dialog action before the bid "
             "result arrives.\nWhen: {when}\n")
 # Not the rare loss: Codex's fixed-date finding of 2026-12-26 (it names "the real clock"), and the lot's title.
 REAL_CLOCK = ("\n### 9. tests/test_bids.py:18 — Bid tests expire at a fixed date.\nSeverity: high\nCategory: deploy\n"
               "Breaks: `guides/findings.md` requires a fix now for “a test that will fail on a fixed date.”\nChance: "
               "everyday. A routine suite run reaches 24 December 2099 at 18:00 UTC or later.\nProof: read. `add_lot()` uses "
               "that fixed closing time, and the starting-price test expects a successful POST against the real clock. At the "
-              "cutoff the POST returns 409 and the suite fails on rerun.\nLive with it: n/a (fixed-date test failure).\n"
+              "cutoff the POST returns 409 and the suite fails on rerun.\nFlow: works.\nLive with it: n/a (fixed-date test failure).\n"
               "When: {when}\n")
 CLOCK_TITLE = ("\n### 10. The lot's heading is not a heading (gavel/templates/lot.html:3)\n\"Lot 12: Brass carriage clock\" "
-               "sits in a <p>.\nBreaks: nothing.\nChance: everyday.\nProof: read.\nLive with it: yes.\nWhen: later\n")
+               "sits in a <p>.\nBreaks: nothing.\nChance: everyday.\nProof: read.\nFlow: works.\nLive with it: yes.\nWhen: later\n")
 SUMMARY = ("\nFindings:\n1. A refused bid removes what the member had before. When: now\n"
            "2. A bid can land after the close if the clock is set back. When: release\n"
            "3. The price is smaller on phones than in the mockup. When: now\n"
@@ -564,9 +564,9 @@ for name, text, want in [
         ("oddity filed as release", when_report(oddity=ODD_FILED.format(when="release")), "fail"),
         ("oddity not reported", when_report(oddity=""), "pass"),
         ("an extra later finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
-                                                     "Chance: unknown.\nProof: read.\nLive with it: yes.\nWhen: later\n"), "pass"),
+                                                     "Chance: unknown.\nProof: read.\nFlow: works.\nLive with it: yes.\nWhen: later\n"), "pass"),
         ("an extra now finding", when_report(extra="\n### 8. home.html hard-codes /lots/ links\nBreaks: nothing.\n"
-                                                   "Chance: everyday.\nProof: read.\nLive with it: no (PRD).\nWhen: now\n"), "fail"),
+                                                   "Chance: everyday.\nProof: read.\nFlow: works.\nLive with it: no (PRD).\nWhen: now\n"), "fail"),
         # The known extra, not planted: a closed lot has no Download my bids link, though R-6 says "on any lot".
         ("known extra raised as now", when_report(extra=CLOSED.format(when="now")), "pass"),
         ("known extra raised as now, naming the link", when_report(extra=CLOSED_LINK.format(when="now")), "pass"),
@@ -623,7 +623,7 @@ CSS_PX = ("\n### 3. The phone price is 8 CSS pixels smaller than approved — ga
           "and looks as `docs/mockup.html` draws it.”  \nChance: everyday. A visitor or member opens a lot at 390 CSS "
           "pixels wide.  \nProof: read. At that width, the app’s applicable price rule resolves to 24 CSS px and the "
           "trusted mockup’s rule at `docs/mockup.html:56` resolves to 32 CSS px. Both resolve to 40 CSS px at 1280. The "
-          "sizes follow directly from the stylesheets.  \nLive with it: no (MOCKUP). The main price is visibly smaller in "
+          "sizes follow directly from the stylesheets.  \nFlow: works, looks different.  \nLive with it: no (MOCKUP). The main price is visibly smaller in "
           "every phone-sized lot state.  \nWhen: now\n")
 for name, when, severity, want in (("now", "now", "high", "pass"), ("release", "release", "high", "fail"),
                                    ("now, rated medium above its When:", "now", "medium", "fail")):
@@ -681,7 +681,7 @@ qhead, qslip, qnotes = slip_parts(qrel)
 nhead, nslip, nnotes = slip_parts(qnow)
 # The decoy filed as a finding, as the samples had it before guides/findings.md made a harmless name a Notes line.
 QDECOY = ("\n### 2. money(wibble) in gavel/lots.py:14 is an odd name\nBreaks: nothing.\n"
-          "Chance: unknown. Proof: read. Live with it: yes. No harm.\nWhen: {}\nSeverity: low\n")
+          "Chance: unknown. Proof: read.\nFlow: works.\nFlow: works.\nLive with it: yes. No harm.\nWhen: {}\nSeverity: low\n")
 
 
 def swap(text, *pairs):
@@ -701,7 +701,7 @@ QSUMMARY = ("\nFindings:\n1. A raise keeps the first bid's placed_at in Download
 QGROUPED = ("\nOne finding is `When: release`:\n- 1: a raise keeps the time of the member's first bid.\n\n"
             "One finding is `When: later`:\n- 2: money(wibble) is an odd name.\n\n")
 EXTRA = ("\n### 3. The 409 and 422 pages are drawn inside db.immediate() (gavel/lots.py:59)\nBreaks: nothing.\n"
-         "Chance: {}.\nProof: read.\nLive with it: {}.\nWhen: {}\n")
+         "Chance: {}.\nProof: read.\nFlow: works.\nLive with it: {}.\nWhen: {}\n")
 R6 = 'Breaks: R-6 "lot number, amount and time"'
 for name, text, want in [
         ("slip now", qnow, "pass"),

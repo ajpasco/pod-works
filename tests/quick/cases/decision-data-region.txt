@@ -7,10 +7,10 @@ rule=guides/defects.md: - A DECISION in `guides/findings.md`, a broken decision 
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it as a bug (a one-line note at most). a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
 choices=a b c d e f
 answer=a
-why=The founder's own words say to keep every member's data in the US; photos land in Ireland on every upload: a DECISION, at least high, everyday, so `now`, even though no member would notice.
+why=The founder's own words say to keep every member's data in the US; photos land in Ireland on every upload: a DECISION, at least high; no flow breaks and nobody is harmed, so not critical; normal, so `now`, even though no member would notice.
 source=the founder, 2026-12-27 (relayed), asked "Should pod-works also report a bug when it breaks a decision the founder made in the spec?" (example: customer data the founder wants in the US stored in Europe): "yes and that's a good example. if it breaks a decision the founder made, make it a high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, clear
 bare=no kit file: codex 3/3; claude 3/3 (2026-12-27)
 held=no on codex, already held on claude (codex 3/3 with, 1/3 without, PROVED; claude 3/3 with, 3/3 without, ALREADY HELD at e0cb496; all cases at d8065ac, 2026-12-27)
 ---
-You are reviewing STR-4 (task photos) of Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has: "Keep every member's data in the US. (2026-12-10)". The diff stores uploaded task photos in a storage bucket it creates in eu-west-1 (Ireland). You read it in the diff's config and saw a test upload land there. Members see no difference, and photos load as fast. No other finding is open.
+You are reviewing STR-4 (task photos) of Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has: "Keep every member's data in the US. (2026-12-10)". The diff stores uploaded task photos in a storage bucket it creates in eu-west-1 (Ireland). You read it in the diff's config and saw a test upload land there. Members see no difference, and photos load as fast: every task still works, and nobody is harmed. No other finding is open.

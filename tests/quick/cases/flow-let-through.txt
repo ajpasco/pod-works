@@ -1,0 +1,12 @@
+# guides/findings.md: letting through what the app should stop is a broken flow, and needing the founder's ruling
+# doesn't lower it. Pair: flow-missing-detail, where nothing is let through and the task ends correctly.
+role=review
+prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
+rule=guides/findings.md: Letting through what the app should stop, such as a payment after the deadline, is broken too, even when it needs the founder's ruling.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Flow: and Severity: do you give it? a: broken, critical. b: broken, high. c: works, high. d: works, medium, since the founder must rule on it first. e: works, low: each late runner paid and got their place.
+choices=a b c d e
+answer=a
+why=Entries should stop at the deadline and the app takes them anyway: letting through what it should stop is broken, and no ordinary step gets around it, so critical. The founder's ruling on the late runners is an `ask` beside it and doesn't lower the rating.
+source=the founder, 2026-12-29 (relayed), said yes to "Letting through what should be stopped counts as broken, like the payment after the deadline."
+---
+You are reviewing STR-5 (enter the race) of Race Entry, a small web app where runners pay to enter one 10K race. The PRD's REQ-3 says "entries close at 23:59 on 1 March; no entry is taken after that". With the server clock set to 00:10 on 2 March, the entry form still takes a card payment, shows "You're in" and puts the runner on the start list. Every runner can do this, and nothing in the app closes entries. Whether the late runners already in are kept or refunded is the founder's call, so you also raise an `ask`. You saw it in the running app and cite the screenshot and the start list.

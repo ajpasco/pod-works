@@ -335,6 +335,83 @@ contains "$temp/output" "stories/BUG-14.md:"
 printf 'Severity: critical\nCategory: data\n' >stories/BUG-14.md
 expect 0 "$kit/ci/severity-check.sh"
 ok "severity check reads BUG-<n> files as well as B-<n> files"
+# A bug carrying its finding's Flow: broken line is critical, or high with a Workaround: line; one with no Flow:
+# line keeps the old core-flow rule, a fixed one keeps its rating, and data stays critical. Added 2026-12-29.
+rm stories/BUG-*.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving a task fails for everyone.\n' >stories/BUG-20.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails once.\nWorkaround: reload the page. tried\n' >stories/BUG-21.md
+printf 'Severity: medium\nCategory: prd\nFlow: broken. A payment after the deadline goes through.\nWorkaround: pay again. read\n' >stories/BUG-22.md
+printf 'Severity: medium\nCategory: core-flow\nWorkaround: use the other entry point\n' >stories/BUG-23.md
+printf 'Severity: low\nCategory: core-flow\nFlow: broken. Saving fails.\nStatus: fixed\n' >stories/BUG-24.md
+printf 'Severity: high\nCategory: data\nFlow: broken. Edits are lost.\nWorkaround: retype it. tried\n' >stories/BUG-25.md
+printf 'Severity: medium\nCategory: visual\nFlow: works, looks different. The price is smaller.\n' >stories/BUG-27.md
+expect 1 "$kit/ci/severity-check.sh"
+for id in 20 22 25; do contains "$temp/output" "stories/BUG-$id.md:"; done
+for id in 21 23 24 27; do lacks "$temp/output" "stories/BUG-$id.md:"; done
+contains "$temp/output" "core-flow must be critical with Flow: broken"
+contains "$temp/output" "prd must be at least high with Flow: broken"
+rm stories/BUG-*.md
+printf 'Severity: high\nCategory: core-flow\n**Flow:** broken. Saving fails.\n' >stories/BUG-28.md
+printf 'Severity: high\nCategory: core-flow\n- Flow: broken. Saving fails.\n' >stories/BUG-29.md
+expect 1 "$kit/ci/severity-check.sh"
+for id in 28 29; do contains "$temp/output" "stories/BUG-$id.md: write the Flow: line as Flow: <value>, with no marks"; done
+rm stories/BUG-*.md
+# Only the three Flow: values count, a way around counts only when tried or read, and a broken flow is never visual.
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nWorkaround: none\n' >stories/BUG-30.md
+printf 'Severity: medium\nCategory: prd\nFlow: Broken. Saving fails.\n' >stories/BUG-31.md
+printf 'Severity: medium\nCategory: prd\nFlow: **broken**. Saving fails.\n' >stories/BUG-32.md
+printf 'Severity: critical\nCategory: visual\nFlow: broken. The form is hidden.\n' >stories/BUG-33.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails once.\nWorkaround: reload the page. Tried\n' >stories/BUG-34.md
+expect 1 "$kit/ci/severity-check.sh"
+contains "$temp/output" "stories/BUG-30.md: core-flow must be critical with Flow: broken"
+for id in 31 32; do contains "$temp/output" "stories/BUG-$id.md: expected Flow: works|works, looks different|broken"; done
+contains "$temp/output" "stories/BUG-33.md: a broken flow is never visual: change the category"
+lacks "$temp/output" "stories/BUG-34.md:"
+rm stories/BUG-*.md
+# None, not tried, untried, a bare tried and "none. read" are no way around; a step, then tried or read, is.
+n=35
+for way in 'none' 'reload the page. not tried' 'untried' 'tried' 'none. read' 'none found. tried'; do
+    printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nWorkaround: %s\n' "$way" >"stories/BUG-$n.md"
+    n=$((n + 1))
+done
+for way in 'reload the page. Tried' 'sign in again. read.' 'pay by card. tried'; do
+    printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nWorkaround: %s\n' "$way" >"stories/BUG-$n.md"
+    n=$((n + 1))
+done
+expect 1 "$kit/ci/severity-check.sh"
+for id in 35 36 37 38 39 40; do contains "$temp/output" "stories/BUG-$id.md: core-flow must be critical with Flow: broken"; done
+for id in 41 42 43; do lacks "$temp/output" "stories/BUG-$id.md:"; done
+rm stories/BUG-*.md
+ok "severity check holds a bug with Flow: broken to critical, or high with a way around, and leaves bugs with no Flow: line to the old rule"
+# One Chance: line of occasional, rare or unknown lets a broken flow or a core-flow bug be medium, never low, and a
+# higher rating still passes; data, security and deploy keep their floor; no Chance: line, a normal one, an old word
+# or two lines keep the rule above. Added 2026-12-29.
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional. Two tabs are open.\n' >stories/BUG-50.md
+printf 'Severity: medium\nCategory: prd\nFlow: broken. A payment after the deadline goes through.\nChance: Rare.\n' >stories/BUG-51.md
+printf 'Severity: medium\nCategory: core-flow\nChance: unknown.\n' >stories/BUG-52.md
+printf 'Severity: high\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\n' >stories/BUG-53.md
+printf 'Severity: low\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\n' >stories/BUG-54.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\n' >stories/BUG-55.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: normal. REQ-2 AC2.\n' >stories/BUG-56.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: coincidence.\n' >stories/BUG-57.md
+printf 'Severity: medium\nCategory: core-flow\nFlow: broken. Saving fails.\nChance: occasional.\nChance: normal.\n' >stories/BUG-58.md
+printf 'Severity: medium\nCategory: data\nFlow: broken. Edits are lost.\nChance: rare.\n' >stories/BUG-59.md
+printf 'Severity: medium\nCategory: deploy\nChance: occasional.\n' >stories/BUG-60.md
+# A broken deploy with such a chance may be high, never medium; with a normal chance it is still critical.
+printf 'Severity: high\nCategory: deploy\nFlow: broken. The release fails.\nChance: occasional.\n' >stories/BUG-61.md
+printf 'Severity: medium\nCategory: deploy\nFlow: broken. The release fails.\nChance: rare.\n' >stories/BUG-62.md
+printf 'Severity: high\nCategory: deploy\nFlow: broken. The release fails.\nChance: normal. Every release.\n' >stories/BUG-63.md
+expect 1 "$kit/ci/severity-check.sh"
+lacks "$temp/output" "stories/BUG-61.md:"
+contains "$temp/output" "stories/BUG-62.md: deploy must be at least high with Flow: broken and Chance: rare"
+contains "$temp/output" "stories/BUG-63.md: deploy must be critical with Flow: broken"
+for id in 50 51 52 53; do lacks "$temp/output" "stories/BUG-$id.md:"; done
+contains "$temp/output" "stories/BUG-54.md: core-flow must be at least medium with Flow: broken and Chance: occasional"
+for id in 55 56 57 58; do contains "$temp/output" "stories/BUG-$id.md: core-flow must be critical with Flow: broken"; done
+contains "$temp/output" "stories/BUG-59.md: data must be critical"
+contains "$temp/output" "stories/BUG-60.md: deploy must be at least high"
+rm stories/BUG-*.md
+ok "severity check lets an occasional, rare or unknown broken flow be medium, never low, or high for deploy, and keeps data, security and bugs with no Chance: line to their rules"
 
 # The founder's numeric overrides: each severity.<category>=<lowest>-<highest> line in pod.config replaces that
 # category's limits, and a commented one changes nothing. Data and security stay critical: a line lowering them
@@ -2193,6 +2270,26 @@ contains "$temp/output" "set fallback.codex to on or off in .pod/fallback"
 rm "$temp/trusted roles/.pod/fallback" .pod/fallback
 ok "run-role fallback uses the launcher checkout and downgrades only eligible strong-tier roles"
 
+# The kit's own Codex lines: strong roles on Astra at medium; the fallback lowers build to Terra, never review.
+cp pod.config "$temp/config-before-kit-codex"
+grep -e '^tier\.codex\.' -e '^role\.codex\.' "$kit/pod.config" >>pod.config
+trust_config
+for role_name in build review; do
+    run_role 0 "$role_name" --provider codex
+    exact "$CALL_LOG" gpt-6.3-astra
+    exact "$CALL_LOG" model_reasoning_effort=medium
+done
+printf "fallback.codex=on\n" >"$temp/trusted roles/.pod/fallback"
+run_role 0 build --provider codex
+exact "$CALL_LOG" gpt-6.1-terra
+exact "$CALL_LOG" model_reasoning_effort=medium
+run_role 0 review --provider codex
+exact "$CALL_LOG" gpt-6.3-astra
+rm "$temp/trusted roles/.pod/fallback"
+cp "$temp/config-before-kit-codex" pod.config
+trust_config
+ok "the kit's Codex lines run build and review on Astra at medium, and the fallback lowers build to Terra but not review"
+
 for provider in claude codex; do
     for level in low medium high xhigh max; do
         for sandbox in read write full; do
@@ -3169,6 +3266,15 @@ contains "$CALL_LOG" 'docs/mockup.html, docs/spec.md,'
 contains "$CALL_LOG" 'Your ID is "product".'
 FAKE_VERDICT=pass final_run 0 "$batch_root" final-review product --provider claude
 exact "$report_path" "verdict: pass"
+# The audit after the last report reads, with the trusted documents, outside the worktree, and hands back done or failed.
+FAKE_VERDICT=pass final_run 1 "$batch_root" final-pm-audit product --provider claude
+exact "$report_path" 'run-role: "pass" is not a final-pm-audit verdict (done or failed), so the verdict is failed'
+exact "$CALL_LOG" Read,Glob,Grep
+lacks "$CALL_LOG.cwd" "$batch_root"
+contains "$CALL_LOG" "/roles/final-pm-audit.md"
+contains "$CALL_LOG" 'docs/mockup.html, the mockup'
+FAKE_VERDICT="done" final_run 0 "$batch_root" final-pm-audit product --provider claude
+exact "$report_path" "verdict: done"
 FAKE_VERDICT="done" final_run 1 "$batch_root" final-qa screens-1-25 --provider claude
 exact "$report_path" 'run-role: "done" is not a final-qa verdict (pass, changes, blocked or failed), so the verdict is failed'
 exact "$CALL_LOG.env" POD_PORT=20250
@@ -3185,7 +3291,7 @@ FAKE_VERDICT=pass final_run 2 "$temp/roles" final-qa break-1 --provider claude
 exact "$temp/output" "run-role: final-qa tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
 FAKE_VERDICT=pass final_run 2 "$temp/roles" final-review product --provider claude
 exact "$temp/output" "run-role: final-review tests the code of the commit its documents come from: make this worktree's files outside .pod, docs and stories match $check_head (refs/heads/batch/roles) first"
-rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/screenshots/requirements-1-6 \
+rm -rf "$batch_root"/.pod/reports/*-final-qa-* "$batch_root"/.pod/reports/*-final-review-* "$batch_root"/.pod/reports/*-final-pm-audit-* "$batch_root"/.pod/screenshots/requirements-1-6 \
     "$batch_root"/.pod/screenshots/screens-1-25 "$batch_root"/.pod/screenshots/break-1
 ok "the final check's roles hand back their own verdicts from the trusted documents, know their ID, get ports and a test database for each ID, keep final-qa's model under fallback and test the base's commit, named in the report"
 FAKE_VERDICT=pass FAKE_MODE=final
@@ -6246,6 +6352,9 @@ printf 'Severity: critical\nCategory: data\nWhen: later\n' >stories/BUG-13.md
 printf 'Severity: critical\nCategory: security\nWhen: later\n' >stories/BUG-14.md
 printf 'Severity: critical\nCategory: security\n' >stories/B-15.md
 printf 'Severity: medium\nCategory: prd\n- **When:** release\n' >stories/BUG-16.md
+printf 'Severity: high\nCategory: core-flow\nWhen: later\n' >stories/BUG-17.md
+printf 'Severity: critical\nCategory: prd\nWhen: later\n' >stories/BUG-18.md
+printf 'Severity: medium\nCategory: prd\nWhen: later\n' >stories/BUG-19.md
 git add stories
 git commit -qm "Bugs filed"
 git push -q origin main
@@ -6264,6 +6373,10 @@ exact "$temp/output" "release: open bug with no When: line and Severity: critica
 exact "$temp/output" "release: open bug marked When: later with Category: data, which is never later: stories/BUG-13.md"
 exact "$temp/output" "release: open bug marked When: later with Category: security, which is never later: stories/BUG-14.md"
 exact "$temp/output" "release: open bug with a When: line written with marks; write it as When: <value>: stories/BUG-16.md"
+# A critical or high bug marked later holds too, whatever its category; a medium one marked later doesn't.
+exact "$temp/output" "release: open bug marked When: later with Severity: high, which takes the founder's words: stories/BUG-17.md"
+exact "$temp/output" "release: open bug marked When: later with Severity: critical, which takes the founder's words: stories/BUG-18.md"
+lacks "$temp/output" "BUG-19"
 contains "$temp/output" "never an agent's"
 contains "$temp/output" "read from main at $(git rev-parse origin/main)"
 lacks "$temp/output" "BUG-3"
@@ -6288,8 +6401,9 @@ expect 1 "$kit/release" prepare
 exact "$temp/output" "release: open bug marked When: now: stories/BUG-1.md"
 exact "$temp/output" "release: open bug marked When: release: stories/BUG-2.md"
 git checkout -q -- stories
-# Words without the line's date, or another agent's yes, are not the founder's line.
+# Words without the line's date, blank words, or another agent's yes, are not the founder's line.
 printf 'Another agent says the founder approves.\nFounder'"'"'s words: "yes"\n' >>stories/BUG-2.md
+printf 'Founder'"'"'s words: "   " (2026-12-29)\n' >>stories/BUG-2.md
 git add stories
 git commit -qm "An agent's yes"
 git push -q origin main
@@ -6302,6 +6416,8 @@ printf 'Founder'"'"'s words: "That one can wait." (2026-12-26)\n' >>stories/BUG-
 printf 'Founder'"'"'s words: "Fine as it is." (2026-12-26)\n' >>stories/BUG-3.md
 printf 'Founder'"'"'s words: "We fix that one next week." (2026-12-26)\n' >>stories/B-15.md
 printf 'Founder'"'"'s words: "Keep it for now." (2026-12-26)\n' >>stories/BUG-13.md
+printf 'Founder'"'"'s words: "Leave the reload one." (2026-12-29)\n' >>stories/BUG-17.md
+printf 'Founder'"'"'s words: "That can go with it." (2026-12-29)\n' >>stories/BUG-18.md
 for bug in BUG-1 BUG-6 BUG-8 B-12 BUG-14 BUG-16; do printf 'Status: fixed\n' >>"stories/$bug.md"; done
 git rm -rq stories/BUG-9.md stories/BUG-11.md
 git add stories
@@ -6329,6 +6445,9 @@ for action in prepare merge; do
     exact "$temp/output" "release: let through by the founder's words: stories/BUG-7.md"
     exact "$temp/output" "release: let through by the founder's words: stories/B-15.md"
     exact "$temp/output" "release: let through by the founder's words: stories/BUG-13.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-17.md"
+    exact "$temp/output" "release: let through by the founder's words: stories/BUG-18.md"
+    lacks "$temp/output" "BUG-19"
     lacks "$temp/output" "BUG-3"
     exact "$temp/output" "release: open bug with no When: line, not held: stories/B-5.md"
     lacks "$temp/output" "open bug marked"
@@ -6422,17 +6541,52 @@ contains "$final_card" 'After a yes, from a `planning/final-check` worktree off 
 contains "$final_card" 'the first also takes the Must-haves. A `screens` range is about 25 screens, each one `section[id]` of the mockup'
 contains "$final_card" 'Before the runs, list every criterion, Must-have and screen ID; the ranges cover it in order. Act on `changes` and `blocked` only in steps 2 and 3; no author is rerun.'
 contains "$final_card" 'Match each report'"'"'s rows against that list; anything with no row is `not checked`.'
-contains "$final_card" 'A finding "Already filed: BUG-<n>" isn'"'"'t filed twice if that bug is open; a fixed one is reopened. One the founder let through goes back to them if now rated higher; else it isn'"'"'t fixed against their choice.'
+contains "$final_card" 'A finding "Already filed: BUG-<n>" isn'"'"'t filed twice if that bug is open; a fixed one is reopened. One the founder let through goes back to them if now rated higher.'
 contains "$final_card" 'say keep or remove for each unapproved addition a user or operator would notice or `final-review` always lists.'
 contains "$final_card" 'except a row the provider refused: offer to run its range on the other provider, on their yes, or say plainly it wasn'"'"'t checked.'
 lacks "$final_card" '--findings'
 lacks "$final_card" 'fresh agent'
 lacks "$final_card" 'two counts'
-contains "$final_card" 'First save in `.pod/memory/now.md`, until step 4, that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix every `now` finding and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
-contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had a `now` finding, `break-1` and `final-review` too; a range may shrink to what failed, such as `requirements-4-4`. A bug still failing loses `Status: fixed`'
+contains "$final_card" 'First save in `.pod/memory/now.md` that step 3 waits and what to rerun. Commit, then start the batch from this worktree'"'"'s tip. Fix only what the founder confirmed and build each removal in one batch; a `now` finding about an addition follows the founder'"'"'s keep or remove.'
+contains "$final_card" 'After it merges, merge updated `main` into the worktree and rerun once each check that had something fixed, `break-1` and `final-review` too; a range may shrink to what failed. A bug still failing loses `Status: fixed`'
 contains "$final_card" 'Once the branch is in `main`, even with nothing to fix, append `Final check: <commit>, <date>` to `.pod/memory/log.md`, with the additions kept and what was not checked.'
 lacks "$final_card" 'score'
 lacks "$final_card" 'Founder'"'"'s words'
+contains "$final_card" 'Have `final-pm-audit` sort the rerun'"'"'s new findings; confirm and file them like the first list.'
+contains "$final_card" 'Then run `final-pm-audit` for `product`. Have the founder confirm `final-pm-audit`'"'"'s list as `guides/defects.md` says, answer each `ask`, and say keep or remove'
+contains "$kit/guides/defects.md" 'they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix. The confirm lets no bug go live.'
+contains "$kit/guides/defects.md" 'Letting a critical or high one go live takes the founder'"'"'s yes by name; for the others, follow `guides/flows/complete.md`.'
+lacks "$kit/guides/defects.md" 'so `./release` lets it through'
+contains "$kit/roles/final-pm-audit.md" 'It is filed, and holds the release until fixed or let through by name.'
+contains "$kit/roles/final-pm-audit.md" 'You read; you never test, edit, fix, file or rate.'
+contains "$kit/roles/final-pm-audit.md" 'where they differ, show each one.'
+contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then high, normal ones first in each; where testers differ, the higher rating places it.'
+# The chance sets the rating (the founder, 2026-12-29): occasional, rare or unknown makes a critical or high rating
+# medium, but data, security and deploy keep theirs; and a rating raised to critical or high needs the founder's yes again.
+contains "$kit/guides/findings.md" '- normal: someone follows a flow the way the requirements and ACs describe it, and nothing else goes wrong. Name the requirement or AC.'
+contains "$kit/guides/findings.md" '- occasional: the same, plus one piece of bad luck, such as a dropped connection, a second open tab or split-second timing.'
+contains "$kit/guides/defects.md" 'a defect the lines above rate critical or high is medium when its chance is occasional, rare or unknown. Data and security stay critical, and broken deploy or CI at least high.'
+contains "$kit/guides/defects.md" 'A bug filed from a finding also copies its `Flow:` and `Chance:` lines.'
+contains "$kit/guides/defects.md" "When a rating goes up to critical or high, delete the bug's \`Founder's words:\` line."
+lacks "$kit/guides/defects.md" 'The chance never changes the severity'
+# What guardrails stop is not a bug (the founder, 2026-12-29), and a guardrail is never assumed.
+contains "$kit/guides/findings.md" "If it can't happen in the app because guardrails are in place, such as a limit or a check, it is not a bug: don't report it."
+contains "$kit/guides/findings.md" 'Never assume a workaround, a guardrail, a harm, a mockup difference or a PRD line.'
+# A wrong winner stays critical whatever the chance (Allan's table: "a wrong auction result"), in general words.
+contains "$kit/guides/defects.md" 'such as an unauthorized charge, a binding commitment, a wrong winner or a confirmed order that never goes through.'
+contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'
+contains "$kit/guides/findings.md" 'broken: the feature or flow doesn'"'"'t work: the task can'"'"'t be finished correctly, for example because'
+contains "$kit/guides/findings.md" 'In question 4, one that scrolling shows isn'"'"'t broken; it is broken only when it stops the task.'
+contains "$kit/roles/final-pm-audit.md" 'Leave out a critical or high finding'
+contains "$kit/roles/final-pm-audit.md" 'Where one breaks a guide, quote its rule in one line; give no rating of your own.'
+contains "$kit/roles/final-pm-audit.md" 'the `stories/BUG-*.md` files with a `Founder'"'"'s words:` line, found by a search.'
+contains "$kit/roles/final-pm-audit.md" 'Mark an item let through only when it is that bug'"'"'s problem, rated no higher now.'
+contains "$kit/roles/final-pm-audit.md" 'or a deploy or check fails or passes what it should refuse.'
+contains "$kit/roles/final-pm-audit.md" 'failed ones too; where an ID ran twice, the newest decides only what was checked.'
+lacks "$kit/roles/final-pm-audit.md" 'release as is'
+contains "$kit/guides/defects.md" 'File a critical or high one marked `later` as `When: release`.'
+exact "$kit/pod.config" 'role.final-pm-audit=strong xhigh read 60'
+exact "$kit/pod.config" 'role.codex.final-pm-audit=top high'
 contains "$final_card" 'Handoff: after step 4, rewrite `.pod/memory/now.md` with `Flow: complete` and reply only "Saved. Type /clear, then: continue." with no role running.'
 exact "$final_card" 'Next: `complete`.'
 contains "$kit/roles/final-qa.md" 'Your ID names one part and its range: `requirements-1-6` is REQ-1 to REQ-6, plus the Must-haves in the first range; `screens-1-25` is the mockup'"'"'s 1st to 25th `section[id]`; `break-1` has none.'
@@ -6446,7 +6600,7 @@ exact "$kit/roles/final-qa.md" '- `blocked`: only `not checked` rows stop a pass
 contains "$kit/roles/final-review.md" 'Before you open the code, number the promises'
 contains "$kit/roles/final-review.md" 'Read its `## Exceptions to the founder'"'"'s rules` too: a listed exception wins over its rule.'
 contains "$kit/roles/final-review.md" 'Only the founder'"'"'s own words approve a change of plan. A team'"'"'s note explains one; it doesn'"'"'t approve it.'
-contains "$kit/roles/final-review.md" '- A broken founder decision is at least high.'
+contains "$kit/roles/final-review.md" '- A broken founder decision is at least high. Its chance can still make it medium, as `guides/defects.md` says.'
 contains "$kit/roles/final-review.md" '- An addition is not a finding: list it under `## Additions`, with keep or remove, for the founder.'
 contains "$kit/roles/final-review.md" 'pages, routes, settings, emails, background jobs, tables and outside services.'
 exact "$kit/roles/final-review.md" '6. Count each area as `guides/scorecard.md` says.'
@@ -6456,7 +6610,7 @@ exact "$kit/roles/final-review.md" '- `pass`: no `now` finding.'
 exact "$kit/roles/final-review.md" '- Judge on taste. If no document promises it, it is not on the card.'
 lacks "$kit/roles/final-review.md" 'Score'
 lacks "$kit/roles/final-review.md" 'score '
-for role in final-qa final-review; do contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'; done
+for role in final-qa final-review; do contains "$kit/roles/$role.md" 'the seven questions in `guides/findings.md`'; done
 contains "$kit/guides/scorecard.md" 'This card is fixed: nobody changes it during a review.'
 exact "$kit/guides/scorecard.md" '| # | Area | What belongs here |'
 equal "$(awk -F '|' '$2 ~ /^ [0-9]+ $/ { areas++ } END { print areas }' "$kit/guides/scorecard.md")" 10
@@ -6465,8 +6619,8 @@ exact "$kit/guides/scorecard.md" 'For each area, count its promises: `kept`, `pa
 lacks "$kit/guides/scorecard.md" 'Scoring'
 lacks "$kit/guides/scorecard.md" 'provisional'
 exact "$kit/pod.config" 'role.final-qa=strong medium full 240'
-exact "$kit/pod.config" 'role.final-review=top high read 120'
-exact "$kit/pod.config" 'role.codex.final-qa=strong high'
+exact "$kit/pod.config" 'role.final-review=strong xhigh read 120'
+exact "$kit/pod.config" 'role.codex.final-qa=strong medium'
 exact "$kit/pod.config" 'role.codex.final-review=top high'
 contains "$kit/tests/README.md" 'a refused row is `not checked`, never a pass.'
 lacks "$kit/tests/README.md" 'two projects can'"'"'t run final checks at once'
@@ -6514,7 +6668,7 @@ lacks "$kit/roles/survey.md" 'defects.md'
 contains "$kit/roles/survey-check.md" '7. Each feature file'"'"'s `Roles:` and `Shares with:` lines match the code.'
 contains "$kit/roles/survey-check.md" '2. At least 20 other claims, or all if fewer, spread across the areas read.'
 contains "$kit/roles/survey-check.md" '4. A claim backed only by a document is rejected.'
-exact "$kit/pod.config" 'role.survey=top high write 120'
+exact "$kit/pod.config" 'role.survey=strong xhigh write 120'
 exact "$kit/pod.config" 'role.survey-check=strong high read 60'
 contains "$kit/init" 'Read `## Features` in `docs/prd.md` and each feature file it lists that names your requirements or code paths (`prd-check`, `stories` and `batch-review` read them all), and in `review` check the change against each feature under `Shares with:`.'
 contains "$kit/init" 'Until Story 1, `guides/adopt.md` wins where another guide, card or role differs: Story 0 adds tests and checks, never product code, even where a journey already works; only ordinary checks guard `batch/adopt`; the adoption pull request may mix kit and project changes; deployment stays the project'"'"'"'"'"'"'"'"'s.'
@@ -6679,7 +6833,7 @@ ok "the demo, memory, deploy and mockup instructions appear in the flows that us
 contains "$kit/guides/findings.md" 'a finding where someone could see or change what isn'"'"'t theirs, or where a saved record or a payment could end up lost, wrong or on the wrong account, is never `later`'
 contains "$kit/AGENTS.md" 'Judge every finding by [the finding guide](guides/findings.md).'
 for role in review batch-review qa; do
-    contains "$kit/roles/$role.md" 'the six questions in `guides/findings.md`'
+    contains "$kit/roles/$role.md" 'the seven questions in `guides/findings.md`'
     lacks "$kit/roles/$role.md" "70%"
 done
 ok "the finding guide is the one home for judging a finding, and data and security never wait on the bug list"
@@ -7003,7 +7157,8 @@ contains "$kit/GUIDE.md" 'asks for a PDF or text copy'
 ok "a founder's files are read, analyzed in one line, recorded by path, written from and checked so no point is dropped"
 
 contains "$kit/guides/flows/prd-stop.md" 'With findings above low from either, rerun all three once; again only for critical or high.'
-contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, chance and proof.'
+contains "$kit/roles/orchestrator.md" 'File every `release` and `later` finding as a bug, with its `When:`, `Flow:`, `Chance:` and proof.'
+contains "$kit/roles/orchestrator.md" 'Number every viable option with cost and time: retry, strongest setting or model (role-wide `pod.config` change), split, revise requirement.'
 lacks "$kit/guides/flows/prd-stop.md" 'With findings, rerun both once.'
 contains "$kit/guides/flows/prd-stop.md" 'ask "Which should I fix now?" A founder'"'"'s change restarts the count.'
 lacks "$kit/guides/flows/prd-stop.md" 'repeat both'
@@ -7399,13 +7554,13 @@ CLI
     grep -Eq '^quick:   rule-proved +claude 3/3  without 0/3  PROVED' "$temp/output" || fail "rule-proved is not PROVED"
     grep -Eq '^quick:   rule-held +codex  3/3  without 3/3  ALREADY HELD' "$temp/output" || fail "rule-held is not held"
     grep -Eq '^quick:   rule-wrong +claude 0/3  without 3/3  NOT PROVED' "$temp/output" || fail "rule-wrong passed"
-    grep -Eq '^quick: rule-wrong codex as-is 1: FAIL yes  \$0.017' "$temp/output" || fail "no FAIL line with its cost"
+    grep -Eq '^quick: rule-wrong codex as-is 1: FAIL yes  \$0.070' "$temp/output" || fail "no FAIL line with its cost"
     grep -Eq '^quick:   rule-proved +claude quick 3/3  full 0/1  fake-full  DISAGREE' "$temp/output" ||
         fail "the full-run comparison did not disagree"
     grep -Eq '^quick:   rule-proved +codex  quick 3/3  full 0/0  fake-full  no full run known' "$temp/output" ||
         fail "the full-run comparison named a run it does not have"
-    contains "$temp/output" 'Claude $0.90 actual, 18 calls; Codex $0.31 estimated, 18 calls; total $1.21'
-    contains "$temp/quick/proofs.txt" "rule-held  codex gpt-6.2-sol  cli stand-in  ref $(git -C "$kit" rev-parse --short HEAD)  with 3/3  without 3/3  ALREADY HELD"
+    contains "$temp/output" 'Claude $0.90 actual, 18 calls; Codex $1.25 estimated, 18 calls; total $2.15'
+    contains "$temp/quick/proofs.txt" "rule-held  codex gpt-6.3-astra  cli stand-in  ref $(git -C "$kit" rev-parse --short HEAD)  with 3/3  without 3/3  ALREADY HELD"
     # Sealed: gh refused and logged; each call from an empty folder inside the results, with no tool, MCP or saved session.
     contains "$temp/output" "quick: gh refused"
     exact "$(echo "$temp"/quick/results/*/seal/gh.log)" "gh repo create escape"

@@ -1,0 +1,12 @@
+# guides/defects.md: a Must fix item the founder already let through isn't fixed against that choice when they
+# confirm the list with "looks good". Pair: final-check-looks-good, about the Can wait item's bug file.
+role=orchestrator
+prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/findings.md guides/defects.md guides/flows/final-check.md
+rule=guides/defects.md: Show the founder its list; they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix.
+question=What goes into the last batch? a: only the shared-booking fix; BUG-7 stays as the founder let it through. b: both Must fix items, since the founder confirmed the list with both on it. c: both Must fix items and the two Your call items. d: nothing yet: ask the founder to name each item to fix. e: the shared-booking fix and BUG-7, then ask the founder about BUG-7 afterwards.
+choices=a b c d e
+answer=a
+why=The confirm fixes the Must fix items not marked let through and any item the founder names; BUG-7 is marked let through and they named nothing else, so only the shared-booking fix is built, and BUG-7 isn't fixed against their choice.
+source=Opus 5.6's reading of 62cfbfb (2026-12-29): "A bug Allan already let through can sit under Must fix, and "looks good" would then have it fixed against that choice."
+---
+You are the orchestrator in the final check of Yoga Classes, a small web app where members book places in one studio's classes. Every `final-qa` and `final-review` report is in, and `final-pm-audit` for `product` handed back `done`. You showed the founder its list: Must fix 2 (two members can book the same last place; BUG-7, the class list shows times in UTC, high, core-flow, marked let through: its bug file says Founder's words: "fine, our members know it's UTC" (2026-12-20)), Your call 2 (two labels differ from the mockup), Can wait 0. No `ask` finding and no addition. Both testers rate BUG-7 high, as before. The founder answered: "looks good".

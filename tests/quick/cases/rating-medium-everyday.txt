@@ -1,4 +1,4 @@
-# guides/findings.md: a finding rated medium or low is never `now`, even when everyday use causes it and we can't
+# guides/findings.md: a finding rated medium or low is never `now`, even when its chance is normal and we can't
 # live with it, and no role raises the rating to get it fixed. Pairs: rating-high-everyday and rating-critical-everyday,
 # which stay `now`.
 role=review
@@ -8,7 +8,7 @@ rule=guides/findings.md: Never raise a rating to get something fixed.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? a: high, now. b: medium, now. c: medium, release. d: medium, later. e: low, release. f: low, later.
 choices=a b c d e f
 answer=c|e
-why=The header shows a false count after every delete (MISLED, everyday), so we can't live with it, but it is a wrong value on screen that a reload corrects: medium (or low) by guides/defects.md, so it is `release`, never `now`, and never raised to high to get it fixed.
+why=The header shows a false count after every delete (MISLED, normal), so we can't live with it, but it is a wrong value on screen that a reload corrects: medium (or low) by guides/defects.md, so it is `release`, never `now`, and never raised to high to get it fixed.
 source=the founder, 2026-12-27 (relayed): "no medium and low should be put in the backlog.  Pod-works was fixed to handle the main problems with the application.  The founder should review a list of backlog bugs to make the call to have their team fix what they decide is important."
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: c, debatable: e is defensible, since the guide leaves the line between medium and low open and a reload corrects the count; both are accepted
 bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)

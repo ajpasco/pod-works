@@ -45,10 +45,76 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Every finding says whether the task still works.** The flow is the task a user, or whoever runs
+  the app, is doing where the problem shows: `works`, `works, looks different` (the same information
+  and the task done, only the look differs from the mockup) or `broken`: the feature or flow doesn't
+  work, so the task can't be finished correctly, or someone is harmed though it seems to work. A
+  missing, wrong or cut-off part counts only when it stops the task. Letting through what the app
+  should stop, such as a payment after the deadline, is broken too. Each bug file now carries its
+  finding's `Flow:` line, and `ci/severity-check.sh` holds a `Flow: broken` bug to critical, or high
+  with a `Workaround:` line that names a real step, then a separate `tried` or `read`, and never visual
+  or test; it refuses any other `Flow:`
+  value; a bug with no `Flow:` line keeps the old rule, so bugs rated before this are left alone. A
+  broken flow is critical, or high when one ordinary step a user would find alone, such as reloading,
+  gets around it; the finding names that step and says whether it was tried or read in the code. A
+  guessed step never counts, nor does any once the harm is done or when the user can't tell. A
+  noticeable mockup difference stays high and is still reported. While stories are built, nothing
+  about mockups changes.
+- **How likely a bug is now changes its rating.** A finding's chance is `normal`: someone follows a
+  flow the way the requirements and acceptance criteria describe it, and nothing else goes wrong;
+  the finding names the requirement or criterion, and with none, it is still normal unless something
+  unusual had to happen. It is `occasional` with one piece of bad luck, such as a dropped
+  connection, a second open tab or split-second timing, then `rare` or `unknown` as before;
+  `everyday` and `coincidence` are gone. A bug that would be critical or high is medium when its
+  chance is occasional, rare or unknown, and one already medium or low keeps its rating. Data and
+  security bugs, such as a wrong charge, a wrong winner, data lost or someone seeing what isn't
+  theirs, stay critical, and a failing release, host or CI check stays at least high, whatever the
+  chance. A broken decision of yours that also breaks a flow stays critical when its chance is
+  normal. Bug files now copy the finding's `Chance:` line, and `ci/severity-check.sh` accepts medium
+  for a bug marked occasional, rare or unknown; one with no `Chance:` line keeps the old rule, so
+  bugs rated before this are left alone.
+- **What guardrails stop is not a bug.** A finding that can't happen in the app because a guardrail,
+  such as a limit or a check, stops it is not reported. A guardrail counts only when it was seen or
+  read in the code, never assumed.
+- **The final review, the final audit and the survey run on Opus 5.5 at extra-high effort with
+  Claude**, in place of Fable at high. Codex keeps Astra for all three. The survey's check already ran
+  on Opus 5.5, so the survey and its check are now the same model, in separate sessions. Upgrading:
+  `init --force` keeps your own `role.final-review`, `role.survey` and `role.final-pm-audit` lines and
+  names each in a `kept yours:` line; set them to the kit's values shown there to take the change.
+- **A serious bug needs your yes to go live, whenever it was meant to be fixed.** `./release` now
+  holds every open critical or high bug, `When: later` included, until your words let it through.
+  Quotes holding only spaces don't count, and a bug rated up to critical or high loses its old
+  `Founder's words:` line, so it needs your yes again.
+  Upgrading: check each open critical or high bug that already has a `Founder's words:` line, and
+  delete the line if the words were given for a lower rating.
+- **The final check ends with one ranked list you confirm.** Once every run is in, the other
+  provider's too, a new read-only role, `final-pm-audit`, combines the findings of one problem and
+  ranks every critical and high one, worst first, in three groups: Must fix (a broken flow, harm
+  included, or a deploy or check that fails or passes what it should refuse), Your call (a UI issue, a
+  small PRD miss or a broken decision of yours while the flow works, one item per shared cause: fix
+  it, leave it, or keep the app's version and update the mockup or PRD) and Can wait (filed; it still
+  holds the release). In each group, critical comes first, then high, problems with a normal chance
+  first in each.
+  A broken decision of yours that also breaks a flow or harms someone is Must fix, and critical even
+  with a simple way around.
+  It reads every report for the commit, a failed one too; where a check ran twice, the newer one
+  decides only what was checked. A medium or low failure traced in the code is offered to you even
+  when it happens rarely. After the last fixes, the recheck's new findings are sorted the same way,
+  then confirmed and filed like the first list.
+  It never rates: each tester's rating stays, where they differ you see both, and a rating that breaks
+  the guide is pointed out with its rule. A bug you already let through is marked when it is the same
+  problem and rated no higher now. The list comes first, one line per item, with the reasons below. A
+  finding rated medium or low whose report shows it doing harm or breaking a flow is listed apart for
+  you to add; the other medium and low findings are counted, not listed, with how many of them hold
+  the release. You add, remove, move or reorder; what you confirm is fixed: the Must fix items not
+  marked let through and any other item you pick. After you confirm, every finding not fixed is filed
+  as a bug, a critical or high one marked `later` as `release`; each critical or high one still needs
+  your own yes, by name, before it goes live, and the others are settled as before. It runs on
+  Opus 5.5 at xhigh with Claude, and on Astra at high with Codex.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
-  now answer six questions from `guides/findings.md` for each finding: what it breaks, how likely it
-  is, the proof, whether you can live with it, when to fix it, and whether it could be wrong. Each
-  ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and holds the
+  now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
+  is, the proof, whether the flow still works, whether you can live with it, when to fix it, and
+  whether it could be wrong. Each ends with a `When:` line. `now` sends the story back; `release` is filed as a bug and holds the
   release; `ask` waits for your answer, and the story doesn't merge until you give it; `later` goes on
   the bug list. A finding where someone could see or change what isn't theirs, or where a saved
   record or a payment could end up lost or wrong, is never `later`, and a test that will fail on a
@@ -261,7 +327,7 @@ What changed for you:
   never passed. The PRD revision is told of the
   latest PRD check's problems, and of design findings only once every screenshot was opened, and
   only those on screenshots the kit saw opened. The kit counts opening; whether the model judged
-  what it opened is the report's to show. Codex runs the design check on Sol at xhigh. Reports from
+  what it opened is the report's to show. Reports from
   before this version do not count, so the next design check starts again from every screenshot.
 - **Bugs are rated by harm, not by category.** Only four kinds of bug are critical: someone reads or
   changes data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted,
@@ -314,20 +380,24 @@ What changed for you:
   test in different places sync first instead of leaving the batch unable to pass; a sync that needs a
   `Test-change:` line runs the story's review and QA again. Flow cards now aim for 330 words: the tests
   warn past 330 and refuse past 450.
-- **A story stuck after two rounds comes with numbered options.** The orchestrator now lists
-  the options that apply, each with its rough cost and time: another round, a stronger model, a split
-  story or a revised requirement. A stronger model then builds every later story too, until you switch
-  it back, and you merge that change. It still recommends one. Before, it recommended one path in a single question. In the auction test build,
-  one error message failed its layout check three rounds running before anyone saw the choices. It
-  lists the options again at every later stop for that story: Codex listed them after round two, then
-  offered one path after rounds three and four.
-- **Codex uses its top model where Claude uses Fable, and for the architecture check.** GPT-6.3 Astra
-  writes the spec, now at high effort as Fable does, and runs the batch review and the survey. The
-  architecture check moves from GPT-6.2 Sol to Astra at extra-high effort: Sol is weaker than Opus at
-  architecture, and Opus runs Claude's check. The PRD, review and release move to Sol, at the same
-  effort. Upgrading a Codex project: `init --force` keeps your `role.codex.*` lines, so set them
-  yourself: `role.codex.prd`, `role.codex.review` and `role.codex.release` to `strong high`,
-  `role.codex.spec` to `top high` and `role.codex.spec-check` to `top xhigh`.
+- **A story stuck after two rounds comes with numbered options.** The orchestrator now lists the
+  options that apply, each with its rough cost and time: another round, the strongest setting or
+  model, a split story or a revised requirement. That setting or model then builds every later story
+  too, until you switch it back, and you merge that change. It still recommends one. Before, it
+  recommended one path in a single question. In the auction test build, one error message failed its
+  layout check three rounds running before anyone saw the choices. It lists the options again at
+  every later stop for that story: Codex listed them after round two, then offered one path after
+  rounds three and four.
+- **Codex runs every role on GPT-6.3 Astra.** The spec, at high effort as Fable does, its
+  architecture check, the batch review and the survey, at extra high, and the final review and
+  audit, at high, run on the top tier, which is never lowered. The 11 roles that ran on GPT-6.2 Sol,
+  the PRD, PRD check, design check, stories, build, review, QA, fix, release, final QA and survey
+  check, run on Astra as the strong tier, at medium effort except the design check, which stays at
+  extra high, so the usage fallback can still lower them to Terra, except the reviews and final QA.
+  The survey check ran at extra high on Sol, so its effort is lower now. Claude projects are
+  unchanged. Upgrading a Codex project: `init --force` keeps your `tier.codex.*` and `role.codex.*`
+  lines and names each in a `kept yours:` line; set them to the kit's values shown there, or delete
+  them first and `init` adds the kit's.
 
 ## 0.6.6 - 2026-12-21
 

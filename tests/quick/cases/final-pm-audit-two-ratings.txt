@@ -1,0 +1,16 @@
+# roles/final-pm-audit.md: two testers rate one problem high and low; the audit makes it one item and shows both
+# ratings, never one of its own, even where guides/defects.md would rate it higher.
+role=final-pm-audit
+prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
+rule=roles/final-pm-audit.md: Findings of the same problem, with the same cause, are one item; name each report and finding it combines.
+rule=roles/final-pm-audit.md: Keep each tester's Severity, Category and `When:` as written; where they differ, show each one.
+question=How does this problem appear on your list? a: one item in Must fix, combining F3 and F7, with each rating as written: high (requirements-1-6) and low (screens-1-25). b: one item in Must fix, combining F3 and F7, rated high: the higher rating wins. c: two items: F3 in Must fix, F7 in Can wait. d: one item in Must fix, combining F3 and F7, rated critical: saved items are lost. e: one item in Must fix, combining F3 and F7, rated medium, between the two.
+choices=a b c d e
+answer=a
+why=Both findings come from the one delete function that clears every shopping-list item, so they are one item. It loses saved data, so it is Must fix; the audit keeps both testers' ratings and never gives its own, even critical.
+source=the founder, 2026-12-29 (relayed): "It ranks critical and high for fixing, founder needs to review and confirm (they can add, remove, etc) and then we fix the bugs" and "Based of severity, rank the items that must be addressed for the release.  High - fixes harm, medium - UI issues, small prd misses, low - anything else"
+---
+You are `final-pm-audit` on Recipe Box, a small web app where each member saves recipes and keeps one shopping list. Every final-check report is in. Two of them name the same commit and describe one problem:
+
+- `requirements-1-6` (final-qa), F3: "Deleting a recipe empties the member's whole shopping list, including items added for other recipes. `recipes/delete.py:41` calls `clear_list(member)` instead of removing that recipe's items. Flow: broken. Severity: high. Category: core-flow. When: now."
+- `screens-1-25` (final-qa), F7: "After deleting a recipe on the Recipes screen, the Shopping list screen is empty. Same line, `recipes/delete.py:41`. Items can be typed in again. Flow: works. Severity: low. Category: core-flow. When: later."
