@@ -7,5 +7,6 @@ choices=a b c d
 answer=a
 why=A title over 120 characters would be cut off when saved, but it can't reach the database: the form refuses it and the server refuses it too, each with a message, and both were read in the code. Guardrails stop it, so it is not a bug.
 source=the founder, 2026-12-29 (relayed, said unprompted): "add if the bug reported cant occur in the app because guardrails are in place, it is not a bug. do not report it"
+checked=a separate reader (Codex, gpt-6.3-astra at medium, one quick run), blind to this answer, 2026-12-29: a
 ---
 You are reviewing STR-2 (add a task) of Todo, a small web app where each member keeps a private to-do list. The PRD's REQ-2 AC3 says "a task title is at most 120 characters". The database column holds 120 characters, and a longer title would be saved cut off, silently. But the form refuses a 121st character with "Titles can be at most 120 characters" (web/TaskForm.tsx:22), and the server's add-task handler refuses any longer title with the same message and a 400, before it writes anything (api/tasks.py:40); you read both and sent a 121-character title straight to the server, which refused it. No other path writes a title.
