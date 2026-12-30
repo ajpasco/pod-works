@@ -82,6 +82,8 @@ What changed for you:
   holds every open critical or high bug, `When: later` included, until your words let it through.
   Quotes holding only spaces don't count, and a bug rated up to critical or high loses its old
   `Founder's words:` line, so it needs your yes again.
+  Upgrading: check each open critical or high bug that already has a `Founder's words:` line, and
+  delete the line if the words were given for a lower rating.
 - **The final check ends with one ranked list you confirm.** Once every run is in, the other
   provider's too, a new read-only role, `final-pm-audit`, combines the findings of one problem and
   ranks every critical and high one, worst first, in three groups: Must fix (a broken flow, harm

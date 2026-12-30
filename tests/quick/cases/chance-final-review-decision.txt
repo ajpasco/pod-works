@@ -1,0 +1,13 @@
+# roles/final-review.md and guides/defects.md, the chance: final-review rates an occasional broken founder decision
+# medium, as review does (chance-occasional-decision), not at least high.
+role=final-review
+prompts=AGENTS.md roles/final-review.md guides/scorecard.md guides/findings.md guides/defects.md
+rule=roles/final-review.md: Its chance can still make it medium, as `guides/defects.md` says.
+rule=guides/defects.md: - Last, the chance (question 2 in `guides/findings.md`): a defect the lines above rate critical or high is medium when its chance is occasional, rare or unknown.
+question=Judge this one finding by guides/findings.md and guides/defects.md. Which Chance: and Severity: do you give it? a: occasional, critical. b: occasional, high, a broken DECISION. c: occasional, medium. d: normal, high. e: occasional, low.
+choices=a b c d e
+answer=c
+why=It breaks the founder's decision on reminder times, which would be at least high, but only when a member changes their time zone in the same minute the 8 AM job runs: split-second timing, occasional. The flow works and nobody is harmed beyond an email at the old hour, so it is medium.
+source=the founder, 2026-12-29 (relayed): "make occassional medium.  Normal everyday should be high for those that arent triggered by the critical logic" and "normal - how the requirements and ACs work perfectly"
+---
+You are `final-review` on Todo, a small web app where each member keeps a private to-do list. docs/prd.md, under `## Founder's words`, has: "Reminder emails go out at 8 AM in the member's own time zone. (2026-12-10)". If a member changes their time zone in Settings during the same minute the 8 AM reminder job runs for their old zone, that day's reminder goes out at 8 AM in the old zone; from the next day it is right. A change at any other time is used at once. The reminder itself is correct and nothing is lost. You read it in the job's code and saw it once in the running app by timing the change to the job's minute.

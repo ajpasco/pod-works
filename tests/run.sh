@@ -6595,7 +6595,7 @@ exact "$kit/roles/final-qa.md" '- `blocked`: only `not checked` rows stop a pass
 contains "$kit/roles/final-review.md" 'Before you open the code, number the promises'
 contains "$kit/roles/final-review.md" 'Read its `## Exceptions to the founder'"'"'s rules` too: a listed exception wins over its rule.'
 contains "$kit/roles/final-review.md" 'Only the founder'"'"'s own words approve a change of plan. A team'"'"'s note explains one; it doesn'"'"'t approve it.'
-contains "$kit/roles/final-review.md" '- A broken founder decision is at least high.'
+contains "$kit/roles/final-review.md" '- A broken founder decision is at least high. Its chance can still make it medium, as `guides/defects.md` says.'
 contains "$kit/roles/final-review.md" '- An addition is not a finding: list it under `## Additions`, with keep or remove, for the founder.'
 contains "$kit/roles/final-review.md" 'pages, routes, settings, emails, background jobs, tables and outside services.'
 exact "$kit/roles/final-review.md" '6. Count each area as `guides/scorecard.md` says.'
