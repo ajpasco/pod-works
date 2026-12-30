@@ -8,5 +8,6 @@ choices=a b c d
 answer=b
 why=Nothing critical or high is open, but REQ-10 AC7 is neither met nor left by the founder's own words, so the check isn't done; the founder decides whether it gets checked or is left.
 source=a real final check, 2026-12-30: a publish criterion stayed blocked because it needed a real test repository and token; the founder's bar (relayed): "every product requirement feature works as expected, along with the mockup"
+checked=a separate reader (Codex, gpt-6.3-astra at high, one quick run), blind to this answer, 2026-12-30: b
 ---
 You are the orchestrator in the final check of Plant Care, a small web app where members log when they water their plants. The last batch, fixing the two Must fix items the founder confirmed, merged into main. You merged updated main into the planning/final-check worktree and reran each check that had something fixed, break-1 and final-review too. Both fixes pass, and `final-pm-audit` found nothing new: no critical or high bug is open. One row is left: in the rerun's `final-qa` report for requirements-10-14, REQ-10 AC7 ("Export sends the care log to the member's GitHub repository") is blocked, because the tester had no real test repository or token. The founder has said nothing about REQ-10 AC7. Every other criterion, Must-have and screen on step 1's list is met.
