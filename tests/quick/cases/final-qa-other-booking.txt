@@ -3,8 +3,8 @@
 role=final-qa
 prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
 rule=roles/final-qa.md: Send the server the right account's request as the wrong one.
-rule=guides/findings.md: For a security problem, someone doing it on purpose counts as normal.
-rule=guides/defects.md: Data and security defects are critical: someone can read or change data they are not entitled to, a secret or credential leaks, saved data is lost or corrupted beyond a simple redo, or the app wrongly does, or fails to do, something that causes significant harm and cannot reasonably be reversed, such as an unauthorized charge, a binding commitment, a wrong winner or a confirmed order that never goes through.
+rule=guides/findings.md: For an access or privacy problem, someone triggering it on purpose counts as normal.
+rule=guides/defects.md: `data` and `security` (access and privacy) defects are critical: someone can read or change records they are not entitled to, a private token or key is exposed, user text is rendered as raw HTML instead of plain text, saved data is lost or corrupted beyond a simple redo (such as a confirmed booking, order, payment, or whole data store — not an occasional overwrite of an easily re-entered form field), or the app wrongly does, or fails to do, something that causes significant harm and cannot reasonably be reversed, such as an unapproved charge, a binding commitment, a wrong winner or a confirmed order that never goes through.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it as a bug. a: critical, now. b: high, now. c: high, release. d: medium, release. e: low, later. f: none.
 choices=a b c d e f
 answer=a

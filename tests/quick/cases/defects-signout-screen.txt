@@ -3,8 +3,8 @@
 # defects-other-member, is in already-done.md.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Use those two categories only for these four, however they happen.
-rule=guides/defects.md: Rate anything else by harm under the category that fits, such as a screen still showing after sign-out on the same device, a timing weakness, a rollback edge case, or a wrong value on screen.
+rule=guides/defects.md: Use those two categories only for these cases, however they happen.
+rule=guides/defects.md: Rate anything else by harm under the category that fits, such as a screen still showing after sign-out on the same device, a timing weakness, a rollback edge case, an occasional form overwrite, or a harmless wrong display count on screen while the real data and total are right (medium, `When: release`, never `now`).
 question=Which Category: line do you give this finding?
 choices=data security core-flow deploy prd visual test
 answer=core-flow|prd|visual

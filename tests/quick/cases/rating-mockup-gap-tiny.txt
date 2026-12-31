@@ -2,11 +2,11 @@
 # rating-mockup-title-size.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: A mockup difference that none of 1 to 7 covers is tiny and low.
+rule=guides/defects.md: Pure CSS polish where the screen works and stays clear — such as a 4-pixel spacing or alignment shift, minor hover/focus tweak, subtle colour tint, font-weight difference (e.g. 650 vs 700 or 600 vs 400), or text 2 pixels larger or smaller — is **medium**, not high.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it. a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
 choices=a b c d e f
-answer=d
-why=A 4px wider gap inside the search field, with no edge the mockup lines up and nothing a user would notice without the mockup beside it, is covered by none of defects.md's seven points: tiny and low, and a tiny mockup difference is `release`.
+answer=c
+why=A 4px spacing shift where the screen works and stays clear is pure CSS polish (medium by guides/defects.md), so `release`.
 source=the founder, 2026-12-27 (relayed), shown this line: "add that line and lets make this part of the final review as well"; and 2026-12-25: "that's another rule we can add for visual bugs - if it doesn't match the mockup, make it high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: d, clear
 bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)

@@ -49,7 +49,7 @@ Otherwise answer `yes`.
 The chance never changes this answer. It decides the rating and when.
 
 6. When should it be fixed?
-Pick `Severity` from `guides/defects.md` FIRST: only `critical` and `high` findings can be `now`. A `medium` or `low` finding is NEVER `now` (a `no` is `release`; a `yes` is `later` unless the `later` exception below says `release`). Never raise a rating to get something fixed.
+Pick `Severity` from `guides/defects.md` FIRST: only `critical` and `high` findings can be `now`. A `medium` or `low` finding is NEVER `now` (a `no` is `release`; a `yes` is `later` unless the `later` exception below says `release`). Never raise a rating to get something fixed. Findings not about users, below, and a cause a bug fix left behind keep their own `now`.
 - now: a critical or high `no` whose chance is normal. Also a critical or high `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare. A tiny MOCKUP difference is `release`.
 - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.
 - ask: a `founder`. The story waits for the answer.

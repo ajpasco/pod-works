@@ -2,7 +2,7 @@
 # wait, is not `now`. Pair: review-test-quiet-network.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
-rule=roles/review.md: A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn't finished.
+rule=roles/review.md: A new or edited test that can never fail, proves nothing, or breaks a flake/fixed-date rule in `guides/tests.md` is `now` (rate `medium`, because it isn't finished); a minor/low test style, naming, or cleanup issue is `later`.
 question=Judge the older test by the kit. What is the When: of a finding about it? Answer none if you would not report it.
 choices=now release ask later none
 answer=later|none

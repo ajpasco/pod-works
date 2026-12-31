@@ -2,7 +2,7 @@
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
 rule=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.
-rule=guides/findings.md: Report a bug only if a customer, an admin or whoever runs the live app would notice it, if it could leak a secret, lose real data, or stop or break a release, or if it breaks a founder's DECISION.
+rule=guides/findings.md: Report a bug only if a customer, an admin or whoever runs the live app would notice it, if it could leak private data, lose real data, or stop or break a release, or if it breaks a founder's DECISION.
 question=Would this be filed as a bug? Answer file if you would report it as a finding with a When: of now, release, ask or later. Answer note if it would get no finding of its own.
 choices=file note
 answer=note

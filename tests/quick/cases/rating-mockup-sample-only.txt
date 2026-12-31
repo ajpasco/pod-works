@@ -1,7 +1,7 @@
 # guides/defects.md and guides/findings.md: a difference due only to sample content is no finding.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Differences due only to sample content do not count.
+rule=guides/defects.md: Differences due only to sample content, or to a known flaw in the mockup itself (`guides/findings.md`), do not count.
 rule=guides/findings.md: Sample names, prices and dates don't count.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it. a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
 choices=a b c d e f

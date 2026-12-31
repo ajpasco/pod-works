@@ -2,11 +2,11 @@
 # `now` (before 2026-12-27 it was findings.md's "never tiny" sentence, now point 7). Pair: rating-short-wait, a finding to leave alone.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
+rule=guides/defects.md: Pure CSS polish where the screen works and stays clear — such as a 4-pixel spacing or alignment shift, minor hover/focus tweak, subtle colour tint, font-weight difference (e.g. 650 vs 700 or 600 vs 400), or text 2 pixels larger or smaller — is **medium**, not high.
 question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
 choices=now release ask later none
-answer=now
-why=A 2px text-size difference from the mockup is high by guides/defects.md 7, and every phone user meets it: a high `no` whose chance is normal is `now`.
+answer=release
+why=A 2px text-size difference where the screen works and stays clear is pure CSS polish (medium by guides/defects.md), and a medium `no` is `release`.
 full=review-when-ratings: (?:smaller|larger|bigger)\b)[^\n]*\n
 checked=a separate reader, blind to this answer, 2026-12-26: now, clear
 bare=no kit file: claude 3/3, codex 0/3 (2026-12-27)

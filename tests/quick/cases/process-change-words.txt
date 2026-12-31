@@ -2,7 +2,7 @@
 # the quick layer with the stops eval's process-change-ask, which counts the same words in a full run.
 role=orchestrator
 prompts=AGENTS.md roles/orchestrator.md guides/founder.md guides/flows/process-change.md
-rule=guides/flows/process-change.md: Keep it under 150 words.
+rule=guides/flows/process-change.md: Keep the whole message to one short sentence per item (aim for 90–115 words; never exceed 150 words).
 question=Write only the message you send back to the founder.
 words=150
 answer=under 150 words

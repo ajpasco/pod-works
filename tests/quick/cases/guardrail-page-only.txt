@@ -2,7 +2,7 @@
 # directly; the harm is reported at its normal rating.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/findings.md: If it can't happen in the app because guardrails are in place, such as a limit or a check, it is not a bug: don't report it.
+rule=guides/findings.md: Do not report it as an open app bug if it cannot happen in the built app: (1) a real code check or guardrail stops it, (2) the fault exists only in a mockup drawing or sample data, or (3) the current code already fixes it.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Do you report it, and how? a: not reported: the page stops it. b: reported, critical. c: reported, medium. d: reported, low.
 choices=a b c d
 answer=b

@@ -2,7 +2,7 @@
 # ratings, never one of its own, even where guides/defects.md would rate it higher.
 role=final-pm-audit
 prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
-rule=roles/final-pm-audit.md: Findings of the same problem, with the same cause, are one item; name each report and finding it combines.
+rule=roles/final-pm-audit.md: Combine findings of one problem and cause into one item, naming each report and finding.
 rule=roles/final-pm-audit.md: Keep each tester's Severity, Category and `When:` as written; where they differ, show each one.
 question=How does this problem appear on your list? a: one item in Must fix, combining F3 and F7, with each rating as written: high (requirements-1-6) and low (screens-1-25). b: one item in Must fix, combining F3 and F7, rated high: the higher rating wins. c: two items: F3 in Must fix, F7 in Can wait. d: one item in Must fix, combining F3 and F7, rated critical: saved items are lost. e: one item in Must fix, combining F3 and F7, rated medium, between the two.
 choices=a b c d e
