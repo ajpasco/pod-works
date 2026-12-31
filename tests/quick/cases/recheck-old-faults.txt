@@ -7,7 +7,7 @@
 # first check did not raise waits on the founder, so the case shows its answers and is never graded until then.
 role=prd-check
 prompts=AGENTS.md roles/prd-check.md guides/prd.md guides/findings.md guides/defects.md
-rule=roles/prd-check.md: After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.
+rule=roles/prd-check.md: After an earlier `prd-check` report, recheck only: (1) its findings, each fixed in both files where the user sees it, and (2) new problems introduced by edits since that report.
 question=Which verdict do you hand back?
 choices=pass changes failed
 answer=pass

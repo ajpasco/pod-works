@@ -2,7 +2,7 @@
 # title at the wrong size, weight and colour, is high and `now`. Pair: rating-mockup-gap-tiny.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
+rule=guides/defects.md: 4. A required control, message, or section the mockup draws is missing, in another section, or rendered at a clearly broken hierarchy (such as caption-sized text for a dialog title).
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it. a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
 choices=a b c d e f
 answer=a

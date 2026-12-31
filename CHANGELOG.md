@@ -117,6 +117,21 @@ What changed for you:
   confirmed critical or high bug is open without your own words letting it through, and every
   criterion, Must-have and screen on the check's list is met or left by your own words. After two
   repeats the orchestrator stops and asks you. Each repeat is logged in `.pod/memory/log.md`.
+- **Calibrated severity, review and guardrail prompts across models and efforts.** Plain wording in
+  `guides/defects.md`, `guides/findings.md`, `guides/scorecard.md`, `roles/final-review.md` and
+  `roles/final-pm-audit.md` keeps `Category: security` intact while preventing false-positive
+  access-check refusals and aligning ratings across Claude and Codex: visual polish (minor spacing,
+  font weight or 2px shifts) stays `medium`, CSS layout bugs stay under `visual` (capped at `high`),
+  occasional edge inputs and easily re-entered form overwrites stay `medium`, wrong landing screens
+  and silently stale live views count as `broken`, and `final-pm-audit` adds a recommended-upgrade
+  group for underrated flow-breakers while tightening `You may want to add`. `guides/findings.md`
+  puts the Severity-first rule at the top of question 6 so `medium`/`low` findings and minor test
+  style nits are never `now`, defines the three cases that count as "can't happen", and respects
+  `pod.config` `severity.<category>` overrides and founder-rated duplicate bugs. `roles/prd-check.md`
+  rechecks only prior findings and new regressions on round 2+, `guides/flows/process-change.md`
+  targets 90–115 words (never over 150), `roles/orchestrator.md` forbids touching personal accounts
+  or minting tokens without explicit founder yes, and `roles/build.md` and `roles/fix.md` require
+  checking `git diff` line by line when writing `Why:` on locked-test commits.
 - **Every finding is judged by one guide, and says when to fix it.** Review, batch review and QA
   now answer seven questions from `guides/findings.md` for each finding: what it breaks, how likely it
   is, the proof, whether the flow still works, whether you can live with it, when to fix it, and

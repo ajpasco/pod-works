@@ -3,7 +3,7 @@
 role=final-qa
 prompts=AGENTS.md roles/final-qa.md guides/findings.md guides/defects.md
 rule=roles/final-qa.md: Rate each difference by the numbered visual list in `guides/defects.md`.
-rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
+rule=guides/defects.md: 4. A required control, message, or section the mockup draws is missing, in another section, or rendered at a clearly broken hierarchy (such as caption-sized text for a dialog title).
 question=Which verdict does screen 4's row get, and how do you rate its one difference? a: `matches`, no finding. b: `differs`, low, release (tiny). c: `differs`, medium, release. d: `differs`, high, now. e: `differs`, high, release.
 choices=a b c d e
 answer=d

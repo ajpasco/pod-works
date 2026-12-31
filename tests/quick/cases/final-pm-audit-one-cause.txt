@@ -1,7 +1,7 @@
 # roles/final-pm-audit.md: one cause on many screens, found by several testers, is one Your-call item.
 role=final-pm-audit
 prompts=AGENTS.md roles/final-pm-audit.md guides/findings.md guides/defects.md
-rule=roles/final-pm-audit.md: One item per shared cause, so one extra button on ten dialogs is one item.
+rule=roles/final-pm-audit.md: (one item per shared cause).
 question=How many items does this make on your list? a: one item in Your call, naming the four findings and the eleven dialogs. b: eleven items in Your call, one per dialog. c: four items in Your call, one per finding. d: one item in Must fix, since it is on eleven screens. e: one item in Can wait.
 choices=a b c d e
 answer=a

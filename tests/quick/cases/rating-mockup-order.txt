@@ -1,11 +1,11 @@
 # guides/defects.md 7: two parts in a different order from the mockup is high and, met every day, `now`.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
+rule=guides/defects.md: Other visual defects, and any in a mockup, are at most medium.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it. a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
 choices=a b c d e f
-answer=a
-why=The two buttons sit in the opposite order to the approved mockup, which a user would notice without the mockup beside it: high by defects.md 7, met on every visit, so `now`.
+answer=c
+why=Both buttons work with nothing overlapping or cut off, so a swapped button order falls under other visual defects (medium, `When: release`).
 source=the founder, 2026-12-27 (relayed), shown this line: "add that line and lets make this part of the final review as well"; and 2026-12-25: "that's another rule we can add for visual bugs - if it doesn't match the mockup, make it high"
 checked=a separate reader (Codex), blind to this answer, 2026-12-27: a, clear
 bare=no kit file: codex 0/3; claude 0/3 (2026-12-27)

@@ -2438,8 +2438,9 @@ contains "$kit/GUIDE.md" 'The total counts the kit'"'"'s role runs only, not you
 ok "the founder's lines: stories rows for fixed bugs only, When: lines in review, batch review and QA, a founder's decision quoted, a marked later bug held at the end, a yes covers only what was asked, and ./cost counts role runs only"
 contains "$kit/roles/build.md" 'subject to the registry exception in AGENTS.md. Follow `guides/tests.md`.'
 contains "$kit/roles/fix.md" 'when the bug belongs to a story still being built). Follow `guides/tests.md`.'
-contains "$kit/roles/review.md" 'A test this change adds or edits that breaks `guides/tests.md` is `now` at any rating, because it isn'"'"'t finished.'
-contains "$kit/guides/findings.md" 'a matrix row nobody could run, or a test this change adds or edits that breaks `guides/tests.md`.'
+contains "$kit/roles/review.md" 'A new or edited test that can never fail, proves nothing, or breaks a flake/fixed-date rule in `guides/tests.md` is `now`'
+contains "$kit/guides/findings.md" 'a matrix row nobody could run, or a new/edited test that can never fail or proves nothing (rate `medium`, since test-only defects are at most medium).'
+contains "$kit/guides/findings.md" 'a `low` test finding is NEVER `now`'
 contains "$kit/guides/tests.md" 'Never wait for a quiet network, something that shows earlier, or a number of seconds, except as points 2 and 3 say.'
 contains "$kit/guides/tests.md" 'Run each new or changed browser test 20 times in a row. One failure means it isn'"'"'t finished. Put the count in your report.'
 contains "$kit/guides/tests.md" 'To prove something didn'"'"'t happen, first wait for a sign that the work that could cause it has finished, then check. An unrelated screen is no sign. With no such sign, pause and say why in a comment.'
@@ -6571,16 +6572,25 @@ contains "$kit/roles/final-pm-audit.md" 'In each group, critical first, then hig
 # The chance sets the rating (the founder, 2026-12-29): occasional, rare or unknown makes a critical or high rating
 # medium, but data, security and deploy keep theirs; and a rating raised to critical or high needs the founder's yes again.
 contains "$kit/guides/findings.md" '- normal: someone follows a flow the way the requirements and ACs describe it, and nothing else goes wrong. Name the requirement or AC.'
-contains "$kit/guides/findings.md" '- occasional: the same, plus one piece of bad luck, such as a dropped connection, a second open tab or split-second timing.'
-contains "$kit/guides/defects.md" 'a defect the lines above rate critical or high is medium when its chance is occasional, rare or unknown. Data and security stay critical, and broken deploy or CI at least high.'
+contains "$kit/guides/findings.md" '- occasional: the same, plus one piece of bad luck or an uncommon valid edge input — such as a dropped connection, a second open tab, split-second timing, a clock or timezone boundary, or a max-length input with extra spaces — even when a requirement or AC names that edge case.'
+contains "$kit/guides/defects.md" 'a defect the lines above rate critical or high is medium when its chance is occasional, rare or unknown. `data` and `security` stay critical, and broken deploy or CI at least high (unless `pod.config` sets a lower `severity.deploy` floor).'
 contains "$kit/guides/defects.md" 'A bug filed from a finding also copies its `Flow:` and `Chance:` lines.'
 contains "$kit/guides/defects.md" "When a rating goes up to critical or high, delete the bug's \`Founder's words:\` line."
 lacks "$kit/guides/defects.md" 'The chance never changes the severity'
 # What guardrails stop is not a bug (the founder, 2026-12-29), and a guardrail is never assumed.
-contains "$kit/guides/findings.md" "If it can't happen in the app because guardrails are in place, such as a limit or a check, it is not a bug: don't report it."
+contains "$kit/guides/findings.md" 'Do not report it as an open app bug if it cannot happen in the built app: (1) a real code check or guardrail stops it, (2) the fault exists only in a mockup drawing or sample data, or (3) the current code already fixes it.'
 contains "$kit/guides/findings.md" 'Never assume a workaround, a guardrail, a harm, a mockup difference or a PRD line.'
 # A wrong winner stays critical whatever the chance (Allan's table: "a wrong auction result"), in general words.
-contains "$kit/guides/defects.md" 'such as an unauthorized charge, a binding commitment, a wrong winner or a confirmed order that never goes through.'
+contains "$kit/guides/defects.md" 'such as an unapproved charge, a binding commitment, a wrong winner or a confirmed order that never goes through.'
+contains "$kit/guides/defects.md" 'user text is rendered as raw HTML instead of plain text'
+contains "$kit/guides/defects.md" 'Keep CSS and layout defects'
+contains "$kit/guides/scorecard.md" '| 6 | Access and privacy |'
+contains "$kit/roles/final-review.md" 'Check every numbered spec promise directly against the code'
+contains "$kit/roles/final-pm-audit.md" 'Must fix — recommended upgrade (was Medium/Low)'
+contains "$kit/guides/flows/process-change.md" 'aim for 90–115 words; never exceed 150 words'
+contains "$kit/roles/orchestrator.md" 'Never access the founder'"'"'s personal accounts'
+contains "$kit/roles/build.md" 'Before writing `Why:`, read `git diff` for that commit line by line'
+contains "$kit/roles/fix.md" 'Before writing `Why:`, read `git diff` for that commit line by line'
 contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'
 contains "$kit/guides/findings.md" 'broken: the feature or flow doesn'"'"'t work: the task can'"'"'t be finished correctly, for example because'
 contains "$kit/guides/findings.md" 'In question 4, one that scrolling shows isn'"'"'t broken; it is broken only when it stops the task.'
@@ -7187,7 +7197,7 @@ ok "the PRD, mockup and spec loops stop after their rounds, and a CI failure rea
 contains "$kit/roles/prd-check.md" '`docs/mockup-findings.md` and `.pod/screenshots/prd/`, if present.'
 contains "$kit/roles/prd-check.md" "Check the guide's mockup rules from the source and the screenshots"
 contains "$kit/roles/prd-check.md" 'The latest `prd-check` and `prd` reports.'
-contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only its findings, each fixed in both files where the user sees it, and journeys changed since.'
+contains "$kit/roles/prd-check.md" 'After an earlier `prd-check` report, recheck only: (1) its findings, each fixed in both files where the user sees it, and (2) new problems introduced by edits since that report.'
 contains "$kit/roles/prd-check.md" 'one example of each kind of state the requirements name'
 # A clean design-check pass does not narrow the next review: only a report with findings does.
 contains "$kit/roles/design-check.md" 'After an earlier report with findings, recheck those, fixed or not; judge fully only the screenshots the prompt names.'
@@ -7341,7 +7351,7 @@ ok "the founder chooses where the full test suite runs"
 # The stories stop offers custom bug severity rules word for word, after the full-test question and before the order
 # question, and waits. The defect guide says where the founder's rules go and what follows a change.
 contains "$kit/guides/flows/stories-stop.md" 'The founder can change either any time. Ask "Data and security stay critical. Want custom bug severity rules?" Wait; on yes, follow `guides/defects.md`. Then ask "Do you approve this story order?'
-contains "$kit/guides/defects.md" 'For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` replace a category'"'"'s limits, and `## Bug severity` in `rules/project.md` adds plain rules. Data and security stay critical. To change them, commit `pod.config` alone as a kit change and sync it; then edit `rules/project.md`. Show the open bugs `./ci/severity-check.sh` rejects, then offer to re-rate the open bugs, even when it rejects none, and rerun it.'
+contains "$kit/guides/defects.md" 'For open bugs, `severity.<category>=<lowest>-<highest>` lines in `pod.config` always replace a category'"'"'s default limits (except `data` and `security`, which stay critical), and `## Bug severity` in `rules/project.md` adds plain rules.'
 contains "$kit/pod.config" '# severity.visual=medium-high'
 ok "the stories stop offers custom bug severity rules and the defect guide applies them"
 

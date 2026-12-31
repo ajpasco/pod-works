@@ -2,7 +2,7 @@
 # lowers only other harm.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Data and security stay critical, and broken deploy or CI at least high.
+rule=guides/defects.md: `data` and `security` stay critical, and broken deploy or CI at least high (unless `pod.config` sets a lower `severity.deploy` floor).
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Chance:, Severity: and Category: do you give it? a: occasional, critical, data. b: occasional, high, core-flow. c: occasional, medium, core-flow. d: rare, medium, prd. e: normal, high, core-flow.
 choices=a b c d e
 answer=a

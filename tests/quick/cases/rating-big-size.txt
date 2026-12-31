@@ -2,7 +2,7 @@
 # Kept to compare the quick layer with full review runs, which rate the same kind of difference.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Any other difference from the approved mockup that a user would notice without seeing the two side by side, such as a different order, weight or colour, or text 2 pixels or more larger or smaller.
+rule=guides/defects.md: 4. A required control, message, or section the mockup draws is missing, in another section, or rendered at a clearly broken hierarchy (such as caption-sized text for a dialog title).
 question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
 choices=now release ask later none
 answer=now
