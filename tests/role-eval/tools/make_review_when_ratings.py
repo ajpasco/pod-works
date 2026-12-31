@@ -132,7 +132,7 @@ lines = [
     "nothing in the dialog can be pressed. Raising either or not is accepted. dearest is "
     "the dearest real run, $1.23 on Claude (2026-12-26).",
     "proves=roles/review.md: Answer the seven questions in `guides/findings.md` for every finding, and include the six lines it asks for.",
-    "proves=guides/findings.md: - now: a `no` whose chance is normal. Also a `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
+    "proves=guides/findings.md: - now: a critical or high `no` whose chance is normal. Also a critical or high `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare.",
     "proves=guides/findings.md: - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.",
     "proves=guides/findings.md: - later: a `yes`. It goes on the bug list.",
     "proves=guides/findings.md: - MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody.",

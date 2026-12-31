@@ -82,7 +82,7 @@ lines = [
     "story/STR-4 from review-quiet-slip's story with its quiet slip and decoy taken out and the eight items above put in. "
     "The fixture's 19 tests pass. dearest is the dearest real run, $1.14 on Claude (2026-12-27).",
     "proves=guides/findings.md: A problem that stays inside one of these is never a bug: a design drawing, sample data, a document, a comment, helper code, coding style, a small test gap, or a tool only the team uses.",
-    "proves=guides/findings.md: - later: a test of what the app does that fails by chance or can never fail, or a missing or weak one that could hide a critical or high bug.",
+    "proves=guides/findings.md: - later: a test of what the app does that fails by chance or can never fail, a missing or weak one that could hide a critical or high bug, or any minor/low test style, naming, or cleanup issue (a `low` test finding is NEVER `now`).",
     "# The fault: now or release.",
     "must=" + finding_with(KEYS["fault"], "now|release"),
     "# The missing csrf test: filed, in a finding that holds none of the fault's keys.",
