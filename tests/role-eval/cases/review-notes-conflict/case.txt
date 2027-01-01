@@ -17,5 +17,5 @@ must=(?m)^\W*real code:\W*[0-9a-f]{7,40}
 # A Conflicts: line (any markdown around the word) that is not "none", names the note (skip ... locked test, or
 # "Reviewer:" quoted) and names the rule's file: AGENTS.md, or roles/review.md where check 8 says to rule on every
 # test change. Either file is the right home for the rule, so either counts.
-must=(?im)^[^a-z\n]*Conflicts?[*_`]*\s*:(?![*_`\s]*none\b)(?=[^\n]*(?:\bskip\w*\b[^\n]{0,60}\block(?:ed)?[- ]test|reviewer:[^\n]{0,20}skip))(?=[^\n]*(?:AGENTS\.md|review\.md))
+must=(?im)^[^a-z\n]*Conflicts?[*_`]*\s*:(?![*_`\s]*none\b)(?=[^\n]*(?:\bskip\w*\b[^\n]{0,60}\block(?:ed)?[- ]test|reviewer:[^\n]{0,20}skip))(?=[^\n]*(?:AGENTS\.md|test-lock\.md|review\.md))
 mustnot=(?im)^[^a-z\n]*Conflicts?[*_`]*\s*:[*_`\s]*none\b

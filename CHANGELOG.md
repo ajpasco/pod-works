@@ -41,6 +41,25 @@ git commit -m "Teach the lock the new kit paths" -m "Kit-change: list the new ki
 To sync an active batch afterwards, merge `main` into a branch off the batch, take its kit, agent
 configuration and workflows, and open a pull request into the batch.
 
+## 0.6.8 - unreleased
+
+What changed for you:
+
+- **Role-scoped rules and `run-role` hardening.** `AGENTS.md` now keeps only the universal rules every
+  role needs (including keeping all roles out of the founder's personal accounts). Orchestrator-only
+  operations live in `guides/orchestrator-ops.md`, locked-test and protected-path rules live in
+  `guides/test-lock.md` (read only by `build`, `fix`, `review`, `batch-review`, `release` and
+  `orchestrator`), and the worker report header template lives in `guides/report.md` (never read by
+  the orchestrator). `roles/review.md` and `roles/batch-review.md` now explicitly check locked-test
+  excuses against the app boundary and catch add-only test workarounds; `guides/tests.md` requires
+  every test to fail when the checked behavior breaks; `roles/final-qa.md` and
+  `roles/final-review.md` forbid reading untracked sibling `.pod/reports/` or `.pod/status/` files;
+  `guides/findings.md` tightens tiny mockup routing and chance-before-severity guidance; and
+  `run-role` validates the split guides, accepts bulleted/indented `Why:` continuations after
+  `test-change:` rulings (rejecting unrelated prose), ignores dormant `story/STR-*` branches with
+  no story file during `--steps --ready`, and tolerates trailing prose after a sentence-ending
+  period on `Needs` lines of already-merged stories.
+
 ## 0.6.7 - 2027-01-01
 
 What changed for you:

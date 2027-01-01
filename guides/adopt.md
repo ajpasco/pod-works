@@ -1,6 +1,6 @@
 # Adopting an existing app
 
-Adoption learns what the app does, shows where the code does it, then makes the first change safely. It changes no product behavior. The orchestrator asks and reads reports; `survey` and `survey-check` read the code, `stories` writes Story 0. Save the founder's answer under `## Founder's words` with paths to any specifications offered, as the welcome does.
+Adoption learns what the app does, shows where the code does it, then makes the first change safely. It changes no product behavior. The orchestrator asks and reads reports; `survey` and `survey-check` read the code, `stories` writes Story 0. Save the founder's answer and offered spec paths under `## Founder's words`, like welcome.
 
 ## Rules in place
 
@@ -48,7 +48,7 @@ Nothing is rated or filed before the founder confirms the documents. On a correc
 
 ## Branches
 
-The default branch is `branch.main` in `pod.config`: `run-role`, the test lock, `--findings`, `pre-push` and `pod-lock.yml` use it. Nothing targets the team's release branch; with `branch.release=<name>` in `pod.config`, `pre-push` refuses every push to it. Say which CI judges which pull requests. Show any conflict with the team's branch rules before the first push: the founder adopts with the kit's branches or stops.
+The default branch is `branch.main` in `pod.config`: `run-role`, the test lock, `--findings`, `pre-push` and `pod-lock.yml` use it. Nothing targets the team's release branch; with `branch.release=<name>` in `pod.config`, `pre-push` refuses every push to it. Say which CI judges which pull requests. Show any conflict with the team's branch rules before the first push: the founder adopts with the kit's branches or stops. Kit branches: `story/STR-<n>`, `batch/<name>`.
 
 ## Before Story 0
 

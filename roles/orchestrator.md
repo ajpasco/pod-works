@@ -1,6 +1,6 @@
 # Role: orchestrator
 
-Read `guides/founder.md`. Write no role report. Before a flow, read its card in `guides/flows/`; never work a flow from memory.
+Read `guides/founder.md`, `guides/orchestrator-ops.md` and `guides/test-lock.md`. Write no role report. Before a flow, read its card in `guides/flows/`; never work a flow from memory.
 
 ## Flow map
 
@@ -26,7 +26,3 @@ Act on each verdict; commit the report. File every `release` and `later` finding
 After each step, rewrite `.pod/memory/now.md` whole, never patching lines (untracked, at most 25 lines and 250 words) in the founder's checkout. A fresh session reads it first, then its card, then runs `./run-role --wait`. Without it, recover standing answers, pace and pending settings from an old `.pod/handoff.md`. Use project status and recorded approvals to choose the flow. Open with status and next; end with any need.
 
 Include `Flow:` with the card name and nothing else, `Next:`, open questions and standing answers. Save questions before pausing and answers when given. Append one dated line per finished step to `.pod/memory/log.md` with decisions and put-off answers in the founder's words.
-
-## Never
-
-- Never access the founder's personal accounts, browser sessions or connected apps, or mint tokens, without explicit founder yes; ask them to share sign-in links.

@@ -1605,7 +1605,7 @@ git update-ref refs/remotes/origin/main HEAD
 git switch -qC story/STR-1 batch/planned
 git merge -q --no-ff --no-edit main-heading >/dev/null
 check_kit 0 batch/planned story/STR-1 batch/planned
-contains "$kit/AGENTS.md" 'Batch pull requests also protect `.github/workflows/`, `rules/project.md` and agent configuration'
+contains "$kit/guides/test-lock.md" 'Batch pull requests also protect `.github/workflows/`, `rules/project.md` and agent configuration'
 contains "$kit/roles/review.md" 'So are changes to rule files, other kit files,'
 contains "$kit/roles/batch-review.md" 'Changes to kit files, rule files, agent configuration'
 ok "stories cannot edit, delete, rename, link or roll back rules/project.md, may change other rule files, which review flags for the founder, and may sync it from main"
@@ -2011,7 +2011,7 @@ contains "$kit/guides/flows/complete.md" 'not when they say "start it"'
 lacks "$kit/guides/flows/batch-stop.md" 'Saved. Type /clear'
 contains "$kit/guides/flows/batch-stop.md" 'After you merge, open a new session here and type: start pod-works.'
 contains "$kit/guides/flows/prd-stop.md" 'then draw the full mockup: the pick does not end the stop.'
-contains "$kit/AGENTS.md" 'A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.'
+contains "$kit/guides/orchestrator-ops.md" 'A card'"'"'s `Handoff:` line ends the orchestrator'"'"'s turn.'
 ok "run-role refuses a provider placed first on PATH from a temporary or project directory unless pod.config names it"
 
 for role in spec spec-check; do
@@ -2427,16 +2427,16 @@ ok "phone apps: QA, build and spec point at the mobile guide, the tier stop skip
 # for a marked bug filed as later, a yes covering only what was asked, and the ./cost total counting role runs only.
 contains "$kit/roles/stories.md" 'and each `## Acceptance` bullet of a bug this build fixes, its own row'
 lacks "$kit/roles/stories.md" 'each open bug'"'"'s `## Acceptance` bullet'
-contains "$kit/AGENTS.md" 'it gives every finding, those already fixed and the'
-contains "$kit/AGENTS.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
-contains "$kit/AGENTS.md" 'Also in `final-qa` and `final-review`.'
+contains "$kit/guides/report.md" 'it gives every finding, those already fixed and the'
+contains "$kit/guides/report.md" 'others. In `review`, `batch-review` and `qa`, each has its `When:`.'
+contains "$kit/guides/report.md" 'Also in `final-qa` and `final-review`.'
 contains "$kit/guides/findings.md" 'Quote the PRD line, story, mockup section or founder'"'"'s decision, or say what worked before.'
 contains "$kit/guides/flows/complete.md" 'Mark each the `later` exception in `guides/findings.md` covers; give each marked one `When: release` on `main`.'
 contains "$kit/guides/founder.md" 'Ask one question at a time. A yes covers only what the question asked, never something added afterwards or mentioned beside it.'
 contains "$kit/guides/founder.md" 'At every stop show the `./cost` total, including story worktrees with extra reports, and say it counts role runs only, not this chat. Say if unavailable.'
 contains "$kit/GUIDE.md" 'The total counts the kit'"'"'s role runs only, not your chat with the orchestrator.'
 ok "the founder's lines: stories rows for fixed bugs only, When: lines in review, batch review and QA, a founder's decision quoted, a marked later bug held at the end, a yes covers only what was asked, and ./cost counts role runs only"
-contains "$kit/roles/build.md" 'subject to the registry exception in AGENTS.md. Follow `guides/tests.md`.'
+contains "$kit/roles/build.md" 'subject to the registry exception in `guides/test-lock.md`. Follow `guides/tests.md`.'
 contains "$kit/roles/fix.md" 'when the bug belongs to a story still being built). Follow `guides/tests.md`.'
 contains "$kit/roles/review.md" 'A new or edited test that can never fail, proves nothing, or breaks a flake/fixed-date rule in `guides/tests.md` is `now`'
 contains "$kit/guides/findings.md" 'a matrix row nobody could run, or a new/edited test that can never fail or proves nothing (rate `medium`, since test-only defects are at most medium).'
@@ -2983,7 +2983,7 @@ bare=$(git rev-parse HEAD)
 run_role 1 review --base review-base --provider claude
 diff_path=${report_path%.md}.diff
 contains "$diff_path" '## Test changes: rule on each one ("'
-contains "$diff_path" '/policy/AGENTS.md", Rules for all work)'
+contains "$diff_path" '/policy/guides/test-lock.md", Locked tests)'
 lacks "$diff_path" '(AGENTS.md, Test changes)'
 contains "$diff_path" "MISSING: no Why: line. Rule this change invalid."
 contains "$diff_path" "MISSING: no To pass as written: line. Rule this change invalid."
@@ -3046,8 +3046,26 @@ contains "${report_path%.md}.diff" "2 TEST CHANGES: write one test-change: line 
 equal "$(grep -c "TEST CHANGES:" "${report_path%.md}.diff")" 1
 exact "$report_path" "verdict: pass"
 lacks "$report_path" "run-role:"
-contains "$kit/AGENTS.md" 'A change to a locked test gets its own commit, with no app code in it.'
-ok "an invalid test-change ruling wins in either order, a commit with two test changes is marked in the review's diff, and AGENTS.md keeps such changes apart from app code"
+contains "$kit/guides/test-lock.md" 'A change to a locked test gets its own commit, with no app code in it.'
+ok "an invalid test-change ruling wins in either order, a commit with two test changes is marked in the review's diff, and guides/test-lock.md keeps such changes apart from app code"
+
+# Multi-line - Why: bullets (even after one blank line) count, while unrelated prose or a too-short Why: label fails.
+FAKE_EXTRA=$(printf "test-change: %s valid.\n\n- Why: The original assertion checked the wrong output line\ntest-change: %s valid. the second change only adds a brand new test\ntest-change: %s valid. the first change reads the right line now" "${justified:0:9}" "${bare:0:7}" "${double:0:7}")
+FAKE_VERDICT=pass
+run_role 0 review --base review-base --provider claude
+exact "$report_path" "verdict: pass"
+lacks "$report_path" "run-role:"
+FAKE_EXTRA=$(printf "test-change: %s valid.\nConflicts: none\nI found no other concerns in this diff.\ntest-change: %s valid. the second change only adds a brand new test\ntest-change: %s valid. the first change reads the right line now" "${justified:0:9}" "${bare:0:7}" "${double:0:7}")
+FAKE_VERDICT=pass
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no why for the $(git rev-parse --short "$justified") ruling"
+FAKE_EXTRA=$(printf "test-change: %s valid.\n- Why: only four words here\ntest-change: %s valid. the second change only adds a brand new test\ntest-change: %s valid. the first change reads the right line now" "${justified:0:9}" "${bare:0:7}" "${double:0:7}")
+FAKE_VERDICT=pass
+run_role 1 review --base review-base --provider claude
+exact "$report_path" "verdict: failed"
+exact "$report_path" "run-role: no why for the $(git rev-parse --short "$justified") ruling"
+ok "run-role accepts bulleted/indented Why: continuations after a test-change ruling while rejecting unrelated prose or short labels"
 FAKE_EXTRA=""
 FAKE_VERDICT=pass
 git -C "$batch_root" commit -qm "Record a batch test change" -m "Test-change: S-3 a test change review already ruled on" --allow-empty
@@ -3222,7 +3240,7 @@ exact "$report_path" "run-role: provider exit 1, so the verdict is failed"
 FAKE_MODE=file FAKE_VERDICT=changes FAKE_EXIT=1 run_role 1 qa --provider codex
 exact "$report_path" "verdict: changes"
 lacks "$report_path" "run-role:"
-# Each role hands back one of its own verdicts (AGENTS.md); another one is failed.
+# Each role hands back one of its own verdicts (guides/report.md); another one is failed.
 FAKE_MODE=file FAKE_VERDICT=pass run_role 1 build --provider claude
 exact "$report_path" "verdict: failed"
 exact "$report_path" 'run-role: "pass" is not a build verdict (done, blocked or failed), so the verdict is failed'
@@ -4732,6 +4750,16 @@ ready_is STR-2 "STR-5 (step 4)"
 git branch story/STR-5
 story_merge 2 "Merge pull request #3 from founder/story/STR-2"
 ready_is STR-5 "STR-3 (step 3)"
+# A dormant story branch with no story file does not steal a --ready slot, and a merged story's Needs line may carry trailing prose (both with and without --ready), while malformed suffixes still fail.
+git branch story/STR-99
+ready_is STR-5 "STR-3 (step 3)"
+git branch -qD story/STR-99
+story 1 "Contacts" 'app/contacts/*' "Needs none. Merged earlier with extra notes."
+expect 0 "$kit/run-role" --steps 2
+ready_is STR-5 "STR-3 (step 3)"
+story 1 "Contacts" 'app/contacts/*' "Needs none.invalid"
+expect 1 "$kit/run-role" --steps 2
+story 1 "Contacts" 'app/contacts/*' "Needs none."
 ok "--ready in the batch worktree starts Story 0 alone, then each story whose needs have merged, up to N running, holding one that may touch a running story's file, in the plan's order, with its step"
 
 # Each story's own ports and test database: every role and --tests run for an ID ending in -<n> gets
@@ -6517,7 +6545,7 @@ for card in "${cards[@]}"; do
     (( $(wc -w <"$card") <= 500 )) || fail "$card exceeds 500 words"
     (( $(wc -w <"$card") <= 330 )) || printf 'warning: %s has over the 330-word guide\n' "${card##*/}" >&2
 done
-standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" | wc -w)
+standing_words=$(cat "$kit/AGENTS.md" "$kit/CLAUDE.md" "$kit/roles/orchestrator.md" "$kit/guides/founder.md" "$kit/guides/orchestrator-ops.md" "$kit/guides/test-lock.md" | wc -w)
 (( standing_words <= 2000 )) || fail "orchestrator has $standing_words standing words, over 2000"
 kit_words=$(
     {
@@ -6588,7 +6616,11 @@ contains "$kit/guides/scorecard.md" '| 6 | Access and privacy |'
 contains "$kit/roles/final-review.md" 'Check every numbered spec promise directly against the code'
 contains "$kit/roles/final-pm-audit.md" 'Must fix — recommended upgrade (was Medium/Low)'
 contains "$kit/guides/flows/process-change.md" 'aim for 90–115 words; never exceed 150 words'
-contains "$kit/roles/orchestrator.md" 'Never access the founder'"'"'s personal accounts'
+contains "$kit/AGENTS.md" 'Never access the founder'"'"'s personal accounts'
+contains "$kit/guides/tests.md" 'Every test must fail if the behavior it checks is broken.'
+contains "$kit/roles/final-qa.md" 'Read untracked or sibling `.pod/reports/` or `.pod/status/` files from other runs.'
+contains "$kit/roles/final-review.md" 'Read untracked or sibling `.pod/reports/` or `.pod/status/` files from other runs.'
+contains "$kit/guides/adopt.md" 'Kit branches: `story/STR-<n>`, `batch/<name>`.'
 contains "$kit/roles/build.md" 'Before writing `Why:`, read `git diff` for that commit line by line'
 contains "$kit/roles/fix.md" 'Before writing `Why:`, read `git diff` for that commit line by line'
 contains "$kit/roles/final-pm-audit.md" 'A UI issue, PRD miss or broken decision that breaks a flow or harms someone is Must fix.'
@@ -6722,7 +6754,7 @@ fi
 contains "$kit/roles/prd.md" '`JRN-<n>`'
 contains "$kit/roles/prd.md" '`REQ-<n>`'
 contains "$kit/AGENTS.md" '`stories/STR-<n>.md`'
-contains "$kit/AGENTS.md" '`Tests: BUG-<n>`'
+contains "$kit/guides/test-lock.md" '`Tests: BUG-<n>`'
 contains "$kit/AGENTS.md" 'Older `S-`, `B-`, `R-` and `J-` ids stay as written.'
 ok "kit text names new work STR-, BUG-, REQ- and JRN- and says older ids stay"
 
@@ -6957,7 +6989,7 @@ contains "$kit/guides/flows/tier-stop.md" "Start after PRD approval in words."
 contains "$kit/roles/orchestrator.md" "prd-stop"
 lacks "$kit/roles/orchestrator.md" '`prd` once'
 lacks "$kit/roles/prd-check.md" "You do not run again"
-contains "$kit/AGENTS.md" "Approve the PRD and mockup"
+contains "$kit/guides/orchestrator-ops.md" "Approve the PRD and mockup"
 contains "$kit/README.md" "approve the PRD and mockup"
 ok "the PRD stop shows the mockup and loops until the founder approves both"
 contains "$kit/roles/prd.md" '`docs/mockup.html`, if it exists'
@@ -7221,7 +7253,7 @@ ok "the PRD loop renders before the check, fixes both files, rechecks earlier fi
 contains "$kit/guides/flows/prd-stop.md" 'Run `./design-brief` only for a design search, with a quoted two- to five-word query'
 contains "$kit/roles/prd-check.md" 'Check contrast, alt text, keyboard focus, accessible names, 44px touch targets'
 contains "$kit/roles/prd-check.md" 'With a brief or design files, also check'
-contains "$kit/AGENTS.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`; review, batch review and final review also get the approved `docs/spec.md`.'
+contains "$kit/guides/orchestrator-ops.md" 'Story roles use trusted stories, rules, PRD, mockup and `docs/design/`; review, batch review and final review also get the approved `docs/spec.md`.'
 ok "only a design search runs the design brief, and accessibility is checked with or without one"
 
 lacks "$kit/guides/founder.md" 'Nothing needed from you'
@@ -7343,7 +7375,7 @@ contains "$kit/guides/spec.md" 'It reads that line each time it runs'
 contains "$kit/roles/batch-review.md" 'the `Full tests on:` line in `docs/spec.md` are `ask` findings'
 lacks "$kit/guides/spec.md" 'end-to-end tests in CI'
 contains "$kit/guides/founder.md" "a new repository's private-or-public answer is that yes"
-contains "$kit/AGENTS.md" 'Push to `main` or `release` only to create them.'
+contains "$kit/guides/test-lock.md" 'Push to `main` or `release` only to create them.'
 contains "$kit/guides/mobile.md" 'With `Full tests on: this computer` in `docs/spec.md`, skip the'
 contains "$kit/GUIDE.md" 'Then it asks where the full test suite should run'
 ok "the founder chooses where the full test suite runs"

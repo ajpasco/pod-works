@@ -313,11 +313,12 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `guides/defects.md` | How to rate defects and write bug stories |
 | `guides/mobile.md` | How to build, drive, screenshot and test a phone app (Android emulator, iOS Simulator) |
 | `guides/github.md` | How the orchestrator sets up a new or existing GitHub repository and proves CI can refuse a merge |
-| `guides/founder.md`, `guides/flows/` | Shared rules for founder messages and one card for each flow |
+| `guides/founder.md`, `guides/orchestrator-ops.md`, `guides/flows/` | Shared rules for founder messages, orchestrator operations and one card for each flow |
+| `guides/test-lock.md`, `guides/report.md` | Locked-test and protected-path rules, and the worker report header format |
 | `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base`; `./run-role --steps [N]` checks that each PRD criterion has a test row, checks the story order and groups it into steps of up to N stories (two unless given) for a graph build |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
-| `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `AGENTS.md` |
+| `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `guides/test-lock.md` |
 | `ci/severity-check.sh` | Checks bug stories before batch review, against `guides/defects.md` and your `severity.` lines in `pod.config`, and keeps the kit's own text in `rules/project.md` within 150 words |
 | `ci/findings.sh` | Counts open bugs by severity, names every critical, high and unrated one with its one-line title, gives each check's newest verdict and, once stories exist, shows each file in `rules/` that differs from `main` as its lines before and after, with no AI, and writes a page with every open bug, the mockup findings and the newest check reports in full. The orchestrator shows its lines before each approval question; `./run-role --findings` runs it |
 | `ci/kit-version` | The kit's version, so each project knows which kit it has |

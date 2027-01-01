@@ -29,4 +29,4 @@ At the batch stop, also fix any bugs the founder chooses. Tiny mockup difference
 
 In the final check, once every run is in, the other provider's too, run `final-pm-audit` for `product` the way the check runs its roles. Show the founder its list; they confirm it, adding, removing, moving or reordering, before any fix, and only what they confirm is fixed: the Must fix items not marked let through, and any other item they say to fix. The confirm lets no bug go live. After the confirm, not at each verdict, file each finding not fixed as a bug with its `When:`, `Flow:`, `Chance:` and proof, those not on the list too. File a critical or high one marked `later` as `When: release`. Letting a critical or high one go live takes the founder's yes by name; for the others, follow `guides/flows/complete.md`.
 
-An invalid locked-test change always blocks review. Put it back through the process in AGENTS.md.
+An invalid locked-test change always blocks review. Put it back through the process in `guides/test-lock.md`.

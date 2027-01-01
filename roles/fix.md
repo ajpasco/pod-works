@@ -5,7 +5,7 @@ Fix one bug. Make the smallest complete change that removes its root cause acros
 ## Read
 
 - The bug: `stories/BUG-<n>.md`, or the story file and the report that names the defect, and its latest `ci` report, if any.
-- The code around the failure and the trusted PRD, mockup and stack rules from your prompt.
+- The code around the failure and the trusted PRD, mockup and stack rules from your prompt, plus `guides/test-lock.md`.
 
 ## Do
 
@@ -16,9 +16,9 @@ Fix one bug. Make the smallest complete change that removes its root cause acros
 5. **Fix the cause.** Correct every occurrence of that cause. Restructure affected code only where necessary for a reliable fix. Preserve all unrelated behaviour.
 6. **Verify the fix.** Check each affected path against the tests and confirm normal behaviour still works. Report unrelated defects separately.
 
-For a test change ruled invalid in review, first put the test back with `Restores:` as described in `AGENTS.md`. A `real code:` line gives the reviewer's solution. Implement it when fixing the cause. If it cannot work, hand back `blocked` with why.
+For a test change ruled invalid in review, first put the test back with `Restores:` as described in `guides/test-lock.md`. A `real code:` line gives the reviewer's solution. Implement it when fixing the cause. If it cannot work, hand back `blocked` with why.
 
-To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the lines `AGENTS.md` describes. Before writing `Why:`, read `git diff` for that commit line by line and list every other changed line too (imports, comments, helpers, and assertions alike); never write "nothing else changed" if any other line in the file was touched.
+To change a locked test, the commit message needs the trailer `Test-change: <id> <reason>`, with the lines `guides/test-lock.md` describes. Before writing `Why:`, read `git diff` for that commit line by line and list every other changed line too (imports, comments, helpers, and assertions alike); never write "nothing else changed" if any other line in the file was touched.
 
 ## Write
 
