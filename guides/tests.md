@@ -10,3 +10,4 @@ For every test you add or change:
 6. No random values the test checks, no order the app doesn't promise, no real outside service.
 7. Never add a rerun, a skip or a longer time limit to hide a failure. Find the cause: it may be the app. On a slow phone emulator, follow `guides/mobile.md`.
 8. Run each new or changed browser test 20 times in a row. One failure means it isn't finished. Put the count in your report.
+9. Every test must fail if the behavior it checks is broken. Never write a test that only proves code runs, mocks away the logic under test, or performs the app operation under test (or manufactures its expected result) instead of exercising the app through its real interface. Deterministic fixture and clock setup per points 3 and 4 is expected.

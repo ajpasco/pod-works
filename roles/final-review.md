@@ -37,3 +37,4 @@ The commit. First every `broken` and `partly` promise and decision, worst first.
 ## Never
 
 - Judge on taste. If no document promises it, it is not on the card.
+- Read untracked or sibling `.pod/reports/` or `.pod/status/` files from other runs.

@@ -260,15 +260,17 @@ if [[ ${1:-} == --steps ]]; then
     done
     if [[ -n $unread ]]; then printf "%s%s\n" "$unread" "$order_wrong"; exit 1; fi
     ((${#story_files[@]})) || die "no stories/STR-<n>.md in this worktree"
+    head_merged=$(set -o pipefail; git log --merges --format=%s HEAD 2>/dev/null | LC_ALL=C awk '{
+        while (match($0, /story\/STR-[0-9]+/)) { printf "STR-%d ", substr($0, RSTART + 10, RLENGTH - 10); $0 = substr($0, RSTART + RLENGTH) } }') ||
+        head_merged=""
     merged="" running=""
     if ((ready)); then
         [[ $(git symbolic-ref -q --short HEAD) == batch/* ]] || die "run --ready in the batch worktree"
-        merged=$(set -o pipefail; git log --merges --format=%s HEAD | LC_ALL=C awk '{
-            while (match($0, /story\/STR-[0-9]+/)) { printf "%s ", substr($0, RSTART + 6, RLENGTH - 6); $0 = substr($0, RSTART + RLENGTH) } }') ||
-            die "cannot read the merges in this batch"
+        merged=$head_merged
         running=$(set -o pipefail; git for-each-ref --format='%(refname)' refs/heads/story/ |
             sed -n 's#^refs/heads/story/\(STR-[0-9][0-9]*\)$#\1#p' | tr '\n' ' ') || die "cannot list the story branches"
     fi
+    built=""
     if [[ -e docs/prd.md || -L docs/prd.md ]]; then
         if [[ -L docs/prd.md || ! -f docs/prd.md ]]; then
             printf "run-role: docs/prd.md is a link or not a regular file: keep the PRD in this worktree\n"; exit 1
@@ -356,7 +358,7 @@ if [[ ${1:-} == --steps ]]; then
         [[ -z $report ]] || printf "%s\n" "$report"
         ((!refused)) || exit 1
     fi
-    LC_ALL=C awk -v width="$at_once" -v rolling="$ready" -v merged="$merged" -v running="$running" '
+    LC_ALL=C awk -v width="$at_once" -v rolling="$ready" -v merged="$merged" -v built=" $built $head_merged " -v running="$running" '
         function err(text) { errors = errors "run-role: " text "\n" }
         function glob(p) { return p ~ /[*?[{]/ }
         function lit(p,    i) { i = match(p, /[*?[{]/); return i ? substr(p, 1, i - 1) : p }
@@ -401,7 +403,9 @@ if [[ ${1:-} == --steps ]]; then
             line = $0; sub(/^[ \t]*([-*][ \t]+)?/, "", line); sub(/[ \t]+$/, "", line)
             if (line !~ /^Needs /) next
             decl[id]++; raw[id] = line
-            rest = substr(line, 7); sub(/\.$/, "", rest)
+            rest = substr(line, 7)
+            if (index(built, " " id " ") > 0) sub(/\.[ \t]+.*|\.[ \t]*$/, "", rest)
+            else sub(/\.$/, "", rest)
             needs[id] = ""
             if (rest == "none") next
             gsub(/,/, " ", rest); gsub(/ and /, " ", rest)
@@ -537,10 +541,9 @@ if [[ ${1:-} == --steps ]]; then
             k = split(merged, w, " ")
             for (j = 1; j <= k; j++) done[w[j]] = 1
             k = split(running, w, " "); busy = 0
-            for (j = 1; j <= k; j++) if (!done[w[j]] && !(w[j] in run)) { run[w[j]] = 1; busy++ }
+            for (j = 1; j <= k; j++) if (!done[w[j]] && (w[j] in known) && !(w[j] in run)) { run[w[j]] = 1; busy++ }
             list = ""
             for (i = 1; i <= n; i++) if (ids[i] in run) list = list ", " ids[i]
-            for (r in run) if (!(r in known)) list = list ", " r
             print "Running: " (list == "" ? "none" : substr(list, 3))
             list = ""
             for (s = 1; s <= top; s++) for (j = 1; j <= size[s]; j++) {
@@ -550,7 +553,7 @@ if [[ ${1:-} == --steps ]]; then
                 fits = 1
                 k = split(needs[id], w, " ")
                 for (m = 1; m <= k; m++) if (!done[w[m]]) fits = 0
-                for (r in run) if ((r in known) && clash(id, r)) fits = 0
+                for (r in run) if (clash(id, r)) fits = 0
                 if (fits) { run[id] = 1; busy++; list = list ", " id " (step " s ")" }
             }
             print "Start now: " (list == "" ? "none" : substr(list, 3))
@@ -1113,9 +1116,13 @@ if [[ -f $policy/guides/kit-rules.md ]]; then
             on && match($0, /^- `[^`]+`/) { print "spec\t" substr($0, 4, RLENGTH - 4) }'
     })
 fi
-for file in "$kit_rules" "roles/$role.md" pod.config; do
+for file in "$kit_rules" "roles/$role.md" "guides/report.md" pod.config; do
     [[ -f $policy/$file && -r $policy/$file ]] || die "missing or unreadable $file in $policy_ref"
 done
+case $role in
+    build|fix|review|batch-review|release)
+        [[ -f $policy/guides/test-lock.md && -r $policy/guides/test-lock.md ]] || die "missing or unreadable guides/test-lock.md in $policy_ref" ;;
+esac
 [[ -d $policy/guides ]] || die "missing guides in $policy_ref"
 mkdir -p "$policy/rules" "$policy/stories"
 
@@ -1617,7 +1624,7 @@ if ((reviewing)); then
             printf "## Check script changes\n\nReport each as an \`ask\` finding.\n%s\n\n" "$check_changes"
         fi
         if ((${#changes[@]})); then
-            printf '## Test changes: rule on each one ("%s/%s", Rules for all work)\n\n' "$prompt_policy" "$kit_rules"
+            printf '## Test changes: rule on each one ("%s/guides/test-lock.md", Locked tests)\n\n' "$prompt_policy"
             for commit in "${changes[@]}"; do
                 message=$(git log -1 --format=%B "$commit")
                 git log -1 --format="### %h %s%n%b" "$commit"
@@ -1651,7 +1658,7 @@ if ((reviewing)); then
     mv "$scratch/diff" "$diff_path"
     prompt="$prompt The change to review is in \"$prompt_project/$diff_path\"."
 fi
-prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \"$prompt_policy/$kit_rules\" gives."
+prompt="$prompt Write your report to \"$prompt_project/$report\" in the format \"$prompt_policy/guides/report.md\" gives."
 if [[ $sandbox == read ]]; then
     prompt="$prompt This role is read-only: return the complete report as plain text in your final response, without code fences. The launcher will save it to that path."
 fi
@@ -2101,7 +2108,7 @@ fi
         printf "verdict: failed\ncommits:\ntests:\nscreenshots:\n---\nNo report written (provider exit %s).\n" "$code"
     fi
 } >"$scratch/report"
-# Each role hands back one of its own verdicts (AGENTS.md, Report file), read by its first word.
+# Each role hands back one of its own verdicts (guides/report.md), read by its first word.
 case $role in
     build|fix|prd|spec|stories|survey|release) verdicts="done blocked failed" shown="done, blocked or failed" ;;
     prd-check|spec-check|survey-check|review|batch-review|final-review) verdicts="pass changes failed" shown="pass, changes or failed" ;;
@@ -2127,26 +2134,61 @@ elif [[ $code != 0 ]]; then
 fi
 # A review must rule on every Test-change commit, with a reason on each ruling; any invalid ruling wins:
 #   test-change: <hash> valid|invalid <why, five words or more>
+#   (or an immediately following bulleted/indented continuation line, such as "- Why: ...")
 #   real code: <hash> <the code that passes the test as written>   (every invalid ruling)
 if [[ $role == review ]] && ((${#changes[@]})); then
     problems=() invalid=0
     for commit in "${changes[@]}"; do
         short=$(git rev-parse --short "$commit")
-        read -r ruling why_words code_words < <(awk -v full="$commit" '
+        read -r ruling why_words code_words < <(LC_ALL=C awk -v full="$commit" '
             function ours(h) { return h ~ /^[0-9a-f]+$/ && length(h) >= 7 && index(full, h) == 1 }
-            { gsub(/\r/, ""); sub(/^[[:blank:]]*([-*][[:blank:]]+)?`?/, ""); sub(/`?[[:blank:]]*$/, "") }
-            sub(/^test-change:[[:blank:]]*/, "") {
-                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
+            function flush_why() {
+                if (!in_tc) return
+                if (!seen_why || cur_why < min_why) min_why = cur_why
+                seen_why = 1; in_tc = 0; blank_ok = 0
+            }
+            {
+                raw = $0; gsub(/\r/, "", raw)
+                indented = (raw ~ /^[[:blank:]]+[^[:blank:]]/)
+                bulleted = (raw ~ /^[[:blank:]]*[-*][[:blank:]]+[^[:blank:]]/)
+                line = raw; sub(/^[[:blank:]]*([-*][[:blank:]]+)?/, "", line)
+                gsub(/[*_`]/, "", line); sub(/^[[:blank:]]+/, "", line); sub(/[[:blank:]]+$/, "", line)
+            }
+            line ~ /^test-change:[[:blank:]]*/ {
+                flush_why()
+                s = line; sub(/^test-change:[[:blank:]]*/, "", s)
+                n = split(s, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[2])
                 if (ours(f[1]) && f[2] ~ /^(valid|invalid)$/) {
                     if (ruling != "invalid") ruling = f[2]
-                    if (!rulings++ || n - 2 < why) why = n - 2
+                    cur_why = (n > 2 ? n - 2 : 0)
+                    in_tc = 1; blank_ok = 1
                 }
+                next
             }
-            sub(/^real code:[[:blank:]]*/, "") {
-                n = split($0, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
+            line ~ /^real code:[[:blank:]]*/ {
+                flush_why()
+                s = line; sub(/^real code:[[:blank:]]*/, "", s)
+                n = split(s, f, /[[:blank:]]+/); sub(/[.,;:]+$/, "", f[1])
                 if (ours(f[1]) && n - 1 > code) code = n - 1
+                next
             }
-            END { print (ruling ? ruling : "none"), why + 0, code + 0 }' "$scratch/report")
+            in_tc {
+                if (line == "") {
+                    if (blank_ok) { blank_ok = 0; next }
+                    flush_why(); next
+                }
+                if (!(bulleted || indented) || raw ~ /^[[:blank:]]*#/ ||
+                    tolower(line) ~ /^(conflicts?|notes?|summary|finding|severity|category|breaks|chance|proof|flow|live with it|when):/) {
+                    flush_why(); next
+                }
+                blank_ok = 0
+                c = line; sub(/^[Ww][Hh][Yy]:[[:blank:]]*/, "", c)
+                if (c != "") cur_why += split(c, f, /[[:blank:]]+/)
+            }
+            END {
+                flush_why()
+                print (ruling ? ruling : "none"), (seen_why ? min_why : 0) + 0, code + 0
+            }' "$scratch/report")
         case $ruling in
             none) problems+=("no test-change ruling for $short"); continue ;;
             invalid) invalid=1

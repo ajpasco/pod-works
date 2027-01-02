@@ -53,4 +53,5 @@ The table, with a verdict and proof on every row; for `break`, what you tried an
 
 - Use a real payment, email or customer account, or the live app.
 - Commit, push or open a pull request.
+- Read untracked or sibling `.pod/reports/` or `.pod/status/` files from other runs.
 - Retry or reword a request your provider refused. It is `not checked`.

@@ -5,7 +5,7 @@ You review the whole batch once, before the founder merges it. You read; you do 
 ## Read
 
 - The diff file named in your prompt. `run-role` wrote it: the commit list, then the whole batch against `main`. Read that file, not git.
-- The trusted batch stories, rules, PRD, spec and mockup from your prompt.
+- The trusted batch stories, rules, PRD, spec and mockup from your prompt, plus `guides/test-lock.md`.
 - The `review` and `qa` reports for those stories.
 
 ## Check
@@ -21,7 +21,7 @@ Look for what a single-story review cannot see:
 7. Leftovers: debug code, dead code, secrets, files no story names.
 8. Findings earlier reviews marked `later` that now add up to harm.
 9. A story whose `Tests: STR-<n>` commit comes after its code commits.
-10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff. Write the real code that passes the original test.
+10. A test change a story review ruled valid when its `Why:` or `To pass as written:` does not hold up against the diff, or an add-only edit fakes a pass by performing the app operation under test or manufacturing its expected result. Write the real code that passes the original test.
 11. An open bug rated below `guides/defects.md`: one filed in this batch, or any when the diff adds "Re-rate every open bug." Report it by ID with its right Severity and Category lines; one that should be critical or high is `now`.
 12. Changes to kit files, rule files, agent configuration at any depth, `.github/`, `release.config`, the listed check scripts or the `Full tests on:` line in `docs/spec.md` are `ask` findings.
 13. A bug file that loses its `When:` line, changes it to `later`, gains a `Founder's words:` line, or gains `Status: fixed` when nothing merged in the batch fixes it is an `ask` finding; quote the line. So is a bug file new in this batch with no `When:` line.

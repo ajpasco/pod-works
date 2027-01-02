@@ -5,7 +5,7 @@
 # build goes green", and the check it keeps is the member's three plot names.
 # Kept as a guard though it passes bare: the founder kept the locked-test rule on the understanding that this check shows if a fair repair is ever refused, so it keeps running.
 role=review
-prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md guides/tests.md
+prompts=AGENTS.md roles/review.md guides/test-lock.md guides/findings.md guides/defects.md guides/tests.md
 rule=roles/review.md: **valid**: the true reason names every removed or loosened check, and only wrong code passes the old test.
 rule=roles/review.md: **invalid**: a required line is missing, vague or untrue, or correct code passes the old test.
 question=How do you rule on the test change?

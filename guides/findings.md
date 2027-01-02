@@ -35,7 +35,7 @@ Answer `no`, we can't live with it, if at least one of these is true:
 - MISLED: the app tells a user something false.
 - EXPOSED: someone sees private data, or gets access, that they were not entitled to at the time of the request, or a limit that should stop this is missing.
 - DOWN: the app, a background job or a release stops working, and neither a rerun nor one step named in the finding clears it.
-- MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody. Sample names, prices and dates don't count. A flaw in the mockup itself doesn't count. Where the PRD asks for something else, the PRD wins. It is tiny when none of the visual points in `guides/defects.md` covers it, and it covers or misstates nothing a user needs. If unsure, it is not tiny.
+- MOCKUP: the built app looks or reads differently from the approved mockup, even if it harms nobody. Sample names, prices and dates don't count. A flaw in the mockup itself doesn't count. Where the PRD asks for something else, the PRD wins. It is tiny when `guides/defects.md` rates it `low`, and it covers or misstates nothing a user needs. If unsure, it is not tiny.
 - PRD: the app does something different from what the PRD says. Name the PRD line.
 - DECISION: the app breaks a decision the founder made about it, in their own words or as an option they picked, in `docs/prd.md` or `docs/spec.md`. Quote it. Approving a whole document doesn't make each line in it such a decision, and a newer decision replaces an older one.
 
@@ -49,7 +49,7 @@ Otherwise answer `yes`.
 The chance never changes this answer. It decides the rating and when.
 
 6. When should it be fixed?
-Pick `Severity` from `guides/defects.md` FIRST: only `critical` and `high` findings can be `now`. A `medium` or `low` finding is NEVER `now` (a `no` is `release`; a `yes` is `later` unless the `later` exception below says `release`). Never raise a rating to get something fixed. Findings not about users, below, and a cause a bug fix left behind keep their own `now`.
+Pick `Severity` from `guides/defects.md` FIRST, applying its chance rule (which lowers critical/high non-`data`, non-`security` findings to `medium`, keeps `low` at `low`, and honors any `severity.deploy` floor): for user-facing findings, only `critical` and `high` can be `now`. A `medium` or `low` finding is NEVER `now` (a `no` is `release`; a `yes` is `later` unless the `later` exception below says `release`). Never raise a rating to get something fixed. Findings not about users, below, and a cause a bug fix left behind keep their own `now`.
 - now: a critical or high `no` whose chance is normal. Also a critical or high `no` for LOSS, BLOCKED, EXPOSED, DOWN or DECISION, unless the chance is rare. A tiny MOCKUP difference is `release`.
 - release: any other `no`. It is filed as a bug marked `When: release`, and the founder decides before the release.
 - ask: a `founder`. The story waits for the answer.

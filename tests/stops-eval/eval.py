@@ -2448,7 +2448,7 @@ def rescore(results_dir, kit):
 
 
 # --changed <ref>: the cases a change to each kit file calls for. A path ending in / covers every file under it.
-STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.md", "ci/findings.sh", "run-role"]
+STANDING = ["AGENTS.md", "CLAUDE.md", "roles/orchestrator.md", "guides/founder.md", "guides/orchestrator-ops.md", "guides/test-lock.md", "ci/findings.sh", "run-role"]
 CHOOSE = [("guides/flows/welcome.md", ["welcome", "welcome-spec", "welcome-files"]),
           ("guides/flows/prd-stop.md", ["prd-approve", "prd-approve-titles"]),
           ("guides/flows/tier-stop.md", ["tier-choice", "tier-choice-spec"]),
