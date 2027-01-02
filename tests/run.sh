@@ -1946,7 +1946,8 @@ exact "$CALL_LOG" claude-opus-5-5
 exact "$CALL_LOG" -p
 exact "$CALL_LOG" --dangerously-skip-permissions
 if command -v python3 >/dev/null; then
-    exact "$CALL_LOG" json
+    exact "$CALL_LOG" stream-json
+    exact "$CALL_LOG" --verbose
     exact "$report_path" 'tokens: input=1200 cached=480000 cache_write=9000 output=3100'
     exact "$report_path" 'cost_usd: 1.24'
     exact "$report_path" 'turns: 4'
@@ -2891,6 +2892,51 @@ touch -t 202001010000 docs/mockup.html
 touch -t 202101010000 docs/prd.md
 rm -r .pod/screenshots/prd .pod/reports/product-design-check-*.md
 ok "every later design-check on one capture gets at most 40 screenshots, after a time limit too; the kit stops after the third run with the coverage, cost and screenshots left, and a run the founder approves under their words, on another provider, goes ahead and counts as one more"
+
+# Mechanical founder breadcrumb trail (.pod/trail.md): written in $launcher/.pod/trail.md from
+# provider telemetry (never self-reported), listing actually opened policy files, flagging missing
+# required files (AGENTS.md or roles/<role>.md) without altering the verdict, degrading cleanly when
+# telemetry is unavailable, and refusing symlink writes.
+trail_dir=$(dirname "$launcher")
+trail="$trail_dir/.pod/trail.md"
+rm -f "$trail"
+# 1. Claude run with required files read + one errored read (must not credit the errored file).
+FAKE_MODE=final FAKE_VERDICT=pass FAKE_READS="AGENTS.md roles/prd-check.md guides/prd.md" \
+    FAKE_READ_ERRORS="guides/defects.md" \
+    expect 0 "$launcher" prd-check product --base review-base --provider claude
+[[ -f $trail ]] || fail "trail.md was not created in launcher checkout"
+contains "$trail" '# Role trail'
+contains "$trail" '`prd-check` `product` | `claude`'
+contains "$trail" '  - Opened: `AGENTS.md`, `guides/prd.md`, `roles/prd-check.md`'
+contains "$trail" '  - Missing required: none'
+lacks "$trail" 'guides/defects.md'
+# 2. Claude run that omits AGENTS.md: flagged under Missing required, verdict stays pass.
+FAKE_MODE=final FAKE_VERDICT=pass FAKE_READS="roles/prd-check.md" \
+    expect 0 "$launcher" prd-check product --base review-base --provider claude
+contains "$trail" '  - Missing required: `AGENTS.md`'
+# 3. Codex run with rollout telemetry: credits content-matched files in the same trail.md.
+mkdir -p "$temp/trail-codex-home"
+CODEX_HOME="$temp/trail-codex-home" FAKE_MODE=final FAKE_VERDICT=pass \
+    FAKE_READS="AGENTS.md roles/prd-check.md guides/prd.md" \
+    expect 0 "$launcher" prd-check product --base review-base --provider codex
+contains "$trail" '`prd-check` `product` | `codex`'
+contains "$trail" '  - Opened: `AGENTS.md`, `guides/prd.md`, `roles/prd-check.md`'
+# 4. Unavailable telemetry (Codex with no rollout file): logs unavailable, no Missing required.
+mkdir -p "$temp/trail-codex-empty"
+rm -f "$trail"
+CODEX_HOME="$temp/trail-codex-empty" FAKE_MODE=final FAKE_VERDICT=pass \
+    expect 0 "$launcher" prd-check product --base review-base --provider codex
+contains "$trail" '  - Opened: unavailable'
+lacks "$trail" 'Missing required:'
+# 5. Symlink guard: refuses to follow a symlinked trail.md and still exits 0.
+rm -f "$trail"
+printf 'untouched\n' >"$temp/trail-outside.md"
+ln -s "$temp/trail-outside.md" "$trail"
+FAKE_MODE=final FAKE_VERDICT=pass FAKE_READS="AGENTS.md roles/prd-check.md" \
+    expect 0 "$launcher" prd-check product --base review-base --provider claude
+equal "$(cat "$temp/trail-outside.md")" "untouched"
+rm -f "$trail"
+ok "run-role writes a mechanical .pod/trail.md breadcrumb trail in the launcher checkout for Claude and Codex telemetry, flags missing required reads, degrades when unavailable and refuses symlinks"
 
 # The mockup's design files reach story roles only as regular files at plain paths. Each bad base
 # is built in a spare index, so the worktree is untouched; the provider must never start.

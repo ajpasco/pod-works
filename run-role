@@ -1287,11 +1287,9 @@ case $provider in
         export CLAUDE_CODE_DISABLE_CLAUDE_MDS=1
         args=("$provider_bin" -p --add-dir "$policy")
         [[ $run_dir == "$project" ]] || args+=("$project" --setting-sources user)
-        output_format=json
-        # design-check's events, one a line, show the kit each screenshot it reads.
-        [[ $role != design-check ]] || output_format=stream-json
+        output_format=stream-json
         if [[ -n $telemetry_unavailable ]]; then
-            # Claude's JSON carries both telemetry and the final message. Text needs no decoder.
+            # Claude's stream carries both telemetry and tool reads. Text needs no decoder.
             output_format=text
             provider_output=$scratch/final
         fi
@@ -2078,6 +2076,166 @@ for name in sorted(set(credited)):
 PY
 }
 
+# opened_policy_files: each .md file under the trusted policy snapshot that provider telemetry proves
+# reached the model, one relative path per line. Exit 3 when provider telemetry cannot be read.
+opened_policy_files() {
+    "${python[@]}" -I - "$provider" "$scratch/provider-output" "${CODEX_HOME:-$HOME/.codex}" "$policy" <<'PY'
+import json
+import os
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+provider, output, codex_home, policy_dir = sys.argv[1:]
+policy_root = Path(os.path.realpath(policy_dir))
+if not policy_root.is_dir():
+    sys.exit(3)
+
+candidates = {}
+by_real = {}
+for path in sorted(policy_root.rglob("*.md")):
+    if not path.is_file() or path.is_symlink():
+        continue
+    real = os.path.realpath(path)
+    try:
+        rel = Path(real).relative_to(policy_root).as_posix()
+    except ValueError:
+        continue
+    by_real[real] = rel
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    long_lines = {line.strip() for line in raw_lines if len(line.strip()) >= 25}
+    if not long_lines:
+        long_lines = {line.strip() for line in raw_lines if len(line.strip()) >= 5}
+    candidates[rel] = long_lines
+
+freq = Counter(line for lines in candidates.values() for line in lines)
+unique_lines = {rel: [line for line in lines if freq[line] == 1] for rel, lines in candidates.items()}
+
+
+def events(path):
+    with open(path, "rb") as handle:
+        for line in handle:
+            try:
+                event = json.loads(line)
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(event, dict):
+                yield event
+
+
+def texts(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from texts(item)
+    elif isinstance(value, dict):
+        for key in ("text", "content", "output"):
+            if key in value:
+                yield from texts(value[key])
+
+
+def match_by_content(joined):
+    matched = set()
+    for rel, lines in unique_lines.items():
+        if not lines:
+            continue
+        need = 2 if len(lines) >= 2 else 1
+        if sum(1 for line in lines if line in joined) >= need:
+            matched.add(rel)
+    return matched
+
+
+credited = set()
+if provider == "claude":
+    reads, answered, outputs, record = {}, set(), [], False
+    for event in events(output):
+        if event.get("type") in ("system", "assistant", "user"):
+            record = True
+        message = event.get("message")
+        for block in message.get("content") or [] if isinstance(message, dict) else []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use" and block.get("name") == "Read":
+                target = block.get("input", {}).get("file_path") if isinstance(block.get("input"), dict) else None
+                if isinstance(target, str) and isinstance(block.get("id"), str):
+                    rel = by_real.get(os.path.realpath(target))
+                    if rel:
+                        reads[block["id"]] = rel
+            elif block.get("type") == "tool_result" and block.get("is_error") is not True and "content" in block:
+                if isinstance(block.get("tool_use_id"), str):
+                    answered.add(block["tool_use_id"])
+                outputs.extend(texts(block.get("content")))
+    if not record:
+        sys.exit(3)
+    for key, rel in reads.items():
+        if key in answered:
+            credited.add(rel)
+    if outputs:
+        credited.update(match_by_content("\n".join(outputs)))
+else:
+    thread = next((event.get("thread_id") for event in events(output) if event.get("type") == "thread.started"), None)
+    if not isinstance(thread, str) or not re.fullmatch(r"[0-9A-Za-z-]+", thread):
+        sys.exit(3)
+    records = list(Path(codex_home, "sessions").glob(f"*/*/*/rollout-*-{thread}.jsonl"))
+    if not records:
+        sys.exit(3)
+    outputs = []
+    for record in records:
+        for entry in events(record):
+            if entry.get("type") != "response_item":
+                continue
+            payload = entry.get("payload")
+            if isinstance(payload, dict) and payload.get("type") in ("custom_tool_call_output", "function_call_output"):
+                outputs.extend(texts(payload.get("output")))
+    if outputs:
+        credited.update(match_by_content("\n".join(outputs)))
+
+for rel in sorted(credited):
+    print(rel)
+PY
+}
+
+# append_trail: record one founder-readable, telemetry-verified breadcrumb entry in $launcher/.pod/trail.md.
+# Best-effort only: never alters a verdict or fails a role run.
+append_trail() {
+    local pod_dir=$launcher/.pod trail=$launcher/.pod/trail.md
+    [[ ! -L $pod_dir && ! -L $trail ]] || return 0
+    mkdir -p "$pod_dir" 2>/dev/null || return 0
+    if [[ ! -e $trail ]]; then
+        # shellcheck disable=SC2016 # literal Markdown backticks
+        printf '# Role trail\n\nWritten mechanically by `run-role` from provider telemetry after each run. Nothing here is self-reported by the model.\n' >"$trail" 2>/dev/null || return 0
+    fi
+    local elapsed=$((SECONDS - start_seconds)) dur cost_raw cost_fmt verdict_now
+    if ((elapsed < 60)); then dur="${elapsed}s"; else dur="$((elapsed / 60))m $((elapsed % 60))s"; fi
+    cost_raw=$(sed -n 's/^cost_usd: *//p' "$scratch/usage" | head -n 1)
+    if [[ $cost_raw =~ ^[0-9]+(\.[0-9]+)?$ ]]; then cost_fmt="\`\$${cost_raw}\`"; else cost_fmt="${cost_raw:-unknown}"; fi
+    verdict_now=$(verdict_of "$report")
+    local opened_list="" missing_list="" trail_lines="" found_files="" req
+    if [[ -z $telemetry_unavailable ]] && found_files=$(opened_policy_files 2>/dev/null); then
+        local file opened_pad=$'\n'
+        while IFS= read -r file; do
+            [[ -n $file ]] || continue
+            opened_pad+="${file}"$'\n'
+            opened_list+="${opened_list:+, }\`${file}\`"
+        done <<<"$found_files"
+        [[ -n $opened_list ]] || opened_list="none"
+        for req in "$kit_rules" "roles/$role.md"; do
+            if [[ $opened_pad != *$'\n'"$req"$'\n'* ]]; then
+                missing_list+="${missing_list:+, }\`${req}\`"
+            fi
+        done
+        [[ -n $missing_list ]] || missing_list="none"
+        trail_lines=$'\n'"  - Opened: ${opened_list}"$'\n'"  - Missing required: ${missing_list}"
+    else
+        trail_lines=$'\n'"  - Opened: unavailable"
+    fi
+    # shellcheck disable=SC2016 # literal Markdown backticks
+    printf '\n- **%s** | `%s` `%s` | `%s` (`%s`, `%s`) | **%s** | %s | %s%s\n  - Report: `%s`\n' \
+        "$finished" "$role" "$story" "$provider" "$model" "$effort" "$verdict_now" "$dur" "$cost_fmt" "$trail_lines" "$report" >>"$trail" 2>/dev/null || :
+}
+
 if [[ -n $telemetry_unavailable ]]; then
     printf 'tokens: not recorded\nturns: unknown\ncost_usd: unknown (%s)\n' "$telemetry_unavailable" >"$scratch/usage"
 elif ! read_metering >"$scratch/usage" || ! grep -q '^cost_usd:' "$scratch/usage"; then
@@ -2263,6 +2421,7 @@ fi
 if ((${#notes[@]})); then printf "%s\n" "${notes[@]}" >>"$scratch/report"; fi
 local_paths "$scratch/report" "$project" "$prompt_project" "$(pwd -P)" "$PWD" || :
 mv -f "$scratch/report" "$report"
+append_trail || :
 # The render check, free and with no model: after prd draws, the trusted kit's guides/design/render_check.py
 # renders docs/mockup.html at 390 and 1280, light and dark, and measures it against docs/design/tokens.json,
 # before any reviewer reads it. It also renders the look's preview as design-check's reference, and each

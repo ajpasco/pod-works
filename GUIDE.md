@@ -315,7 +315,7 @@ Codex asks twice on the first start. Its folder prompt, **Trust this folder?**, 
 | `guides/github.md` | How the orchestrator sets up a new or existing GitHub repository and proves CI can refuse a merge |
 | `guides/founder.md`, `guides/orchestrator-ops.md`, `guides/flows/` | Shared rules for founder messages, orchestrator operations and one card for each flow |
 | `guides/test-lock.md`, `guides/report.md` | Locked-test and protected-path rules, and the worker report header format |
-| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base`; `./run-role --steps [N]` checks that each PRD criterion has a test row, checks the story order and groups it into steps of up to N stories (two unless given) for a graph build |
+| `run-role`, `pod.config` | Runs Claude or Codex with prompts and settings from the trusted batch or an explicit `--base`; appends a mechanical telemetry trail of opened files, verdicts and costs to `.pod/trail.md` after each run; `./run-role --steps [N]` checks that each PRD criterion has a test row, checks the story order and groups it into steps of up to N stories (two unless given) for a graph build |
 | `design-brief` | Generates optional design guidance before the first PRD mockup |
 | `cost` | Sums recorded API-equivalent costs and token counts by role and story |
 | `ci/test-lock.sh` | Enforces the tests-first lock and restricts kit changes to the pull request paths described in `guides/test-lock.md` |

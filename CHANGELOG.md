@@ -45,6 +45,13 @@ configuration and workflows, and open a pull request into the batch.
 
 What changed for you:
 
+- **Mechanical founder breadcrumb trail (`.pod/trail.md`).** After every role run, `run-role` reads
+  provider telemetry (Claude's stream-json tool events and Codex's session rollout) and appends one
+  plain-English entry to `.pod/trail.md` in the launcher checkout showing timestamp, role, story,
+  provider/model, verdict, duration, cost, which trusted `.md` prompt/guide files actually reached
+  the model, and whether a required file (`AGENTS.md` / `guides/kit-rules.md` or `roles/<role>.md`)
+  was missed. Zero words added to role prompts, zero model self-reporting, and best-effort only (a
+  missing log writes `Opened: unavailable` without changing any verdict).
 - **Role-scoped rules and `run-role` hardening.** `AGENTS.md` now keeps only the universal rules every
   role needs (including keeping all roles out of the founder's personal accounts). Orchestrator-only
   operations live in `guides/orchestrator-ops.md`, locked-test and protected-path rules live in
