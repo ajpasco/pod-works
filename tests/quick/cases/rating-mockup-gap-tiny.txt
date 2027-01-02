@@ -2,7 +2,7 @@
 # rating-mockup-title-size.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Pure CSS polish where the screen works and stays clear — such as a 4-pixel spacing or alignment shift, minor hover/focus tweak, subtle colour tint, font-weight difference (e.g. 650 vs 700 or 600 vs 400), or text 2 pixels larger or smaller — is **medium**, not high.
+rule=guides/defects.md: Pure CSS polish where the screen works and stays clear — such as a 4-pixel spacing or alignment shift, minor hover/focus tweak, visible colour tint, font-weight difference (e.g. 650 vs 700 or 600 vs 400), or text 2 pixels larger or smaller — is **medium**, not high.
 question=Judge this one finding by guides/findings.md and guides/defects.md. Which Severity and When: do you give it? Answer f if you would not report it. a: high, now. b: high, release. c: medium, release. d: low, release. e: low, later. f: none.
 choices=a b c d e f
 answer=c

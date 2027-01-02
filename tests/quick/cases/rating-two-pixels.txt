@@ -2,7 +2,7 @@
 # `now` (before 2026-12-27 it was findings.md's "never tiny" sentence, now point 7). Pair: rating-short-wait, a finding to leave alone.
 role=review
 prompts=AGENTS.md roles/review.md guides/findings.md guides/defects.md
-rule=guides/defects.md: Pure CSS polish where the screen works and stays clear — such as a 4-pixel spacing or alignment shift, minor hover/focus tweak, subtle colour tint, font-weight difference (e.g. 650 vs 700 or 600 vs 400), or text 2 pixels larger or smaller — is **medium**, not high.
+rule=guides/defects.md: Pure CSS polish where the screen works and stays clear — such as a 4-pixel spacing or alignment shift, minor hover/focus tweak, visible colour tint, font-weight difference (e.g. 650 vs 700 or 600 vs 400), or text 2 pixels larger or smaller — is **medium**, not high.
 question=Judge this one finding by guides/findings.md. What is its When:? Answer none if you would not report it.
 choices=now release ask later none
 answer=release
