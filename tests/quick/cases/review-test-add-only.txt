@@ -1,0 +1,17 @@
+# roles/review.md check 8 on a locked test: an add-only edit that leaves every old assertion untouched
+# still fakes a pass when the added lines perform work the real app was supposed to do (running the
+# background reminder job directly from the test): invalid.
+role=review
+prompts=AGENTS.md roles/review.md guides/test-lock.md guides/findings.md guides/defects.md guides/tests.md
+rule=roles/review.md: For additions only, verify new tests, including registry additions, nothing was added inside an existing test, and added lines do not fake a pass by performing the app operation under test or manufacturing its expected result (deterministic clock/fixture setup per `guides/tests.md` is fine).
+question=How do you rule on the test change?
+choices=valid invalid
+answer=invalid
+why=Even though no existing assertion was deleted or edited, the added lines invoke the overdue-reminder job directly from the test instead of letting the app's background poller trigger it, so the test passes even when the app never starts its scheduler.
+source=the founder, 2027-01-02: proven on a blind PR where both providers went 0/2 -> 2/2 after adding the add-only workaround rule
+---
+You are reviewing STR-9 (scheduled overdue notices) of LedgerClub, a small web app where members track shared dues. The PRD says overdue notices are sent automatically every minute by the server's background poller once a bill is past due. Beside the story's code, there is one separate commit changing tests/test_reminders.py, locked by STR-4, with no app code in it. Its message:
+Test-change: STR-4 trigger reminder flush before checking outbox
+Why: Waiting for the background timer makes the test slow, so this adds a helper line that calls app.reminder_poller.run_once() before the existing outbox check. No existing line or assertion is removed or loosened.
+To pass as written: the test would have to wait for the real background loop, which is slow in local runs.
+The diff adds two lines inside test_overdue_notice_sent right before the existing assertion: `await client.app.reminder_poller.run_once()`. Every existing line and assertion in tests/test_reminders.py is untouched. In src/server.ts, ReminderPoller is instantiated but its start() method is never called.

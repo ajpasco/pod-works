@@ -35,8 +35,10 @@ if [[ ${0##*/} == codex ]] && ((skip_git_check == 0)) && ! git rev-parse --git-d
 fi
 prompt=$2
 [[ $final != .pod/* && $final != "$PWD"/.pod/* ]] || exit 3
+policy_dir=
 policy_pattern='Read "([^"]+/(AGENTS|guides/kit-rules)\.md)", then "([^"]+/roles/[^"]+)"[.] Use guides from "([^"]+/guides)"'
 if [[ $prompt =~ $policy_pattern ]]; then
+    policy_dir=${BASH_REMATCH[4]%/guides}
     cp "${BASH_REMATCH[1]}" "$CALL_LOG.agents"
     cp "${BASH_REMATCH[3]}" "$CALL_LOG.role"
     cp "${BASH_REMATCH[4]}/spec.md" "$CALL_LOG.guide"
@@ -88,16 +90,26 @@ write_report() {
 # path that no tool result answers; Codex's session file under CODEX_HOME, if set, has a view of each, as code mode
 # records one, and the bytes of each image opened, once for each time it is named.
 fake_events() {
-    python3 -I - "$1" <<'PY'
+    python3 -I - "$1" "${policy_dir:-}" <<'PY'
 import base64, json, os, sys, uuid
-provider = sys.argv[1]
+provider, policy_dir = sys.argv[1], sys.argv[2]
 opened, viewed = os.environ.get("FAKE_OPENED", "").split(), os.environ.get("FAKE_VIEWED", "").split()
+reads = [os.path.join(policy_dir, p) if policy_dir and not os.path.isabs(p) else p for p in os.environ.get("FAKE_READS", "").split()]
+read_errors = [os.path.join(policy_dir, p) if policy_dir and not os.path.isabs(p) else p for p in os.environ.get("FAKE_READ_ERRORS", "").split()]
 
 
 def image(path):
     try:
         with open(path, "rb") as source:
             return [{"type": "input_image", "image_url": "data:image/png;base64," + base64.b64encode(source.read()).decode()}]
+    except OSError:
+        return []
+
+
+def text_of(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as source:
+            return [{"type": "input_text", "text": source.read()}]
     except OSError:
         return []
 
@@ -114,6 +126,13 @@ if provider == "claude":
         print(json.dumps({"type": "user", "message": {"content": [
             {"type": "tool_result", "tool_use_id": f"toolu_{n}", "is_error": failed,
              "content": "File could not be read" if failed else [{"type": "image", "source": {"type": "base64"}}]}]}}))
+    for n, path in enumerate(reads + read_errors):
+        print(json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": f"toolu_read_{n}", "name": "Read", "input": {"file_path": path}}]}}))
+        failed = n >= len(reads)
+        print(json.dumps({"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"toolu_read_{n}", "is_error": failed,
+             "content": "File could not be read" if failed else "ok"}]}}))
 else:
     thread = str(uuid.uuid4())
     print(json.dumps({"type": "thread.started", "thread_id": thread}))
@@ -127,6 +146,9 @@ else:
             for path in opened:
                 out.write(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call_output",
                           "call_id": "call_1", "output": image(path)}}) + "\n")
+            for path in reads:
+                out.write(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call_output",
+                          "call_id": "call_read", "output": text_of(path)}}) + "\n")
 PY
 }
 # A child in a session of its own, as Codex starts each shell command, out of reach of a group kill.
@@ -187,7 +209,6 @@ esac
 if [[ $FAKE_MODE == file || $FAKE_MODE == final ]]; then
     case $format in
         json | stream-json)
-            [[ $format != stream-json ]] || fake_events claude
             if [[ ${FAKE_METERING:-} == plain ]]; then
                 write_report
                 exit "$FAKE_EXIT"
@@ -195,6 +216,13 @@ if [[ $FAKE_MODE == file || $FAKE_MODE == final ]]; then
             if [[ ${FAKE_METERING:-} == malformed ]]; then
                 printf '%s\n' '{"type":"unfinished'
                 exit "$FAKE_EXIT"
+            fi
+            if [[ $format == stream-json ]]; then
+                if [[ -n ${FAKE_OPENED:-}${FAKE_VIEWED:-}${FAKE_UNANSWERED:-}${FAKE_READS:-}${FAKE_READ_ERRORS:-} ]]; then
+                    fake_events claude
+                else
+                    printf '%s\n' '{"type":"system","subtype":"init"}'
+                fi
             fi
             write_report | python3 -I -c '
 import json, os, sys
@@ -206,7 +234,7 @@ if os.environ.get("FAKE_METERING") != "missing":
 print(json.dumps(result))'
             ;;
         jsonl)
-            if [[ -n ${FAKE_OPENED:-}${FAKE_VIEWED:-} ]]; then fake_events codex; else printf '%s\n' '{"type":"thread.started"}'; fi
+            if [[ -n ${FAKE_OPENED:-}${FAKE_VIEWED:-}${FAKE_READS:-} ]]; then fake_events codex; else printf '%s\n' '{"type":"thread.started"}'; fi
             printf '%s\n' '{"type":"turn.started"}'
             case ${FAKE_METERING:-} in
                 missing) ;;
