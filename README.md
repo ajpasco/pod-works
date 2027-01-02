@@ -17,8 +17,10 @@ English.
 app does today for you to confirm, and pins that with tests before anything changes. It has passed
 its tests on Claude and on Codex, but no existing app has yet been taken through to a merged first
 story. New in 0.6.6, and your choice: graph mode builds stories that need nothing from each other
-side by side. Its first full build, a 58-story app, is still running. [Before 1.0](#before-10) lists
-what else is still open.
+side by side. Its first full build, an online auction app planned as 58 stories, ran through to the
+end. New in 0.6.7: before the first release, a final check tests every requirement and screen in the
+running app and brings you one ranked list to fix. [Before 1.0](#before-10) lists what else is still
+open.
 
 ## Locked tests
 
@@ -50,7 +52,7 @@ more side effects than benefits.
 
 | | My first kit | pod-works |
 |---|---|---|
-| Instructions written for the agents | 128,488 words | about 13,200 words |
+| Instructions written for the agents | 128,488 words | about 23,300 words |
 | What waits on you | seven planning gates, then an approval before every story | five decisions |
 
 The first real app I put through that kit was a mobile workout timer. Planning it took almost two
@@ -95,9 +97,15 @@ chromium" and "we only work on critical and high. all else are bugs in the backl
 took the change from story 9 on, inside the same batch, without starting over. The Claude build
 finished with its critical and high bugs fixed and 20 medium and low ones on a list for me.
 
+**An online auction app, built twice.** Again one build used Claude and one used Codex, with an agent
+standing in for me as the founder. The Claude build was planned as 58 stories and built two at a
+time; with the changes along the way it ended at 87. Both builds reached the final check: fresh
+agents tested every requirement and screen, I confirmed one ranked list, and its fixes merged.
+
 **The bug list feeds the next round.** Here is how I mean to work it: I look at each bug's
-priority, decide if it's worth fixing, and batch the ones that are into the next round. I have not
-run that loop end to end yet. I will try it first when I rebuild the workout timer on pod-works.
+priority, decide if it's worth fixing, and batch the ones that are into the next round. The auction
+builds ran that once, through the final check's fixes. Repeating the check until nothing critical or
+high is open has not run to its end yet.
 
 No app built with pod-works has gone live yet. That is why this page says "built to production
 standards" and stops there.
@@ -110,19 +118,20 @@ What still needs work, most important first:
   taken through it to a merged first story yet.
 - **Going live.** No app built with pod-works has gone live yet, so the release step (deploy,
   backup before a migration, live check) has not run against a real host.
-- **Working the bug list.** Fixing backlog bugs in a later batch has not run end to end.
-- **Phone apps.** One native Android app is being built. iOS has not been tried.
+- **Working the bug list.** The final check's fixes have merged on two builds. Repeating the check
+  until nothing critical or high is open has not run to its end.
+- **Phone apps.** One native Android app has been part built. iOS has not been tried.
 - **Linux.** The kit's own tests pass, but no full app has been built there.
-- **Leftover processes.** On macOS, a program a role leaves running in the background, such as a
-  dev server, can keep running after the role ends. On Linux the kit stops it with the role, as
-  long as the program keeps the mark the kit puts in the role's environment.
-  On both, a program the full tests start in a separate session can keep running.
+- **Leftover processes.** When a role ends, `run-role` ends the commands it saw running under it, and
+  a role that starts a server is asked to stop it first. On macOS it can miss a program whose starter
+  exited within a second.
+  On macOS and Linux, a program the full tests start in a separate session can keep running.
   On Windows, Git Bash cannot list processes the way the kit needs. There, a program a role starts
   in a separate session can keep running after the role ends, and Codex starts every shell command
   that way. `run-role` warns about this when it starts. WSL does not have this limit.
 - **Urgent fixes.** There is no hotfix path yet. An urgent fix waits for the next batch.
-- **Your own conventions.** Coding conventions you give before the spec are not yet checked to make
-  it into the rules the reviewers enforce.
+- **Your own conventions.** A rules file you give is now kept word for word, and the spec check holds
+  the spec to it. No full build has started from one yet.
 - **A scored full build.** A full idea-to-app build runs before each version, but how it is scored
   is not settled.
 
@@ -141,8 +150,9 @@ reads the reports, and brings you the decisions.
 | QA | `roles/review.md`, `roles/qa.md`, `roles/batch-review.md` | Review every story's code, test it the way a user would, check the screens against the mockup you approved, and read the whole batch before you merge |
 
 Nobody checks their own work. Each role is a plain text file, so you can read the whole team in
-about twenty minutes and change any of it. A last role, `roles/release.md`, gets a release ready
-if you ask for one.
+about twenty minutes and change any of it. Before the first release, `roles/final-qa.md`,
+`roles/final-review.md` and `roles/final-pm-audit.md` run the final check. A last role,
+`roles/release.md`, gets a release ready if you ask for one.
 
 ## Your five decisions
 
